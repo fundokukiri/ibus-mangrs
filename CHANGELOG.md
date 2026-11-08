@@ -18,6 +18,9 @@ name stays. Display names only — config keys, saved rules and this upgrade nee
   "ForwardKeyEvent II (Shift+Left)" → **"Forward Selection"** — in the settings dropdown, the
   panel menu, the app-rule picker and the mode-cycle hotkey alike. Preedit, Non-preedit,
   Surrounding, Select and OFF keep their names.
+- **Clearer Vietnamese labels**: "Nở gõ tắt cả trên từ hợp lệ" → "Gõ tắt nở cả trên từ hợp lệ",
+  "Né thêm ký tự riêng" → "Thêm ký tự giữ nguyên dấu", "Cửa sổ xả commit" → "Xả commit khi
+  echo lạc", "Cửa sổ xả sau (ms)" → "Xả sau (ms)".
 - **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
 
 Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now published)
