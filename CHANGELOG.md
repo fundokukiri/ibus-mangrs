@@ -4,6 +4,17 @@ All notable, user-visible changes to ibus-mangrs (MăngRS) are documented here, 
 The project versions independently of `bamboo-core`; each release gets a tag `ibus-mangrs-<version>`.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
+## [Unreleased]
+
+"Hiện dấu từng bước ở Smooth" leaves the experimental set; the uinput knobs group gets a name that covers it.
+
+### Changed
+
+- **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
+  marking: it moves from "Nâng cao" up to the renamed **"Cấu hình uinput"** group (formerly
+  "Tốc độ gõ (uinput)") and now follows its switch even when **"Tính năng thử nghiệm"** is
+  off — before, the master switch hid the row and forced the feature off engine-side.
+
 ## [v1.1.8] - 08/11/2026
 
 ### Added
