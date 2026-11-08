@@ -8,7 +8,7 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 "Hiện dấu từng bước ở Smooth" leaves the experimental set and turns on by default; the uinput knobs group gets a name that covers it.
 
-Core: git 088d701 (bamboo-core master — the 08/11 hot-path perf merge, pinned until 0.5.4 publishes)
+Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now published)
 
 ### Changed
 
