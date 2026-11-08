@@ -19,6 +19,11 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
   current test counts.
 - The one-line installer no longer installs `git` — nothing in the download-build-install
   chain uses it, so less gets pulled in on a fresh machine.
+- **The one-line installer finishes the job on GNOME**: after installing it puts MăngRS
+  first in the GNOME input sources automatically (existing sources are kept behind it), so
+  the keyboard works right after `ibus restart` — no Settings → Keyboard detour. openSUSE
+  (zypper) joins the supported distros, and Fedora Silverblue systems get a clear pointer
+  to `rpm-ostree install` instead of a half-working `dnf`.
 - **The dependency list slims down**: `make` is gone everywhere — nothing in the build calls
   it (cargo is the build system), and no C is compiled at all (gcc only links). Debian swaps
   the heavy `build-essential` for just `gcc libc6-dev` (linker + crt objects), dropping
