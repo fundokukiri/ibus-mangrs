@@ -6,14 +6,17 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-"Hiện dấu từng bước ở Smooth" leaves the experimental set; the uinput knobs group gets a name that covers it.
+"Hiện dấu từng bước ở Smooth" leaves the experimental set and turns on by default; the uinput knobs group gets a name that covers it.
 
 ### Changed
 
 - **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
   marking: it moves from "Nâng cao" up to the renamed **"Cấu hình uinput"** group (formerly
   "Tốc độ gõ (uinput)") and now follows its switch even when **"Tính năng thử nghiệm"** is
-  off — before, the master switch hid the row and forced the feature off engine-side.
+  off — before, the master switch hid the row and forced the feature off engine-side. It is
+  also **on by default** now: Smooth and Super Smooth show the composed word per key out of
+  the box (`vie` appears as itself, `ee` turns into `ê` as it lands); turn the switch off
+  to get the word-end rewrite back. Config files that saved the switch keep their choice.
 
 ## [v1.1.8] - 08/11/2026
 
