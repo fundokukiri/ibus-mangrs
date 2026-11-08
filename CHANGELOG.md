@@ -27,8 +27,8 @@ name stays. Display names only — config keys, saved rules and this upgrade nee
 - **New "Thử nghiệm" tab**: every gated feature (gõ tắt trên từ hợp lệ, ký tự giữ nguyên
   dấu, viết hoa sau ký tự thêm, hồi clipboard, cửa sổ xả, chấp nhận khi nghỉ) moves onto
   one sidebar tab. The "Tính năng thử nghiệm" switch ("Cài đặt khác") now hides and shows
-  the whole tab instead of eleven scattered rows — states stay saved as before, and the
-  amber badges are gone because living on the tab is the marker.
+  the whole tab instead of eleven scattered rows — states stay saved as before. The amber
+  "Thử nghiệm" badge stays on each feature's switch (the twin entry/spin rows carry none).
 - **Mode renames**: "Smooth (uinput)" → **"Flow (uinput)"**, "Super Smooth (uinput)" →
   **"Turbo (uinput)"**, "ForwardKeyEvent (Backspace)" → **"Forward Backspace"**,
   "ForwardKeyEvent II (Shift+Left)" → **"Forward Selection"** — in the settings dropdown, the
