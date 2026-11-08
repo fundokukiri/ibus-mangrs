@@ -12,6 +12,14 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
 
 ### Changed
 
+- **README (English + Vietnamese) refreshed**: per-distro dependency install commands
+  (Arch / Debian-Ubuntu / Fedora, matching the installer exactly), a `wget` fallback for the
+  one-line install, and the stale bits corrected — 9 display modes (Auto is gone), the two
+  new typing features, `bamboo-core` 0.5.4 from crates.io (the old submodule note), and the
+  current test counts.
+- The one-line installer no longer installs `git` — nothing in the download-build-install
+  chain uses it, so less gets pulled in on a fresh machine.
+
 - **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
   marking: it moves from "Nâng cao" up to the renamed **"Cấu hình uinput"** group (formerly
   "Tốc độ gõ (uinput)") and now follows its switch even when **"Tính năng thử nghiệm"** is
