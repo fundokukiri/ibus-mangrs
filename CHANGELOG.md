@@ -13,6 +13,13 @@ name stays. Display names only — config keys, saved rules and this upgrade nee
 
 ### Changed
 
+- **The focus extension installs through the official GNOME channel**: the button now hands
+  GNOME a proper zip via `gnome-extensions install` (the same tool the Extensions apps call)
+  instead of writing files into the extension directory itself. A GNOME extension manager
+  GUI (GNOME Extensions or the flatpak Extension Manager) must be present first — without
+  one the dialog points at the install commands. The first successful install surfaces a
+  "Đăng xuất" button right on the row (GNOME caches extension modules until a logout);
+  it stays for the session and is gone afterwards.
 - **The settings dropdowns no longer drift**: on the "Chung" page the selected value of
   "Chế độ gõ", "Kiểu gõ" and "Bảng mã" used to nudge toward the center after every pick
   (fixed only by reopening the window). The alignment tweak behind it now runs exactly once
