@@ -6,7 +6,19 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-"Hiện dấu từng bước ở Smooth" leaves the experimental set and turns on by default; the uinput knobs group gets a name that covers it.
+The uinput and forward modes get their own names — **Flow**, **Turbo**, **Forward
+Backspace**, **Forward Selection** — instead of borrowing "Smooth"/"Super Smooth" (fcitx5-lotus
+uses those for its own modes) or the long internal "ForwardKeyEvent" strings; every other
+name stays. Display names only — config keys, saved rules and this upgrade need no migration.
+
+### Changed
+
+- **Mode renames**: "Smooth (uinput)" → **"Flow (uinput)"**, "Super Smooth (uinput)" →
+  **"Turbo (uinput)"**, "ForwardKeyEvent (Backspace)" → **"Forward Backspace"**,
+  "ForwardKeyEvent II (Shift+Left)" → **"Forward Selection"** — in the settings dropdown, the
+  panel menu, the app-rule picker and the mode-cycle hotkey alike. Preedit, Non-preedit,
+  Surrounding, Select and OFF keep their names.
+- **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
 
 Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now published)
 
@@ -34,7 +46,7 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
   libraries the engine links stay, and Rust (rustup) stays with a printed hint on how to
   remove it. `KEEP_BUILD_DEPS=1` opts out.
 
-- **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
+- **"Hiện dấu từng bước ở Flow"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
   marking: it moves from "Nâng cao" up to the renamed **"Cấu hình uinput"** group (formerly
   "Tốc độ gõ (uinput)") and now follows its switch even when **"Tính năng thử nghiệm"** is
   off — before, the master switch hid the row and forced the feature off engine-side. It is
