@@ -4,7 +4,7 @@ All notable, user-visible changes to ibus-mangrs (MăngRS) are documented here, 
 The project versions independently of `bamboo-core`; each release gets a tag `ibus-mangrs-<version>`.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
-## [Unreleased]
+## [v1.1.8] - 08/11/2026
 
 ### Added
 
