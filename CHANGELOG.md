@@ -6,23 +6,32 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-The uinput and forward modes get their own names — **Flow**, **Turbo**, **Forward
-Backspace**, **Forward Selection** — instead of borrowing "Smooth"/"Super Smooth" (fcitx5-lotus
-uses those for its own modes) or the long internal "ForwardKeyEvent" strings; every other
-name stays. Display names only — config keys, saved rules and this upgrade need no migration.
+A super RAM-saving classic settings window joins the modern one, and the engine process
+gets a shorter name. The uinput and forward modes also get their own names — **Flow**,
+**Turbo**, **Forward Backspace**, **Forward Selection** — instead of borrowing
+"Smooth"/"Super Smooth" (fcitx5-lotus uses those for its own modes) or the long internal
+"ForwardKeyEvent" strings; every other name stays. Display names only — config keys, saved
+rules and this upgrade need no migration.
 
 ### Added
 
 - **"Dùng giao diện cổ điển"** switch on "Cài đặt khác": turned on, the next time the
   settings open they show the classic plain-GTK4 window (no Libadwaita) — the pre-rewrite
   layout with header bar, pill tabs and search, updated to today's mode names (Flow, Turbo,
-  Forward Backspace, Forward Selection) and the nine typing methods. The same switch in the
-  classic window ("Tinh chỉnh" page) flips back to the modern one. The classic window keeps
-  its classic feature set — features from recent releases ("Thử nghiệm" tab, emoji editor,
-  custom hotkeys…) stay in the modern window and keep their saved values while the classic
-  window saves. Off by default.
+  Forward Backspace, Forward Selection) and the nine typing methods. It renders on the CPU
+  (cairo) and its process carries no GPU driver stack at all: measured 85 MB RSS /
+  46 MB PSS against the modern window's 312 MB / 132 MB on the same machine. The same
+  switch in the classic window ("Tinh chỉnh" page) flips back to the modern one. The
+  classic window keeps its classic feature set — features from recent releases
+  ("Thử nghiệm" tab, emoji editor, custom hotkeys…) stay in the modern window and keep
+  their saved values while the classic window saves. Off by default.
 
 ### Changed
+
+- **The engine process renames to `ibus-engine-mangrs`** (was `ibus-engine-ibus-mangrs`):
+  the name System Monitor and `pkill`/`pgrep` show, and the installed path
+  `/usr/lib/ibus-mangrs/ibus-engine-mangrs`. Engine name, bus name and the panel menu are
+  unchanged. Installing this build needs an IBus restart (the component XML changes).
 
 - **The focus extension installs through the official GNOME channel**: the button now hands
   GNOME a proper zip via `gnome-extensions install` (the same tool the Extensions apps call)
