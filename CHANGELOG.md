@@ -11,6 +11,17 @@ Backspace**, **Forward Selection** — instead of borrowing "Smooth"/"Super Smoo
 uses those for its own modes) or the long internal "ForwardKeyEvent" strings; every other
 name stays. Display names only — config keys, saved rules and this upgrade need no migration.
 
+### Added
+
+- **"Dùng giao diện cổ điển"** switch on "Cài đặt khác": turned on, the next time the
+  settings open they show the classic plain-GTK4 window (no Libadwaita) — the pre-rewrite
+  layout with header bar, pill tabs and search, updated to today's mode names (Flow, Turbo,
+  Forward Backspace, Forward Selection) and the nine typing methods. The same switch in the
+  classic window ("Tinh chỉnh" page) flips back to the modern one. The classic window keeps
+  its classic feature set — features from recent releases ("Thử nghiệm" tab, emoji editor,
+  custom hotkeys…) stay in the modern window and keep their saved values while the classic
+  window saves. Off by default.
+
 ### Changed
 
 - **The focus extension installs through the official GNOME channel**: the button now hands
