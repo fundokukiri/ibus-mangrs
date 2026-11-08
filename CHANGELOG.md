@@ -1,0 +1,483 @@
+# Changelog
+
+All notable, user-visible changes to ibus-mangrs (MăngRS) are documented here, newest first.
+The project versions independently of `bamboo-core`; each release gets a tag `ibus-mangrs-<version>`.
+Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
+
+## [Unreleased]
+
+### Added
+
+- **"Xóa dấu bằng Backspace"** ("Dấu & tự động" page): how Backspace treats a word that
+  carries a tone. "Xóa dấu trước" (default) drops the whole tone in one Backspace, the
+  letters stay (`hạ` -> `ha` -> `h`). "Xóa cả dấu và chữ" deletes the screen's last
+  character — a marked one goes with its tone, one character per Backspace on long
+  words too (`việt` -> `việ` -> `vi` -> `v`; `hùng` -> `hùn` -> `hù` -> `h`). "Unikey (lùi
+  từng phím)" undoes the last raw key, so a cycled tone walks back through every tone
+  it passed (`hạ` `hã` `hả` `hà` `há` `ha`). The Smooth, Super Smooth and Select modes
+  keep the raw-key undo whatever the dropdown says.
+- **Tính năng thử nghiệm** ("Cài đặt khác" → "Nâng cao", off by default): one master switch
+  gates every experimental feature below. Off, their rows are hidden on all pages and the
+  engine treats every one of them as off; on, the rows come back with the switches and values
+  exactly as they were left — nothing is wiped while the gate is closed.
+
+- **Nở gõ tắt cả trên từ hợp lệ** ("Gõ tắt" page, marked Thử nghiệm, off by default): a shorthand
+  keyed like a real Vietnamese word (`cam`) can now expand. Off, the real word always wins.
+- **Né thêm ký tự riêng** ("Dấu & tự động" page, marked Thử nghiệm, off by default): extra
+  characters that keep the following word raw, on top of the built-in `/ : @ . _ ~ = # & % ?` —
+  for `sudo !!`, `` `code` ``, `'quoted'`, `<tags>`. `-` is never accepted so `--` still becomes
+  an em dash; turning the switch off applies the built-in set alone but keeps your characters
+  saved — they come back when you switch it on again.
+- **Viết hoa sau ký tự thêm** ("Dấu & tự động" page, marked Thử nghiệm, off by default): extra
+  sentence-start triggers next to the built-in `. ! ?` + Enter (a colon, a closing quote);
+  the switch off applies the built-in set alone and keeps your characters saved.
+- **Tùy chỉnh hồi clipboard** ("Tinh chỉnh" page, marked Thử nghiệm, off by default): the wait
+  before the clipboard channel restores your clipboard after a paste (100–5000 ms, built-in
+  600). Too early can lose the paste in slow apps, too long can clobber a fresh copy; the
+  restore itself can never be disabled, and the switch off applies the built-in 600 while
+  keeping your value saved.
+- **Cửa sổ xả commit** ("Tinh chỉnh" → "Nâng cao", marked Thử nghiệm, off by default): the
+  lost-echo wait after injected Backspaces (50–1000 ms, built-in 150). Increase when an accent
+  flashes and reverts; decrease when words appear late. Mistuning either way has real costs —
+  the subtitles warn about both, and the switch off applies the built-in 150 while keeping
+  your value saved.
+- **Chấp nhận từ khi nghỉ gõ** ("Tinh chỉnh" → "Nâng cao", marked Thử nghiệm, off by default):
+  a preedit word left alone past the pause (300–2000 ms, built-in 700) commits as if a space
+  was typed. Keep typing and the word continues as if the pause never happened (in apps whose
+  surrounding-text report proves the undo safe).
+- **Hiện dấu từng bước ở Smooth** ("Tinh chỉnh" → "Nâng cao", marked Thử nghiệm, off by
+  default): Smooth/Super Smooth show the composed word progressively — `ee` displays `ê`
+  a beat after the key lands — instead of holding the raw keys until the word ends.
+  Marks stay editable mid-word: Backspace deletes the last visible character like plain
+  text and the word keeps composing (`việt` Backspace `t` → `việt` again). Fast bursts
+  coalesce into one batch per word; Select keeps the word-end rewrite.
+
+### Changed
+
+- **The Auto display mode is gone** ("Tự động" — the first entry of the mode dropdown, the
+  panel mode menu and the display-mode hotkey cycle): it picked a mode per app from what
+  the app reported and is no longer maintained. A config file or an app rule still set to
+  Auto loads as Preedit (the factory default); the mode list now has nine entries and the
+  cycle wraps straight back after OFF.
+- **Smooth / Super Smooth / Select now work in Wayland apps** (GNOME Text Editor,
+  Firefox…): they no longer fall back to preedit on mutter-relayed apps. A live
+  re-measurement refuted the earlier belief that injected keys never reach such apps —
+  what raced was the ordering between the commit and the injected keys. The rewrite now
+  lands as one ordered unit: the commit — word and its terminator together (`tiếng `) —
+  waits 60 ms past the last injected key, so the word and its space apply strictly after
+  the erase. Verified live on GNOME Text Editor in both Smooth and Select (`tiếng `).
+- **"Thông báo nhanh" switch** ("Cài đặt khác" → "Giao diện", on by default): turns every
+  toast in the settings window off — additions, deletions (their undo toasts included),
+  export/import, extension install and reset confirmations. Error dialogs always show.
+- **Double-space period is no longer experimental**: "Nhấn “Space” hai lần thành dấu chấm"
+  lost its Thử nghiệm badge and is always visible, independent of the new experimental
+  master switch.
+- **Installing the focus extension asks first**: the "Cài đặt" button on "Cài đặt khác" now
+  opens a confirmation dialog (same shape as "Khôi phục…") before writing the extension
+  files.
+
+### Fixed
+
+- Typing `dd` (`đ`) and then another `d` no longer resurrects the raw keys: the
+  screen showed `ddd` — at once in Preedit, or at the word end in the other modes —
+  because the auto-restore treated the undone composition as an English word. The
+  composition `dd` is kept in every display mode; `ddc` still gives `đc` as before.
+- Backspace in the middle of a word no longer duplicates it with "Hiện dấu từng
+  bước ở Smooth" on: `việt` + Backspace came out as `việtêt` on mutter-relayed Wayland
+  (the engine's injected Backspaces were lost while their commit landed). The deletion
+  is now done by the user's own Backspace passing through to the app, and the engine
+  reverse-maps its raw keys so the word stays editable; the Backspace path no longer
+  injects anything. Verified live on a mutter-relayed Wayland app.
+- Typing a VNI-family digit that cannot apply no longer collapses the word: `hạo` + `6`
+  came out as `hao123456` (every digit typed as a tone came back as text) in the "VNI",
+  "Telex + VNI" and "Telex + VNI + VIQR" kiểu gõ. The composed word is kept (`hạo6`) and
+  the key lands literally, as unikey does; English typing and Telex letter marks behave
+  exactly as before. Fixed upstream-neutral in the engine's bamboo-core wrapper; not yet
+  verified in a live desktop session.
+
+## [v1.1.7] - 07/11/2026
+
+### Added
+
+- **Two-tier debug log**: the plain "Ghi log gỡ lỗi" log now records engine decisions only
+  (cursors, sizes, delete counts) and no longer contains the typed text, so the log file can be
+  attached to a bug report as-is. A new "Log cả nội dung đang gõ" switch ("Cài đặt khác", off by
+  default, needs the decision log on) restores the full content — surrounding-text content and
+  verify diffs — for reproducing lost/wrong-character bugs.
+- **Backups carry the emoji table**: the exported JSON (now format version 2) includes
+  `~/.config/ibus-mangrs/emoji.toml` and importing it restores the shortcodes. Importing an old
+  version-1 backup still leaves the emoji table untouched instead of wiping it.
+
+### Changed
+
+- Debug-log lines for deferred commits and clipboard pastes record the text length instead of the
+  text itself.
+- Typing in the Surrounding display mode no longer copies the surrounding text on every
+  keystroke: in a long document the per-key cost no longer grows with the text before the caret
+  (measured 514 µs → 119 µs per key with a 100,000-character report), and the verify/repair
+  decisions are unchanged.
+- Per-app rules no longer re-scan on every keystroke: the resolution is cached per focused app
+  and refreshed when the config changes, so a long rule list costs the same as an empty one on
+  the key path.
+
+### Fixed
+
+- Pair-rewrite features could eat the character in front of them after a Backspace correction:
+  with "Gạch ngang dài" on, `a-` Backspace `-` turned the whole `a-` into `—` instead of typing
+  `a-`; with "2 dấu cách = chấm" on, `a` Space Backspace Space became `. ` instead of `a `; and
+  with emoji shortcodes on, deleting a fired emoji and retyping the name ate one character
+  (`x:fire:` Backspace `fire:` produced `🔥` instead of `x🔥`). The engine kept the deleted
+  character as the "last typed" context after a forwarded Backspace, so the next key paired with
+  text that was no longer on screen and its rewrite deleted a real character in front.
+- A panic while the engine lock was held recovered in the key path but silently stopped the main
+  loop's stale-echo flushes for the rest of the session; both paths now recover the same way.
+
+## [v1.1.6] - 07/11/2026
+
+Since v0.1.4 the GNOME panel menu is fully editable from the settings window, two new display
+modes fix duplicated text on Chrome, Electron apps, GNOME Console and Sublime Text, per-app rules
+reach X11/XIM and Wayland-native apps, a second hotkey turns Vietnamese on and off, and the
+settings window — now built on libadwaita with a GNOME Settings sidebar — gains a restart banner
+and a real app icon. The engine also gains five typing methods, the Auto mode, an app-rule picker
+at the caret and emoji shortcodes with a picker window. The one-line installer now works on Arch,
+Ubuntu/Debian and Fedora. Core: `bamboo-core 0.5.3` (unchanged).
+
+### Added
+
+- Five typing methods from bamboo-core's presets: **Telex 2** (`[` `]` type ơ/ư even with the
+  bracket keys off), **Telex W** (`z` removes the tone: `asz` → `a`), **Telex + VNI**,
+  **Telex + VNI + VIQR** and **VNI bàn phím Pháp** (marks on `" ' ( -` for French keyboards).
+- New **"Tự động" (Auto)** display mode: the engine picks the safest mode per app by itself —
+  preedit where possible, Surrounding for apps that report their text, ForwardKeyEvent for known
+  delete-droppers (Chrome, Electron), ForwardKeyEvent II for XIM (JetBrains). It heads the mode
+  lists; per-app rules still override it.
+- **App-rule picker at the caret**: an assignable hotkey opens a popup of the ten display modes
+  for the focused app — the mode in force is highlighted, digits/arrows/Enter pick, and a pick
+  updates that app's rule in place. Opening it commits the word in progress first, so picking
+  mid-word cannot break typing.
+- **Emoji shortcodes**: typing `:name:` rewrites to the emoji (opt-in, off by default) — 1,940
+  built-in emoji with Vietnamese and English keywords; your own `name = "glyph"` pairs in
+  `~/.config/ibus-mangrs/emoji.toml` override or extend the table.
+- **Emoji picker at the caret** on an assignable hotkey: the ten most recent picks first, typing
+  is the search (diacritic-insensitive — `cuoi` finds "cười"), digits pick, arrows navigate,
+  Left/Right turn pages, Enter commits the glyph straight into the text.
+- The **one-line installer** now detects the distro (Arch, Debian/Ubuntu, Fedora), installs only
+  the missing build packages, refuses too-old GTK with a readable message and no longer runs
+  anything as root from the start.
+- The emoji picker menu (opened by its hotkey at the caret) navigates with the keyboard:
+  Up/Down move the highlight across the page and into the neighbouring one, Left/Right turn
+  pages, and Enter commits the highlighted emoji (the panel highlights the current row);
+  the auxiliary line names the new keys. Digits 1-9/0, typing to search, Backspace, Page
+  Up/Down and Escape behave as before. Mouse-wheel scrolling is not possible on an IBus
+  candidate popup — the panel draws it and the engine receives no mouse events.
+- The settings sidebar is grouped and renamed: Chung / Dấu và tự động / Gõ tắt / Emoji /
+  Từ điển, then Luật theo app / Menu trên panel / Phím tắt, then Tinh chỉnh / Cài đặt khác,
+  with Giới thiệu pinned at the bottom — one thin separator between groups, a consistent
+  unique monochrome icon per page (the two keyboard icons no longer clash), and Ctrl+F
+  opens the sidebar search. The magnifier button toggles the search field (second press
+  hides it), the group spacing is tighter, and "Cài đặt khác" carries the ⋯ glyph. Links,
+  page contents and navigation are unchanged, and adwaita-icon-theme is now an explicit
+  dependency.
+- The *Giới thiệu* tab got a consistent icon set (dim monochrome prefixes: terminal, avatar,
+  web, certificate, heart, info) and proper dim external-link markers on its three link rows
+  (Mã nguồn GitHub, Tác giả, Trang chủ) — the rows open the links themselves and the old
+  light-blue share buttons are gone; "Credits" reads "Ghi công" and the whole row now opens
+  the detailed About dialog. Links, dialog content, logo and version line are unchanged.
+- The raw tables (Gõ tắt, Emoji, Từ điển) dim their content together with their switch, and
+  turning a switch off while the caret is inside its table (by hand or through a live
+  config reload) now releases the caret instead of leaving it blinking in the disabled
+  editor; the text itself is never touched.
+- The *Từ điển* tab is rebuilt: the word list lives in a bounded card that scrolls inside
+  (with a dim example block while empty), a live "<n> từ" count sits in the group header
+  next to a proper "Mở tệp" button with its icon, the editor dims together with the
+  "Dùng từ điển cá nhân" switch instead of looking active while off, and the one-line rule
+  "Mỗi dòng một từ." moved into the group description. File location, format and saving are
+  unchanged.
+- The *Emoji* tab is rebuilt: the shortcode switch (":ten:" in monospace) is followed by an
+  activatable "Phím tắt mở bảng emoji" row that shows the current shortcut as keycaps and
+  jumps to the Phím tắt page when clicked, the self-repeating group header and the floating
+  sentence are gone, and the shortcode table lives in a bounded card that scrolls inside
+  (with a dim example block while empty), shows a live "<n> mục" count, an informational
+  line when a line is missing "=", and disables together with the switch. Keys, table
+  format and saving are unchanged.
+- The *Gõ tắt* tab is rebuilt: the $TIME/$DATE formats live in proper entry rows with a
+  dim live preview of the formatted time/date while typing (an invalid pattern shows
+  nothing), the macro editor is a bounded card that scrolls inside instead of filling the
+  page, shows a dim example block while empty, a live "<n> mục" count, a "Mở tệp" button
+  for macros.toml, and an informational line when a line is missing "="; the description
+  prints $TIME/$DATE in monospace and the row title typo "Gõ tắt khi tắt tiếng việt" reads
+  "Gõ tắt khi tắt tiếng Việt". Config keys, macros.toml format and saving are unchanged.
+- The *Dấu & tự động* tab reads cleaner: "W thành ư" and "[ ] thành ơ ư" say "Chọn vị trí
+  áp dụng" instead of listing their own options, and the double-space row is titled
+  "Nhấn “Space” hai lần thành dấu chấm" with a short subtitle and a small amber "Thử nghiệm"
+  badge before its switch (the switch also announces the trial status to screen readers).
+- The *Chung* tab is decluttered: the duplicate "Trạng thái" header and the group
+  descriptions that repeated their own row titles are gone, the mode-listing subtitle under
+  "Chế độ gõ" became "Cách đưa chữ vào ứng dụng" (and "Kiểu gõ" reads "Cách gõ dấu tiếng
+  Việt"), and the selected value can no longer be squeezed to an ellipsis at the default
+  window width — the longest mode name ("ForwardKeyEvent II (Shift+Left)") shows whole.
+- The *App rules* page is rebuilt to the GNOME mockup: the add form is one flush card with a
+  name pill (caption over a frameless entry) and three identical round icon buttons (copy,
+  apply, seen apps), the mode dropdown and "Thêm luật" share one equal-width line, each rule
+  is a single line with a drag handle, a fixed priority-number column, a flat mode dropdown
+  and a ⋮ menu (Lên/Xuống/Xóa — replacing the chevron/trash icons), rules reorder by
+  dragging with an accent drop line, deleting toasts "Đã xóa luật" with "Hoàn tác", and the
+  "Thử luật" result row shows a status icon with a live verdict ("Khớp luật #n: <mode>" /
+  "Không khớp luật nào"). Group titles now read "Danh sách luật" and "Thử luật"; rules,
+  order and the config format are unchanged.
+- The *Cài đặt khác* tab is reshaped into four groups: the extension installer hides on
+  non-GNOME desktops and shows whether it is already installed ("Cài lại" after), the backup
+  rows carry icon buttons aligned to one width with a JSON file filter and success toasts
+  ("Đã xuất cấu hình" / "Đã nhập cấu hình"), file paths in subtitles are monospace, and
+  "Khôi phục mặc định" sits next to the debug log with its confirmation dialog.
+- Custom shortcuts can now be assigned to 14 functions: Đổi chế độ gõ, Mở bảng emoji, Xoay
+  bảng mã, Xoay kiểu gõ, the eight text switches (Tự viết hoa, Viết tắt, Khôi phục từ nước
+  ngoài, Từ sai trả phím gốc, Không dấu sau URL, Từ điển của tôi, 2 dấu cách = chấm, Gạch
+  ngang dài) and opening the settings window on the Gõ tắt or Cài đặt page. Bật/tắt tiếng
+  Việt and chọn luật theo app keep their dedicated rows above and are no longer offered here.
+- Panel menu editor (the *Menu panel* tab): folders (one level), functions, the
+  Bảng mã / Kiểu gõ / Chế độ gõ radio groups, separators, reordering, renaming and a reset to the
+  shipped menu; the design is saved in `config.toml` (`menu`) and reaches the panel within a
+  second. A missing or broken design keeps the familiar shipped menu. Rows are compact one-liners
+  with unified type icons, groups and folders are native expanders whose children stay on the same
+  card under a guide line, the header carries a flat "Thêm mục" picker and an icon reset button,
+  and adding or deleting toasts.
+- Display modes "ForwardKeyEvent (Backspace)" and "ForwardKeyEvent II (Shift+Left)": the typed
+  tail is deleted with forwarded key events instead of the delete signal, so Chrome, Electron apps
+  (VS Code, Slack, Discord), GNOME Console and Sublime Text stop showing doubled words. They need
+  no `/dev/uinput`, so they also work on GNOME Wayland; opt-in per app, not a default.
+- Per-app rules for apps that never report a name: the pattern `none`, X11/XWayland apps named from
+  the active window's WM_CLASS, and Wayland-native apps through the "MăngRS Focus" GNOME Shell
+  extension (GNOME 46-51). The quick-add list offers "gnome-shell (app Wayland)" and
+  "(app không báo tên)".
+- Two X11/XIM switches, both off by default (*Tinh chỉnh* → *Tương thích X11/XIM*): "Xoá đuôi từ ở
+  app X11" lets a direct X11 client such as Sublime Text delete the rewritten tail over IBus
+  without real-key injection, and "Preedit cho app XIM" gives JetBrains and other Java/XIM apps the
+  underlined mode.
+- "Phím tắt bật/tắt tiếng Việt": a second hotkey that flips Vietnamese typing, updating the panel
+  check mark instantly. Both hotkeys are key recorders now — click, press the combination, done;
+  Escape cancels and Backspace clears — and modifier-only combinations such as `Control+Shift` are
+  accepted.
+- "Khởi động lại IBus" button at the bottom center of the settings window, shown after any saved
+  change; a failed restart shows an error dialog. The window itself stays open through the restart.
+- Settings window icon plus the desktop entry "MăngRS Cấu hình" in the app grid, and the same logo
+  in the top-bar input menu (the "vi" badge stays as the fallback when the icon cannot load).
+- "Ẩn gạch chân" row in the settings window — the preedit underline switch is no longer reachable
+  only from the panel menu.
+- Panel popup is configurable: which quick toggles it shows (`quick_menu`), which display modes its
+  "Chế độ gõ" group lists (`menu_modes`), and both customization lists start collapsed.
+
+### Changed
+
+- The "Default Typing" display mode is gone: old configs and rules with `defaulttyping` load as
+  OFF, and the new "Tự động" (Auto) mode takes the first slot in the panel, the settings combo
+  and the rules dropdown.
+- Setting names now match what the engine does: "Từ sai trả phím gốc" (invalid syllables revert
+  to raw keys), "Không dấu sau URL" (no marks after URL characters), and the panel's settings
+  entry reads "Cấu hình".
+
+### Fixed
+
+- In NonPreedit/Surrounding, backspacing into a macro expansion and retyping the macro duplicated
+  the text (`ttltTôi tên là Tùng`) and could freeze GNOME Shell (hard reset needed): the rewrite
+  no longer deletes past the text the app reported.
+- A mark key after a hyphen inside an address composed Vietnamese — `https://alo-tungf.com`
+  turned into `https://alo-tùng.com`; the URL bypass now spans hyphens.
+- ForwardKeyEvent II left the raw word in place and inserted the accented one after it
+  (`xin chàoao`, cascading into garbage): the selected tail is now erased before the commit.
+- The settings mode combo showed "Surrounding text" for a `preedit` config, and a save then
+  wrote the wrong mode back.
+- Row subtitles containing `&` (the "Không dấu sau URL" character list) and the "Sao lưu &
+  khôi phục" group title rendered empty.
+- The dictionary editor's dim placeholder swallowed the first click while the word list was
+  empty.
+- The hotkey recorder rejected usable combinations — Shift+~, Ctrl+Shift, F10-F12 — with "Phím
+  này không dùng được"; punctuation records as its character now, F10-F12 work, and Shift+~
+  renders as a keycap instead of dim text.
+- The "Ẩn gạch chân" switch in the settings window never saved: toggling it changed nothing on
+  disk and a reopen showed it off again; the save trigger was missing.
+
+## [0.1.4] — 02/11/2026
+
+In Preedit mode (the default), typing a Vietnamese word and then clicking somewhere else or
+switching to another window no longer loses the word: the app now commits it, instead of clearing
+it, because the preedit tells the app to commit it on a reset — the same thing ibus-bamboo does.
+The extra "click behavior" and "auto-release time" settings are gone, since they existed only to
+work around that loss. Core: `bamboo-core 0.5.3`.
+
+### Changed
+
+- Removed the "Thời gian tự nhả" and "Hành vi khi click" settings (the `preedit_commit_timeout_ms`
+  and `click_action` keys). They were workarounds for the word loss fixed below and are no longer
+  needed; the keys are ignored if they remain in `config.toml`.
+- While typing in Preedit mode, a macro key now shows its expansion before the word ends: typing
+  `gs` shows `giờ sáng` underlined. The app commits what the preedit shows, so without this a
+  click would have committed the raw `gs`.
+- A half-typed word whose syllable is still incomplete (`đuo`, `đuoc`) now stays composed instead
+  of briefly reverting to the raw keys at each keystroke. This is what ibus-bamboo does; the
+  revert is kept for words that are not Vietnamese at all (`windowf`).
+
+### Fixed
+
+- Preedit mode: typing a Vietnamese word without space or Enter, then clicking elsewhere (or
+  switching window) before it committed, made the typed word disappear. The preedit is now sent
+  with `IBUS_ENGINE_PREEDIT_COMMIT`, so the client commits the word itself when it resets the
+  input context, exactly like ibus-bamboo. Verified over D-Bus (the preedit carries the commit
+  mode, and a Reset/FocusOut no longer makes the engine commit, so nothing is duplicated); a real
+  mouse click in a real application has not been tested yet.
+- Typing `được` (Telex `dduocwj`) flickered through `dduo` and `dduoc` before the finished word
+  appeared. A word that is still a valid Vietnamese prefix no longer reverts to its raw keys
+  mid-word, so `đuo` stays `đuo`; non-Vietnamese words like `windowf` are still restored.
+  Verified over D-Bus, not yet in a real application.
+
+## [0.1.3] — 01/11/2026
+
+Fixes across every typing mode: a macro word no longer breaks when typing continues after a
+pause, auto-capitalize works in the three uinput modes, one bad line in `config.toml` no longer
+resets all settings, and the clipboard channel gives your clipboard back even when the paste
+fails. Core: `bamboo-core 0.5.3`. Download:
+https://github.com/fundokukiri/ibus-mangrs/releases/tag/v0.1.3
+
+### Changed
+
+- The spell-check word list is gone from the settings window ("Giới thiệu" page) and from the
+  installers. It never changed what you type — spelling correction is the engine's syllable
+  check — so typing is unaffected. If you created `~/.config/ibus-mangrs/vn-words.txt` to extend
+  that list, the file now has no effect.
+
+### Fixed
+
+- Typing a macro key, pausing, then typing another key corrupted the word: with
+  `gs = "giờ sáng"`, typing `gs`, waiting for the commit, then `s` left `giờ sá` on screen and
+  ate the following character. The late key now starts a new word instead of rewriting the
+  expansion from the raw keys.
+- "Tự viết hoa" did nothing in the Smooth, Super Smooth and Select modes: `xin chao. tieengs`
+  produced `tiếng` instead of `Tiếng`.
+- One typo in `config.toml` (for example `w2u = "everywhre"`) silently reset every setting to
+  its default, and the settings window then wrote those defaults over the file. Only the
+  offending line is ignored now, and it is reported in `~/.cache/ibus-mangrs/debug.log`.
+- The "Không gạch chân" mode could delete text around the caret when the application reported
+  surrounding text that did not match, although only "Surrounding text" is meant to repair. It
+  no longer does.
+- With `unicode_channel = "clipboard"`, a failed Ctrl+V left your clipboard holding the
+  Vietnamese word instead of what you had copied. The original content is restored now.
+- With the same setting, the Vietnamese word could appear and then be deleted again when the
+  paste fell back to a plain commit ("the accent flashes and reverts"). The commit now waits for
+  the injected Backspace keys.
+- Losing focus, or changing a setting, in the middle of a macro word committed the raw keys
+  (`gs` instead of `giờ sáng`). Verified over D-Bus with a synthetic client, not yet in a real
+  application.
+- In the "Select" mode, a failed Delete key press left the typed tail selected and the next word
+  replaced it. The tail is now deleted with a Backspace in that case.
+- On a machine with more than one registry file in `~/.config/ibus/bus/`, the engine could
+  connect to a daemon that is no longer running and stop receiving keys. It now uses the newest
+  file.
+- Importing a settings backup (JSON) in the settings window left the switches at their old
+  values, so the next save wrote those back over the imported settings. The widget mapping now
+  has a test; the import itself has not been clicked through by hand yet.
+
+## [0.1.1] — 31/10/2026
+
+Three uinput display modes (Smooth, Super Smooth, Select) that press real keys instead of
+rewriting over the IBus protocol, plus OFF and Default Typing as selectable modes; a bundled
+38 350-word Vietnamese spell-check dictionary; raw-key bypass for URLs/emails/paths and safer
+macro expansion; the settings window redesigned with an About page and a balanced tab bar;
+`/dev/uinput` permissions set up automatically by the installer. Core: bamboo-core 0.5.3.
+Download:
+[v0.1.1](https://github.com/fundokukiri/ibus-mangrs/releases/tag/v0.1.1).
+
+### Added
+
+- Bundled Vietnamese word list (38 350 words) for spell checking, installed to
+  `/usr/share/ibus-mangrs/vn-words.txt`; a file at `~/.config/ibus-mangrs/vn-words.txt` overrides
+  it (data source and license: `data/README.md`).
+- The install script and the Arch package now set up `/dev/uinput` permissions automatically
+  (udev rule + `input` group), so backspace-based tone repair works out of the box.
+- Three uinput display modes that press real keys instead of rewriting over the IBus protocol —
+  **Smooth**, **Super Smooth** and **Select** — for terminals, games and apps that mishandle
+  protocol deletes. Raw keys are forwarded while typing; the latin tail is erased with real
+  Backspaces (or Shift+Left selection) at word end and the Vietnamese word is delivered over
+  CommitText or, optionally, the clipboard (with automatic restore). Pacing is configurable
+  (defaults 20/5/10 ms). Modes fall back to preedit wherever real-key injection is impossible.
+- **OFF** and **Default Typing** as selectable display modes: OFF keeps macros and
+  auto-capitalize while typing raw; Default Typing forwards every key untouched. Both reachable
+  from the menu, the GUI, the cycle hotkey and App Rules.
+- Words typed directly after a URL/email/path character (`/ : @ . _ ~ = # & % ?`) stay raw —
+  `example.tieeng` no longer becomes `example.tiêng` while you type web addresses, emails and
+  file paths (toggle in the Typing tab, on by default).
+- Shorthand keys that form a valid Vietnamese word (e.g. a macro keyed `cam`) no longer expand
+  while you are typing that word normally; macro keys must not be valid Vietnamese words.
+- The settings window has an **About page** (logo, author, MIT license, credits) and the
+  quick-settings popup is no longer stretched wide by long labels; hint text is small and dimmed.
+  The menu entry that opens the window is now called *Cài đặt…*, and the *MăngRS* entry opens the
+  GitHub page.
+
+## [0.1.0] — 31/10/2026
+
+First public release. MăngRS types Vietnamese on IBus with Telex, VNI, VIQR and Microsoft
+layouts, shows the composition inline with an underline (preedit, the default) or without one,
+and repairs itself on apps that swallow text deletions. Comes with a GTK4 settings window, a
+per-app rule system, macros, and a custom dictionary. Core: bamboo-core 0.5.3. Download:
+[ibus-mangrs-0.1.0](https://github.com/fundokukiri/ibus-mangrs/releases/tag/v0.1.0).
+
+### Added
+
+- - Vietnamese typing for IBus with four layouts: Telex, VNI, VIQR, and Microsoft layout; switching
+  from the input-source menu or the settings window.
+- Three display modes: preedit (underline, the default), non-preedit (no underline, rewrites the
+  word tail), and surrounding text (verifies what the app reports and repairs drift). Switch from
+  the menu, the GUI, or an assignable cycle hotkey such as `Control+Alt+v`.
+- Output charsets: Unicode plus 10 legacy encodings (NFD, TCVN3, VNI, VIQR, VISCII, VPS, CP1258,
+  BKHCM, Vietware X, Vietware Full).
+- Typing options: modern tone placement (`hòa` instead of `hoà`), free tone marking (`hoangf` →
+  `hoàng`), spell check, auto-restore of non-Vietnamese words, w→ư, `[`/`]` → `ơ`/`ư`, `--` →
+  `—`, auto-capitalize after `. ! ?` and Enter, double space → period.
+- Macros in `~/.config/ibus-mangrs/macros.toml` with `$TIME`/`$DATE` and capitalization, plus a
+  custom dictionary in `~/.config/ibus-mangrs/dictionary.txt` whose words are never auto-restored.
+- Per-application rules (GUI Applications tab): each app can get its own display mode; known
+  delete-swallowing apps (Chrome, Electron, VS Code, Slack…) default to preedit, Sublime Text to
+  surrounding text.
+- GTK4 settings window (6 tabs, Vietnamese labels); config changes apply within ~1 second
+  without restarting IBus.
+- Backup/restore of config, macros and dictionary as one JSON file.
+- Debug logging (GUI General tab or `debug_log = true`) writing engine decisions to
+  `~/.cache/ibus-mangrs/debug.log` — attach this file when reporting bugs.
+
+### Changed
+
+- - The engine is known as **MăngRS** (`ibus-mangrs`); old `unikey`/`r-unikey` configurations in
+  `~/.config/` are migrated automatically on first run.
+- Preedit is the install default display mode (previously non-preedit).
+
+### Fixed
+
+- - GNOME Shell no longer crashes to the login screen when typing tone marks. The engine used to
+  send text deletions to apps whose buffer it had never seen; it now deletes over the protocol
+  only when the app reports its surrounding text, otherwise presses real Backspace keys through
+  `/dev/uinput`.
+- Characters no longer disappear or duplicate after Backspace (`tie` → Backspace → `n` produced
+  `tn`): the typing engine tracks its own output instead of trusting bamboo-core's stale internal delta.
+- Undoing a tone mark no longer poisons the next keystrokes (`too` + `l` produced `toool`): the
+  word now commits exactly what is on screen.
+- Typing digits next to a word (Telex/VIQR) no longer erases the word (`x1` kept `x1` instead of
+  deleting it): digits end the word instead of reaching the typing engine.
+- Chrome and Electron apps no longer duplicate characters (`tungùng`): they auto-switch to
+  preedit, and text rewritten by Chrome's search suggestions no longer eats marks (`tùng` → `tungf`).
+- The Chrome search bar no longer swallows typed text when its report doesn't concern the word
+  being typed.
+- Sublime Text and JetBrains XToolkit can type Vietnamese again: apps that never identify
+  themselves now get real Backspace injection instead of raw mark keys.
+- A typed accent no longer flashes and vanishes ("mark then revert"): commits after Backspace
+  injection wait for the injected keys to arrive, in order.
+- Moving the caret inside an open preedit no longer scrambles the word into the wrong position.
+- Picking an item in the Charset / Input Method / Display menus always applies the picked item —
+  previously the last item in the group won regardless of choice ("always VIQR", "always preedit").
+- The engine no longer breaks typing after switching windows quickly (stale capability state was
+  carried across focus changes).
+- Backspace inside a word now follows the unikey convention: it undoes the last typed key and the
+  word recomposes from the remaining keys — previously backspacing through a composed word could
+  delete nothing (`toool`+Backspace kept "tool") or corrupt the marks when retyping (`mừi`
+  instead of `mười`); results are now deterministic.
+- The last word typed in preedit mode no longer vanishes when the config changes mid-word (GUI
+  menu click, mode-cycle hotkey, or an external config rewrite): the word on screen is committed
+  before the engine rebuilds instead of being silently dropped.
