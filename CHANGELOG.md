@@ -13,6 +13,10 @@ name stays. Display names only — config keys, saved rules and this upgrade nee
 
 ### Changed
 
+- **The settings dropdowns no longer drift**: on the "Chung" page the selected value of
+  "Chế độ gõ", "Kiểu gõ" and "Bảng mã" used to nudge toward the center after every pick
+  (fixed only by reopening the window). The alignment tweak behind it now runs exactly once
+  per row instead of accumulating on recycled widgets with every selection.
 - **New "Thử nghiệm" tab**: every gated feature (gõ tắt trên từ hợp lệ, ký tự giữ nguyên
   dấu, viết hoa sau ký tự thêm, hồi clipboard, cửa sổ xả, chấp nhận khi nghỉ) moves onto
   one sidebar tab. The "Tính năng thử nghiệm" switch ("Cài đặt khác") now hides and shows
