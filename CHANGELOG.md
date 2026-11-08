@@ -19,6 +19,10 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
   current test counts.
 - The one-line installer no longer installs `git` — nothing in the download-build-install
   chain uses it, so less gets pulled in on a fresh machine.
+- **The dependency list slims down**: `make` is gone everywhere — nothing in the build calls
+  it (cargo is the build system), and no C is compiled at all (gcc only links). Debian swaps
+  the heavy `build-essential` for just `gcc libc6-dev` (linker + crt objects), dropping
+  `g++`, `make` and `dpkg-dev` from a fresh machine.
 - **The one-line installer cleans up after itself**: once the install succeeds, the
   build-only packages that this run installed (the toolchain, the `-dev`/`-devel` headers)
   are removed again. Packages already on the machine are never touched, the runtime
