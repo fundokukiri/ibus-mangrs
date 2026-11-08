@@ -19,6 +19,11 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
   current test counts.
 - The one-line installer no longer installs `git` — nothing in the download-build-install
   chain uses it, so less gets pulled in on a fresh machine.
+- **The one-line installer cleans up after itself**: once the install succeeds, the
+  build-only packages that this run installed (the toolchain, the `-dev`/`-devel` headers)
+  are removed again. Packages already on the machine are never touched, the runtime
+  libraries the engine links stay, and Rust (rustup) stays with a printed hint on how to
+  remove it. `KEEP_BUILD_DEPS=1` opts out.
 
 - **"Hiện dấu từng bước ở Smooth"** ("Tinh chỉnh" page) no longer carries the Thử nghiệm
   marking: it moves from "Nâng cao" up to the renamed **"Cấu hình uinput"** group (formerly
