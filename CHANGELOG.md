@@ -104,11 +104,11 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
 
 - **"Forward Selection" no longer eats the first letter of every accented word**: typing
   `xin chào các bạn tôi là tùng` in GNOME Text Editor came out `xin cào ác ạn ôi à ùng`.
-  The mode sent Shift+Left with the modifier only in the event's state field, which the
-  key injector ignores — the caret moved but nothing was selected, so the following
-  Backspace erased one character instead of the raw tail. It now forwards a real Shift key
-  held across the arrows. Verified by the wire-shape test only; the live typing check in
-  the app is still pending.
+  Forwarded Shift+Left loses its modifier on the GNOME Wayland relay — the caret moved but
+  nothing was selected, so the following Backspace erased one character instead of the raw
+  tail. Clients that report their buffer now erase with the same forwarded Backspace
+  transport as "Forward Backspace"; report-less XIM clients keep the selection. Verified by
+  unit tests only; the live typing check in the app is still pending.
 
 ## [v1.1.8] - 08/11/2026
 
