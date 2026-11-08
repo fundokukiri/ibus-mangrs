@@ -100,16 +100,6 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
   the box (`vie` appears as itself, `ee` turns into `ê` as it lands); turn the switch off
   to get the word-end rewrite back. Config files that saved the switch keep their choice.
 
-### Fixed
-
-- **"Forward Selection" no longer eats the first letter of every accented word**: typing
-  `xin chào các bạn tôi là tùng` in GNOME Text Editor came out `xin cào ác ạn ôi à ùng`.
-  Forwarded Shift+Left loses its modifier on the GNOME Wayland relay — the caret moved but
-  nothing was selected, so the following Backspace erased one character instead of the raw
-  tail. Clients that report their buffer now erase with the same forwarded Backspace
-  transport as "Forward Backspace"; report-less XIM clients keep the selection. Verified by
-  unit tests only; the live typing check in the app is still pending.
-
 ## [v1.1.8] - 08/11/2026
 
 ### Added
