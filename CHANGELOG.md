@@ -40,9 +40,10 @@ keys, saved rules and this upgrade need no migration.
   "Đăng xuất" button right on the row (GNOME caches extension modules until a logout);
   it stays for the session and is gone afterwards.
 - **The settings dropdowns no longer drift**: on the "Chung" page the selected value of
-  "Chế độ gõ", "Kiểu gõ" and "Bảng mã" used to nudge toward the center after every pick
-  (fixed only by reopening the window). The alignment tweak behind it now runs exactly once
-  per row instead of accumulating on recycled widgets with every selection.
+  "Chế độ gõ", "Kiểu gõ" and "Bảng mã" used to jump back toward the center after every pick
+  (fixed only by reopening the window). The value label is now built by the combo's own item
+  factory and born right-aligned, so every pick shows an aligned label; the popup list keeps
+  its default left look.
 - **New "Thử nghiệm" tab**: every gated feature (gõ tắt trên từ hợp lệ, ký tự giữ nguyên
   dấu, viết hoa sau ký tự thêm, hồi clipboard, cửa sổ xả, chấp nhận khi nghỉ) moves onto
   one sidebar tab. The "Tính năng thử nghiệm" switch ("Cài đặt khác") now hides and shows
