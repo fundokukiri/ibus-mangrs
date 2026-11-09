@@ -20,6 +20,13 @@ keys, saved rules and this upgrade need no migration.
 
 ### Changed
 
+- **The app-rule list starts empty**: fresh installs no longer get the 12 built-in rules
+  (Chrome/Chromium-family apps, VS Code, Slack, Discord, GNOME Console pinned to Preedit;
+  Sublime Text to Surrounding) in "Danh sách luật" — every rule on it is one the user added.
+  Rules already saved in an existing `config.toml` are untouched. With the default "Chế độ
+  gõ" (Preedit) nothing changes in those apps; NonPreedit is still auto-guarded by the
+  engine, but Surrounding on a Chromium app can corrupt one word before the engine notices
+  the dropped deletes (not yet verified in real apps).
 - **The engine process renames to `ibus-engine-mangrs`** (was `ibus-engine-ibus-mangrs`):
   the name System Monitor and `pkill`/`pgrep` show, and the installed path
   `/usr/lib/ibus-mangrs/ibus-engine-mangrs`. Engine name, bus name and the panel menu are
