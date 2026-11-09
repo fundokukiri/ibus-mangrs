@@ -43,7 +43,7 @@ keys, saved rules and this upgrade need no migration.
   "Chế độ gõ", "Kiểu gõ" and "Bảng mã" used to jump back toward the center after every pick
   (fixed only by reopening the window). The value label is now built by the combo's own item
   factory and born right-aligned, so every pick shows an aligned label; the popup list keeps
-  its default left look.
+  the default look including the checkmark on the selected item.
 - **New "Thử nghiệm" tab**: every gated feature (gõ tắt trên từ hợp lệ, ký tự giữ nguyên
   dấu, viết hoa sau ký tự thêm, hồi clipboard, cửa sổ xả, chấp nhận khi nghỉ) moves onto
   one sidebar tab. The "Tính năng thử nghiệm" switch ("Cài đặt khác") now hides and shows
