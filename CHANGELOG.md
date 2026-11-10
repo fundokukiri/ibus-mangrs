@@ -27,6 +27,11 @@ its own entry, and the live preview of the formatted result stays on the row.
   khác" — the full interface renders in the chosen language. All interface strings now
   live in `data/gui-content.toml` (Vietnamese) and the new `data/gui-content.en.toml`
   (English), both owner-editable; a key-parity test keeps the files complete.
+- Experimental "Phím điều hướng khi còn từ" row on the "Thử nghiệm" tab: what the first
+  arrow key does while a word is still underlined in Preedit — the shipped swallow
+  (default, unchanged), commit-and-forward in one reply (ibus-bamboo's sequence), or
+  commit plus the key re-emitted as a ForwardKeyEvent signal after the commit. The last
+  two move the caret on the first press; not yet verified in real apps.
 
 ### Changed
 
