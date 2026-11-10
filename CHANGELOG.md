@@ -7,9 +7,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 ## [Unreleased]
 
 The settings window speaks English: a "Ngôn ngữ" row on "Cài đặt khác" switches the
-whole interface between Vietnamese (the install default) and English, rebuilding the
-window in place on the page being viewed. The panel menu labels are user data and are
-not translated.
+whole interface — settings window, panel menu, per-app rule picker, every combo item
+list — between Vietnamese (the install default) and English, rebuilding the window in
+place on the page being viewed. Panel-menu folder labels stay user data and are not
+translated. Separately, the $TIME/$DATE format rows on "Gõ tắt" become preset dropdown
+menus: the shipped defaults first, a format an older config saved stays selectable as
+its own entry, and the live preview of the formatted result stays on the row.
 
 ### Added
 
@@ -21,15 +24,9 @@ not translated.
   the whole install runs as a no-op simulation — every step and the download bar render,
   but nothing is installed, downloaded or touched.
 - The "Ngôn ngữ" choice (Tiếng Việt / English) in the "Giao diện" group of "Cài đặt
-  khác" — the full settings window renders in the chosen language (not yet verified in
-  the live window). All interface strings now live in `data/gui-content.toml`
-  (Vietnamese) and the new `data/gui-content.en.toml` (English), both owner-editable;
-  a key-parity test keeps the English file complete.
-
-The $TIME/$DATE format rows on the "Gõ tắt" page become dropdown menus: time and date
-patterns ship as presets (the current defaults first), a format an older config saved
-stays selectable as its own entry, and the live preview of the formatted result stays on
-the row.
+  khác" — the full interface renders in the chosen language. All interface strings now
+  live in `data/gui-content.toml` (Vietnamese) and the new `data/gui-content.en.toml`
+  (English), both owner-editable; a key-parity test keeps the files complete.
 
 ### Changed
 
@@ -42,8 +39,22 @@ the row.
   %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y) with the selected pattern rendered at the
   row's end, like the other combos, with a live preview of the formatted result in the
   subtitle — the spot the static "Ví dụ" line used to hold. A saved format that is not
-  in the list stays as its own selectable entry instead of being overwritten (not yet
-  verified in the live window).
+  in the list stays as its own selectable entry instead of being overwritten.
+- The panel menu, the per-app rule picker and every combo item list (display modes,
+  character sets, typing methods, on/off choices, text channels) follow the chosen
+  language now — they were Vietnamese code labels before (owner-reported leftovers).
+
+### Fixed
+
+- Importing a backup or running "Khôi phục mặc định" could overwrite the just-written
+  shorthand/dictionary/emoji files with the pre-import values: the refresh fired the
+  row handlers and an unsuppressed save ran mid-refresh. The refreshes suppress the
+  funnel like the live-reload path always did.
+- Switching language kept the closed window alive with a 500ms poller behind it (one
+  poller + one full window tree per switch); rapid double-picks could open a duplicate
+  window. The rebuild replaces its pending idle and removes the previous poller.
+- A hand-edited `language` value in config.toml behaved as Vietnamese at runtime but
+  failed the debug-build round-trip assert; it normalizes like the menu design does.
 
 ## [v1.1.9]
 
