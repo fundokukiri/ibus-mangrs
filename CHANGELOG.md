@@ -43,6 +43,11 @@ its own entry, and the live preview of the formatted result stays on the row.
 - The panel menu, the per-app rule picker and every combo item list (display modes,
   character sets, typing methods, on/off choices, text channels) follow the chosen
   language now — they were Vietnamese code labels before (owner-reported leftovers).
+- Shipped default folder labels in the panel menu ("Cấu hình nhanh") and the separator
+  entry in the menu editor render in the chosen language too. The label stored in the
+  saved menu design is never rewritten — a folder you renamed shows its own text. After
+  switching, the panel menu updates itself within a second of typing in any app or at
+  the next window focus; no IBus restart needed beyond the one this release requires.
 
 ### Fixed
 
