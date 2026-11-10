@@ -38,6 +38,12 @@ its own entry, and the live preview of the formatted result stays on the row.
   request for experiments; a too-low value can reorder text on Wayland), default 60
   (today's behavior); the row hides while the experimental gate is off, and the
   anti-duplication safety margin is not tunable.
+- Experimental "Sửa dấu sau Backspace (Flow/Turbo)" row on the "Thử nghiệm" tab: erase a
+  character of a finished word and type a mark key — the word keeps transforming
+  (`tùn` + `s` → `tún`) instead of the letter landing literally, like editing in
+  Preedit. Off by default (today's plain-text behavior); only applies while "Hiện dấu
+  từng bước ở Flow" is on, and presets whose mark keys the re-encoder does not cover
+  (bàn phím Microsoft, AZERTY) fall back to plain text.
 
 ### Changed
 
