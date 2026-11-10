@@ -66,9 +66,14 @@ its own entry, and the live preview of the formatted result stays on the row.
 - The emoji picker's hint line ("Emoji — gõ chữ để tìm…" / the search-results line)
   renders in the chosen language too. Emoji names are the user's own table and stay
   as saved.
-- Switching language restarts IBus automatically: the panel menu and every engine
-  setting re-read the saved config at once, and the settings window itself survives
-  the restart. The settings window keeps its manual "Khởi động lại IBus" button.
+- Every settings change reaches the panel menu live: the engine re-reads the config
+  on its own run loop (within about a second, no typing needed) and refreshes the menu
+  with per-item updates — GNOME applies only those, not a full re-register. The
+  "Khởi động lại IBus" button is gone: toggles, JSON import, restore-defaults and the
+  language pick all apply without a restart, so XIM apps (JetBrains) are never
+  interrupted from the window. A restart is only for a new engine binary or component
+  XML (the installer performs it); a manual `ibus restart` still breaks XIM apps until
+  the next logout, and the one-line bridge respawn lives in ARCHITECTURE.md.
 - The "Tính năng thử nghiệm" switch moves from "Cài đặt khác" into the head of the
   "Thử nghiệm" tab itself, and the tab moves above "Tinh chỉnh" in the sidebar and
   never hides. Switching the gate off now locks every experimental row and shows the
@@ -78,12 +83,6 @@ its own entry, and the live preview of the formatted result stays on the row.
 
 ### Fixed
 
-- Restarting IBus (the "Khởi động lại IBus" button or the language switch) no longer
-  breaks Vietnamese input in XIM apps such as JetBrains until the next logout: on
-  Wayland the `ibus-x11` bridge is only started once per login, so the window now
-  brings it back up after a restart. The button carries a hover hint and shows a
-  toast afterwards: a Java/XIM app needs one window switch away and back before it
-  types again.
 - Importing a backup or running "Khôi phục mặc định" could overwrite the just-written
   shorthand/dictionary/emoji files with the pre-import values: the refresh fired the
   row handlers and an unsuppressed save ran mid-refresh. The refreshes suppress the
