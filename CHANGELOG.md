@@ -6,6 +6,21 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+The $TIME/$DATE format rows on the "Gõ tắt" page become dropdown menus: time and date
+patterns ship as presets (the current defaults first), a format an older config saved
+stays selectable as its own entry, and the live preview of the formatted result stays on
+the row.
+
+### Changed
+
+- "Định dạng giờ ($TIME)" and "Định dạng ngày ($DATE)" on "Gõ tắt" are dropdown menus of
+  preset strftime patterns (giờ: %H:%M, %H:%M:%S, %Hh%M, %I:%M %p; ngày: %d/%m/%Y,
+  %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y). A saved format that is not in the list stays
+  as its own selectable entry instead of being overwritten (not yet verified in the live
+  window).
+
+## [v1.1.9]
+
 The engine process gets a shorter name. The uinput and forward modes also get their own
 names — **Flow**, **Turbo**, **Forward Backspace**, **Forward Selection** — instead of
 borrowing "Smooth"/"Super Smooth" (fcitx5-lotus uses those for its own modes) or the long
