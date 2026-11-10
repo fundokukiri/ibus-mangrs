@@ -13,6 +13,10 @@ not translated.
 
 ### Added
 
+- Online uninstall one-liner (`curl -fsSL .../scripts/uninstall.sh | sh`) with the same
+  step-and-check presentation as the installer, plus `PURGE_CONFIG=1` to also remove
+  `~/.config/ibus-mangrs`; `--demo` (or `MANGRS_DEMO=1`) previews the removal without
+  deleting anything.
 - `--demo` on the online installer (also `MANGRS_DEMO=1`, and `curl ... | sh -s -- --demo`):
   the whole install runs as a no-op simulation — every step and the download bar render,
   but nothing is installed, downloaded or touched.
@@ -206,6 +210,10 @@ Core: bamboo-core 0.5.4 (crates.io — the git pin rides the same code, now publ
 
 ### Fixed
 
+- Uninstall left the app icon (`ibus-mangrs.png`) and the desktop entry
+  (`org.freedesktop.IBus.mangrs.desktop`) installed under `/usr`: the settings window kept
+  its launcher and icon after removal. The uninstaller (root/sudo-aware, so it also works
+  piped from `curl`) now removes both and refreshes the icon/desktop caches.
 - Typing `dd` (`đ`) and then another `d` no longer resurrects the raw keys: the
   screen showed `ddd` — at once in Preedit, or at the word end in the other modes —
   because the auto-restore treated the undone composition as an English word. The
