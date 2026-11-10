@@ -49,6 +49,9 @@ its own entry, and the live preview of the formatted result stays on the row.
 - The panel menu now follows a language switch (or any settings edit) within about a
   second, with no typing and no IBus restart: the engine applies the config change and
   re-registers the panel properties on its own loop, not only on key events.
+- The emoji picker's hint line ("Emoji — gõ chữ để tìm…" / the search-results line)
+  renders in the chosen language too. Emoji names are the user's own table and stay
+  as saved.
 
 ### Fixed
 
