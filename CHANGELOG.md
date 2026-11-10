@@ -16,8 +16,8 @@ the row.
 - "Định dạng giờ ($TIME)" and "Định dạng ngày ($DATE)" on "Gõ tắt" are dropdown menus of
   preset strftime patterns (giờ: %H:%M, %H:%M:%S, %Hh%M, %I:%M %p; ngày: %d/%m/%Y,
   %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y) with the selected pattern rendered at the
-  row's end, like the other combos, with the live preview hint sitting left of it — the
-  static "Ví dụ" subtitles are gone, the hint is the example. A saved format that is not
+  row's end, like the other combos, with a live preview of the formatted result in the
+  subtitle — the spot the static "Ví dụ" line used to hold. A saved format that is not
   in the list stays as its own selectable entry instead of being overwritten (not yet
   verified in the live window).
 
