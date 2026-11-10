@@ -45,9 +45,10 @@ its own entry, and the live preview of the formatted result stays on the row.
   language now — they were Vietnamese code labels before (owner-reported leftovers).
 - Shipped default folder labels in the panel menu ("Cấu hình nhanh") and the separator
   entry in the menu editor render in the chosen language too. The label stored in the
-  saved menu design is never rewritten — a folder you renamed shows its own text. After
-  switching, the panel menu updates itself within a second of typing in any app or at
-  the next window focus; no IBus restart needed beyond the one this release requires.
+  saved menu design is never rewritten — a folder you renamed shows its own text.
+- The panel menu now follows a language switch (or any settings edit) within about a
+  second, with no typing and no IBus restart: the engine applies the config change and
+  re-registers the panel properties on its own loop, not only on key events.
 
 ### Fixed
 
