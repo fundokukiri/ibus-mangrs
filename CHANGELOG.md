@@ -46,12 +46,12 @@ its own entry, and the live preview of the formatted result stays on the row.
 - Shipped default folder labels in the panel menu ("Cấu hình nhanh") and the separator
   entry in the menu editor render in the chosen language too. The label stored in the
   saved menu design is never rewritten — a folder you renamed shows its own text.
-- The panel menu now follows a language switch (or any settings edit) within about a
-  second, with no typing and no IBus restart: the engine applies the config change and
-  re-registers the panel properties on its own loop, not only on key events.
 - The emoji picker's hint line ("Emoji — gõ chữ để tìm…" / the search-results line)
   renders in the chosen language too. Emoji names are the user's own table and stay
   as saved.
+- Switching language restarts IBus automatically: the panel menu and every engine
+  setting re-read the saved config at once, and the settings window itself survives
+  the restart. The settings window keeps its manual "Khởi động lại IBus" button.
 
 ### Fixed
 
