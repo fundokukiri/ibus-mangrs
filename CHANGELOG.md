@@ -63,6 +63,12 @@ its own entry, and the live preview of the formatted result stays on the row.
 - Switching language restarts IBus automatically: the panel menu and every engine
   setting re-read the saved config at once, and the settings window itself survives
   the restart. The settings window keeps its manual "Khởi động lại IBus" button.
+- The "Tính năng thử nghiệm" switch moves from "Cài đặt khác" into the head of the
+  "Thử nghiệm" tab itself, and the tab moves above "Tinh chỉnh" in the sidebar and
+  never hides. Switching the gate off now locks every experimental row and shows the
+  shipped defaults on them — what is on screen is what typing does — while
+  config.toml keeps the saved values, which come back when the gate reopens
+  (previously the rows and the tab simply vanished).
 
 ### Fixed
 
