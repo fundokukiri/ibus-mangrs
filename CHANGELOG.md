@@ -13,6 +13,9 @@ not translated.
 
 ### Added
 
+- `--demo` on the online installer (also `MANGRS_DEMO=1`, and `curl ... | sh -s -- --demo`):
+  the whole install runs as a no-op simulation — every step and the download bar render,
+  but nothing is installed, downloaded or touched.
 - The "Ngôn ngữ" choice (Tiếng Việt / English) in the "Giao diện" group of "Cài đặt
   khác" — the full settings window renders in the chosen language (not yet verified in
   the live window). All interface strings now live in `data/gui-content.toml`
@@ -26,6 +29,10 @@ the row.
 
 ### Changed
 
+- The online installer prints modern CLI-installer progress: each phase is a step line that
+  closes with a check, and the source download renders a real percentage bar
+  (`[####....]  62%   42.1/67.8 MB`, an MB counter when the size is unknown — bar verified
+  in demo only so far). Colors turn off automatically when the output is piped.
 - "Định dạng giờ ($TIME)" and "Định dạng ngày ($DATE)" on "Gõ tắt" are dropdown menus of
   preset strftime patterns (giờ: %H:%M, %H:%M:%S, %Hh%M, %I:%M %p; ngày: %d/%m/%Y,
   %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y) with the selected pattern rendered at the
