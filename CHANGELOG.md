@@ -15,8 +15,9 @@ the row.
 
 - "Định dạng giờ ($TIME)" and "Định dạng ngày ($DATE)" on "Gõ tắt" are dropdown menus of
   preset strftime patterns (giờ: %H:%M, %H:%M:%S, %Hh%M, %I:%M %p; ngày: %d/%m/%Y,
-  %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y). A saved format that is not in the list stays
-  as its own selectable entry instead of being overwritten (not yet verified in the live
+  %d-%m-%Y, %d.%m.%Y, %Y-%m-%d, %d/%m/%y) with the selected pattern rendered at the
+  row's end, like the other combos. A saved format that is not in the list stays as its
+  own selectable entry instead of being overwritten (not yet verified in the live
   window).
 
 ## [v1.1.9]
