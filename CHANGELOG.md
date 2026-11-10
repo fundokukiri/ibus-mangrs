@@ -71,9 +71,10 @@ its own entry, and the live preview of the formatted result stays on the row.
   with per-item updates — GNOME applies only those, not a full re-register. The
   "Khởi động lại IBus" button is gone: toggles, JSON import, restore-defaults and the
   language pick all apply without a restart, so XIM apps (JetBrains) are never
-  interrupted from the window. A restart is only for a new engine binary or component
-  XML (the installer performs it); a manual `ibus restart` still breaks XIM apps until
-  the next logout, and the one-line bridge respawn lives in ARCHITECTURE.md.
+  interrupted from the window. A manual "Khởi động lại IBus" stays at the bottom of
+  "Cài đặt khác" (centered, for maintenance — a stuck daemon, a hand-installed engine
+  binary) and brings the `ibus-x11` bridge back with the daemon, so unlike a terminal
+  `ibus restart` it does not break XIM apps (JetBrains) until the next logout.
 - The "Tính năng thử nghiệm" switch moves from "Cài đặt khác" into the head of the
   "Thử nghiệm" tab itself, and the tab moves above "Tinh chỉnh" in the sidebar and
   never hides. Switching the gate off now locks every experimental row and shows the
