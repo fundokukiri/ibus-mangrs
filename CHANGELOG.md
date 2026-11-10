@@ -34,9 +34,10 @@ its own entry, and the live preview of the formatted result stays on the row.
   two move the caret on the first press.
 - Experimental "Trễ hiện dấu từng bước (ms)" row on the "Thử nghiệm" tab: how many
   milliseconds a keystroke waits before its accented letter lands in Flow/Turbo — lower
-  shows marks sooner, higher merges the steps into fewer updates. Range 20–500 ms,
-  default 60 (today's behavior); the row hides while the experimental gate is off, and
-  the anti-duplication safety margin is not tunable.
+  shows marks sooner, higher merges the steps into fewer updates. Range 0–500 ms (0 by
+  request for experiments; a too-low value can reorder text on Wayland), default 60
+  (today's behavior); the row hides while the experimental gate is off, and the
+  anti-duplication safety margin is not tunable.
 
 ### Changed
 
