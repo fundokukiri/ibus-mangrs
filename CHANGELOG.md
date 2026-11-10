@@ -31,7 +31,7 @@ its own entry, and the live preview of the formatted result stays on the row.
   arrow key does while a word is still underlined in Preedit — the shipped swallow
   (default, unchanged), commit-and-forward in one reply (ibus-bamboo's sequence), or
   commit plus the key re-emitted as a ForwardKeyEvent signal after the commit. The last
-  two move the caret on the first press; not yet verified in real apps.
+  two move the caret on the first press.
 
 ### Changed
 
