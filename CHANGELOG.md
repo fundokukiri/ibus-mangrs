@@ -6,6 +6,19 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+The settings window speaks English: a "Ngôn ngữ" row on "Cài đặt khác" switches the
+whole interface between Vietnamese (the install default) and English, rebuilding the
+window in place on the page being viewed. The panel menu labels are user data and are
+not translated.
+
+### Added
+
+- The "Ngôn ngữ" choice (Tiếng Việt / English) in the "Giao diện" group of "Cài đặt
+  khác" — the full settings window renders in the chosen language (not yet verified in
+  the live window). All interface strings now live in `data/gui-content.toml`
+  (Vietnamese) and the new `data/gui-content.en.toml` (English), both owner-editable;
+  a key-parity test keeps the English file complete.
+
 The $TIME/$DATE format rows on the "Gõ tắt" page become dropdown menus: time and date
 patterns ship as presets (the current defaults first), a format an older config saved
 stays selectable as its own entry, and the live preview of the formatted result stays on
