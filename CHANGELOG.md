@@ -66,6 +66,10 @@ its own entry, and the live preview of the formatted result stays on the row.
 
 ### Fixed
 
+- Restarting IBus (the "Khởi động lại IBus" button or the language switch) no longer
+  breaks Vietnamese input in XIM apps such as JetBrains until the next logout: on
+  Wayland the `ibus-x11` bridge is only started once per login, so the window now
+  brings it back up after a restart.
 - Importing a backup or running "Khôi phục mặc định" could overwrite the just-written
   shorthand/dictionary/emoji files with the pre-import values: the refresh fired the
   row handlers and an unsuppressed save ran mid-refresh. The refreshes suppress the
