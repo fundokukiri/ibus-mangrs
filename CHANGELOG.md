@@ -4,7 +4,7 @@ All notable, user-visible changes to ibus-mangrs (MăngRS) are documented here, 
 The project versions independently of `bamboo-core`; each release gets a tag `ibus-mangrs-<version>`.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
-## [1.2.0]
+## [v1.2.0]
 
 The settings window speaks English: a "Ngôn ngữ" row on "Cài đặt khác" switches the
 whole interface — settings window, panel menu, per-app rule picker, every combo item
