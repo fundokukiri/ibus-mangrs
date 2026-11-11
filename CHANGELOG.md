@@ -8,6 +8,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The "Thử nghiệm" tab is reorganized: each feature is now ONE row — the on/off switch on
+  the left, the value control on the right of the same row (each pair used to be two
+  separate rows). Hovering a row shows a tooltip naming the feature it belongs to, and the
+  titles say the feature outright (e.g. "Gõ tắt: nở cả trên từ hợp lệ", "Hiện dấu từng
+  bước Flow: trễ (ms)"). Vietnamese and English both updated; the "Tính năng thử nghiệm"
+  gate locking and saved-value behavior are unchanged.
 - The Flow/Turbo mode names are now consistent everywhere, config.toml included: the mode
   values `smooth`/`supersmooth` become `flow`/`turbo`, the settings keys become
   `flow_per_key`, `flow_per_key_delay_ms` and `flow_backspace_retrack`, and a saved panel
