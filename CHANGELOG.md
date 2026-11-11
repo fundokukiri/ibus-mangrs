@@ -8,19 +8,21 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- Hàng thử nghiệm "Không dấu sau gạch ngang" trên tab "Thử nghiệm": từ gõ ngay sau một
-  gạch ngang (-) trần giữ nguyên như sau URL — `vi-mangrs.com` không còn bị thành
-  `vi-máng.com` khi domain không có `https://` phía trước. Hai gạch liên tiếp (`--`) vẫn
-  thành gạch dài như cũ. Mặc định tắt và chỉ chạy khi công tắc "Tính năng thử nghiệm" bật.
+- Experimental "Không dấu sau gạch ngang" row on the "Thử nghiệm" tab: a word typed right
+  after a bare hyphen (-) stays raw like after a URL — `vi-mangrs.com` no longer turns
+  into `vi-máng.com` when the domain has no `https://` in front of it. Double hyphens
+  (`--`) still make an em dash. Off by default, and only active while the "Tính năng thử
+  nghiệm" master switch is on.
 
 ### Fixed
 
-- Gõ dấu `:` rồi xoá bằng Backspace (không gõ space/enter) khiến tiếng Việt không gõ lại
-  được — mọi chữ gõ tiếp vẫn ra nguyên văn như URL. Ví dụ: gõ `x:abc`, xoá bằng
-  Backspace rồi gõ `vieetj` + space ra `x:vieetj ` thay vì `x:việt `. Nguyên nhân: trạng
-  thái "để nguyên sau URL" chỉ được thoát bởi space/enter, xoá chữ bằng Backspace không
-  tắt nó. Giờ xoá hết từ đó bằng Backspace là gõ tiếng Việt lại được ngay; xoá bớt một
-  phần vẫn giữ nguyên hành vi cũ (chữ còn trên màn hình vẫn để nguyên văn).
+- Typing `:` and then erasing with Backspace (no space/enter in between) left Vietnamese
+  typing broken — every following letter came out raw as in a URL. Example: typing
+  `x:abc`, erasing it with Backspace, then typing `vieetj` + space produced `x:vieetj `
+  instead of `x:việt `. Cause: the "stay raw after URL" state was released only by
+  space/enter; erasing the text with Backspace did not turn it off. Erasing the whole
+  word with Backspace now brings Vietnamese typing back right away; erasing only part of
+  it keeps the old behavior (the remaining text stays raw).
 
 ## [v1.2.0] - 11/11/2026
 
