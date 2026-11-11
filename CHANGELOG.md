@@ -4,6 +4,17 @@ All notable, user-visible changes to ibus-mangrs (MăngRS) are documented here, 
 The project versions independently of `bamboo-core`; each release gets a tag `ibus-mangrs-<version>`.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
+## [Unreleased]
+
+### Fixed
+
+- Gõ dấu `:` rồi xoá bằng Backspace (không gõ space/enter) khiến tiếng Việt không gõ lại
+  được — mọi chữ gõ tiếp vẫn ra nguyên văn như URL. Ví dụ: gõ `x:abc`, xoá bằng
+  Backspace rồi gõ `vieetj` + space ra `x:vieetj ` thay vì `x:việt `. Nguyên nhân: trạng
+  thái "để nguyên sau URL" chỉ được thoát bởi space/enter, xoá chữ bằng Backspace không
+  tắt nó. Giờ xoá hết từ đó bằng Backspace là gõ tiếng Việt lại được ngay; xoá bớt một
+  phần vẫn giữ nguyên hành vi cũ (chữ còn trên màn hình vẫn để nguyên văn).
+
 ## [v1.2.0] - 11/11/2026
 
 The settings window speaks English: a "Ngôn ngữ" row on "Cài đặt khác" switches the
