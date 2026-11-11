@@ -6,6 +6,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Added
+
+- Hàng thử nghiệm "Không dấu sau gạch ngang" trên tab "Thử nghiệm": từ gõ ngay sau một
+  gạch ngang (-) trần giữ nguyên như sau URL — `vi-mangrs.com` không còn bị thành
+  `vi-máng.com` khi domain không có `https://` phía trước. Hai gạch liên tiếp (`--`) vẫn
+  thành gạch dài như cũ. Mặc định tắt và chỉ chạy khi công tắc "Tính năng thử nghiệm" bật.
+
 ### Fixed
 
 - Gõ dấu `:` rồi xoá bằng Backspace (không gõ space/enter) khiến tiếng Việt không gõ lại
