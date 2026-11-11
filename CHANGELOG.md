@@ -6,6 +6,19 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- The Flow/Turbo mode names are now consistent everywhere, config.toml included: the mode
+  values `smooth`/`supersmooth` become `flow`/`turbo`, the settings keys become
+  `flow_per_key`, `flow_per_key_delay_ms` and `flow_backspace_retrack`, and a saved panel
+  menu design uses the new entry keys. A config written by an older version still loads
+  without errors, but the renamed settings and menu entries fall back to their defaults —
+  after upgrading, either delete `~/.config/ibus-mangrs/config.toml` once (your typing
+  dictionary, macros and emoji data are separate files and survive) or re-pick the
+  settings in the window. Also fixed the one leftover old-name label: the "Cấu hình
+  uinput" group on "Tinh chỉnh" said "Smooth, Super Smooth và Select" — now "Flow, Turbo
+  và Select".
+
 ### Fixed
 
 - Typing `:` and then erasing with Backspace (no space/enter in between) left Vietnamese
