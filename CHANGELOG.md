@@ -8,13 +8,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
-- The "Không gõ dấu sau URL" feature now verifies a real URL before keeping text raw:
-  typing a scheme (`https://`, `http://`, any `word://` link) or `www.` keeps the whole
-  address raw up to a space/Enter/sentence punctuation — query and fragment included
-  (`…?x=1&y=2#top`). The prose punctuation `: = # ? & % ~` no longer blocks tones, so
-  `mục tiêu:phát triển`, `x=cộng`, `#Bằng`, `?tùng` all compose again; a word right
-  after `@ . _ /` still types raw as before (email, path, snake_case). Verified by the
-  engine test suite; live-app behavior not yet re-checked.
+- The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
+  (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
+  space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
+  punctuation starts a bypass any more, so words type Vietnamese right after any of
+  `: = # ? & % ~ @ . _ /` (`mục tiêu:phát triển`, `x=cộng`, `#Bằng`, `?tùng`, `a@tùng`,
+  `_tùng`, `/tùng`). The experimental "Thêm ký tự giữ nguyên dấu" row remains the way to
+  keep words raw after custom characters. Verified by the engine test suite; live-app
+  behavior not yet re-checked.
 
 - The "Thử nghiệm" tab is reorganized: each feature is now ONE row — the on/off switch on
   the left, the value control on the right of the same row (each pair used to be two
