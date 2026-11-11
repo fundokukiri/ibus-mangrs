@@ -15,7 +15,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   bước Flow: trễ (ms)"). The "Thử nghiệm" badge sits under the feature's description line
   instead of floating in the control area; descriptions are one short line with the full
   explanation in the tooltip; every text block, switch, divider and value box shares one
-  fixed position so all rows read as one aligned column.
+  fixed position so all rows read as one aligned column; on the merged rows the control
+  group sits right after the text block instead of floating at the row's end, so text and
+  controls read as one balanced unit.
   Vietnamese and English both updated; the "Tính năng thử
   nghiệm" gate locking and saved-value behavior are unchanged.
 - The Flow/Turbo mode names are now consistent everywhere, config.toml included: the mode
