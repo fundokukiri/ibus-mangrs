@@ -16,6 +16,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   `_tùng`, `/tùng`). The experimental "Thêm ký tự giữ nguyên dấu" row remains the way to
   keep words raw after custom characters. Verified by the engine test suite; live-app
   behavior not yet re-checked.
+- With the "Gõ tắt emoji" feature on, a word typed right after `:` no longer loses its
+  tones: it composes like any word, and only the closing `:` decides — the name is
+  looked up by the raw keys (a `:name:` macro first, then the emoji table), a match
+  becomes the emoji, a miss keeps the text as typed. Erasing the word with Backspace
+  also ends the candidate, so `x:abc` + Backspace×3 + `vieetj` gives `x:việt` again.
+  Verified by the engine test suite; live-app behavior not yet re-checked.
 
 - The "Thử nghiệm" tab is reorganized: each feature is now ONE row — the on/off switch on
   the left, the value control on the right of the same row (each pair used to be two
