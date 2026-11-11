@@ -31,16 +31,6 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   uinput" group on "Tinh chỉnh" said "Smooth, Super Smooth và Select" — now "Flow, Turbo
   và Select".
 
-### Added
-
-- Experimental "Xoá dấu qua composition (Flow/Turbo/Select)" switch on the "Thử nghiệm" tab:
-  Backspace on a word still transforming deletes with the chosen "Backspace xóa dấu" mode
-  (tone first / whole character / unikey walk) instead of the unikey undo, and erasing a
-  stray mark key after a finished word keeps the word editable with its mark (`chào` + `f` +
-  Backspace → `chào`, then `s` → `cháo`) — Flow, Turbo and Select. Off by default, gated by
-  "Tính năng thử nghiệm"; the existing "Sửa dấu sau Backspace" switch keeps its exact
-  behavior, and every default stays unchanged.
-
 ### Fixed
 
 - Typing `:` and then erasing with Backspace (no space/enter in between) left Vietnamese
