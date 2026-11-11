@@ -6,14 +6,6 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-### Added
-
-- Experimental "Không dấu sau gạch ngang" row on the "Thử nghiệm" tab: a word typed right
-  after a bare hyphen (-) stays raw like after a URL — `vi-mangrs.com` no longer turns
-  into `vi-máng.com` when the domain has no `https://` in front of it. Double hyphens
-  (`--`) still make an em dash. Off by default, and only active while the "Tính năng thử
-  nghiệm" master switch is on.
-
 ### Fixed
 
 - Typing `:` and then erasing with Backspace (no space/enter in between) left Vietnamese
