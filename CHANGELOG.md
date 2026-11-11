@@ -13,9 +13,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   separate rows). Hovering a row shows a tooltip naming the feature it belongs to, and the
   titles say the feature outright (e.g. "Gõ tắt: nở cả trên từ hợp lệ", "Hiện dấu từng
   bước Flow: trễ (ms)"). The "Thử nghiệm" badge sits under the feature's description line
-  instead of floating in the control area, every value box shares one width so the rows
-  read as a balanced column, and a vertical divider line separates the switch from the
-  value control.
+  instead of floating in the control area; descriptions are one short line with the full
+  explanation in the tooltip; every text block, switch, divider and value box shares one
+  fixed position so all rows read as one aligned column.
   Vietnamese and English both updated; the "Tính năng thử
   nghiệm" gate locking and saved-value behavior are unchanged.
 - The Flow/Turbo mode names are now consistent everywhere, config.toml included: the mode
