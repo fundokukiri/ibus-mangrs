@@ -8,6 +8,71 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The installer no longer adds your user to the `input` group. That group can read every
+  keyboard of the machine (`/dev/input/event*`), so being in it made any of your programs able
+  to log every keystroke, including on the lock screen. `/dev/uinput` now goes to the user of
+  the active session through logind's session ACL (udev rule `uaccess`), which ends with the
+  session. If an older version added you to `input`, the installer removes it and tells you how
+  to add it back if another tool of yours needs raw input access; log out and back in for the
+  change to take effect. The rule is now `70-uinput.rules`; the installer deletes an old
+  `80-uinput.rules` (udev reads every file in the directory, so the old one would keep the group
+  access). Arch users also get a reminder from the package's post-install message.
+- The debug log (`debug_log = true`) is now created `0600`, and an existing one is tightened on
+  the next start: its typed-text tier can contain what you typed.
+
+### Fixed
+
+- Flow/Turbo with "Hoàn dấu sau Backspace" and "Xóa dấu trước": a digit typed right after a
+  finished word (`việt` + `6`) closed the word, and erasing that digit with Backspace stripped
+  the tone (`viêt`); every later Backspace then took one more character off (`viê`, ...). The
+  digit ends the word for the Telex presets, so erasing it must just delete it: `việt` comes
+  back intact, exactly as it does after a space.
+- Real-key injection (Flow/Turbo/Select and the Backspace fallback) could stay off for the whole
+  session when the engine started before the system granted it `/dev/uinput` — common right
+  after login, when the installer had just changed the rule, or when `ibus restart` came before
+  the session ACL. The engine now retries the open every couple of seconds instead of remembering
+  the first failure.
+- Flow/Turbo with "Hoàn dấu sau Backspace" on: Backspace right after a space ate the tone of
+  the word before it (`chào ` became `chao`), and pressing again kept eating one letter per
+  press (`cha`, …). Erasing the space now only deletes the space and gives the word back for
+  editing; the tone is dropped on the next Backspace, as "Xóa dấu trước" intends. Verified by
+  the engine test suite; live-app behavior not yet checked.
+- Flow/Turbo with "Hoàn dấu sau Backspace" on: typing letters after a word whose mark was
+  undone (for example `chào`, `f`, then more letters) made the next ordinary Backspace inject
+  deletes, so the word lost two or three characters at once and the text jumped around. The
+  engine now recognizes an undone mark only when the keystroke actually removes that mark;
+  bamboo's own revert of an invalid word no longer counts. Verified by the engine test suite;
+  live-app behavior not yet checked.
+
+### Changed
+
+- Moved to `bamboo-core` 0.5.5. A mark key that cannot extend a finished syllable now keeps
+  the word and lands that key literally (VNI `hạo` then `6` gives `hạo6`, not the raw keys
+  back), and a repeated Telex tone key keeps the word as well (`việt` then `f` gives `việtf`).
+  Because 0.5.5 also accepts `f`, `j` and `w` as opening letters, English words starting with
+  them (`fire`, `window`) used to pick up marks mid-word; they now go back to the letters you
+  typed instead. Verified by the engine test suite; live-app behavior not yet checked.
+
+- The experimental "Sửa dấu sau Backspace (Flow/Turbo)" switch now also gives a finished word
+  back: with it on, type a mark key on the next key by mistake (`chào` + `f`), press
+  Backspace — the stray key and the space go away and `chào` is editable again, so `s` gives
+  `cháo`. Erasing a word you really typed never brings the word before it back. Flow and
+  Turbo, per-key marks on; the switch stays experimental and off by default. Verified by the
+  engine test suite; live-app behavior not yet checked.
+- "Hoàn dấu sau Backspace (Flow/Turbo)" is a switch of its own on the "Thử nghiệm" tab, with a
+  delay field starting at 0 (default 150 ms): with it and "Sửa dấu sau Backspace" on, a repeated
+  key that undid a mark comes back — type `chào`, press `f` again (the raw keys show, `chaof`),
+  then Backspace gives `chào` with "Unikey" or "Xóa dấu trước", and `chao` with "Cả ký tự". The
+  mark returns after you let go of Backspace (plus the chosen delay): the engine has to wait
+  until the key is up before rewriting the word (rewriting during the key duplicated the word in
+  testing, and so did rewriting while the key was still held). Only the key that undid the mark
+  restores: a Backspace after that deletes normally instead of putting the mark back. Verified
+  by the engine test suite; live-app behavior not yet checked.
+- "Hoàn dấu sau Backspace (Flow/Turbo)" now also carries "Xóa dấu trước": with that setting a
+  Backspace on a finished word drops the tone (`tùng` becomes `tung`) instead of eating the
+  last letter (`tùn`), the same as the other display modes. It waits for you to let go of
+  Backspace, like the mark restore. Switch and delay are the same pair on "Thử nghiệm".
+  Verified by the engine test suite; live-app behavior not yet checked.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
