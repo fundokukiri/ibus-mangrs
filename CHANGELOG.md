@@ -14,6 +14,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   `cháo`. Erasing a word you really typed never brings the word before it back. Flow and
   Turbo, per-key marks on; the switch stays experimental and off by default. Verified by the
   engine test suite; live-app behavior not yet checked.
+- The same switch follows the "Xóa dấu bằng Backspace" setting when a repeated key undid a
+  mark: type `chào`, press `f` again (the raw keys show, `chaof`), then Backspace — with
+  "Unikey" the mark comes back (`chào`); with "Xóa dấu trước" or "Cả ký tự" one visible
+  character is deleted (`chao`). Flow and Turbo, switch on only; with the switch off the
+  behavior is unchanged. Verified by the engine test suite; live-app behavior not yet checked.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
