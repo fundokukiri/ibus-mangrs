@@ -30,6 +30,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   testing, and so did rewriting while the key was still held). Only the key that undid the mark
   restores: a Backspace after that deletes normally instead of putting the mark back. Verified
   by the engine test suite; live-app behavior not yet checked.
+- "Hoàn dấu sau Backspace (Flow/Turbo)" now also carries "Xóa dấu trước": with that setting a
+  Backspace on a finished word drops the tone (`tùng` becomes `tung`) instead of eating the
+  last letter (`tùn`), the same as the other display modes. It waits for you to let go of
+  Backspace, like the mark restore. Switch and delay are the same pair on "Thử nghiệm".
+  Verified by the engine test suite; live-app behavior not yet checked.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
