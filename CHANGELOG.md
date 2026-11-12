@@ -8,6 +8,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Flow/Turbo with "Hoàn dấu sau Backspace" on: Backspace right after a space ate the tone of
+  the word before it (`chào ` became `chao`), and pressing again kept eating one letter per
+  press (`cha`, …). Erasing the space now only deletes the space and gives the word back for
+  editing; the tone is dropped on the next Backspace, as "Xóa dấu trước" intends. Verified by
+  the engine test suite; live-app behavior not yet checked.
 - Flow/Turbo with "Hoàn dấu sau Backspace" on: typing letters after a word whose mark was
   undone (for example `chào`, `f`, then more letters) made the next ordinary Backspace inject
   deletes, so the word lost two or three characters at once and the text jumped around. The
