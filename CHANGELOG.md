@@ -6,8 +6,27 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- The installer no longer adds your user to the `input` group. That group can read every
+  keyboard of the machine (`/dev/input/event*`), so being in it made any of your programs able
+  to log every keystroke, including on the lock screen. `/dev/uinput` now goes to the user of
+  the active session through logind's session ACL (udev rule `uaccess`), which ends with the
+  session. If an older version added you to `input`, the installer removes it and tells you how
+  to add it back if another tool of yours needs raw input access; log out and back in for the
+  change to take effect. A leftover `/etc/udev/rules.d/80-uinput.rules` from an older install
+  overrides the packaged rule and is reported by the installer — remove it. Arch users also get
+  a reminder from the package's post-install message.
+- The debug log (`debug_log = true`) is now created `0600`, and an existing one is tightened on
+  the next start: its typed-text tier can contain what you typed.
+
 ### Fixed
 
+- Real-key injection (Flow/Turbo/Select and the Backspace fallback) could stay off for the whole
+  session when the engine started before the system granted it `/dev/uinput` — common right
+  after login, when the installer had just changed the rule, or when `ibus restart` came before
+  the session ACL. The engine now retries the open every couple of seconds instead of remembering
+  the first failure.
 - Flow/Turbo with "Hoàn dấu sau Backspace" on: Backspace right after a space ate the tone of
   the word before it (`chào ` became `chao`), and pressing again kept eating one letter per
   press (`cha`, …). Erasing the space now only deletes the space and gives the word back for
