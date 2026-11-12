@@ -6,6 +6,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Added
+
+- New display mode "Smooth (Forward)" (`smoothforward`): types like Flow/Turbo — raw keys
+  while typing, per-key marks — but every rewrite travels as forwarded Backspace keys plus
+  the commit over IBus. It needs no `/dev/uinput`, no udev rule and no device permission,
+  and it works where uinput is forbidden (the GNOME Wayland relay). Games and XIM clients
+  should stay on Flow/Turbo or Forward Selection. Not yet verified in live apps.
+
 ### Changed
 
 - The three uinput pacing rows (typing pace, Backspace pace, post-word delay) share one
