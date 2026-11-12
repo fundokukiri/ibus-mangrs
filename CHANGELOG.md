@@ -14,9 +14,6 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   `cháo`. Erasing a word you really typed never brings the word before it back. Flow and
   Turbo, per-key marks on; the switch stays experimental and off by default. Verified by the
   engine test suite; live-app behavior not yet checked.
-- The same switch restores a mark that a repeated key undid: type `chào`, press `f` again —
-  the tone disappears and the raw keys show (`chaof`); Backspace now brings `chào` back
-  instead of leaving `chao`. Flow and Turbo, switch on only.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
