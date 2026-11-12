@@ -8,6 +8,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The three uinput pacing rows (typing pace, Backspace pace, post-word delay) share one
+  row with three columns on the Tuning tab; each field keeps its own tooltip and the row
+  subtitle shows the shipped defaults.
 - The per-key marks row ("Hiện dấu từng bước ở Flow") now sits on the Tuning tab as one
   merged row — the switch and its delay field share it, like the merged rows on the
   Experimental tab. The delay no longer needs the experimental switch on, and its default
