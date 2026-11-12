@@ -20,8 +20,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   then Backspace gives `chào` with "Unikey" or "Xóa dấu trước", and `chao` with "Cả ký tự". The
   mark returns after you let go of Backspace (plus the chosen delay): the engine has to wait
   until the key is up before rewriting the word (rewriting during the key duplicated the word in
-  testing, and so did rewriting while the key was still held). Verified by the engine test
-  suite; live-app behavior not yet checked.
+  testing, and so did rewriting while the key was still held). Only the key that undid the mark
+  restores: a Backspace after that deletes normally instead of putting the mark back. Verified
+  by the engine test suite; live-app behavior not yet checked.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
