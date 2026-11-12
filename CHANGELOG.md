@@ -6,6 +6,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+## [v1.2.2] - 13/11/2026
+
 ### Changed
 
 - The installer no longer adds your user to the `input` group. That group can read every
