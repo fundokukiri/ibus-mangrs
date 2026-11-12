@@ -8,6 +8,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The experimental "Sửa dấu sau Backspace (Flow/Turbo)" switch now also gives a finished word
+  back: with it on, type a mark key on the next key by mistake (`chào` + `f`), press
+  Backspace — the stray key and the space go away and `chào` is editable again, so `s` gives
+  `cháo`. Erasing a word you really typed never brings the word before it back. Flow and
+  Turbo, per-key marks on; the switch stays experimental and off by default. Verified by the
+  engine test suite; live-app behavior not yet checked.
 - The "Không gõ dấu sau URL" feature now only engages inside a real URL: typing a scheme
   (`https://`, `http://`, any `word://` link) or `www.` keeps the whole address raw up to a
   space/Enter/sentence punctuation — query and fragment included (`…?x=1&y=2#top`). No
