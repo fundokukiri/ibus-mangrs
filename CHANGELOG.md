@@ -22,6 +22,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Flow/Turbo with "Hoàn dấu sau Backspace" and "Xóa dấu trước": a digit typed right after a
+  finished word (`việt` + `6`) closed the word, and erasing that digit with Backspace stripped
+  the tone (`viêt`); every later Backspace then took one more character off (`viê`, ...). The
+  digit ends the word for the Telex presets, so erasing it must just delete it: `việt` comes
+  back intact, exactly as it does after a space.
 - Real-key injection (Flow/Turbo/Select and the Backspace fallback) could stay off for the whole
   session when the engine started before the system granted it `/dev/uinput` — common right
   after login, when the installer had just changed the rule, or when `ibus restart` came before
