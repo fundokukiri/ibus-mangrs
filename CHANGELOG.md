@@ -6,6 +6,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- The per-key marks row ("Hiện dấu từng bước ở Flow") now sits on the Tuning tab as one
+  merged row — the switch and its delay field share it, like the merged rows on the
+  Experimental tab. The delay no longer needs the experimental switch on, and its default
+  is 20 ms (was 60).
+
 ## [v1.2.2] - 13/11/2026
 
 ### Changed
