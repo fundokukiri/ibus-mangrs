@@ -8,6 +8,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- Moved to `bamboo-core` 0.5.5. A mark key that cannot extend a finished syllable now keeps
+  the word and lands that key literally (VNI `hạo` then `6` gives `hạo6`, not the raw keys
+  back), and a repeated Telex tone key keeps the word as well (`việt` then `f` gives `việtf`).
+  Because 0.5.5 also accepts `f`, `j` and `w` as opening letters, English words starting with
+  them (`fire`, `window`) used to pick up marks mid-word; they now go back to the letters you
+  typed instead. Verified by the engine test suite; live-app behavior not yet checked.
+
 - The experimental "Sửa dấu sau Backspace (Flow/Turbo)" switch now also gives a finished word
   back: with it on, type a mark key on the next key by mistake (`chào` + `f`), press
   Backspace — the stray key and the space go away and `chào` is editable again, so `s` gives
