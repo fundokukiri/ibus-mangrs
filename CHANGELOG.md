@@ -6,6 +6,15 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Fixed
+
+- Flow/Turbo with "Hoàn dấu sau Backspace" on: typing letters after a word whose mark was
+  undone (for example `chào`, `f`, then more letters) made the next ordinary Backspace inject
+  deletes, so the word lost two or three characters at once and the text jumped around. The
+  engine now recognizes an undone mark only when the keystroke actually removes that mark;
+  bamboo's own revert of an invalid word no longer counts. Verified by the engine test suite;
+  live-app behavior not yet checked.
+
 ### Changed
 
 - Moved to `bamboo-core` 0.5.5. A mark key that cannot extend a finished syllable now keeps
