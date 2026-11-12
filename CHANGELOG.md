@@ -14,9 +14,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   the active session through logind's session ACL (udev rule `uaccess`), which ends with the
   session. If an older version added you to `input`, the installer removes it and tells you how
   to add it back if another tool of yours needs raw input access; log out and back in for the
-  change to take effect. A leftover `/etc/udev/rules.d/80-uinput.rules` from an older install
-  overrides the packaged rule and is reported by the installer — remove it. Arch users also get
-  a reminder from the package's post-install message.
+  change to take effect. The rule is now `70-uinput.rules`; the installer deletes an old
+  `80-uinput.rules` (udev reads every file in the directory, so the old one would keep the group
+  access). Arch users also get a reminder from the package's post-install message.
 - The debug log (`debug_log = true`) is now created `0600`, and an existing one is tightened on
   the next start: its typed-text tier can contain what you typed.
 
