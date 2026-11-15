@@ -22,6 +22,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- Deleting a marked word in Flow keeps the word editable: Backspace re-tracks the
+  shortened word and an undone mark comes back following the "Xóa dấu bằng Backspace"
+  setting, without any switch. The two experimental switches ("Sửa dấu sau Backspace",
+  "Hoàn dấu sau Backspace") are gone from the Experimental tab; the wait-before-rewrite
+  field stays as its own Tuning row. Old config files with the removed keys keep loading
+  (they are ignored). Not yet verified in live apps.
 - Flow now always shows the accented letters as you type: the word-end-only display and
   its "Hiện dấu từng bước ở Flow" switch are gone from the Tuning tab, and the delay
   field stays as its own row there. Old config files with `flow_per_key` keep loading
