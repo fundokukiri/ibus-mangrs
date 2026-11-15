@@ -40,6 +40,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   merged row — the switch and its delay field share it, like the merged rows on the
   Experimental tab. The delay no longer needs the experimental switch on, and its default
   is 20 ms (was 60).
+- The "Clipboard (Ctrl+V)" word-delivery channel is gone: the Vietnamese word always
+  commits through IBus, so typing never reads or replaces the clipboard. Old config files
+  with `unicode_channel = "clipboard"` keep loading (they now use the commit channel),
+  and the "Kênh gửi chữ" group on the Tuning tab is removed.
 
 ### Fixed
 
