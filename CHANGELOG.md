@@ -22,6 +22,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The "Smooth (Forward)" mode is now Flow: with an injection backend it types exactly
+  like Flow; without one, word rewrites go through forwarded Backspace keys. Old
+  `smoothforward`/`smooth-forward` config keys, app rules and visible lists keep
+  working and load as Flow.
 - The Select mode is now Flow: the same raw-forward typing, and the word-end rewrite
   erases the latin tail with Backspace keys instead of Shift+Left + Delete. Old
   `select` config keys and app rules keep working and load as Flow.
