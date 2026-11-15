@@ -11,8 +11,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 - Show/hide display modes on the General page (_Displayed modes_): a hidden mode leaves the
   mode row, the App Rules pickers, the panel menu and the cycle hotkey, and the engine never
   applies it as a global mode or a rule mode. The shipped set is Preedit, Surrounding, Flow,
-  Forward Backspace, Smooth Forward and OFF; NonPreedit, Turbo, Select and Forward Selection
-  start hidden. Existing configs keep every mode they already use.
+  Forward Backspace, Smooth Forward and OFF; Turbo, Select and Forward Selection start
+  hidden. Existing configs keep every mode they already use.
 - New display mode "Smooth (Forward)" (`smoothforward`): types like Flow/Turbo — raw keys
   while typing, per-key marks — but every rewrite travels as forwarded Backspace keys plus
   the commit over IBus. It needs no `/dev/uinput`, no udev rule and no device permission,
@@ -22,8 +22,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
-- The panel menu's default display group now lists Preedit, Surrounding, Flow and OFF
-  (NonPreedit moved behind the new visibility switches).
+- The "No underline" mode (NonPreedit) is now "Surrounding text": commit-as-you-type
+  rewrites gain drift repair (the engine checks the application's surrounding-text report
+  and heals dropped deletes and manual edits). Old `nonpreedit`/`non-preedit` config keys
+  and app rules keep working and load as Surrounding.
+- The panel menu's default display group now lists Preedit, Surrounding, Flow and OFF.
 - The three uinput pacing rows (typing pace, Backspace pace, post-word delay) share one
   row with three columns on the Tuning tab; each field keeps its own tooltip and the row
   subtitle shows the shipped defaults.
