@@ -22,6 +22,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The Turbo mode is now Flow: same per-key marks display, and rewrites defer to app
+  autofill where Flow did (Turbo used to rewrite regardless). Old `turbo` config keys
+  and app rules keep working and load as Flow.
 - The "No underline" mode (NonPreedit) is now "Surrounding text": commit-as-you-type
   rewrites gain drift repair (the engine checks the application's surrounding-text report
   and heals dropped deletes and manual edits). Old `nonpreedit`/`non-preedit` config keys
