@@ -22,6 +22,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The Select mode is now Flow: the same raw-forward typing, and the word-end rewrite
+  erases the latin tail with Backspace keys instead of Shift+Left + Delete. Old
+  `select` config keys and app rules keep working and load as Flow.
 - The Turbo mode is now Flow: same per-key marks display, and rewrites defer to app
   autofill where Flow did (Turbo used to rewrite regardless). Old `turbo` config keys
   and app rules keep working and load as Flow.
