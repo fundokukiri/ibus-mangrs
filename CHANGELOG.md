@@ -31,6 +31,17 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   Experimental tab. The delay no longer needs the experimental switch on, and its default
   is 20 ms (was 60).
 
+### Fixed
+
+- The whole GNOME session could log out while typing or switching windows (gnome-shell
+  crashed inside libeis; three logouts on 15/11). The engine no longer acquires a mutter
+  RemoteDesktop session on GNOME: Uinput stays the injection backend there and the orange
+  screen-sharing indicator is gone (verified live on 15/11). The mutter-side crash itself
+  is not fixed (upstream), so libei stays available for explicit testing only.
+- Switching windows or saving settings no longer rebuilds the active injection backend
+  from scratch — a healthy held backend is kept, so no mutter session or kernel device is
+  abandoned behind the caller's back.
+
 ## [v1.2.2] - 13/11/2026
 
 ### Changed
