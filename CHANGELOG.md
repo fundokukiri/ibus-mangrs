@@ -22,6 +22,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- Flow now always shows the accented letters as you type: the word-end-only display and
+  its "Hiện dấu từng bước ở Flow" switch are gone from the Tuning tab, and the delay
+  field stays as its own row there. Old config files with `flow_per_key` keep loading
+  (the key is ignored).
 - The "Forward Selection" mode is now "Forward Backspace": profiles whose apps mishandle
   a forwarded Backspace move onto the forwarded-Backspace transport (owner-approved). Old
   `forwardselect` config keys, app rules and visible lists keep working and load as
