@@ -17,7 +17,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   while typing, per-key marks — but every rewrite travels as forwarded Backspace keys plus
   the commit over IBus. It needs no `/dev/uinput`, no udev rule and no device permission,
   and it works where uinput is forbidden (the GNOME Wayland relay). Games and XIM clients
-  should stay on Flow/Turbo or Forward Selection. Not yet verified in live apps.
+  should stay on Flow/Turbo or Forward Selection. Verified live on GNOME 51 (GNOME Console,
+  Sublime Text) on 15/11.
 
 ### Changed
 
