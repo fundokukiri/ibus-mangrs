@@ -22,6 +22,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The "Forward Selection" mode is now "Forward Backspace": profiles whose apps mishandle
+  a forwarded Backspace move onto the forwarded-Backspace transport (owner-approved). Old
+  `forwardselect` config keys, app rules and visible lists keep working and load as
+  Forward Backspace.
 - The "Smooth (Forward)" mode is now Flow: with an injection backend it types exactly
   like Flow; without one, word rewrites go through forwarded Backspace keys. Old
   `smoothforward`/`smooth-forward` config keys, app rules and visible lists keep
