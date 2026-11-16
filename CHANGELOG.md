@@ -22,6 +22,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The mode descriptions in the settings tooltips now state what each of the five modes
+  does and where it works — which client capability or backend each one needs (Preedit,
+  Surrounding, Flow, Forward Backspace, OFF) — and the removed modes' names are gone from
+  every row and tooltip. The panel menu maps old saved entries onto the five modes
+  instead of dropping them, and the Tuning texts follow the always-on Flow behavior. Old
+  settings keep loading. Not yet verified in the live settings window.
 - Deleting a marked word in Flow keeps the word editable: Backspace re-tracks the
   shortened word and an undone mark comes back following the "Xóa dấu bằng Backspace"
   setting, without any switch. The two experimental switches ("Sửa dấu sau Backspace",
