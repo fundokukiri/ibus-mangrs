@@ -65,6 +65,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- In Flow, a key typed immediately after the second Backspace of a tone edit
+  could erase the word's first letter: `tungf` + space + Backspace + Backspace
+  + a fast `s` showed `úng` instead of `túng`. The folded rewrite measured its
+  deletion against a text state the pending tone fix had not landed yet; it
+  now derives the rewrite against the screen. Not yet verified in live apps.
 - The whole GNOME session could log out while typing or switching windows (gnome-shell
   crashed inside libeis; three logouts on 15/11). The engine no longer acquires a mutter
   RemoteDesktop session on GNOME: Uinput stays the injection backend there and the orange
