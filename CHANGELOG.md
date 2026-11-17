@@ -8,6 +8,15 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- Navigation while a word is open graduates from the experimental tab: the first arrow key
+  now moves the caret right away by default (ibus-bamboo's sequence; the old
+  wait-for-commit behavior stays as "Nuốt phím đầu"), and the row lives on the
+  "Dấu và tự động" page as "Điều hướng khi còn từ".
+- The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
+  shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)").
+
 ## [v1.2.5] - 18/11/2026
 
 The display modes collapse to five contracts — Preedit, Surrounding, Flow, Forward Backspace
