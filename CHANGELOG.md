@@ -8,6 +8,14 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Fixed
+
+- Toggling a setting briefly froze the settings window: every toggle rewrote
+  all four settings files, and the window's own file watch then reloaded
+  every row — the panel-menu editor included — within half a second.
+  Unchanged files are no longer rewritten, and the watch ignores the
+  window's own writes.
+
 ### Changed
 
 - Navigation while a word is open graduates from the experimental tab: the first arrow key
