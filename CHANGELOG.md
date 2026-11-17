@@ -15,7 +15,8 @@ debugging history lives in `DEVLOG.md` (internal).
   wait-for-commit behavior stays as "Nuốt phím đầu"), and the row lives on the
   "Dấu và tự động" page as "Điều hướng khi còn từ".
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
-  shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)").
+  shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
+  input in the settings window now renders at the same width.
 
 ## [v1.2.5] - 18/11/2026
 
