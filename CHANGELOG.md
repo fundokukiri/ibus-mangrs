@@ -80,7 +80,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   space, so the next Backspace landed inside the finished word — and a word
   re-entered from the screen could be popped a second time. One Backspace now
   deletes exactly one character, and the finished word comes back unchanged
-  when its space is deleted. Not yet verified in live apps.
+  when its space is deleted. Verified in a preliminary live test in Flow mode
+  (18/11).
 - In Flow, a key typed immediately after the second Backspace of a tone edit
   could erase the word's first letter: `tungf` + space + Backspace + Backspace
   + a fast `s` showed `úng` instead of `túng`. The folded rewrite measured its
