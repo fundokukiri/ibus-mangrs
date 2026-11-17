@@ -71,6 +71,16 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- In Flow, erasing a mistyped word in front of a finished one ate one
+  character too many: `chịu` + space + `t` + two Backspaces showed `chiu`
+  (the tone stripped) instead of `chịu`, `thùng kia` + four Backspaces showed
+  `thung`, and after typing a tone key a second time (the screen shows the raw
+  `tungf`) space and two Backspaces lost the last letter (`tun` instead of
+  `tung`). The Backspace that erased the stray word also pulled back the
+  space, so the next Backspace landed inside the finished word — and a word
+  re-entered from the screen could be popped a second time. One Backspace now
+  deletes exactly one character, and the finished word comes back unchanged
+  when its space is deleted. Not yet verified in live apps.
 - In Flow, a key typed immediately after the second Backspace of a tone edit
   could erase the word's first letter: `tungf` + space + Backspace + Backspace
   + a fast `s` showed `úng` instead of `túng`. The folded rewrite measured its
