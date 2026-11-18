@@ -18,6 +18,11 @@ debugging history lives in `DEVLOG.md` (internal).
   consonants and take tone marks (`fos` → `fó`). Off by default — no Vietnamese syllable
   starts with them, so English words (`fire`, `water`) keep their raw keys; the tooltip
   warns that switching on may compose English words (`fire` → `fỉe`).
+- Experimental "Giữ từ khi gõ phím lạ" on the "Thử nghiệm" tab: after a complete word, a
+  plain letter the word cannot extend joins the word instead of reverting it to the raw
+  keys (`tùng` + `g` → `tùngg` instead of `tungfg`). Off by default; the tooltip states
+  the trade — English words like `soft` stay `sòt` when on, because a kept word skips
+  the word-end auto-restore.
 
 ### Changed
 
