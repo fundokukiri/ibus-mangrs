@@ -38,6 +38,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The debug log stays lean and bounded: the per-keystroke `key` line moved behind a new
+  "Log từng phím nhấn" switch on "Nâng cao" (off by default — it was 43% of the log's
+  lines), the file rotates at 5 MB with the previous log kept as `debug.log.old`, and
+  switching focus no longer builds a log string while logging is off.
 - Navigation while a word is open graduates from the experimental tab: the first arrow key
   now moves the caret right away by default (ibus-bamboo's sequence; the old
   wait-for-commit behavior stays as "Nuốt phím đầu"), and the row lives on the
