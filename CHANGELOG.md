@@ -23,6 +23,11 @@ debugging history lives in `DEVLOG.md` (internal).
   keys (`tùng` + `g` → `tùngg` instead of `tungfg`). Off by default; the tooltip states
   the trade — English words like `soft` stay `sòt` when on, because a kept word skips
   the word-end auto-restore.
+- Experimental "Backend ưu tiên" on the "Thử nghiệm" tab: a combo picks the preferred
+  injection backend (`uinput`, `XTest`, `wlroots virtual-keyboard`, `libei`) to lead the
+  selection, with the automatic per-environment order as fallback when it cannot build.
+  "Tự động" (default) keeps today's behavior exactly; the `libei` item carries a crash
+  warning measured on GNOME/mutter 51. Behind the "Bật thử nghiệm" gate.
 
 ### Changed
 
