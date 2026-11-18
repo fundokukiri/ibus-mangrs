@@ -30,6 +30,13 @@ debugging history lives in `DEVLOG.md` (internal).
   boundary. The other typing modes never had this freeze and need no toggle. Off by
   default; the tooltip states the trade — identical keys typed more than ~0.4 s apart
   stay raw (`tooi` instead of `tôi`).
+- Experimental "Khôi phục từ lạ" on the "Thử nghiệm" tab, for every typing mode: at a
+  word end, a composed word missing from the bundled canon of 7,884 real Vietnamese
+  syllables restores to the raw keystrokes (`sort` lands as `sort` instead of sticking
+  as `sỏt`). Real words keep their composition; a kept word ("Giữ từ khi gõ phím lạ")
+  restores too when it is not real — words the user wants kept go in `dictionary.txt`.
+  Off by default; the bundled table is ibus-bamboo's GPLv3 syllable list, shipped with
+  its attribution file.
 - Experimental "Backend ưu tiên" on the "Thử nghiệm" tab: a combo picks the preferred
   injection backend (`uinput`, `XTest`, `wlroots virtual-keyboard`, `libei`) to lead the
   selection, with the automatic per-environment order as fallback when it cannot build.
