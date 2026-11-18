@@ -36,8 +36,7 @@ debugging history lives in `DEVLOG.md` (internal).
   unbroken key run) erased everything already typed the moment the buffer
   filled — the word white-deleted mid-word in every display mode. The engine
   now commits the word at that boundary and starts a fresh one with the
-  current key (bamboo-core 0.6.0's overflow signal). Not yet verified in real
-  apps — regression-tested in the three core display modes.
+  current key (bamboo-core 0.6.0's overflow signal).
 
 ## [v1.2.5] - 18/11/2026
 
