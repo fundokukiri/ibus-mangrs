@@ -22,7 +22,8 @@ debugging history lives in `DEVLOG.md` (internal).
   plain letter the word cannot extend joins the word instead of reverting it to the raw
   keys (`tùng` + `g` → `tùngg` instead of `tungfg`). Off by default; the tooltip states
   the trade — English words like `soft` stay `sòt` when on, because a kept word skips
-  the word-end auto-restore.
+  the word-end auto-restore. With "Khôi phục từ lạ" also on, a kept non-word restores at
+  the word end too — words you want kept go in `dictionary.txt`.
 - Experimental "Giữ phím lặp nguyên bản (Flow)" on the "Thử nghiệm" tab, for Flow mode:
   holding a key streams raw letters (`o` → `oooo…`) instead of freezing at the composed
   pair (`o` → `ô`) — the autorepeat passes through raw and never fires the injected
