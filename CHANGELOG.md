@@ -23,6 +23,12 @@ debugging history lives in `DEVLOG.md` (internal).
   keys (`tùng` + `g` → `tùngg` instead of `tungfg`). Off by default; the tooltip states
   the trade — English words like `soft` stay `sòt` when on, because a kept word skips
   the word-end auto-restore.
+- Experimental "Giữ phím lặp nguyên bản" on the "Thử nghiệm" tab: holding a key streams raw
+  letters (`o` → `oooo…`) instead of freezing at the composed pair (`o` → `ô`), because an
+  autorepeat passes through raw and never fires the injected rewrite that stops the
+  system's repeat. Works in every typing mode; Backspace still pops one character. Off by
+  default; the tooltip states the trade — identical keys typed more than ~0.4 s apart stay
+  raw (`tooi` instead of `tôi`).
 - Experimental "Backend ưu tiên" on the "Thử nghiệm" tab: a combo picks the preferred
   injection backend (`uinput`, `XTest`, `wlroots virtual-keyboard`, `libei`) to lead the
   selection, with the automatic per-environment order as fallback when it cannot build.
