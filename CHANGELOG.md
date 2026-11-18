@@ -8,13 +8,12 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- Toggling a setting briefly froze the settings window: every toggle rewrote
-  all four settings files, and the window's own file watch then reloaded
-  every row — the panel-menu editor included — within half a second.
-  Unchanged files are no longer rewritten, and the watch ignores the
-  window's own writes.
+- The "Âm cuối mở rộng" switch in "Chính tả" on the "Dấu và tự động" page: `g`, `k`, `h`,
+  `nk` stand for the finals `ng`, `c`, `nh`, so a tone lands the same typed before or
+  after the final (`nhuwgx` → `nhữg`). Off by default — English words ending in these
+  letters may change (`book` → `bôk`).
 
 ### Changed
 
@@ -25,6 +24,20 @@ debugging history lives in `DEVLOG.md` (internal).
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
   shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
   input in the settings window now renders at the same width.
+
+### Fixed
+
+- Toggling a setting briefly froze the settings window: every toggle rewrote
+  all four settings files, and the window's own file watch then reloaded
+  every row — the panel-menu editor included — within half a second.
+  Unchanged files are no longer rewritten, and the watch ignores the
+  window's own writes.
+- Typing a word longer than the engine's 32-transformation buffer (a long
+  unbroken key run) erased everything already typed the moment the buffer
+  filled — the word white-deleted mid-word in every display mode. The engine
+  now commits the word at that boundary and starts a fresh one with the
+  current key (bamboo-core 0.6.0's overflow signal). Not yet verified in real
+  apps — regression-tested in the three core display modes.
 
 ## [v1.2.5] - 18/11/2026
 
