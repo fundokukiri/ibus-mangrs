@@ -14,6 +14,10 @@ debugging history lives in `DEVLOG.md` (internal).
   `nk` stand for the finals `ng`, `c`, `nh`, so a tone lands the same typed before or
   after the final (`nhuwgx` → `nhữg`). Off by default — English words ending in these
   letters may change (`book` → `bôk`).
+- The "Âm đầu mở rộng" switch in "Chính tả" beside it: `f`, `j`, `w` act as onset
+  consonants and take tone marks (`fos` → `fó`). Off by default — no Vietnamese syllable
+  starts with them, so English words (`fire`, `water`) keep their raw keys; the tooltip
+  warns that switching on may compose English words (`fire` → `fỉe`).
 
 ### Changed
 
@@ -37,6 +41,9 @@ debugging history lives in `DEVLOG.md` (internal).
   filled — the word white-deleted mid-word in every display mode. The engine
   now commits the word at that boundary and starts a fresh one with the
   current key (bamboo-core 0.6.0's overflow signal).
+- With "W thành ư" on "mọi vị trí", a word-start `w` stayed raw (`wo` instead of `ưo`):
+  the auto-restore forced raw keys over every word starting with f/j/w, discarding the
+  w2u composition. The restore now only handles invalid words.
 
 ## [v1.2.5] - 18/11/2026
 
