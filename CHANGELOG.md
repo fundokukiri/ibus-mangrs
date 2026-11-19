@@ -35,6 +35,13 @@ debugging history lives in `DEVLOG.md` (internal).
   selection, with the automatic per-environment order as fallback when it cannot build.
   "Tự động" (default) keeps today's behavior exactly; the `libei` item carries a crash
   warning measured on GNOME/mutter 51. Behind the "Bật thử nghiệm" gate.
+- Experimental "Gợi ý từ điển" on the "Thử nghiệm" tab: while a word is being typed, up to
+  five dictionary suggestions appear in a horizontal strip above the caret — `1`-`5` picks
+  one, Left/Right pages the strip, `Escape` dismisses it for the word, and a kept or
+  misspelled word that matches nothing gets nearest-word corrections from the same strip.
+  Preedit mode only; Telex/Telex2/TelexW/Viqr presets only (the other presets use the
+  digits as tone keys). Off by default behind "Bật thử nghiệm"; not yet verified in real
+  apps — the owner has not run it live.
 
 ### Changed
 
