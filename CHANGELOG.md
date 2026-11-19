@@ -51,6 +51,12 @@ debugging history lives in `DEVLOG.md` (internal).
   (`nước pháp`, `nước úc`), typed as `:flag_vietnam:` or the two-letter code `:vn:`. The
   search drops spaces and underscores: `nuocphap` finds `nước pháp` and `united states` finds
   the `flag_united_states` name.
+- The picker's search speaks the phrases people type: animals answer "con chó"-style
+  queries (`con cho` → 🐶, `con ca voi` → 🐋), flags answer `co phap` beside `nuoc phap`,
+  and the audited gaps gained their words — `ham muốn`, `trời mưa`, `xe buýt`/`xe bus`,
+  `tập gym`, `chia tay`, `kết hôn`, `con heo`/`con lợn`, `con cao cổ`; `radio`, `battery`
+  and `television` gained the Vietnamese keywords they had none of (`đài radio`, `pin`,
+  `tivi`).
 
 ### Changed
 
