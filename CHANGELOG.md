@@ -49,8 +49,11 @@ debugging history lives in `DEVLOG.md` (internal).
   default behind "Bật thử nghiệm"; not yet verified in real apps — the owner has not run
   it live.
 - Country flags in the emoji picker and shortcodes: all 259 flag sequences (Việt Nam leads
-  the block), searchable by their Vietnamese and English country names and the shared
-  keyword "quốc kỳ", typed as `:flag_vietnam:` or the two-letter code `:vn:`.
+  the block), searchable by their official names, the alpha-3 codes (`usa`, `vnm`), the
+  colloquial Vietnamese names (`nước mỹ`, `anh`, `nhật`) and the English short forms
+  (`america`, `uk`, `korea`), typed as `:flag_vietnam:` or the two-letter code `:vn:`. The
+  search drops spaces and underscores: `nuocmy` finds `nước mỹ` and `united states` finds
+  the `flag_united_states` name.
 
 ### Changed
 
