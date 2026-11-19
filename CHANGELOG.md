@@ -35,14 +35,18 @@ debugging history lives in `DEVLOG.md` (internal).
   selection, with the automatic per-environment order as fallback when it cannot build.
   "Tự động" (default) keeps today's behavior exactly; the `libei` item carries a crash
   warning measured on GNOME/mutter 51. Behind the "Bật thử nghiệm" gate.
-- Experimental "Gợi ý từ điển" on the "Thử nghiệm" tab: while a word is being typed, up to
-  five dictionary suggestions appear in a horizontal strip above the caret — `1`-`5` picks
-  one, `-`/`=` or PageUp/PageDown pages the strip (the popup's prev/next buttons are
-  clickable too), the arrows keep their caret role, `Escape` dismisses it for the word, and
-  a kept or misspelled word that matches nothing gets nearest-word corrections from the
-  same strip. Preedit mode only; Telex/Telex2/TelexW/Viqr presets only (the other presets
-  use the digits as tone keys). Off by default behind "Bật thử nghiệm"; not yet verified in
-  real apps — the owner has not run it live.
+- Experimental "Gợi ý từ điển" on the "Thử nghiệm" tab: while a word is being typed, a
+  floating input box opens above the caret — the word-in-flight shows in the box's input
+  line with up to five dictionary suggestions under it, and the app's field stays clean
+  until the word commits. `1`-`5` or a mouse click on a row picks one, the popup's
+  prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep their caret role,
+  `Escape` dismisses it for the word, and a kept or misspelled word that matches nothing
+  gets nearest-word corrections from the same box. A display combo on the row picks the
+  floating box (shipped default) or the classic inline preedit beside the strip — the
+  navigation keys are identical in both. Preedit mode only; Telex/Telex2/
+  TelexW/Viqr presets only (the other presets use the digits as tone keys). Off by
+  default behind "Bật thử nghiệm"; not yet verified in real apps — the owner has not run
+  it live.
 - Country flags in the emoji picker and shortcodes: all 259 flag sequences (Việt Nam leads
   the block), searchable by their Vietnamese and English country names and the shared
   keyword "quốc kỳ", typed as `:flag_vietnam:` or the two-letter code `:vn:`.
