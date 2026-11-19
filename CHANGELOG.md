@@ -43,6 +43,9 @@ debugging history lives in `DEVLOG.md` (internal).
   same strip. Preedit mode only; Telex/Telex2/TelexW/Viqr presets only (the other presets
   use the digits as tone keys). Off by default behind "Bật thử nghiệm"; not yet verified in
   real apps — the owner has not run it live.
+- Country flags in the emoji picker and shortcodes: all 259 flag sequences (Việt Nam leads
+  the block), searchable by their Vietnamese and English country names and the shared
+  keyword "quốc kỳ", typed as `:flag_vietnam:` or the two-letter code `:vn:`.
 
 ### Changed
 
@@ -57,6 +60,9 @@ debugging history lives in `DEVLOG.md` (internal).
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
   shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
   input in the settings window now renders at the same width.
+- The emoji picker lists emoji only: 339 rows that are punctuation, math operators, plain
+  text arrows or obsolete currency signs are gone (they never had the Unicode Emoji
+  property), while the keycap digits and the other true emoji stay.
 
 ### Fixed
 
