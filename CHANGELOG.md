@@ -41,10 +41,7 @@ debugging history lives in `DEVLOG.md` (internal).
   until the word commits. `1`-`5` or a mouse click on a row picks one, the popup's
   prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep their caret role,
   `Escape` dismisses it for the word, and a kept or misspelled word that matches nothing
-  gets nearest-word corrections from the same box. A display combo on the row picks where
-  the word shows: the mirror (shipped default — the box and the text, updated in sync),
-  the floating box only, or the classic inline preedit beside the strip — the navigation
-  keys are identical in all three. Preedit mode only; Telex/Telex2/
+  gets nearest-word corrections from the same box. Preedit mode only; Telex/Telex2/
   TelexW/Viqr presets only (the other presets use the digits as tone keys). Off by
   default behind "Bật thử nghiệm"; not yet verified in real apps — the owner has not run
   it live.
