@@ -38,21 +38,21 @@ debugging history lives in `DEVLOG.md` (internal).
 - Experimental "Gợi ý từ điển" on the "Thử nghiệm" tab: while a word is being typed, a
   floating input box opens above the caret — the word-in-flight shows in the box's input
   line with up to five dictionary suggestions under it, and the app's field stays clean
-  until the word commits. `1`-`5` or a mouse click on a row picks one, the popup's
-  prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep their caret role,
+  until the word commits. `1`-`5` or a mouse click on a row picks one — the word lands
+  followed by a space, ready for the next one (a Backspace takes the space back first) —
+  the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep
+  their caret role,
   `Escape` dismisses it for the word, and a kept or misspelled word that matches nothing
   gets nearest-word corrections from the same box. A display combo on the row picks
   where the word shows: the floating box (shipped default — the field stays clean), the
   mirror (the box and the text, updated in sync) or the classic inline preedit beside
   the strip — the navigation keys are identical in all three. It serves every mode with
   a working delete transport — Preedit plus Surrounding, Forward Backspace and Flow,
-  where a pick
-  erases the word the field already holds through that mode's own transport first
-  (before this round a pick there duplicated the word and a Backspace left the strip
-  hanging); modes without a transport keep the strip off. Telex/Telex2/TelexW/Viqr
-  presets only (the other presets use the digits as tone keys). Off by
-  default behind "Bật thử nghiệm"; not yet verified in real apps — the owner has not run
-  it live.
+  where a pick erases the word the field already holds through that mode's own transport
+  first (before this round a pick there duplicated the word and a Backspace left the
+  strip hanging); modes without a transport keep the strip off. Telex/Telex2/TelexW/Viqr
+  presets only (the other presets use the digits as tone keys). Off by default behind
+  "Bật thử nghiệm"; not yet verified in real apps — the owner has not run it live.
 - Country flags in the emoji picker and shortcodes: all 259 flag sequences (Việt Nam leads
   the block), searchable by their official names, the alpha-3 codes (`usa`, `vnm`), the
   colloquial Vietnamese names (`nước mỹ`, `anh`, `nhật`) and their "nước <tên>" forms
