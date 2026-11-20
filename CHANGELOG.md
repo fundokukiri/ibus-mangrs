@@ -41,8 +41,12 @@ debugging history lives in `DEVLOG.md` (internal).
   until the word commits. `1`-`5` or a mouse click on a row picks one, the popup's
   prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep their caret role,
   `Escape` dismisses it for the word, and a kept or misspelled word that matches nothing
-  gets nearest-word corrections from the same box. It serves every mode with a working
-  delete transport — Preedit plus Surrounding, Forward Backspace and Flow, where a pick
+  gets nearest-word corrections from the same box. A display combo on the row picks
+  where the word shows: the floating box (shipped default — the field stays clean), the
+  mirror (the box and the text, updated in sync) or the classic inline preedit beside
+  the strip — the navigation keys are identical in all three. It serves every mode with
+  a working delete transport — Preedit plus Surrounding, Forward Backspace and Flow,
+  where a pick
   erases the word the field already holds through that mode's own transport first
   (before this round a pick there duplicated the word and a Backspace left the strip
   hanging); modes without a transport keep the strip off. Telex/Telex2/TelexW/Viqr
