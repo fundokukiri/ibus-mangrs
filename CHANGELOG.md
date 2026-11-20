@@ -68,6 +68,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- In the emoji menu the ↑↓ arrows scroll the highlighted row cyclically within the page —
+  the last row wraps to the first and the top wraps to the last instead of jumping to the
+  next/previous page; the `< >` keys still turn pages.
 - The debug log stays lean and bounded: the per-keystroke `key` line moved behind a new
   "Log từng phím nhấn" switch on "Nâng cao" (off by default — it was 43% of the log's
   lines), the file rotates at 5 MB with the previous log kept as `debug.log.old`, and
