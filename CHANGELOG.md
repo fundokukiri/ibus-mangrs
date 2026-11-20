@@ -10,6 +10,12 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Experimental "Dự đoán từ (n-gram)" on the "Thử nghiệm" tab, layered under "Gợi ý từ điển":
+  while a word is mid-flight, common compound words starting with that syllable join the
+  suggestion list (`sinh` offers `sinh viên` leading), and a pick replaces the whole word and
+  adds a space. Needs the prediction model file installed; with the switch off, or without a
+  model, the strip behaves exactly as before. Off by default.
+
 - The "Âm cuối mở rộng" switch in "Chính tả" on the "Dấu và tự động" page: `g`, `k`, `h`,
   `nk` stand for the finals `ng`, `c`, `nh`, so a tone lands the same typed before or
   after the final (`nhuwgx` → `nhữg`). Off by default — English words ending in these
