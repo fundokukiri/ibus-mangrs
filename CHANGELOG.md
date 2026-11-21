@@ -10,6 +10,13 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Experimental "Học từ khi chọn gợi ý" on the "Thử nghiệm" tab: every suggestion you pick
+  bumps that word's count (and the word-after-word pair) in two 0600 files under the config
+  folder, and picked words rank higher inside their own language band the next time — never
+  above the Vietnamese band. The "Xoá dữ liệu đã học" row wipes both files after a confirm.
+  Password and PIN fields never learn (and keep the suggestion strip quiet). Off by default;
+  needs "Gợi ý từ điển" on.
+
 - Experimental "Dự đoán từ (n-gram)" on the "Thử nghiệm" tab, layered under "Gợi ý từ điển":
   while a word is mid-flight, common compound words starting with that syllable join the
   suggestion list (`sinh` offers `sinh viên` leading), and a pick replaces the whole word and
