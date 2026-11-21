@@ -18,14 +18,15 @@ debugging history lives in `DEVLOG.md` (internal).
   needs "Gợi ý từ điển" on.
 
 - Experimental "Dự đoán từ (n-gram)" on the "Thử nghiệm" tab, layered under "Gợi ý từ điển":
-  while a word is mid-flight, common compound words starting with that syllable join the
-  suggestion list (`sinh` offers `sinh viên` leading), and a pick replaces the whole word and
-  adds a space. English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji
-  arrive through their keywords (`meo` shows the cat faces, up to 3) — both below the
-  Vietnamese candidates. After a word ends with a space, the strip stays open with the words
-  that most often follow it (`sinh ` offers `viên` first; an English context predicts English
-  words), and a pick inserts the word + space. Needs the prediction model file installed; with
-  the switch off, or without a model, the strip behaves exactly as before. Off by default.
+  while a word is mid-flight, single Vietnamese words starting with that syllable join the
+  suggestion list straight from the prediction model — the dictionary itself no longer offers
+  suggestions while the tier is on (its spelling-fix role moves to a later spell-check) — and
+  English words join on a plain-ASCII prefix (`hel` offers `hello`) with emoji arriving through
+  their keywords (`meo` shows the cat faces, up to 3) below them. After a word ends with a
+  space, the strip stays open with the words that most often follow it (`sinh ` offers `viên`
+  first; an English context predicts English words), and a pick inserts the word + space. Needs
+  the prediction model file installed; with the switch off, or without a model, the strip
+  behaves exactly as before. Off by default.
 
 - The "Âm cuối mở rộng" switch in "Chính tả" on the "Dấu và tự động" page: `g`, `k`, `h`,
   `nk` stand for the finals `ng`, `c`, `nh`, so a tone lands the same typed before or
