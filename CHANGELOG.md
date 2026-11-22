@@ -81,6 +81,11 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The engine parses the prediction model once per file version instead of on every
+  settings change: with a model installed, each config reload re-read and re-sorted the
+  whole file (~1.1 s of CPU for a 125 MB model, measured) before suggestions could serve —
+  the parse is now shared, so reloads land instantly. The model lookup also prefers the
+  v1 name over a leftover v2 — the benchmark's winner.
 - In the emoji menu the ↑↓ arrows scroll the highlighted row cyclically within the page —
   the last row wraps to the first and the top wraps to the last instead of jumping to the
   next/previous page; the `< >` keys still turn pages.
