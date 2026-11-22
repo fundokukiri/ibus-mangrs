@@ -15,18 +15,31 @@ debugging history lives in `DEVLOG.md` (internal).
   folder, and picked words rank higher inside their own language band the next time — never
   above the Vietnamese band. The "Xoá dữ liệu đã học" row wipes both files after a confirm.
   Password and PIN fields never learn (and keep the suggestion strip quiet). Off by default;
-  needs "Gợi ý từ điển" on.
+  needs "Gợi ý từ (n-gram)" on.
 
-- Experimental "Dự đoán từ (n-gram)" on the "Thử nghiệm" tab, layered under "Gợi ý từ điển":
-  while a word is mid-flight, single Vietnamese words starting with that syllable join the
-  suggestion list straight from the prediction model — the dictionary itself no longer offers
-  suggestions while the tier is on (its spelling-fix role moves to a later spell-check) — and
-  English words join on a plain-ASCII prefix (`hel` offers `hello`) with emoji arriving through
-  their keywords (`meo` shows the cat faces, up to 3) below them. After a word ends with a
-  space, the strip stays open with the words that most often follow it (`sinh ` offers `viên`
-  first; an English context predicts English words), and a pick inserts the word + space. Needs
-  the prediction model file installed; with the switch off, or without a model, the strip
-  behaves exactly as before. Off by default.
+- Experimental "Gợi ý từ (n-gram)" on the "Thử nghiệm" tab — the two suggestion switches are
+  one now: while a word is in flight, a floating input box opens above the caret, the
+  word-in-flight shows in the box's input line with the prediction model's suggestions under
+  it, and the app's field stays clean until the word commits. The very first letter already
+  opens the list; once the syllable is complete its two-word compounds lead (`sinh` offers
+  `sinh viên` first) with single Vietnamese words behind them; after a word lands with a
+  space the strip stays open with the words that most often follow it (`xin ` offers
+  `chào`), and the next letter rebuilds the list from both that letter and the word before.
+  English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
+  their keywords (`meo` shows the cat faces, up to 3). `1`-`5` or a mouse click picks one —
+  the word lands followed by a space, ready for the next one (a Backspace takes the space
+  back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
+  keep their caret role, `Escape` dismisses it for the word. A display combo on the row
+  picks where the word shows: the floating box (shipped default), the mirror or the classic
+  inline preedit beside the strip — the navigation keys are identical in all three. It
+  serves every mode with a working delete transport — Preedit plus Surrounding, Forward
+  Backspace and Flow, where a pick erases the word the field already holds through that
+  mode's own transport first; modes without a transport keep the strip off. Telex, Telex 2,
+  Telex W and VIQR presets only (the other presets use the digits as tone keys). The
+  dictionary itself no longer offers suggestions — its spelling-fix role moves to a later
+  spell-check. Needs the prediction model file installed; without one only the emoji
+  keywords open the strip. Off by default behind "Bật thử nghiệm"; not yet verified in real
+  apps in this shape — the owner has not run it live.
 
 - The "Âm cuối mở rộng" switch in "Chính tả" on the "Dấu và tự động" page: `g`, `k`, `h`,
   `nk` stand for the finals `ng`, `c`, `nh`, so a tone lands the same typed before or
@@ -53,24 +66,6 @@ debugging history lives in `DEVLOG.md` (internal).
   selection, with the automatic per-environment order as fallback when it cannot build.
   "Tự động" (default) keeps today's behavior exactly; the `libei` item carries a crash
   warning measured on GNOME/mutter 51. Behind the "Bật thử nghiệm" gate.
-- Experimental "Gợi ý từ điển" on the "Thử nghiệm" tab: while a word is being typed, a
-  floating input box opens above the caret — the word-in-flight shows in the box's input
-  line with up to five dictionary suggestions under it, and the app's field stays clean
-  until the word commits. `1`-`5` or a mouse click on a row picks one — the word lands
-  followed by a space, ready for the next one (a Backspace takes the space back first) —
-  the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows keep
-  their caret role,
-  `Escape` dismisses it for the word, and a kept or misspelled word that matches nothing
-  gets nearest-word corrections from the same box. A display combo on the row picks
-  where the word shows: the floating box (shipped default — the field stays clean), the
-  mirror (the box and the text, updated in sync) or the classic inline preedit beside
-  the strip — the navigation keys are identical in all three. It serves every mode with
-  a working delete transport — Preedit plus Surrounding, Forward Backspace and Flow,
-  where a pick erases the word the field already holds through that mode's own transport
-  first (before this round a pick there duplicated the word and a Backspace left the
-  strip hanging); modes without a transport keep the strip off. Telex/Telex2/TelexW/Viqr
-  presets only (the other presets use the digits as tone keys). Off by default behind
-  "Bật thử nghiệm"; not yet verified in real apps — the owner has not run it live.
 - Country flags in the emoji picker and shortcodes: all 259 flag sequences (Việt Nam leads
   the block), searchable by their official names, the alpha-3 codes (`usa`, `vnm`), the
   colloquial Vietnamese names (`nước mỹ`, `anh`, `nhật`) and their "nước <tên>" forms
@@ -106,6 +101,11 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Moving the mouse inside a combo dropdown ("Kiểu gõ", "Bảng mã", "Chế độ gõ", "Định dạng
+  giờ"/"Định dạng ngày", every other combo row) marked each row it crossed as picked —
+  the accent background and the checkmark followed the pointer with no click. libadwaita's
+  popup ships with GTK's "select on hover" mode; the builder turns it off and a click alone
+  picks the row under the pointer again.
 - Toggling a setting briefly froze the settings window: every toggle rewrote
   all four settings files, and the window's own file watch then reloaded
   every row — the panel-menu editor included — within half a second.
