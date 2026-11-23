@@ -123,6 +123,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   characters that no code path ever used — the word reaches the app as one IBus commit, and
   only Backspace is a real key, so the pause never applied. The two knobs that do work
   ("Nhịp xoá lùi", "Độ trễ sau từ") stay, and the row's default caption now lists the two.
+- The two merged knob rows on "Tinh chỉnh" ("Nhịp uinput (ms)" and the Flow delays) now
+  share one column width, so the caption-plus-input pairs line up between the rows instead
+  of each row starting at its own x.
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
   shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
   input in the settings window now renders at the same width.
