@@ -6,7 +6,20 @@ Only the two most recent released versions are kept here, each as a brief summar
 releases live in the git tags and on the GitHub releases page. Detailed round-by-round
 debugging history lives in `DEVLOG.md` (internal).
 
-## [Unreleased]
+## [v1.2.7] - 23/11/2026
+
+The suggestion strip arrives as an experimental feature: while a word is in flight a floating
+box shows it with a five-slot page of candidates — three single words, then the two strongest
+compounds, a keyword emoji taking the last slot — picked with `1`-`5`, chained after a landed
+word with what most often follows it, and able to learn from your picks. Spelling grows the
+"Âm cuối mở rộng" and "Âm đầu mở rộng" switches, plus the experimental "Giữ từ khi gõ phím
+lạ", "Giữ phím lặp nguyên bản (Flow)" and "Backend ưu tiên". The emoji picker gains all 259
+country flags and phrase-shaped search, and lists emoji only. Fixed: a client without preedit
+capability no longer loses tone marks (the automatic mode keeps the forwarded Backspace
+transport), apps on the real-key path (Sublime, XWayland) type tone marks again after a
+replugged keyboard, a dropdown no longer hovers the row under the cursor unprompted, toggling
+a setting no longer freezes the settings window, words past 32 transformations keep composing,
+and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Added
 
@@ -151,16 +164,3 @@ a finished word no longer stripped its tone or ate a letter (`chịu t` + two Ba
 "No underline" mode becomes "Surrounding text" with drift repair, the Clipboard word-delivery
 channel is gone (words always commit through IBus), and the GNOME logout crash is fixed — the
 engine no longer opens a mutter RemoteDesktop session there.
-
-## [v1.2.2] - 13/11/2026
-
-Security hardening: the installer stops adding the user to the `input` group (that group can
-read every keyboard, so any of your programs could log every keystroke) — `/dev/uinput` goes
-to the session user through logind's `uaccess` (rule `70-uinput.rules`) — and the debug log
-is created `0600`. Flow/Turbo mark editing ships: "Hoàn dấu sau Backspace" on its own
-"Thử nghiệm" switch, carrying "Xóa dấu trước". The URL bypass narrows to real URLs, emoji
-shortcodes compose through after `:`, the mode rename finishes with no legacy keys, the
-"Thử nghiệm" tab becomes one row per feature, and bamboo-core 0.5.5 keeps repeated tone keys
-on the word and restores `f`/`j`/`w` word openings. Fixed: erasing after `:` killed
-Vietnamese typing, a digit after a finished word eroded it in Flow/Turbo, and two
-"Hoàn dấu"-related character losses.
