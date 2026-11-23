@@ -106,6 +106,13 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- The automatic display mode treated a client that reports no preedit capability (a real
+  XIM context — Sublime and other XToolkit XWayland apps) as an inline-rewrite client
+  whenever real-key injection was available, so its words erased with injected Backspace
+  presses the client never showed. Those clients keep the forwarded Backspace transport
+  now, which the client applies itself; injection still serves every client that shows
+  the word inline. Not yet verified in a live XIM app.
+
 - Apps needing the real-key path (Sublime, XWayland apps) could not type tone marks after
   a scripted install on distros that never autoload `uinput` (Arch): the installer loaded
   neither the module nor the boot-time autoload, so `/dev/uinput` stayed missing even after
