@@ -48,9 +48,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   the word lands followed by a space, ready for the next one (a Backspace takes the space
   back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
   keep their caret role, `Escape` dismisses it for the word. A display combo on the row
-  picks where the word shows — "Cả hai chỗ" (shipped default, the word in the box and in the
-  field) or "Chỉ trong ô soạn" (the classic inline preedit beside the strip); the navigation
-  keys are identical either way. It
+  picks where the word shows — "Cả khung gợi ý và ô soạn" (shipped default, the word in
+  both) or "Chỉ ô soạn" (the classic inline preedit beside the strip); the navigation keys
+  are identical either way. It
   serves every mode with a working delete transport — Preedit plus Surrounding, Forward
   Backspace and Flow, where a pick erases the word the field already holds through that
   mode's own transport first; modes without a transport keep the strip off. Telex, Telex 2,
