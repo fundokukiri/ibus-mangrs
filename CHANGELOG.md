@@ -106,6 +106,11 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Apps needing the real-key path (Sublime, XWayland apps) could not type tone marks after
+  a scripted install on distros that never autoload `uinput` (Arch): the installer loaded
+  neither the module nor the boot-time autoload, so `/dev/uinput` stayed missing even after
+  a reboot. The installer now runs `modprobe uinput` and writes
+  `/etc/modules-load.d/uinput.conf`; the README guide adds the `sudo modprobe uinput` step.
 - Moving the mouse inside a combo dropdown ("Kiểu gõ", "Bảng mã", "Chế độ gõ", "Định dạng
   giờ"/"Định dạng ngày", every other combo row) marked each row it crossed as picked —
   the accent background and the checkmark followed the pointer with no click. libadwaita's
