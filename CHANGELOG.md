@@ -26,17 +26,17 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 - The installer places the prediction model for you — it joins the shipped parts with the
   script in `data/model/` and puts the file in `~/.config/ibus-mangrs/` (it used to skip the
   step silently, so the suggestion strip stayed emoji-only after a fresh install).
-- Experimental "Học từ khi chọn gợi ý" on the "Thử nghiệm" tab: every suggestion you pick
-  bumps that word's count (and the word-after-word pair) in two 0600 files under the config
-  folder, and picked words rank higher inside their own language band the next time — never
-  above the Vietnamese band. The "Xoá dữ liệu đã học" row wipes both files after a confirm.
-  Password and PIN fields never learn (and keep the suggestion strip quiet). Off by default;
-  needs "Gợi ý từ (n-gram)" on.
+- Every suggestion you pick is remembered and preferred next time, with no switch of its
+  own: learning rides "Gợi ý từ (n-gram)". A pick bumps that word's count (and the
+  word-after-word pair) in two 0600 files under the config folder, and picked words rank
+  higher inside their own language band — never above the Vietnamese band. Password and PIN
+  fields never learn (and keep the suggestion strip quiet). "Xoá dữ liệu đã học" moved to
+  "Cài đặt khác" → "Nâng cao", and asks before deleting both files.
 
 - Experimental "Gợi ý từ (n-gram)" on the "Thử nghiệm" tab — the two suggestion switches are
   one now: while a word is in flight, a floating input box opens above the caret, the
-  word-in-flight shows in the box's input line with the prediction model's suggestions under
-  it, and the app's field stays clean until the word commits. The very first letter already
+  word-in-flight shows in the box's input line and in the app's own field, with the
+  prediction model's suggestions under the box. The very first letter already
   opens the list; its first page always has the same five slots — three single words that
   finish what you typed, then the two strongest compounds (two or three words: `sinh` offers
   `sinh viên`), while a matching emoji takes the last slot ahead of the second compound
@@ -48,8 +48,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   the word lands followed by a space, ready for the next one (a Backspace takes the space
   back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
   keep their caret role, `Escape` dismisses it for the word. A display combo on the row
-  picks where the word shows: the floating box (shipped default), the mirror or the classic
-  inline preedit beside the strip — the navigation keys are identical in all three. It
+  picks where the word shows — "Cả hai chỗ" (shipped default, the word in the box and in the
+  field) or "Chỉ trong ô soạn" (the classic inline preedit beside the strip); the navigation
+  keys are identical either way. It
   serves every mode with a working delete transport — Preedit plus Surrounding, Forward
   Backspace and Flow, where a pick erases the word the field already holds through that
   mode's own transport first; modes without a transport keep the strip off. Telex, Telex 2,
