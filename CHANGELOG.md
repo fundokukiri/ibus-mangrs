@@ -119,6 +119,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 - "Điều hướng khi còn từ" offers "Chuyển ngay (mặc định)", "Nuốt phím đầu" and "Phát lại
   phím"; "Backend ưu tiên" offers "Tự động", "Uinput", "Xtest", "Wlroots" and "Libei" — the
   choices' meanings sit in the row's tooltip instead of the labels.
+- "Nhịp uinput (ms)" loses its first knob: "Nhịp gõ chữ" set a delay between typed
+  characters that no code path ever used — the word reaches the app as one IBus commit, and
+  only Backspace is a real key, so the pause never applied. The two knobs that do work
+  ("Nhịp xoá lùi", "Độ trễ sau từ") stay, and the row's default caption now lists the two.
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
   shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
   input in the settings window now renders at the same width.
