@@ -21,8 +21,10 @@ debugging history lives in `DEVLOG.md` (internal).
   one now: while a word is in flight, a floating input box opens above the caret, the
   word-in-flight shows in the box's input line with the prediction model's suggestions under
   it, and the app's field stays clean until the word commits. The very first letter already
-  opens the list; once the syllable is complete its two-word compounds lead (`sinh` offers
-  `sinh viên` first) with single Vietnamese words behind them; after a word lands with a
+  opens the list; its first page always has the same five slots — three single words that
+  finish what you typed, then the two strongest compounds (two or three words: `sinh` offers
+  `sinh viên`), while a matching emoji takes the last slot ahead of the second compound
+  (`h` shows `học`, `họ`, `hello`, `học sinh`, `học sinh giỏi`); after a word lands with a
   space the strip stays open with the words that most often follow it (`xin ` offers
   `chào`), and the next letter rebuilds the list from both that letter and the word before.
   English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
