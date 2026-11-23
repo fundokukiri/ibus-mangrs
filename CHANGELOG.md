@@ -114,8 +114,13 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   switching focus no longer builds a log string while logging is off.
 - Navigation while a word is open graduates from the experimental tab: the first arrow key
   now moves the caret right away by default (ibus-bamboo's sequence; the old
-  wait-for-commit behavior stays as "Nuốt phím đầu"), and the row lives on the
-  "Dấu và tự động" page as "Điều hướng khi còn từ".
+  wait-for-commit behavior stays as "Chỉ ghi từ, con trỏ đứng yên"), and the row
+  lives on the "Dấu và tự động" page as "Điều hướng khi còn từ".
+- The "Điều hướng khi còn từ" and "Backend ưu tiên" dropdowns say what each choice does
+  instead of naming the mechanism: "Con trỏ chạy ngay (mặc định)" / "Chỉ ghi từ, con trỏ
+  đứng yên" / "Ghi từ rồi gửi lại phím", and the backend list spells out where each works
+  ("uinput — bàn phím ảo của kernel", "XTest — chỉ trên X11", "wlroots — Hyprland, sway...",
+  "libei — GNOME/KDE").
 - The two Flow delay knobs on "Tinh chỉnh" take the pacing row's caption layout with
   shorter names ("Dấu từng bước (ms)", "Hoàn dấu sau Backspace (ms)"), and every numeric
   input in the settings window now renders at the same width.
