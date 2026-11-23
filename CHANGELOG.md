@@ -23,9 +23,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Added
 
-- The installer places the prediction model for you: joining the shipped parts and putting
-  the file in `~/.config/ibus-mangrs/` (it used to skip the step silently, so the suggestion
-  strip stayed emoji-only after a fresh install).
+- The installer places the prediction model for you — it joins the shipped parts with the
+  script in `data/model/` and puts the file in `~/.config/ibus-mangrs/` (it used to skip the
+  step silently, so the suggestion strip stayed emoji-only after a fresh install).
 - Experimental "Học từ khi chọn gợi ý" on the "Thử nghiệm" tab: every suggestion you pick
   bumps that word's count (and the word-after-word pair) in two 0600 files under the config
   folder, and picked words rank higher inside their own language band the next time — never
