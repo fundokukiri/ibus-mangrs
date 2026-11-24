@@ -106,6 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The row ⋮ menus in "Menu panel" and "Luật theo app" now list their items left-aligned like every
+  other popover list, and the menu's add-into item is called "Thêm" instead of "Thêm vào đây…".
 - The panel menu's display-mode group now lists all five modes; a file still carrying the old
   four-entry default is upgraded on load, a list you trimmed yourself stays as it is.
 - Custom shortcuts can now be assigned to the experimental switches that are on (suggestion strip,
