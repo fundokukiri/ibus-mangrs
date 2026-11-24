@@ -148,6 +148,11 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Flow picking a suggestion after Backspace no longer glues the candidate onto the word
+  (`xin chao`, space, Backspace, `Alt+1` gave `xin chaochào`): the word was still on screen but
+  the pick read the display mode from a lock the Backspace had already released, fell back to the
+  settings' Preedit display and committed without erasing. The per-key display now keeps its hold
+  on the word it erased, so the candidate replaces it (`xin chào`).
 - A pick right after Backspace (which takes back the space that ended a word) no longer does
   nothing: the strip goes back to the word's own candidates and the pick replaces the word, so
   `xin chao`, space, Backspace, `Alt+1` now gives `xin chào` instead of leaving `xin chao`
