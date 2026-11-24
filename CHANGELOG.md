@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- "Kiểu hiển thị gợi ý" is gone from the settings: while word suggestions are on, the word you
+  are typing now always shows inside the field (like the older engines) and the strip sits beside
+  it, instead of a floating box that mirrored the word.
 - The settings window stopped stuttering while you turn a knob or type a number: every
   change used to rewrite all four settings files on the spot, the personal dictionary
   included (~8 ms per step at 20 000 words, more as it grows). Changes are now saved once per
