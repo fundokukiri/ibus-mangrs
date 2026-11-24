@@ -10,7 +10,7 @@ debugging history lives in `DEVLOG.md` (internal).
 
 The suggestion strip arrives as an experimental feature: while a word is in flight a floating
 box shows it with a five-slot page of candidates — three single words, then the two strongest
-compounds, a keyword emoji taking the last slot — picked with `1`-`5`, chained after a landed
+compounds, a keyword emoji taking the last slot — picked with `Tab` or `Alt`+`1`-`5`, chained after a landed
 word with what most often follows it, and able to learn from your picks. Spelling grows the
 "Âm cuối mở rộng" and "Âm đầu mở rộng" switches, plus the experimental "Giữ từ khi gõ phím
 lạ", "Giữ phím lặp nguyên bản (Flow)" and "Backend ưu tiên". The emoji picker gains all 259
@@ -44,8 +44,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   space the strip stays open with the words that most often follow it (`xin ` offers
   `chào`), and the next letter rebuilds the list from both that letter and the word before.
   English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
-  their keywords (`meo` shows the cat faces, up to 3). `1`-`5` or a mouse click picks one —
-  the word lands followed by a space, ready for the next one (a Backspace takes the space
+  their keywords (`meo` shows the cat faces, up to 3). `Tab` takes the first slot, `Alt`+`1`-`5`
+  a chosen one, and a mouse click works too — a bare digit now types into the word instead of
+  picking. The word lands followed by a space, ready for the next one (a Backspace takes the space
   back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
   keep their caret role, `Escape` dismisses it for the word. A display combo on the row
   picks where the word shows — "Cả khung gợi ý và ô soạn" (shipped default, the word in
@@ -55,9 +56,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   Backspace and Flow, where a pick erases the word the field already holds through that
   mode's own transport first; modes without a transport keep the strip off. Telex, Telex 2,
   Telex W and VIQR presets only (the other presets use the digits as tone keys). The
-  dictionary itself no longer offers suggestions — its spelling-fix role moves to a later
-  spell-check. Needs the prediction model file installed; without one only the emoji
-  keywords open the strip. Off by default behind "Bật thử nghiệm"; not yet verified in real
+  dictionary answers only where the model is blind: a prefix no model word starts with is a
+  mistyped word, and the built-in syllable table offers its one-letter neighbours (`sinhh`
+  finds `sinh`). Needs the prediction model file installed; without one the syllable table
+  and the emoji keywords still open the strip. Off by default behind "Bật thử nghiệm"; not yet verified in real
   apps in this shape — the owner has not run it live.
 
 - The "Âm cuối mở rộng" switch in "Chính tả" on the "Dấu và tự động" page: `g`, `k`, `h`,
