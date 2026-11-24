@@ -106,6 +106,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The three debug switches are one "Chế độ gỡ lỗi" switch. Turning it on asks first, with two
+  checkboxes for the finer tiers — "Log nội dung" (the text being typed) and "Keyloger" (every
+  key press), both off unless picked and remembered for next time; the row then says what it is
+  recording. Turning it off is immediate.
 - "Thử luật" is gone from the "Luật theo app" tab: the app-name box and its verdict row
   were rarely useful, and the rule list above already shows the order that decides.
 - "Chế độ gõ hiển thị" is gone from the settings: the five display modes always show in the
