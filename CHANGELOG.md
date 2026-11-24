@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Row titles and subtitles in the settings window now name what each feature does: the stray-typed
+  "Tự viết động hoa" is fixed, the two copied "Chọn vị trí áp dụng" subtitles under W and [ ] became
+  real examples, and jargon rows (n-gram, backend, echo, uinput) read as plain Vietnamese.
 - Every tooltip in the settings window is now one or two short plain sentences, without the em
   dashes and drawn-out technical wording; the debug and extension dialogs and the row subtitles use
   the same tone.
