@@ -9,9 +9,10 @@ debugging history lives in `DEVLOG.md` (internal).
 ## [v1.2.7] - 23/11/2026
 
 The suggestion strip arrives as an experimental feature: while a word is in flight a floating
-box shows it with a five-slot page of candidates — three single words, then the two strongest
-compounds, a keyword emoji taking the last slot — picked with `Tab` or `Alt`+`1`-`5`, chained after a landed
-word with what most often follows it, and able to learn from your picks. Spelling grows the
+box shows it with a five-slot page of candidates ranked by how common the model says they are,
+single words and compounds together, a keyword emoji taking the last slot — picked with `` ` ``
+or `Alt`+`1`-`5`, chained after a landed word with what most often follows it, and able to
+learn from your picks. Spelling grows the
 "Âm cuối mở rộng" and "Âm đầu mở rộng" switches, plus the experimental "Giữ từ khi gõ phím
 lạ", "Giữ phím lặp nguyên bản (Flow)" and "Backend ưu tiên". The emoji picker gains all 259
 country flags and phrase-shaped search, and lists emoji only. Fixed: a client without preedit
@@ -140,6 +141,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- The suggestion strip no longer stays up with the word erased: deleting back to an empty
+  input box used to leave the next-word list showing under nothing (`xin ch` then two
+  Backspaces listed `lỗi`, `được`, `phép`). Erasing now closes the strip and the list comes
+  back with the next letter.
 - The automatic display mode treated a client that reports no preedit capability (a real
   XIM context — Sublime and other XToolkit XWayland apps) as an inline-rewrite client
   whenever real-key injection was available, so its words erased with injected Backspace
