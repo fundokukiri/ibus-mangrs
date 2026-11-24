@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The experimental rows "Thêm ký tự giữ nguyên dấu" and "Viết hoa sau ký tự thêm" are gone,
+  with the code behind them: a word keeps raw typing only after real URL evidence (`https://`,
+  `www.`) and capitalizing stays after `. ! ?` and Enter, as shipped.
 - "Kiểu hiển thị gợi ý" is gone from the settings: while word suggestions are on, the word you
   are typing now always shows inside the field (like the older engines) and the strip sits beside
   it, instead of a floating box that mirrored the word.
