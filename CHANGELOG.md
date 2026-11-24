@@ -106,6 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- "Thử luật" is gone from the "Luật theo app" tab: the app-name box and its verdict row
+  were rarely useful, and the rule list above already shows the order that decides.
 - "Chế độ gõ hiển thị" is gone from the settings: the five display modes always show in the
   mode picker, the panel menu, the mode hotkey and the per-app rules, so there is nothing left
   to hide.
