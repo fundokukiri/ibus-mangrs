@@ -187,6 +187,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Turning the experimental tab's master switch off and on again no longer resets the three switches
+  above the gate's value rows ("Gợi ý từ khi gõ", "Giữ từ khi gõ thêm phím lạ", "Giữ phím lặp nguyên
+  bản"): the save that runs while the gate is off kept the file's values for the other experimental
+  rows but overwrote these three with defaults.
 - The dropdown lists under "Luật theo app" (apps seen so far) and under Menu panel's "Thêm mục"
   now read from the left edge; the stock button centered every name, so the list looked like a
   column of pills.
