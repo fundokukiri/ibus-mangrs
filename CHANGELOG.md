@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Every tooltip in the settings window is now one or two short plain sentences, without the em
+  dashes and drawn-out technical wording; the debug and extension dialogs and the row subtitles use
+  the same tone.
 - Switches on the experimental tab turn amber when on, like the tab's badge, instead of the theme's
   blue: the colour was attached to the row, so the merged rows' switches never got it.
 - The experimental tab's badge now reads "[Thử nghiệm]" in front of the feature's title on the same
