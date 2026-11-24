@@ -148,6 +148,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Picking a suggestion with `Alt`+1..5 in Flow no longer scrambles the sentence (`xin chao`
+  then `Alt+1` left `xin chaoc`): the Backspaces the pick injects come back with the Alt of the
+  combo still held, were taken for an application shortcut, and the candidate then landed on
+  top of the word instead of after its deletion. The `` ` `` pick was never affected.
 - Suggestion picks now really reorder the Vietnamese suggestions: the learning bonus was
   added to model counts in the hundreds of thousands, so 50 picks of `chị` moved it nowhere.
   Each pick now multiplies the word's score (+5%), so 3 picks lift it three places and 20 picks
