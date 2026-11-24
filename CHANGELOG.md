@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The suggestion strip now works with every input method: VNI, VNI France, Telex + VNI and the
+  Microsoft layout used to keep it off because the selection digits fought their tone keys.
+  Picks ride `Alt`+`1`-`5` and `` ` `` now, so a preset's own digit keys stay its own.
 - The engine parses the prediction model once per file version instead of on every
   settings change: with a model installed, each config reload re-read and re-sorted the
   whole file (~1.1 s of CPU for a 125 MB model, measured) before suggestions could serve —
