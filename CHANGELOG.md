@@ -106,6 +106,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Row descriptions under every switch are now one short line (at most 40 characters); the full
+  instruction moved into the row's tooltip, so no setting wraps onto a second line and hides the
+  switch below it. Rows that had no tooltip ("Phím tắt chọn luật theo app", "Phím tắt mở bảng
+  emoji", "Thông báo nhanh", "Xoá dữ liệu đã học", "Xóa dấu bằng Backspace") got one.
 - Every settings section now shows only its title; the line that explained it ("Kiểu đặt dấu trên
   nguyên âm" under "Dấu thanh", and so on) is a tooltip on the title instead, so the headers no
   longer eat a second line. Section titles containing "&" ("Sao lưu & khôi phục") were missed by
