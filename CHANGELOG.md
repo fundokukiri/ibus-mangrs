@@ -141,6 +141,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Picking a suggestion now closes the strip: after choosing the word offered for a landed one
+  (`xin ` → `chào`), the list of what follows that word used to appear immediately under it.
+  The next typed letter brings the strip back as usual.
 - The suggestion strip no longer stays up with the word erased: deleting back to an empty
   input box used to leave the next-word list showing under nothing (`xin ch` then two
   Backspaces listed `lỗi`, `được`, `phép`). Erasing now closes the strip and the list comes
