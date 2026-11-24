@@ -106,6 +106,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Tabs renamed: "Dấu và tự động" is now "Dấu & Chính tả", "Menu trên panel" is now "Menu panel",
+  and the Tuning tab's first group reads "Nhịp gõ & độ trễ uinput". The Backspace-tone and caret
+  navigation rows moved from the tone tab into Tuning, under "Dấu & điều hướng".
+- The GNOME app-grid entry is now called just "MăngRS", matching the window title.
 - Row titles and subtitles in the settings window now name what each feature does: the stray-typed
   "Tự viết động hoa" is fixed, the two copied "Chọn vị trí áp dụng" subtitles under W and [ ] became
   real examples, and jargon rows (n-gram, backend, echo, uinput) read as plain Vietnamese.
