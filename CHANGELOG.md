@@ -60,6 +60,9 @@ debugging history lives in `DEVLOG.md` (internal).
 - Modifier-only shortcuts keep the padding and 6px gaps of a normal combo, so "Ctrl + Shift"
   lines up with "Ctrl + Alt + V".
 - An assigned shortcut no longer jumps to the left of its column.
+- Typing a number no longer opens the suggestion strip with unrelated emoji (`1` offered a clock
+  face, `143` fifteen hearts, `100` a hundred points): now only the keycap of the digits typed
+  itself comes up.
 - Turning a switch or a knob no longer makes typing and the IBus menu on the panel stutter: the
   engine used to rebuild its whole suggestion table on every settings change, the settings window
   re-read every list it had not touched, and the panel was sent all 38 of its items every time
