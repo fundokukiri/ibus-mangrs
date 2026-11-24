@@ -175,6 +175,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- The dropdown lists under "Luật theo app" (apps seen so far) and under Menu panel's "Thêm mục"
+  now read from the left edge; the stock button centered every name, so the list looked like a
+  column of pills.
 - Flow picking a suggestion after Backspace no longer glues the candidate onto the word
   (`xin chao`, space, Backspace, `Alt+1` gave `xin chaochào`): the word was still on screen but
   the pick read the display mode from a lock the Backspace had already released, fell back to the
