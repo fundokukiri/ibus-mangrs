@@ -148,6 +148,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Picking a suggestion right after erasing back to a word no longer glues the candidate to it
+  (`xin` then a pick of `xinh đẹp` gave `xinxinh đẹp`): with the word already landed by Flow's
+  per-key display the pick read "nothing in flight" and appended instead of replacing.
 - Picking a suggestion with `Alt`+1..5 while the word sits in the application (Flow) no longer
   scrambles the sentence (`xin chao` then `Alt+1` gave `xin chaochào`): the deletes the pick
   sends arrived with Alt still held, and the application dropped them as `Alt+Backspace`. The
