@@ -148,6 +148,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Suggestion picks now really reorder the Vietnamese suggestions: the learning bonus was
+  added to model counts in the hundreds of thousands, so 50 picks of `chị` moved it nowhere.
+  Each pick now multiplies the word's score (+5%), so 3 picks lift it three places and 20 picks
+  ten, while a word the model sees far more often keeps its lead.
 - The suggestion strip no longer lingers past the word: a second space, a full stop or a
   comma used to leave the next-word list showing for a sentence the text had already moved on
   from. Only the space that ends a word keeps it, and the next typed letter brings it back.
