@@ -148,6 +148,11 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- A pick right after Backspace (which takes back the space that ended a word) no longer does
+  nothing: the strip goes back to the word's own candidates and the pick replaces the word, so
+  `xin chao`, space, Backspace, `Alt+1` now gives `xin chào` instead of leaving `xin chao`
+  untouched. The strip and the pick now read the same word off the screen: the word decision is
+  shared instead of taken twice from an input buffer the per-key display has already emptied.
 - Picking a suggestion right after erasing back to a word no longer glues the candidate to it
   (`xin` then a pick of `xinh đẹp` gave `xinxinh đẹp`): with the word already landed by Flow's
   per-key display the pick read "nothing in flight" and appended instead of replacing.
