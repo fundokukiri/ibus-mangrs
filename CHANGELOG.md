@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- "Chế độ gõ hiển thị" is gone from the settings: the five display modes always show in the
+  mode picker, the panel menu, the mode hotkey and the per-app rules, so there is nothing left
+  to hide.
 - The experimental rows "Thêm ký tự giữ nguyên dấu" and "Viết hoa sau ký tự thêm" are gone,
   with the code behind them: a word keeps raw typing only after real URL evidence (`https://`,
   `www.`) and capitalizing stays after `. ! ?` and Enter, as shipped.
