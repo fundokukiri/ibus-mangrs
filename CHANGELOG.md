@@ -60,6 +60,8 @@ debugging history lives in `DEVLOG.md` (internal).
 - Modifier-only shortcuts keep the padding and 6px gaps of a normal combo, so "Ctrl + Shift"
   lines up with "Ctrl + Alt + V".
 - An assigned shortcut no longer jumps to the left of its column.
+- Turning a switch or a knob no longer makes typing and the IBus menu on the panel stutter for
+  a moment: the engine used to re-read the whole prediction model on every settings change.
 
 ## [v1.2.7] - 23/11/2026
 
