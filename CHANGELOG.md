@@ -106,6 +106,7 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The learned-data tooltips now read "gợi ý đã chọn" instead of "gợi ý anh chọn".
 - "Khởi động lại IBus" is an ordinary amber button instead of a blue pill, and it now asks first:
   the dialog warns that unsent text in open windows is lost.
 - The debug-mode confirmation button is red instead of accent-coloured, so switching logging on
