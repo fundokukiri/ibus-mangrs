@@ -106,6 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The debug-mode confirmation button is red instead of accent-coloured, so switching logging on
+  reads as a warning: the log can hold typed text and keystrokes.
 - Sidebar icons: "Cài đặt nâng cao" now shows a gear, "Luật theo app" a pair of overlapping
   windows, and "Menu panel" a list, so the three tabs read apart at a glance.
 - Tabs renamed: "Dấu và tự động" is now "Dấu & Chính tả", "Menu trên panel" is now "Menu panel",
