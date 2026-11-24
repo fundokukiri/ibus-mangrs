@@ -48,8 +48,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   `cảm`, `cấp`, `chào`, never an unrelated candidate).
   English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
   their keywords (`meo` shows the cat faces, up to 3). The `` ` `` key takes the first slot
-  (press it twice for a literal `` ` ``: the first press picks, the second types; `Shift` +
-  `` ` `` with `~` behaves the same), `Alt`+`1`-`5` a chosen one, and a mouse click works too —
+  and the word lands with no trailing space (press it twice for a literal `` ` ``: the first
+  press picks, the second types the character right after the word; `Shift` + `` ` `` with `~`
+  behaves the same), `Alt`+`1`-`5` a chosen one with its usual space, and a mouse click works too —
   a bare digit now types into the word instead of picking. The word lands followed by a space, ready for the next one (a Backspace takes the space
   back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
   keep their caret role, `Escape` dismisses it for the word. A display combo on the row
