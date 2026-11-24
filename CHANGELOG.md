@@ -108,7 +108,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 - Every settings section now shows only its title; the line that explained it ("Kiểu đặt dấu trên
   nguyên âm" under "Dấu thanh", and so on) is a tooltip on the title instead, so the headers no
-  longer eat a second line.
+  longer eat a second line. Section titles containing "&" ("Sao lưu & khôi phục") were missed by
+  the first pass: their description stayed visible; the title match now accepts the escaped
+  form.
+- The "Cài đặt khác" tab is now "Cài đặt nâng cao".
 - The three debug switches are one "Chế độ gỡ lỗi" switch. Turning it on asks first, with two
   checkboxes for the finer tiers — "Log nội dung" (the text being typed) and "Keyloger" (every
   key press), both off unless picked and remembered for next time; the row then says what it is
