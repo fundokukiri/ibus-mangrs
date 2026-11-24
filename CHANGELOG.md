@@ -106,6 +106,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The settings window stopped stuttering while you turn a knob or type a number: every
+  change used to rewrite all four settings files on the spot, the personal dictionary
+  included (~8 ms per step at 20 000 words, more as it grows). Changes are now saved once per
+  burst, and a save rewrites only the list you actually edited.
 - The suggestion strip now works with every input method: VNI, VNI France, Telex + VNI and the
   Microsoft layout used to keep it off because the selection digits fought their tone keys.
   Picks ride `Alt`+`1`-`5` and `` ` `` now, so a preset's own digit keys stay its own.
