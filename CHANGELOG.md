@@ -42,11 +42,14 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   always taking slot 5 (`sinh` leads with `sinh viên`; `h` shows `học`, `học sinh`,
   `học sinh giỏi`, `họ`, `họ là`); after a word lands with a
   space the strip stays open with the words that most often follow it (`xin ` offers
-  `chào`), and the next letter rebuilds the list from both that letter and the word before.
+  `chào`), and the next letter rebuilds the list from both that letter and the word before —
+  narrowed to what the model has actually seen after that word (`xin ` then `c` offers `cho`,
+  `cảm`, `cấp`, `chào`, never an unrelated candidate).
   English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
-  their keywords (`meo` shows the cat faces, up to 3). `Tab` takes the first slot, `Alt`+`1`-`5`
-  a chosen one, and a mouse click works too — a bare digit now types into the word instead of
-  picking. The word lands followed by a space, ready for the next one (a Backspace takes the space
+  their keywords (`meo` shows the cat faces, up to 3). The `` ` `` key takes the first slot
+  (press it twice for a literal `` ` ``: the first press picks, the second types; `Shift` +
+  `` ` `` with `~` behaves the same), `Alt`+`1`-`5` a chosen one, and a mouse click works too —
+  a bare digit now types into the word instead of picking. The word lands followed by a space, ready for the next one (a Backspace takes the space
   back first) — the popup's prev/next buttons or `Ctrl+,`/`Ctrl+.` page the list, the arrows
   keep their caret role, `Escape` dismisses it for the word. A display combo on the row
   picks where the word shows — "Cả khung gợi ý và ô soạn" (shipped default, the word in
