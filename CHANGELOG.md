@@ -108,6 +108,12 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The emoji menu at the caret now names rows in words instead of shortcodes
+  (`😃 grinning face with big…`), ranks the closest match first (typing "meo" leads with the cat
+  faces, "cuoi" with the plain "cười"), and its hint line shows the page, the result count, and a
+  clear "no match" line instead of a bare counter.
+- The mode menu at the caret hints its own keys (`firefox · Gạch chân · ↑↓ rồi Enter`) instead of a
+  bare "app — mode" line.
 - The two pacing rows in "Tinh chỉnh" both carry a title now ("Nhịp gõ phím ảo", "Độ trễ Flow"),
   the column labels are one short word each with the explanation as a tooltip, and "ms" moved into
   the group description instead of repeating on every column.
