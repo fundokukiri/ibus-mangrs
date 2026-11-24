@@ -106,6 +106,12 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The panel menu's display-mode group now lists all five modes; a file still carrying the old
+  four-entry default is upgraded on load, a list you trimmed yourself stays as it is.
+- Custom shortcuts can now be assigned to the experimental switches that are on (suggestion strip,
+  the two word keeps, shorthand for valid words only, the two delays). They appear in the function
+  picker only while the switch is on and the experimental master switch is open; with the master
+  switch closed the key does nothing. They never join the panel menu.
 - The learned-data tooltips now read "gợi ý đã chọn" instead of "gợi ý anh chọn".
 - "Khởi động lại IBus" is an ordinary amber button instead of a blue pill, and it now asks first:
   the dialog warns that unsent text in open windows is lost.
