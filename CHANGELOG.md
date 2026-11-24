@@ -106,9 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
-- The experimental tab's badge now reads "[Thử nghiệm]" right after the feature's title, in muted
-  grey with a wider gap, instead of an amber second line under the description (which competed
-  with the title).
+- The experimental tab's badge now reads "[Thử nghiệm]" in front of the feature's title on the same
+  line (amber, as before), instead of a second line under the description.
 - Row descriptions under every switch are now one short line (at most 40 characters); the full
   instruction moved into the row's tooltip, so no setting wraps onto a second line and hides the
   switch below it. Rows that had no tooltip ("Phím tắt chọn luật theo app", "Phím tắt mở bảng
