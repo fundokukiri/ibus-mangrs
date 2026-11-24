@@ -108,6 +108,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- The two pacing rows in "Tinh chỉnh" both carry a title now ("Nhịp gõ phím ảo", "Độ trễ Flow"),
+  the column labels are one short word each with the explanation as a tooltip, and "ms" moved into
+  the group description instead of repeating on every column.
 - The row ⋮ menus in "Menu panel" and "Luật theo app" now list their items left-aligned like every
   other popover list, and the menu's add-into item is called "Thêm" instead of "Thêm vào đây…".
 - The panel menu's display-mode group now lists all five modes; a file still carrying the old
