@@ -202,6 +202,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- Modifier-only shortcuts now show the "+" between their keycaps, like a normal combo
+  (Ctrl + Shift instead of Ctrl Shift).
 - Modifier-only shortcuts (Ctrl+Shift, Ctrl+Alt) really do show as keycaps now; the earlier attempt
   reused libadwaita's `keycap` class, which only styles the shortcuts dialog and left plain text.
 - Modifier-only shortcuts (Ctrl+Shift, Ctrl+Alt) now show as keycaps like every other combo
