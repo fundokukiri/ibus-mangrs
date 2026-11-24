@@ -106,6 +106,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Every settings section now shows only its title; the line that explained it ("Kiểu đặt dấu trên
+  nguyên âm" under "Dấu thanh", and so on) is a tooltip on the title instead, so the headers no
+  longer eat a second line.
 - The three debug switches are one "Chế độ gỡ lỗi" switch. Turning it on asks first, with two
   checkboxes for the finer tiers — "Log nội dung" (the text being typed) and "Keyloger" (every
   key press), both off unless picked and remembered for next time; the row then says what it is
