@@ -24,6 +24,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Added
 
+- The "Gõ tắt" tab keeps the time and the date format on one row, two dropdowns side by side
+  with a live example under the title ("11:23 · 24.11.2026") instead of two separate rows.
 - The installer places the prediction model for you — it joins the shipped parts with the
   script in `data/model/` and puts the file in `~/.config/ibus-mangrs/` (it used to skip the
   step silently, so the suggestion strip stayed emoji-only after a fresh install).
