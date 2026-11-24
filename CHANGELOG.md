@@ -61,8 +61,9 @@ debugging history lives in `DEVLOG.md` (internal).
   lines up with "Ctrl + Alt + V".
 - An assigned shortcut no longer jumps to the left of its column.
 - Turning a switch or a knob no longer makes typing and the IBus menu on the panel stutter: the
-  engine used to rebuild its whole suggestion table on every settings change, and the settings
-  window re-read every list it had not touched.
+  engine used to rebuild its whole suggestion table on every settings change, the settings window
+  re-read every list it had not touched, and the panel was sent all 38 of its items every time
+  instead of only the ones that changed.
 
 ## [v1.2.7] - 23/11/2026
 
