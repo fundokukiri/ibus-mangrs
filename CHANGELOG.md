@@ -202,6 +202,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- An assigned shortcut no longer jumps to the left of its row: the keycaps sit at the right edge of
+  the same column as "Chưa gán" instead of starting at the slot's left.
 - The shortcut values on the Hotkeys tab ("Chưa gán" or the keycaps) now sit in one fixed,
   right-aligned column instead of each hugging its own text width.
 - Turning the experimental tab's master switch off and on again no longer resets the three switches
