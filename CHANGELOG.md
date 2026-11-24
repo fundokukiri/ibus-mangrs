@@ -141,6 +141,9 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- The suggestion strip no longer lingers past the word: a second space, a full stop or a
+  comma used to leave the next-word list showing for a sentence the text had already moved on
+  from. Only the space that ends a word keeps it, and the next typed letter brings it back.
 - Picking a suggestion now closes the strip: after choosing the word offered for a landed one
   (`xin ` → `chào`), the list of what follows that word used to appear immediately under it.
   The next typed letter brings the strip back as usual.
