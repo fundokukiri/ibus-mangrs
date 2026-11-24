@@ -37,10 +37,10 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
   one now: while a word is in flight, a floating input box opens above the caret, the
   word-in-flight shows in the box's input line and in the app's own field, with the
   prediction model's suggestions under the box. The very first letter already
-  opens the list; its first page always has the same five slots — three single words that
-  finish what you typed, then the two strongest compounds (two or three words: `sinh` offers
-  `sinh viên`), while a matching emoji takes the last slot ahead of the second compound
-  (`h` shows `học`, `họ`, `hello`, `học sinh`, `học sinh giỏi`); after a word lands with a
+  opens the list; its first page holds the five most common candidates the model knows for
+  what you typed, single words and compounds ranked on one scale, with a matching emoji
+  always taking slot 5 (`sinh` leads with `sinh viên`; `h` shows `học`, `học sinh`,
+  `học sinh giỏi`, `họ`, `họ là`); after a word lands with a
   space the strip stays open with the words that most often follow it (`xin ` offers
   `chào`), and the next letter rebuilds the list from both that letter and the word before.
   English words join on a plain-ASCII prefix (`hel` offers `hello`) and emoji arrive through
