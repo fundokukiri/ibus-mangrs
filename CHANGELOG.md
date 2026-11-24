@@ -106,6 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Switches on the experimental tab turn amber when on, like the tab's badge, instead of the theme's
+  blue: the colour was attached to the row, so the merged rows' switches never got it.
 - The experimental tab's badge now reads "[Thử nghiệm]" in front of the feature's title on the same
   line (amber, as before), instead of a second line under the description.
 - Row descriptions under every switch are now one short line (at most 40 characters); the full
