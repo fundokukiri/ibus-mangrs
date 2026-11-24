@@ -200,6 +200,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Fixed
 
+- The shortcut values on the Hotkeys tab ("Chưa gán" or the keycaps) now sit in one fixed,
+  right-aligned column instead of each hugging its own text width.
 - Turning the experimental tab's master switch off and on again no longer resets the three switches
   above the gate's value rows ("Gợi ý từ khi gõ", "Giữ từ khi gõ thêm phím lạ", "Giữ phím lặp nguyên
   bản"): the save that runs while the gate is off kept the file's values for the other experimental
