@@ -106,6 +106,8 @@ and a word-start `w` types `ưo` with "W thành ư" on "mọi vị trí".
 
 ### Changed
 
+- Sidebar icons: "Cài đặt nâng cao" now shows a gear, "Luật theo app" a pair of overlapping
+  windows, and "Menu panel" a list, so the three tabs read apart at a glance.
 - Tabs renamed: "Dấu và tự động" is now "Dấu & Chính tả", "Menu trên panel" is now "Menu panel",
   and the Tuning tab's first group reads "Nhịp gõ & độ trễ uinput". The Backspace-tone and caret
   navigation rows moved from the tone tab into Tuning, under "Dấu & điều hướng".
