@@ -14,13 +14,23 @@ debugging history lives in `DEVLOG.md` (internal).
   checkmark while the window kept the old value and the list stayed open. The click was only
   heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
   checkmark and committed nothing; the whole row takes the click now.
-- A new "Gỡ lỗi" tab appears in the settings window while "Chế độ gỡ lỗi" is on:
-  the log's size with buttons to open its folder or delete it, a live view of the last 500 lines
-  with quick filters (Dấu, Backspace, Chế độ, Cách chèn, Lỗi) and a follow mode that pauses when
-  you scroll up, and a diagnostics block that shows whether the engine process is running, whether
-  the installed binary is newer than the one typing, which engine IBus selected, the transport the
-  log last mentions, and a report (all of the above plus the settings that differ from the defaults
-  and the last 50 log lines) copied to the clipboard for an issue.
+- The "Gỡ lỗi" tab is one screen instead of three stacked blocks: a filter box with pause,
+  open-folder and delete-log buttons beside it, chips that count the log by family (Phím,
+  Backspace, Chèn, Flush, Lỗi — the Lỗi chip turns red while it is not zero, and several chips can
+  be on at once), and the log filling the rest, each line showing how long after the line above it
+  arrived, its family in colour, and the key decoded: `BackSpace (0xff08) thả` instead of
+  `key keyval=0xff08 state=0x40000000`. Following pauses when you scroll up and waits behind a
+  "+n dòng mới" count instead of pulling the view back down.
+- The diagnostics under it are small boxes with a coloured dot and a short answer — is the engine
+  running, is the installed file newer than the one typing, does IBus list the component, which
+  insertion path the log last mentions, the extension state, the session, the paths — with a
+  "n ổn · m cần xem" summary, a warning box tinted and saying what to do (auto falling back to
+  uinput, a stale install, a component IBus cannot see, an extension that is not running). A click
+  copies a box's value; a path box opens its folder.
+- "Sao chép báo cáo" copies those boxes, the `config.toml` in force and the last 50 log lines, with
+  the text you were typing replaced by `***`; "Ẩn nội dung gõ khi sao chép" can be turned off.
+- "Khởi động lại IBus" sits next to it: it asks first, says it is restarting, then reports whether
+  IBus came back.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
