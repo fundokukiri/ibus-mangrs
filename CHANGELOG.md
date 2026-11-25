@@ -10,6 +10,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- GNOME Shell itself can be given a mode again: Shift+~ in the overview search or the Alt+F2
+  box writes a "GNOME Shell" rule instead of refusing as an unnamed app, so its preedit can be
+  kept from hiding the typed text.
 - Typing in GNOME's search field no longer uses the previous app's mode: while the overview
   (or the Alt+F2 box) is open, the focused window underneath used to be reported as the app, so
   a rule set for it applied to the search field too.
