@@ -10,6 +10,8 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- The tab names in the sidebar are bold, so the list reads like a heading per page.
+
 - GNOME Shell itself can be given a mode again: Shift+~ in the overview search or the Alt+F2
   box writes a "GNOME Shell" rule instead of refusing as an unnamed app, so its preedit can be
   kept from hiding the typed text.
