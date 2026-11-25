@@ -14,6 +14,10 @@ debugging history lives in `DEVLOG.md` (internal).
   checkmark while the window kept the old value and the list stayed open. The click was only
   heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
   checkmark and committed nothing; the whole row takes the click now.
+- A new "Gỡ lỗi" tab appears in the settings window while "Chế độ gỡ lỗi" is on:
+  the log's size with buttons to open its folder or delete it, a live view of the last 500 lines
+  with a filter and a follow mode, and a diagnostics block whose report (version, session, mode,
+  extension state, paths, last 50 log lines) is copied to the clipboard for an issue.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
