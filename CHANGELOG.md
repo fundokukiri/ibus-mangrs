@@ -13,10 +13,10 @@ debugging history lives in `DEVLOG.md` (internal).
 - Typing in GNOME's search field no longer uses the previous app's mode: while the overview
   (or the Alt+F2 box) is open, the focused window underneath used to be reported as the app, so
   a rule set for it applied to the search field too.
-- App Rules read like the apps themselves, for every app rather than a fixed list: a pick for
-  GNOME Files writes "Nautilus", the text editor "Text Editor", Telegram "Telegram",
-  `com.spotify.Client` "Spotify", `com.jetbrains.IntelliJ-IDEA` "IntelliJ IDEA", instead of the
-  raw window class. Rules already saved with the raw name keep working.
+- App Rules carry the app's own name instead of its window class: the name comes from the
+  app's `.desktop` entry when it has one (ONLYOFFICE instead of "Desktop Editors", LocalSend
+  instead of "Localsend Localsend"), and is read out of the class otherwise ("Text Editor",
+  "Telegram", "Spotify", "IntelliJ IDEA"). Rules already saved with the raw class keep working.
 - An App Rule keeps working when the app is named by a different source ("Text Editor"
   seen as the window class, the flatpak id or the program name now match one rule), so
   turning the focus extension off no longer loses rules made while it was on.
