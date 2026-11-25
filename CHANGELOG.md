@@ -17,7 +17,9 @@ debugging history lives in `DEVLOG.md` (internal).
 - The "Gỡ lỗi" tab is two columns now, so nothing needs scrolling to reach the rest: the log on
   the left, the tools on the right, and a status bar across the top saying whether the engine runs
   (with its PID, uptime and version) next to the average and worst delay of the last 200
-  keystrokes and the log's size. Under 760px wide the right column drops below the log instead.
+  keystrokes and the log's size. Under 760px wide the right column drops below the log instead. The
+  page sits in a centred column with the same margins as the other tabs instead of running to the
+  window's edges.
 - The log is the main area: a filter box that matches any part of a line regardless of case, a
   list to show one kind of line (Phím, Chèn, Flush, Lỗi), a pause button and a delete button. Each
   line shows how long after the line above it arrived, its kind in the theme's colour, and the key
@@ -36,8 +38,8 @@ debugging history lives in `DEVLOG.md` (internal).
   what to do sits under the card in the warning colour, so a row stays one line tall. The two file
   rows end in a button that copies their path. Everything fits the window without scrolling: at
   1366x768 the column needs exactly the room it has, warnings included.
-- The diagnostics are grouped as Hệ thống (Engine, Register, the MăngRS version, the IBus version,
-  Extension, then the machine: operating system, kernel, DE/WM and the session), Cách chèn (the
+- The diagnostics are grouped as Hệ thống (Engine, the MăngRS version, the IBus version, Extension,
+  then the machine: operating system, kernel, DE/WM and the session), Cách chèn (the
   global typing mode, the configured backend and the one the log shows) and Tệp (`config.toml`,
   `debug.log`). Technical words stay in English so a row reads the same in both languages, and DE/WM
   no longer repeats the session it already sits above. A row copies its value on a click.
