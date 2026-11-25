@@ -164,6 +164,10 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   checkmark while the window kept the old value and the list stayed open. The click was only
   heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
   checkmark and committed nothing; the whole row takes the click now.
+- Shift+~ no longer claims the focus extension is off when the shell only answered late: the picker
+  asks a second time, with a longer wait and a fresh bus connection, before it shows the "chưa bật"
+  warning. Both attempts are logged as `ext picker=retry answered=…` and `ext ok=0 why=timeout`, so a
+  report can tell a slow shell from a missing extension.
 
 ## [v1.2.7] - 23/11/2026
 
