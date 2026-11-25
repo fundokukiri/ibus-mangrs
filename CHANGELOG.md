@@ -8,23 +8,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-- The debug tab's log box always shows the newest line at the bottom: it no longer stops following
-  by itself after a scroll, and it re-pins as the text grows. "Tạm dừng cuộn" is the only thing that
-  stops it.
-- The debug tab's log box follows the file as it is written: no more switching to another tab and
-  back to see new lines, and no more partial lines. The engine writes the file append-only (a repeat
-  run is counted on the line that ends it) and the window reads it four times a second.
-- The debug tab's "Xoá log" button works: the window empties at once and the engine goes on logging
-  into a new `debug.log` without an IBus restart, instead of writing into the file it no longer has.
-
 Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` when you type `o` after it)
 
 ### Added
 
-- Picking a value in a settings dropdown no longer needs a second click: the clicked item got the
-  checkmark while the window kept the old value and the list stayed open. The click was only
-  heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
-  checkmark and committed nothing; the whole row takes the click now.
 - The "Gỡ lỗi" tab is two columns now, so nothing needs scrolling to reach the rest: the log on
   the left, the tools on the right, and a status bar across the top saying whether the engine runs
   (with its PID, uptime and version) next to the average and worst delay of the last 200
@@ -33,10 +20,10 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   page sits in a centred column with the same margins as the other tabs instead of running to the
   window's edges.
 - The log is the main area: a filter box that matches any part of a line regardless of case, a
-  list to show one kind of line (Phím, Chèn, Flush, Lỗi), a pause button and a delete button. Each
-  line shows how long after the line above it arrived, its kind in the theme's colour, and the key
-  decoded: `BackSpace (0xff08) thả` instead of `key keyval=0xff08 state=0x40000000`. Following
-  pauses when you scroll up and waits behind a "+n dòng mới" count. Only the lines that just
+  list to show one kind of line (Phím, Chèn, Xoá, Bộ đệm, Lỗi), a pause button and a delete button.
+  Each line shows how long after the line above it arrived, its kind in the theme's colour, and the key
+  decoded: `BackSpace (0xff08) thả` instead of `key keyval=0xff08 state=0x40000000`. While the log is
+  paused, a "+n dòng mới" count says how much arrived. Only the lines that just
   arrived are decoded and drawn, and the two answers that come from other programs are read away
   from the typing path, so the page keeps up while the engine writes a line per keystroke instead of
   stopping every second.
@@ -66,8 +53,6 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   insertion rows and the two paths stay on screen only, so an issue opens with the useful part. With "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed
   is replaced by `***` and the macros appear as one line with their count, so a shortcut holding a
   password stays out of the report.
-- The tab names in the sidebar are bold, so the list reads like a heading per page, and the
-  "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
 - GNOME Shell itself can be given a mode again: Shift+~ in the overview search or the Alt+F2
   box writes a "GNOME Shell" rule instead of refusing as an unnamed app, so its preedit can be
@@ -123,6 +108,8 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 - Removed: "Chế độ gõ hiển thị", the two per-word trigger lists, "Thử luật", "Kiểu hiển thị gợi
   ý" and the dead "Nhịp gõ chữ" knob.
 - The settings window saves once per burst instead of rewriting all four files on every change.
+- The tab names in the sidebar are bold, so the list reads like a heading per page, and the
+  "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
 ### Fixed
 
@@ -165,6 +152,18 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   engine used to rebuild its whole suggestion table on every settings change, the settings window
   re-read every list it had not touched, and the panel was sent all 38 of its items every time
   instead of only the ones that changed.
+- The debug tab's log box always shows the newest line at the bottom: it no longer stops following
+  by itself after a scroll, and it re-pins as the text grows. "Tạm dừng cuộn" is the only thing that
+  stops it.
+- The debug tab's log box follows the file as it is written: no more switching to another tab and
+  back to see new lines, and no more partial lines. The engine writes the file append-only (a repeat
+  run is counted on the line that ends it) and the window reads it four times a second.
+- The debug tab's "Xoá log" button works: the window empties at once and the engine goes on logging
+  into a new `debug.log` without an IBus restart, instead of writing into the file it no longer has.
+- Picking a value in a settings dropdown no longer needs a second click: the clicked item got the
+  checkmark while the window kept the old value and the list stayed open. The click was only
+  heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
+  checkmark and committed nothing; the whole row takes the click now.
 
 ## [v1.2.7] - 23/11/2026
 
