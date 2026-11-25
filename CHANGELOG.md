@@ -23,8 +23,9 @@ debugging history lives in `DEVLOG.md` (internal).
   line shows how long after the line above it arrived, its kind in the theme's colour, and the key
   decoded: `BackSpace (0xff08) thả` instead of `key keyval=0xff08 state=0x40000000`. Following
   pauses when you scroll up and waits behind a "+n dòng mới" count. Only the lines that just
-  arrived are decoded and drawn, so the page keeps up while the engine writes a line per keystroke
-  instead of stopping for a tenth of a second every second.
+  arrived are decoded and drawn, and the two answers that come from other programs are read away
+  from the typing path, so the page keeps up while the engine writes a line per keystroke instead of
+  stopping every second.
 - "Thử gõ" puts a real text box on the page: typing in it goes through IBus, so the log beside it
   moves within a second and the delay numbers update. The line under it shows the box's text
   underlined plus whether the engine reports a word being composed.
