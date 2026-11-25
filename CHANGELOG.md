@@ -8,6 +8,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+- The debug tab's log box follows the file as it is written: no more switching to another tab and
+  back to see new lines, and no more partial lines. The engine writes the file append-only (a repeat
+  run is counted on the line that ends it) and the window reads it four times a second.
 - The debug tab's "Xoá log" button works: the window empties at once and the engine goes on logging
   into a new `debug.log` without an IBus restart, instead of writing into the file it no longer has.
 
