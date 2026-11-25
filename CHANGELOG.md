@@ -10,6 +10,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Typing in GNOME's search field no longer uses the previous app's mode: while the overview
+  (or the Alt+F2 box) is open, the focused window underneath used to be reported as the app, so
+  a rule set for it applied to the search field too.
 - App Rules read like the apps themselves, for every app rather than a fixed list: a pick for
   GNOME Files writes "Nautilus", the text editor "Text Editor", Telegram "Telegram",
   `com.spotify.Client` "Spotify", `com.jetbrains.IntelliJ-IDEA` "IntelliJ IDEA", instead of the
