@@ -19,7 +19,8 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 - The "Gỡ lỗi" tab is two columns now, so nothing needs scrolling to reach the rest: the log on
   the left, the tools on the right, and a status bar across the top saying whether the engine runs
   (with its PID, uptime and version) next to the average and worst delay of the last 200
-  keystrokes and the log's size. Under 760px wide the right column drops below the log instead. The
+  keystrokes and the log's size. The window opens at 1180x740, wide enough for both columns, and only
+  a window the user narrows tips the right column under the log. The
   page sits in a centred column with the same margins as the other tabs instead of running to the
   window's edges.
 - The log is the main area: a filter box that matches any part of a line regardless of case, a
