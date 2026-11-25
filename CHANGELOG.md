@@ -14,23 +14,29 @@ debugging history lives in `DEVLOG.md` (internal).
   checkmark while the window kept the old value and the list stayed open. The click was only
   heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
   checkmark and committed nothing; the whole row takes the click now.
-- The "Gỡ lỗi" tab is one screen instead of three stacked blocks: a filter box with pause,
-  open-folder and delete-log buttons beside it, chips that count the log by family (Phím,
-  Backspace, Chèn, Flush, Lỗi — the Lỗi chip turns red while it is not zero, and several chips can
-  be on at once), and the log filling the rest, each line showing how long after the line above it
-  arrived, its family in colour, and the key decoded: `BackSpace (0xff08) thả` instead of
-  `key keyval=0xff08 state=0x40000000`. Following pauses when you scroll up and waits behind a
-  "+n dòng mới" count instead of pulling the view back down.
-- The diagnostics under it are small boxes with a coloured dot and a short answer — is the engine
-  running, is the installed file newer than the one typing, does IBus list the component, which
-  insertion path the log last mentions, the extension state, the session, the paths — with a
-  "n ổn · m cần xem" summary, a warning box tinted and saying what to do (auto falling back to
-  uinput, a stale install, a component IBus cannot see, an extension that is not running). A click
-  copies a box's value; a path box opens its folder.
-- "Sao chép báo cáo" copies those boxes, the `config.toml` in force and the last 50 log lines, with
-  the text you were typing replaced by `***`; "Ẩn nội dung gõ khi sao chép" can be turned off.
-- "Khởi động lại IBus" sits next to it: it asks first, says it is restarting, then reports whether
-  IBus came back.
+- The "Gỡ lỗi" tab is two columns now, so nothing needs scrolling to reach the rest: the log on
+  the left, the tools on the right, and a status bar across the top saying whether the engine runs
+  (with its PID, uptime and version) next to the average and worst delay of the last 200
+  keystrokes and the log's size. Under 760px wide the right column drops below the log instead.
+- The log is the main area: a filter box that matches any part of a line regardless of case, a
+  list to show one kind of line (Phím, Chèn, Flush, Lỗi), a pause button and a delete button. Each
+  line shows how long after the line above it arrived, its kind in the theme's colour, and the key
+  decoded: `BackSpace (0xff08) thả` instead of `key keyval=0xff08 state=0x40000000`. Following
+  pauses when you scroll up and waits behind a "+n dòng mới" count.
+- "Thử gõ" puts a real text box on the page: typing in it goes through IBus, so the log beside it
+  moves within a second and the delay numbers update. The line under it shows the box's text
+  underlined plus whether the engine reports a word being composed.
+- The diagnostics are grouped as Hệ thống (which engine IBus selected, whether it lists the
+  component, whether the installed file is newer than the running one, the GNOME extension, the
+  session), Cách chèn (typing mode, the configured insertion path, the one the log shows) and Tệp
+  (`config.toml`, `debug.log` with a button that opens their folder). A row keeps a coloured dot
+  and a one-line answer, turns amber with a line saying what to do when something is off (auto
+  falling back to uinput, a stale install, a component IBus cannot see), and copies its value on a
+  click.
+- "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines. With
+  "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed is replaced by
+  `***` and the macros appear as one line with their count, so a shortcut holding a password stays
+  out of the report.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
