@@ -29,21 +29,15 @@ debugging history lives in `DEVLOG.md` (internal).
 - "Thử gõ" puts a real text box on the page: typing in it goes through IBus, so the log beside it
   moves within a second and the delay numbers update. The line under it shows the box's text
   underlined plus whether the engine reports a word being composed.
-- The right column is built from the window's own row widgets, so it reads like the other settings
-  tabs instead of a hand-drawn list: title-and-value rows with a status dot, the warning sentence as
-  the row's own subtitle in the theme's warning colour, and a folder button on the file rows. The
-  column is compact enough to fit the window without scrolling: shorter rows, section names as small
-  captions instead of headings, the "Gõ thử" row marked with a keyboard icon and ending in
-  `buffer: …` plus whether a word is being composed, and
-  one "Cách chèn" row that says `auto → uinput` when those differ instead of two rows saying the same
-  thing. At the bottom the copy switch replaces the checkbox and its grey caption, and the
-  explanation moved into the switch's tooltip.
-- The diagnostics are grouped as Hệ thống (which engine IBus selected, whether it lists the
-  component, whether the installed file is newer than the running one, the GNOME extension, the
-  session), Cách chèn (typing mode, the configured insertion path, the one the log shows) and Tệp
-  (`config.toml`, `debug.log` with a button that opens their folder). A row keeps a coloured dot
-  and a one-line answer, turns amber with a line saying what to do when something is off (auto
-  falling back to uinput, a stale install, a component IBus cannot see), and copies its value on a
+- The right column reads like the rest of the window: status dot, label on the left, answer in
+  monospace on the right, and its four sections as small captions over their cards. "Thử gõ" is a
+  text field with a placeholder and, under it, the `buffer:` line saying what is in the field plus
+  whether a word is being composed. The rows that disagree are tinted amber and the sentence saying
+  what to do sits under the card in the warning colour, so a row stays one line tall. The two file
+  rows end in a button that copies their path. Everything fits the window without scrolling: at
+  1366x768 the column needs exactly the room it has, warnings included.
+- The diagnostics are grouped as Hệ thống (IBus, Đăng ký, Bản cài, Extension, Phiên), Cách chèn
+  (Chế độ gõ, Cấu hình, Thực tế) and Tệp (`config.toml`, `debug.log`). A row copies its value on a
   click.
 - "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines. With
   "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed is replaced by
