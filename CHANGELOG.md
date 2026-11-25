@@ -86,6 +86,11 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 
 ### Changed
 
+- A fresh install starts with the settings most people ended up choosing. Backspace removes the
+  whole marked character (`việt` → `việ` → `vi`), the two compatibility switches ("Xoá đuôi app
+  X11", "Preedit app XIM") ship on, "Chờ viết lại từ" is 5 ms, the Flow wait before restoring a
+  mark after Backspace is 5 ms instead of 150, and "Chọn luật theo app" and Emoji are bound to
+  `Shift+~` and `Ctrl+~` out of the box. A config file already on disk keeps the values it stores.
 - The strip's slots follow how common the model says each candidate is, single words and
   compounds on one scale; the next-word list follows the word that just landed (`xin ` offers
   `chào`) and narrows with the next letter to pairs the model has seen.
