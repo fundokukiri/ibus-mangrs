@@ -72,7 +72,8 @@ debugging history lives in `DEVLOG.md` (internal).
   "Đã cài nhưng chưa bật" with "Bật", "Đã bật, cần đăng xuất để GNOME tải" with "Đăng xuất", and
   "Đang chạy" with no button at all. Turning an installed extension back on needs no logout and
   the row says "Đang chạy" as soon as the shell answers; every action asks for confirmation
-  first, and the row re-reads itself each time the tab is opened.
+  first (a switched-off copy offers "Bật", a stale one "Cập nhật"), and the row re-reads itself
+  each time the tab is opened.
 - Shift+~ shows one line of text instead of the mode list while no app can be named, with
   nothing to click or pick, so no rule is written for the wrong app. The line is "Chưa cài
   extension MăngRS Focus" when it is not installed and "Extension MăngRS Focus chưa bật" when it
