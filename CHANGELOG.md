@@ -67,10 +67,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
-- Shift+~ shows a warning instead of the mode list while the focus extension is off, and writes
-  no rule at all: without the extension no Wayland app can be named ("Chưa bật extension MăngRS
-  Focus" / "Bật extension rồi bấm lại để gán chế độ"). Its "GNOME Shell" entry in the settings
-  window is hidden too.
+- Shift+~ shows one line of text instead of the mode list while the focus extension is off
+  ("Chưa bật extension MăngRS Focus, bật extension rồi bấm lại"), with nothing to click or pick,
+  so no rule can be written for an app that cannot be named. Its "GNOME Shell" entry in the
+  settings window is hidden too.
 - Turning the focus extension off no longer loses Vietnamese typing across the desktop: a rule
   saved for "GNOME Shell" used to match every Wayland app while the extension was off (they all
   report that same name), forcing its mode everywhere even with Preedit set as the global mode.
