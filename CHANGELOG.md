@@ -8,6 +8,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+- The debug tab's log box always shows the newest line at the bottom: it no longer stops following
+  by itself after a scroll, and it re-pins as the text grows. "Tạm dừng cuộn" is the only thing that
+  stops it.
 - The debug tab's log box follows the file as it is written: no more switching to another tab and
   back to see new lines, and no more partial lines. The engine writes the file append-only (a repeat
   run is counted on the line that ends it) and the window reads it four times a second.
