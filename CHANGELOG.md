@@ -10,9 +10,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- App Rules read like the apps themselves: a pick for GNOME Files writes "Nautilus" and one
-  for the text editor writes "Text Editor", instead of `org.gnome.Nautilus` and
-  `org.gnome.TextEditor`. Rules already saved with the raw name keep working.
+- App Rules read like the apps themselves, for every app rather than a fixed list: a pick for
+  GNOME Files writes "Nautilus", the text editor "Text Editor", Telegram "Telegram",
+  `com.spotify.Client` "Spotify", `com.jetbrains.IntelliJ-IDEA` "IntelliJ IDEA", instead of the
+  raw window class. Rules already saved with the raw name keep working.
 - An App Rule keeps working when the app is named by a different source ("Text Editor"
   seen as the window class, the flatpak id or the program name now match one rule), so
   turning the focus extension off no longer loses rules made while it was on.
