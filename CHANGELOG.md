@@ -36,14 +36,18 @@ debugging history lives in `DEVLOG.md` (internal).
   what to do sits under the card in the warning colour, so a row stays one line tall. The two file
   rows end in a button that copies their path. Everything fits the window without scrolling: at
   1366x768 the column needs exactly the room it has, warnings included.
-- The diagnostics are grouped as Hệ thống (IBus, Đăng ký, Bản cài, Extension, Phiên), Cách chèn
-  (Chế độ gõ, Cấu hình, Thực tế), Máy (distribution, kernel version, desktop with its version and
-  the IBus version) and Tệp (`config.toml`, `debug.log`). A row copies its value on a click.
+- The diagnostics are grouped as Hệ thống (Engine, Register, the running version, Extension,
+  Session, and the machine: operating system, kernel, DE/WM and the IBus version), Cách chèn (the
+  global typing mode, the configured backend and the one the log shows) and Tệp (`config.toml`,
+  `debug.log`). Technical words stay in English so a row reads the same in both languages. A row
+  copies its value on a click.
 - "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines, as
-  Markdown: a "Cách tái hiện" block with empty lines for the application, the steps, the text typed,
-  what was expected and what happened, then headings per group with one bullet per row (a row worth
-  a look marked "cần xem" with its advice as a sub-bullet), and both files in fenced blocks, so the
-  whole thing pastes into a GitHub issue as it is. With "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed
+  Markdown, and only what a maintainer cannot infer: a "Cách tái hiện" block with empty lines for
+  the application, the typing mode, the steps, the text typed, what was expected and what happened,
+  then the environment rows (version, extension, session, operating system, kernel, DE/WM, IBus
+  version) with a row worth a look marked "cần xem" and its advice as a sub-bullet, and then
+  `config.toml` and the last log lines in fenced blocks. The engine name, the registration, the
+  insertion rows and the two paths stay on screen only, so an issue opens with the useful part. With "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed
   is replaced by `***` and the macros appear as one line with their count, so a shortcut holding a
   password stays out of the report.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
