@@ -31,9 +31,12 @@ debugging history lives in `DEVLOG.md` (internal).
   underlined plus whether the engine reports a word being composed.
 - The right column is built from the window's own row widgets, so it reads like the other settings
   tabs instead of a hand-drawn list: title-and-value rows with a status dot, the warning sentence as
-  the row's own subtitle in the theme's warning colour, and a folder button on the file rows. Typing
-  into "Thử gõ" is an ordinary row-entered field now. At the bottom the copy switch replaces the
-  checkbox and its grey caption, and the explanation moved into the switch's tooltip.
+  the row's own subtitle in the theme's warning colour, and a folder button on the file rows. The
+  column is compact enough to fit the window without scrolling: shorter rows, section names as small
+  captions instead of headings, the text you typed shown at the end of the "Gõ thử" row itself, and
+  one "Cách chèn" row that says `auto → uinput` when those differ instead of two rows saying the same
+  thing. At the bottom the copy switch replaces the checkbox and its grey caption, and the
+  explanation moved into the switch's tooltip.
 - The diagnostics are grouped as Hệ thống (which engine IBus selected, whether it lists the
   component, whether the installed file is newer than the running one, the GNOME extension, the
   session), Cách chèn (typing mode, the configured insertion path, the one the log shows) and Tệp
