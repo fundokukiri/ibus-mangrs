@@ -16,10 +16,11 @@ debugging history lives in `DEVLOG.md` (internal).
 - Typing in GNOME's search field no longer uses the previous app's mode: while the overview
   (or the Alt+F2 box) is open, the focused window underneath used to be reported as the app, so
   a rule set for it applied to the search field too.
-- App Rules carry the app's own name instead of its window class: the name comes from the
-  app's `.desktop` entry when it has one (ONLYOFFICE instead of "Desktop Editors", LocalSend
-  instead of "Localsend Localsend"), and is read out of the class otherwise ("Text Editor",
-  "Telegram", "Spotify", "IntelliJ IDEA"). Rules already saved with the raw class keep working.
+- App Rules show the app's own name in the list, while the rule still stores and matches the
+  reported class: the name comes from the app's `.desktop` entry when it has one (ONLYOFFICE,
+  LocalSend, Files) and is read out of the class otherwise ("Text Editor", "Telegram",
+  "Spotify", "IntelliJ IDEA"). A mode set for one window of an app now applies to every window
+  of it instead of adding another rule each time.
 - An App Rule keeps working when the app is named by a different source ("Text Editor"
   seen as the window class, the flatpak id or the program name now match one rule), so
   turning the focus extension off no longer loses rules made while it was on.
