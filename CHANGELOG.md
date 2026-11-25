@@ -8,6 +8,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+- The debug tab's "Xoá log" button works: the window empties at once and the engine goes on logging
+  into a new `debug.log` without an IBus restart, instead of writing into the file it no longer has.
+
 Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` when you type `o` after it)
 
 ### Added
