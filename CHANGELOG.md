@@ -10,6 +10,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- An App Rule keeps working when the app is named by a different source ("Text Editor"
+  seen as the window class, the flatpak id or the program name now match one rule), so
+  turning the focus extension off no longer loses rules made while it was on.
 - Shift+~ opens the mode menu in a terminal window too: an app that names nothing at
   all (Alacritty, other Wayland terminals) now gets a rule that applies to unnamed apps
   only, instead of the menu refusing to open.
