@@ -67,6 +67,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Shift+~ no longer offers "GNOME Shell" as the app while the focus extension is missing or
+  turned off: on such a desktop every Wayland app showed up as GNOME Shell, so the rule went to
+  the wrong app. The entry is hidden in the settings window too when the extension is absent.
 - A pick right after Backspace no longer glues or scrambles the word (`xin chao`, space,
   Backspace, `Alt+1` gives `xin chào`), and a pick while Flow holds the word no longer arrives
   as `Alt+Backspace`.
