@@ -67,9 +67,14 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
-- Shift+~ no longer offers "GNOME Shell" as the app while the focus extension is missing or
-  turned off: on such a desktop every Wayland app showed up as GNOME Shell, so the rule went to
-  the wrong app. The entry is hidden in the settings window too when the extension is absent.
+- Shift+~ shows a warning instead of the mode list while the focus extension is off, and writes
+  no rule at all: without the extension no Wayland app can be named ("Chưa bật extension MăngRS
+  Focus" / "Bật extension rồi bấm lại để gán chế độ"). Its "GNOME Shell" entry in the settings
+  window is hidden too.
+- Turning the focus extension off no longer loses Vietnamese typing across the desktop: a rule
+  saved for "GNOME Shell" used to match every Wayland app while the extension was off (they all
+  report that same name), forcing its mode everywhere even with Preedit set as the global mode.
+  The rule now applies only while the shell's own search field or Alt+F2 box holds the keyboard.
 - A pick right after Backspace no longer glues or scrambles the word (`xin chao`, space,
   Backspace, `Alt+1` gives `xin chào`), and a pick while Flow holds the word no longer arrives
   as `Alt+Backspace`.
