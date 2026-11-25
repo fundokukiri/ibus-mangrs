@@ -33,7 +33,8 @@ debugging history lives in `DEVLOG.md` (internal).
   tabs instead of a hand-drawn list: title-and-value rows with a status dot, the warning sentence as
   the row's own subtitle in the theme's warning colour, and a folder button on the file rows. The
   column is compact enough to fit the window without scrolling: shorter rows, section names as small
-  captions instead of headings, the text you typed shown at the end of the "Gõ thử" row itself, and
+  captions instead of headings, the "Gõ thử" row marked with a keyboard icon and ending in
+  `buffer: …` plus whether a word is being composed, and
   one "Cách chèn" row that says `auto → uinput` when those differ instead of two rows saying the same
   thing. At the bottom the copy switch replaces the checkbox and its grey caption, and the
   explanation moved into the switch's tooltip.
