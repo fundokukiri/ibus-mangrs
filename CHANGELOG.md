@@ -10,6 +10,9 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- A new experimental switch, "Sửa lỗi gõ trong ô địa chỉ", keeps a browser's own completion out
+  of the way: typing `o` then `r` in an address bar used to leave `oỏ`, now the word takes its
+  mark as usual.
 - The "Gõ tắt" tab keeps the time and the date format on one row, with a live example under the
   title ("11:23 · 24.11.2026").
 - The installer now places the prediction model in `~/.config/ibus-mangrs/` instead of skipping
