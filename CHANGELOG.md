@@ -67,11 +67,12 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
-- The extension row in "Cài đặt nâng cao" says which of five situations it is in instead of only
-  "đã cài": "Chưa cài", "Bản trên máy cũ hơn bản trong app", "Đã cài nhưng chưa bật", "Đã bật,
-  cần đăng xuất để GNOME tải", "Đang chạy". Its one button offers exactly the action that fixes
-  it (Cài đặt / Cập nhật / Bật / Đăng xuất / Cài lại), each with its own confirmation dialog that
-  names that action. The row re-reads itself each time the tab is opened.
+- The extension row in "Cài đặt nâng cao" says which situation it is in instead of only "đã
+  cài": "Chưa cài" with a "Cài đặt" button, "Bản trên máy cũ hơn bản trong app" with "Cập nhật",
+  "Đã cài nhưng chưa bật" with "Bật", "Đã bật, cần đăng xuất để GNOME tải" with "Đăng xuất", and
+  "Đang chạy" with no button at all. Turning it on flips the row to "Đang chạy" when it works and
+  to the logout button when GNOME still has to reload, and every action asks for confirmation
+  first. The row re-reads itself each time the tab is opened.
 - Shift+~ shows one line of text instead of the mode list while no app can be named, with
   nothing to click or pick, so no rule is written for the wrong app. The line is "Chưa cài
   extension MăngRS Focus" when it is not installed and "Extension MăngRS Focus chưa bật" when it
