@@ -16,9 +16,6 @@ debugging history lives in `DEVLOG.md` (internal).
 - Shift+~ opens the mode menu in a terminal window too: an app that names nothing at
   all (Alacritty, other Wayland terminals) now gets a rule that applies to unnamed apps
   only, instead of the menu refusing to open.
-- App Rules can name the focused app on Hyprland and KDE Wayland, where no focus
-  extension exists: the name comes from the accessibility bus and falls back only after the
-  extension and the X11 window come up empty. Accessibility has to be enabled in the desktop.
 - A new experimental switch, "Sửa lỗi gõ trong ô địa chỉ", keeps a browser's own completion out
   of the way: typing `o` then `r` in an address bar used to leave `oỏ`, now the word takes its
   mark as usual.
