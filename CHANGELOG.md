@@ -36,11 +36,11 @@ debugging history lives in `DEVLOG.md` (internal).
   what to do sits under the card in the warning colour, so a row stays one line tall. The two file
   rows end in a button that copies their path. Everything fits the window without scrolling: at
   1366x768 the column needs exactly the room it has, warnings included.
-- The diagnostics are grouped as Hệ thống (Engine, Register, the running version, Extension,
-  Session, and the machine: operating system, kernel, DE/WM and the IBus version), Cách chèn (the
+- The diagnostics are grouped as Hệ thống (Engine, Register, the MăngRS version, the IBus version,
+  Extension, then the machine: operating system, kernel, DE/WM and the session), Cách chèn (the
   global typing mode, the configured backend and the one the log shows) and Tệp (`config.toml`,
-  `debug.log`). Technical words stay in English so a row reads the same in both languages. A row
-  copies its value on a click.
+  `debug.log`). Technical words stay in English so a row reads the same in both languages, and DE/WM
+  no longer repeats the session it already sits above. A row copies its value on a click.
 - "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines, as
   Markdown, and only what a maintainer cannot infer: a "Cách tái hiện" block with empty lines for
   the application, the typing mode, the steps, the text typed, what was expected and what happened,
