@@ -39,10 +39,12 @@ debugging history lives in `DEVLOG.md` (internal).
 - The diagnostics are grouped as Hệ thống (IBus, Đăng ký, Bản cài, Extension, Phiên), Cách chèn
   (Chế độ gõ, Cấu hình, Thực tế) and Tệp (`config.toml`, `debug.log`). A row copies its value on a
   click.
-- "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines. With
-  "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed is replaced by
-  `***` and the macros appear as one line with their count, so a shortcut holding a password stays
-  out of the report.
+- "Sao chép báo cáo" copies those rows, the `config.toml` in force and the last 50 log lines, as
+  Markdown: headings per group, one bullet per row (a row worth a look marked "cần xem" with its
+  advice as a sub-bullet), and both files in fenced blocks, so the whole thing pastes into a GitHub
+  issue as it is. With "Ẩn nội dung gõ và macro khi sao chép" on — the default — the text you typed
+  is replaced by `***` and the macros appear as one line with their count, so a shortcut holding a
+  password stays out of the report.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
