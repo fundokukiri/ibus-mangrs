@@ -8,6 +8,8 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` when you type `o` after it)
+
 ### Added
 
 - Picking a value in a settings dropdown no longer needs a second click: the clicked item got the
@@ -112,6 +114,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Typing `uow` now gives `ươ` straight away instead of `uơ` that only the next letter turned into
+  `ươ`, so `uow` and `cuow` read `ươ` and `cươ`, while `thuowr` still reads `thuở`. An `o` after it
+  swaps the pair instead of undoing the horn: `ruowifo` reads `ruồi`, `muownso` reads `muốn`,
+  `xuwoongs` reads `xuống`.
 - The extension row in "Cài đặt nâng cao" says which situation it is in instead of only "đã
   cài": "Chưa cài" with a "Cài đặt" button, "Bản trên máy cũ hơn bản trong app" with "Cập nhật",
   "Đã cài nhưng chưa bật" with "Bật", "Đã bật, cần đăng xuất để GNOME tải" with "Đăng xuất", and
