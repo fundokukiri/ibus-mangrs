@@ -28,6 +28,11 @@ debugging history lives in `DEVLOG.md` (internal).
 - "Thử gõ" puts a real text box on the page: typing in it goes through IBus, so the log beside it
   moves within a second and the delay numbers update. The line under it shows the box's text
   underlined plus whether the engine reports a word being composed.
+- The right column is built from the window's own row widgets, so it reads like the other settings
+  tabs instead of a hand-drawn list: title-and-value rows with a status dot, the warning sentence as
+  the row's own subtitle in the theme's warning colour, and a folder button on the file rows. Typing
+  into "Thử gõ" is an ordinary row-entered field now. At the bottom the copy switch replaces the
+  checkbox and its grey caption, and the explanation moved into the switch's tooltip.
 - The diagnostics are grouped as Hệ thống (which engine IBus selected, whether it lists the
   component, whether the installed file is newer than the running one, the GNOME extension, the
   session), Cách chèn (typing mode, the configured insertion path, the one the log shows) and Tệp
