@@ -10,6 +10,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Picking a value in a settings dropdown no longer needs a second click: the clicked item got the
+  checkmark while the window kept the old value and the list stayed open. The click was only
+  heard inside a strip of the row as tall as its text, so a click near the row's edge moved the
+  checkmark and committed nothing; the whole row takes the click now.
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
