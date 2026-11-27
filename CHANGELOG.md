@@ -164,6 +164,12 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   without the next keystroke filling the file again. Any change made in the window now reaches the
   engine in about a tenth of a second instead of up to a second.
 
+### Changed
+
+- On a desktop without the focus extension (KDE, for one) the mode menu now opens and sets the mode
+  for every app instead of showing only "enable the extension": nothing there can name the focused
+  window, so no per-app rule could be written safely.
+
 ### Fixed
 
 - The debug tab's two footer switches open the way they were left: the copy switch now remembers
