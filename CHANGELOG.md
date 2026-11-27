@@ -27,9 +27,9 @@ debugging history lives in `DEVLOG.md` (internal).
 - The trial row "Sửa lỗi gõ trong ô địa chỉ" now carries a mode dropdown on its left: `Hiện tại`
   keeps the shipped repair, `Dấu chấm (·)` types a dot before deleting so a browser drops its
   suggestion first. Only address-bar incidents are affected.
-- On KDE Wayland the engine can borrow the compositor's input through the desktop portal, so typing
-  works there without the `input` group; the permission prompt appears the first time. Not yet
-  verified on KDE.
+- On a Wayland compositor that offers only the desktop portal, the engine can borrow the
+  compositor's input through it, so typing works there without the `input` group; the permission
+  prompt appears the first time. Not yet verified on such a session.
 - An app already seen swallowing the protocol delete is remembered for the session, so walking back
   into it does not wreck another word; a click, which resets the input context, forgets what was
   learned.
@@ -166,10 +166,9 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 
 ### Changed
 
-- On a desktop without the focus extension (KDE, for one) the mode menu now opens and sets the mode
-  for every app instead of showing only "enable the extension": nothing there can name the focused
-  window, so no per-app rule could be written safely. Not yet verified on KDE, and KDE per-app
-  naming was dropped: only this global fallback remains there.
+- On a desktop where nothing can name the focused window the mode menu now opens and sets the mode
+  for every app instead of only saying "enable the extension": a per-app rule written against an app
+  nobody can name would land on the wrong one.
 
 ### Fixed
 
