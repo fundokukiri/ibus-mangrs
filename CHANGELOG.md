@@ -16,6 +16,11 @@ debugging history lives in `DEVLOG.md` (internal).
   windows, which report nothing, keep the keys, as do browsers and Electron apps, which drop the
   protocol delete.
 
+### Changed
+
+- On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
+  the `input` group; the kernel device stays as the fallback.
+
 ## [v1.2.8] - 26/11/2026
 
 The "Gỡ lỗi" tab becomes a real tool: two columns and a status bar (engine running with its PID,
