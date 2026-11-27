@@ -177,8 +177,9 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 - The settings window keeps its close button at every width. The title bar used to live inside each
   page, so it was laid out at that page's minimum width; once the window was narrower than that (a
   small screen, a tile) the bar ran past the window edge and the close button at its end could not be
-  clicked. It now belongs to the window itself, and the sidebar collapses at 900 px instead of a
-  width the window could never shrink to.
+  clicked. It now belongs to the window itself and the pages slide sideways below their own width, so
+  the window narrows to about 360 px with the button still in reach; the sidebar collapses at 900 px
+  instead of a width the window could never shrink to.
 
 - The debug tab's two footer switches open the way they were left: the copy switch now remembers
   whether it masks the typed text, like the log pause beside it.
