@@ -20,6 +20,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 - On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
   the `input` group; the kernel device stays as the fallback.
+- On Hyprland and sway a rewritten word is typed through the compositor's own virtual keyboard
+  instead of travelling as separate commit text after pressed keys, so the deletes and the word can
+  no longer get out of order and typing there stops depending on the uinput permission. Not yet
+  verified on those sessions.
 
 ## [v1.2.8] - 26/11/2026
 
