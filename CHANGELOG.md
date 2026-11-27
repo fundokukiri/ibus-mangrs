@@ -24,11 +24,13 @@ debugging history lives in `DEVLOG.md` (internal).
   instead of travelling as separate commit text after pressed keys, so the deletes and the word can
   no longer get out of order and typing there stops depending on the uinput permission. Not yet
   verified on those sessions.
-- On the debug tab a long log line now wraps instead of being cut mid-word at the pane's edge, the
-  log reads as a rounded card, the three status numbers are separated and their names greyed, and
-  every environment value has a shape of its own. The two switches and the two buttons close the
-  tools column, so both columns end on the same line and the tab no longer decides the window's
-  minimum width.
+- The debug tab is laid out again: a status card on top (engine state, PID, uptime, the average and
+  worst delay with a small sparkline), the log as one card with a search field, a segmented kind
+  filter and its own "Tạm dừng" switch, and a right column of three cards (typing test, four rows of
+  facts, the two files). Two switches paused the log before — one paused the scrolling, one stopped
+  the writing; there is one switch now and it stops the writing. The switches and the two buttons
+  sit in an action bar across the bottom, and an empty or paused log says so instead of showing a
+  blank card. Long log lines wrap instead of being cut mid-word at the pane's edge.
 - On the experimental tab "Sửa lỗi gõ trong ô địa chỉ" is two rows now, like every other choice:
   the switch, and under it a "Cách sửa lỗi" dropdown drawn the way the window's other dropdowns are.
   Its switch also lines up with the ones above and below instead of sitting 46 px to their left.
