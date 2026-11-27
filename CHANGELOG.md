@@ -180,7 +180,7 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   sideways instead of widening it, and the sidebar collapses at 900 px instead of a width the window
   could never shrink to.
 - The sidebar no longer starts below an empty strip: its search button sits in the sidebar's own
-  header bar, so both columns begin at the top edge.
+  header bar, so both columns begin at the top edge, and pressing it opens the search box again.
 
 - The debug tab's two footer switches open the way they were left: the copy switch now remembers
   whether it masks the typed text, like the log pause beside it.
