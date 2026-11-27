@@ -15,6 +15,10 @@ debugging history lives in `DEVLOG.md` (internal).
   raw word and lost the mark (GNOME Text Editor typed `tieêngs` for `tiếng`). Terminal and XIM
   windows, which report nothing, keep the keys, as do browsers and Electron apps, which drop the
   protocol delete.
+- A trial switch on "Thử nghiệm", "Sửa lỗi gõ trong Google Docs": for Chrome and the Electron apps on
+  Ubuntu, where a rewritten word repeats itself (`Xin chao cac banban` in Google Docs), the word is
+  deleted and typed again entirely with forwarded keys — one channel, the way ibus-bamboo types that
+  machine correctly. Off by default, and browsers are the only apps it touches.
 
 ## [v1.2.8] - 26/11/2026
 
