@@ -26,6 +26,8 @@ debugging history lives in `DEVLOG.md` (internal).
   verified on those sessions.
 - On the debug tab "Tạm dừng ghi log" sits beside "Ẩn nội dung gõ", and the two buttons moved to
   their own row so the tab no longer decides the window's minimum width.
+- On the experimental tab the switch of "Sửa lỗi gõ trong ô địa chỉ" lines up with the switches above
+  and below it instead of sitting 46 px to their left.
 - The trial row "Sửa lỗi gõ trong ô địa chỉ" now carries a mode dropdown on its left: `Hiện tại`
   keeps the shipped repair, `Dấu chấm (·)` types a dot before deleting so a browser drops its
   suggestion first. Only address-bar incidents are affected.
