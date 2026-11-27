@@ -10,6 +10,11 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
+  pressing Backspace keys: on Ubuntu 26.04 an app whose input method discards those keys kept the
+  raw word and lost the mark (GNOME Text Editor typed `tieêngs` for `tiếng`). Terminal and XIM
+  windows, which report nothing, keep the keys, as do browsers and Electron apps, which drop the
+  protocol delete.
 - A trial switch on "Thử nghiệm", "Sửa lỗi gõ trong Google Docs": turn it on where a browser repeats
   letters on Ubuntu 26.04 (`Xin chaoào cacác banạn` in Google Docs) and the browser's words are
   deleted with real keys instead of forwarded ones, which is the transport that reaches Chrome there.
