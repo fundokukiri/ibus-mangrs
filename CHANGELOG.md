@@ -159,7 +159,7 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 
 ### Added
 
-- The debug tab has a "Tạm dừng ghi log" switch beside "Khởi động lại IBus": it stops the engine
+- The debug tab has a "Tạm dừng ghi log" checkbox beside "Khởi động lại IBus": it stops the engine
   writing the log while the log tiers themselves stay switched on, so a run can be frozen or cleared
   without the next keystroke filling the file again. Any change made in the window now reaches the
   engine in about a tenth of a second instead of up to a second.
