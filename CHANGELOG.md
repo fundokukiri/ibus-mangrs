@@ -24,6 +24,9 @@ debugging history lives in `DEVLOG.md` (internal).
   instead of travelling as separate commit text after pressed keys, so the deletes and the word can
   no longer get out of order and typing there stops depending on the uinput permission. Not yet
   verified on those sessions.
+- An app already seen swallowing the protocol delete is remembered for the session, so walking back
+  into it does not wreck another word; a click, which resets the input context, forgets what was
+  learned.
 
 ## [v1.2.8] - 26/11/2026
 
