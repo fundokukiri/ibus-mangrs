@@ -24,6 +24,8 @@ debugging history lives in `DEVLOG.md` (internal).
   instead of travelling as separate commit text after pressed keys, so the deletes and the word can
   no longer get out of order and typing there stops depending on the uinput permission. Not yet
   verified on those sessions.
+- On the debug tab "Tạm dừng ghi log" sits beside "Ẩn nội dung gõ", where the rest of the copy
+  switches are.
 - The trial row "Sửa lỗi gõ trong ô địa chỉ" now carries a mode dropdown on its left: `Hiện tại`
   keeps the shipped repair, `Dấu chấm (·)` types a dot before deleting so a browser drops its
   suggestion first. Only address-bar incidents are affected.
@@ -171,6 +173,11 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
   nobody can name would land on the wrong one.
 
 ### Fixed
+
+- The settings window kept its close button when narrowed: the debug tab's footer asked for so much
+  width that the window's minimum reached 1030 px, and on a screen narrower than that the header bar
+  ran past the window and the button at its end went with it. The two checkboxes now share one row
+  and the two buttons another, which takes the minimum to 803 px.
 
 - The debug tab's two footer switches open the way they were left: the copy switch now remembers
   whether it masks the typed text, like the log pause beside it.
