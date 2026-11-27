@@ -27,6 +27,9 @@ debugging history lives in `DEVLOG.md` (internal).
 - The trial row "Sửa lỗi gõ trong ô địa chỉ" now carries a mode dropdown on its left: `Hiện tại`
   keeps the shipped repair, `Dấu chấm (·)` types a dot before deleting so a browser drops its
   suggestion first. Only address-bar incidents are affected.
+- On KDE Wayland the engine can borrow the compositor's input through the desktop portal, so typing
+  works there without the `input` group; the permission prompt appears the first time. Not yet
+  verified on KDE.
 - An app already seen swallowing the protocol delete is remembered for the session, so walking back
   into it does not wreck another word; a click, which resets the input context, forgets what was
   learned.
