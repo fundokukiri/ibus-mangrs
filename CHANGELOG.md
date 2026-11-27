@@ -24,8 +24,11 @@ debugging history lives in `DEVLOG.md` (internal).
   instead of travelling as separate commit text after pressed keys, so the deletes and the word can
   no longer get out of order and typing there stops depending on the uinput permission. Not yet
   verified on those sessions.
-- On the debug tab "Tạm dừng ghi log" sits beside "Ẩn nội dung gõ", and the two buttons moved to
-  their own row so the tab no longer decides the window's minimum width.
+- On the debug tab a long log line now wraps instead of being cut mid-word at the pane's edge, the
+  log reads as a rounded card, the three status numbers are separated and their names greyed, and
+  every environment value has a shape of its own. The two switches and the two buttons close the
+  tools column, so both columns end on the same line and the tab no longer decides the window's
+  minimum width.
 - On the experimental tab "Sửa lỗi gõ trong ô địa chỉ" is two rows now, like every other choice:
   the switch, and under it a "Cách sửa lỗi" dropdown drawn the way the window's other dropdowns are.
   Its switch also lines up with the ones above and below instead of sitting 46 px to their left.
