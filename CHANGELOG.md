@@ -159,11 +159,18 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 
 ### Added
 
-- The debug tab has a pause button: it stops the engine writing the log while the log tiers
-  themselves stay switched on, so a run can be frozen or cleared without the next keystroke filling
-  the file again.
+- The debug tab has a "Tạm dừng ghi log" switch beside "Khởi động lại IBus": it stops the engine
+  writing the log while the log tiers themselves stay switched on, so a run can be frozen or cleared
+  without the next keystroke filling the file again.
 
 ### Fixed
+
+- Shrinking the settings window no longer takes the close button away: the sidebar page had no
+  header bar of its own, and a collapsed window shows that page on its own.
+- The debug tab no longer tints the backend rows amber just because the automatic choice landed on a
+  concrete backend (uinput on GNOME Wayland, xtest on X11); only a backend the user forced and the
+  machine could not build is a warning.
+
 
 - Typing `uow` now gives `ươ` straight away instead of `uơ` that only the next letter turned into
   `ươ`, so `uow` and `cuow` read `ươ` and `cươ`, while `thuowr` still reads `thuở`. An `o` after it
