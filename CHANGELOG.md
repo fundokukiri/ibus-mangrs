@@ -166,6 +166,8 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 
 ### Fixed
 
+- The debug tab's two footer switches open the way they were left: the copy switch now remembers
+  whether it masks the typed text, like the log pause beside it.
 - Shrinking the settings window no longer takes the close button away: the sidebar page had no
   header bar of its own, and a collapsed window shows that page on its own.
 - The debug tab no longer tints the backend rows amber just because the automatic choice landed on a
