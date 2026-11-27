@@ -157,6 +157,12 @@ Core: v0.6.1 (bamboo-core, shows both horns on `uow` and swaps them for `uô` wh
 - The tab names in the sidebar are bold, so the list reads like a heading per page, and the
   "[Thử nghiệm]" tag on each trial row is bold so it no longer reads as part of the row's name.
 
+### Added
+
+- The debug tab has a pause button: it stops the engine writing the log while the log tiers
+  themselves stay switched on, so a run can be frozen or cleared without the next keystroke filling
+  the file again.
+
 ### Fixed
 
 - Typing `uow` now gives `ươ` straight away instead of `uơ` that only the next letter turned into
