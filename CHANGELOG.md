@@ -31,6 +31,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- An experimental switch, "Giữ Backspace ở terminal relay", sends the repeated presses of a held
+  Backspace as key events for an app behind the compositor that reports no text: there the session's
+  own pass-through drops those presses, so holding Backspace deleted nothing until the key was
+  released. Off by default; the first press of a hold and every other app are untouched.
 - ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
   pressing Backspace keys: on Ubuntu 26.04 an app whose input method discards those keys kept the
   raw word and lost the mark (GNOME Text Editor typed `tieêngs` for `tiếng`). Terminal and XIM
