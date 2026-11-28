@@ -10,6 +10,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- In Google Docs, pressing Backspace after a word did nothing until the fourth or fifth press: the
+  engine deleted with its own keys, which that editor never applies while our model shrank with every
+  press, so the word stayed on screen. The key now reaches the document itself and every press deletes
+  one character, as in any other app.
 - The log in the "Gỡ lỗi" tab stops updating once it has filled its 5000-line window: the pane
   decided what to draw by comparing line counts, and a full window drops as many lines as it gains,
   so it drew nothing more until the window was reopened. It follows the newest lines by their own
