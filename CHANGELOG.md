@@ -14,9 +14,8 @@ debugging history lives in `DEVLOG.md` (internal).
   box, so the mode's delete never reached the document and every word stacked
   (`Xin chaoào cacác caâuậ nheé`). Such a field is now deleted with real Backspace presses, the
   transport the X11 session has always used there; a field whose report does describe the committed
-  word (the address bar) keeps the protocol delete. The wait every key-based rewrite used to sit
-  through is 20 ms instead of 60, so the word no longer disappears from screen for a visible moment
-  before the new one lands.
+  word (the address bar) keeps the protocol delete. In that field the finished word waits 15 ms for
+  the key press instead of the 60 ms a word end waits, so typing keeps up.
 
 ### Added
 
