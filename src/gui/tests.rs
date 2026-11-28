@@ -1047,6 +1047,22 @@ fn the_marker_pause_follows_the_address_bar_style() {
             editable,
             "pick {pick}: the marker pause editable == {editable}"
         );
+        // The whole row dims with it, like a gated row — not just the number.
+        let mut found = None;
+        let mut at = ui.marker_wait_spin.parent();
+        while let Some(w) = at {
+            if let Some(row) = w.clone().downcast::<adw::ActionRow>().ok() {
+                found = Some(row);
+                break;
+            }
+            at = w.parent();
+        }
+        let row = found.expect("the spin sits in its row");
+        assert_eq!(
+            row.is_sensitive(),
+            editable,
+            "pick {pick}: the row dims as a whole"
+        );
     }
 }
 
