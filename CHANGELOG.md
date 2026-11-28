@@ -8,6 +8,14 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Fixed
+
+- Surrounding mode types correctly in Google Docs on Chrome: the browser reported only its tab-search
+  box, so the mode's delete never reached the document and every word stacked
+  (`Xin chaoào cacác caâuậ nheé`). Such a field is now deleted with real Backspace presses, the
+  transport the X11 session has always used there; a field whose report does describe the committed
+  word (the address bar) keeps the protocol delete.
+
 ### Added
 
 - ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
