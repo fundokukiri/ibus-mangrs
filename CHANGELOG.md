@@ -6,6 +6,8 @@ Only the two most recent released versions are kept here, each as a brief summar
 releases live in the git tags and on the GitHub releases page. Detailed round-by-round
 debugging history lives in `DEVLOG.md` (internal).
 
+## [Unreleased]
+
 ## [v1.2.9] - 28/11/2026
 
 Surrounding mode now types Vietnamese in Google Docs on Chrome and in a Wayland terminal that the
