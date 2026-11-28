@@ -7,6 +7,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Fixed
+
+- Holding Backspace in Firefox stopped deleting after one character, in Preedit, Surrounding and
+  ForwardBackspace alike: the field is emptied, then each further press was handed to the session's
+  own pass-through, which that window ignores while the key is held (`Xin chào các bạn` kept its
+  text through 86 presses). The engine sends those repeat presses itself now, through the transport
+  measured to reach the window.
+
 ## [v1.2.9] - 28/11/2026
 
 Surrounding mode now types Vietnamese in Google Docs on Chrome and in a Wayland terminal that the

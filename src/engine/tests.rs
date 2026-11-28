@@ -1565,12 +1565,17 @@ fn the_held_backspace_repeat_is_forwarded_when_the_trial_is_on() {
     assert!(x11.backspace().is_none(), "first press");
     assert!(x11.backspace().is_none(), "X11 keeps the pass-through");
 
-    // A client that reports its text: no change either.
+    // A client that reports its text: the report proves the deletion, not the
+    // pass-through, so its repeat is sent too (measured in Firefox).
     let mut reporting = build(true, "gnome-shell", true);
     assert!(reporting.backspace().is_none(), "first press");
+    let repeat = reporting.backspace().expect("the repeat is sent");
     assert!(
-        reporting.backspace().is_none(),
-        "a report means no relay loss"
+        repeat.iter().any(|a| matches!(
+            a,
+            Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+        )),
+        "{repeat:?}"
     );
 }
 
