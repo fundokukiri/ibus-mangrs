@@ -10,6 +10,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Surrounding mode types Vietnamese in a terminal again: on GNOME the compositor relays the terminal
+  as its own context, refuses the engine's synthetic keys there, and the terminal sends no text
+  report either, so every mark key fell back to forwarding its raw letter (`chaof`). A client with
+  neither a report nor a working key transport gets the forwarded-backspace transport now.
 - In Google Docs, pressing Backspace after a word did nothing until the fourth or fifth press: the
   engine deleted with its own keys, which that editor never applies while our model shrank with every
   press, so the word stayed on screen. The key now reaches the document itself and every press deletes
