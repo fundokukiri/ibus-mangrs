@@ -1242,7 +1242,9 @@ fn inline_suggestion_passthrough_is_gated() {
         "a user selection keeps the mode's transport: {actions:?}"
     );
 
-    // Gate closed: a saved switch changes nothing.
+    // The address-bar fix is a shipped setting: the experimental gate no
+    // longer turns it off (its row left that tab, and a closed gate used to
+    // lock the picker on "Tắt").
     let mut e = engine(
         Mode::ForwardBackspace,
         Config {
@@ -1257,10 +1259,8 @@ fn inline_suggestion_passthrough_is_gated() {
     e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
     let actions = e.process_char('r');
     assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::ForwardBackspaces(1))),
-        "gate closed keeps the forwarded Backspace: {actions:?}"
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the fix runs with the gate closed: {actions:?}"
     );
 }
 
