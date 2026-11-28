@@ -38,7 +38,8 @@ debugging history lives in `DEVLOG.md` (internal).
   thẳng", "Chèn dấu ·" — instead of a switch plus a second dropdown; switching it off keeps the
   previously picked style. The table's filter and its "Khôi phục mặc định" button sit in the group
   header, right of the title. Each row's tooltip names the `config.toml` key, says what it does, which
-  modes it reaches, and what raising or lowering the number does in practice. Scrolling the mouse wheel over a value no longer changes it, and
+  modes it reaches, and what raising or lowering the number does in practice — in the window's own
+  language, English included. Scrolling the mouse wheel over a value no longer changes it, and
   "Khôi phục mặc định" asks for confirmation before it rewrites all ten values.
 - On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
   the `input` group; the kernel device stays as the fallback.
