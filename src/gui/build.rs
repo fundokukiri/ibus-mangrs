@@ -213,10 +213,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         ),
     );
     let forward_repeat = switch_row(
-        &t(
-            "rows.forward_repeat.title",
-            "Giữ Backspace ở terminal relay",
-        ),
+        &t("rows.forward_repeat.title", "Giữ Backspace ở cửa sổ relay"),
         &t("rows.forward_repeat.subtitle", "Gửi phím lặp khi giữ phím"),
     );
     let suggest_words = switch_row(

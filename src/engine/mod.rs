@@ -1856,10 +1856,14 @@ impl Engine {
             // deletion, until the key was released), so the repeat is sent as
             // a forwarded key event instead. The first press of the hold keeps
             // the pass-through exactly as before.
-            let forward_repeat = repeating
-                && self.forward_repeat_delete
-                && self.injection_forbidden()
-                && self.surrounding.is_none();
+            // Measured in the owner's logs for a terminal and for Firefox in
+            // three modes: the repeat presses reach the engine, the app deletes
+            // one character and then ignores the rest until the key is released
+            // (86 presses, one deletion) — the report of that app's own text
+            // proves the deletion, not the pass-through. A key the engine sends
+            // itself does land there.
+            let forward_repeat =
+                repeating && self.forward_repeat_delete && self.injection_forbidden();
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
             } else {
@@ -1871,10 +1875,15 @@ impl Engine {
             // would resurrect text they are deleting.
             self.idle_committed = None;
             if forward_repeat {
-                // A forwarded key event, not `Action::Forward`: that one
-                // emits nothing and the server turns it into the same
-                // pass-through the relay drops (measured: 399 repeats
-                // "forwarded" and not one character deleted).
+                // A real key event, never `Action::Forward`: that one emits
+                // nothing and the server turns it into the same pass-through
+                // the relay drops (measured: 399 repeats and not one character
+                // deleted). Injection is the transport proven to reach a
+                // reporting client (Flow's `op=inject` deletes in Firefox);
+                // the forwarded event is what reaches one without a report.
+                if self.may_inject() {
+                    return Some(vec![Action::InjectBackspaces(1)]);
+                }
                 return Some(vec![Action::ForwardBackspaces(1)]);
             }
             return None;
