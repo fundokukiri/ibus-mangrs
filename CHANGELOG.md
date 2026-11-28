@@ -36,7 +36,9 @@ debugging history lives in `DEVLOG.md` (internal).
   pause after the `·` marker (10 ms). The rows behind "Tính năng thử nghiệm" sit in the same table and
   grey out while that switch is off. "Sửa lỗi gõ trong ô địa chỉ" is one dropdown now — "Tắt", "Xoá
   thẳng", "Chèn dấu ·" — instead of a switch plus a second dropdown; switching it off keeps the
-  previously picked style.
+  previously picked style. The table's filter and its "Khôi phục mặc định" button sit in the group
+  header, right of the title. Each row's tooltip names the `config.toml` key, says what it does and
+  lists the modes it reaches. Scrolling the mouse wheel over a value no longer changes it.
 - On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
   the `input` group; the kernel device stays as the fallback.
 - On Hyprland and sway a rewritten word is typed through the compositor's own virtual keyboard
