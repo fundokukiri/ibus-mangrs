@@ -24,8 +24,8 @@ whose report does not describe it, the terminal gets the forwarded transport ins
 "Tinh chỉnh" tab lists every value the typing modes read in one table, "Nhịp gõ", with each shipped
 default beside its value, a tooltip naming the `config.toml` key, a filter, and a reset for a row or
 for the whole table; four values that were fixed in the code are adjustable now. The "Gỡ lỗi" log
-keeps following new lines after a long session, and a held Backspace in a relayed terminal deletes
-again behind an experimental switch ("Giữ Backspace ở terminal relay", off by default).
+keeps following new lines after a long session, and a held Backspace keeps deleting in a window the
+compositor relays.
 
 ### Fixed
 
@@ -50,10 +50,6 @@ again behind an experimental switch ("Giữ Backspace ở terminal relay", off b
 
 ### Added
 
-- An experimental switch, "Giữ Backspace ở terminal relay", sends the repeated presses of a held
-  Backspace as key events for an app behind the compositor that reports no text: there the session's
-  own pass-through drops those presses, so holding Backspace deleted nothing until the key was
-  released. Off by default; the first press of a hold and every other app are untouched.
 - ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
   pressing Backspace keys: on Ubuntu 26.04 an app whose input method discards those keys kept the
   raw word and lost the mark (GNOME Text Editor typed `tieêngs` for `tiếng`). Terminal and XIM
