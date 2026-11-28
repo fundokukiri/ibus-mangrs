@@ -8,14 +8,6 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
-### Fixed
-
-- Surrounding mode types correctly in Google Docs on Chrome: the browser reports only its tab-search
-  box while the document holds the text, so the delete never reached the canvas and every word stacked
-  (`Xin chaoào cacác caâuậu nheé`). The mode now deletes such a field with forwarded Backspace keys —
-  the transport Areca uses there — and keeps the protocol delete where the report does describe the
-  committed word, so the address bar is unchanged.
-
 ### Added
 
 - ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
