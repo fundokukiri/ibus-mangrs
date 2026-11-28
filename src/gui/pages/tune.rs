@@ -45,5 +45,17 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     ));
     page.add(&xim);
 
+    // Last, and on by default: the one switch that touches how a held key is
+    // delivered, kept out of the timing table because it is a transport choice.
+    let held = adw::PreferencesGroup::builder()
+        .title(t("groups.tune.held.title", "Giữ phím Backspace"))
+        .description(t(
+            "groups.tune.held.description",
+            "Cửa sổ do compositor chuyển tiếp (terminal, Firefox) bỏ phím lặp khi giữ Backspace. Tắt thì phím lặp do phiên tự chuyển, như trước.",
+        ))
+        .build();
+    held.add(&ui.forward_repeat);
+    page.add(&held);
+
     page
 }

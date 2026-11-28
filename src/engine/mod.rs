@@ -331,6 +331,9 @@ pub struct Engine {
     /// one for a client that deletes with real keys every time.
     echo_apply_grace_ms: u64,
     key_delete_grace_ms: u64,
+    /// Send the repeat of a held Backspace instead of leaving it to the
+    /// session's pass-through.
+    forward_repeat_delete: bool,
     /// Focus-bounce window and marker pause (ms).
     focus_bounce_ms: u64,
     marker_wait_ms: u64,
@@ -663,6 +666,7 @@ impl Engine {
             echo_apply_grace_ms: 60,
             key_delete_grace_ms: 15,
             focus_bounce_ms: 100,
+            forward_repeat_delete: true,
             marker_wait_ms: 10,
             echo_stale_enabled: false,
             echo_stale_ms: Self::DEFAULT_ECHO_STALE_MS,
@@ -865,6 +869,7 @@ impl Engine {
         self.echo_apply_grace_ms = config.echo_apply_grace_ms;
         self.key_delete_grace_ms = config.key_delete_grace_ms;
         self.focus_bounce_ms = config.focus_bounce_ms;
+        self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
         self.echo_stale_enabled = experimental && config.echo_stale_enabled;
         self.echo_stale_ms = config.echo_stale_ms;
@@ -1857,7 +1862,8 @@ impl Engine {
             // (86 presses, one deletion) — the report of that app's own text
             // proves the deletion, not the pass-through. A key the engine sends
             // itself does land there.
-            let forward_repeat = repeating && self.injection_forbidden();
+            let forward_repeat =
+                repeating && self.forward_repeat_delete && self.injection_forbidden();
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
             } else {

@@ -10,10 +10,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 ### Fixed
 
 - Holding Backspace in Firefox stopped deleting after one character, in Preedit, Surrounding and
-  ForwardBackspace alike: the field is emptied, then each further press was handed to the session's
+  ForwardBackspace alike: the field was emptied, then each further press was handed to the session's
   own pass-through, which that window ignores while the key is held (`Xin chào các bạn` kept its
   text through 86 presses). The engine sends those repeat presses itself now, through the transport
-  measured to reach the window.
+  measured to reach the window, in a terminal and in Firefox. "Tinh chỉnh" ends with the switch
+  "Gửi phím lặp khi giữ Backspace", on by default.
 
 ## [v1.2.9] - 28/11/2026
 
@@ -25,7 +26,7 @@ whose report does not describe it, the terminal gets the forwarded transport ins
 default beside its value, a tooltip naming the `config.toml` key, a filter, and a reset for a row or
 for the whole table; four values that were fixed in the code are adjustable now. The "Gỡ lỗi" log
 keeps following new lines after a long session, and a held Backspace keeps deleting in a window the
-compositor relays.
+compositor relays (switch at the end of "Tinh chỉnh", on by default).
 
 ### Fixed
 
