@@ -470,8 +470,8 @@ pub struct Engine {
     /// one strip switch: the model's compounds, single words and next-word
     /// lists all serve under it, the dictionary being out of the strip.
     suggest_words: bool,
-    /// The `dodge_inline_autocomplete` switch, baked under the experimental
-    /// gate like the strip.
+    /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
+    /// the experimental features.
     dodge_inline_autocomplete: bool,
     /// Which address-bar fix runs under that switch (see `AutocompleteFix`).
     autocomplete_fix: AutocompleteFix,
@@ -838,7 +838,7 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
-        self.dodge_inline_autocomplete = experimental && config.dodge_inline_autocomplete;
+        self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
         // so an open strip always personalizes and a closed one touches

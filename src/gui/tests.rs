@@ -1032,8 +1032,16 @@ fn the_address_bar_row_maps_both_keys() {
 fn the_marker_pause_follows_the_address_bar_style() {
     let ui = widgets();
     let _page = crate::gui::pages::tune::build(&ui);
+    // The address-bar picker left the experimental tab, so the master gate
+    // no longer locks it: a closed gate must not strand the user on "Tắt".
+    ui.experimental_features.set_active(false);
+    ui.set_experimental_sensitive(false);
     for (pick, editable) in [(0u32, false), (1, false), (2, true)] {
         ui.dodge_fix.set_selected(pick);
+        assert!(
+            ui.dodge_fix.is_sensitive(),
+            "pick {pick}: the picker stays usable with the gate closed"
+        );
         assert_eq!(
             ui.marker_wait_spin.is_sensitive(),
             editable,

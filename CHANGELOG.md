@@ -9,6 +9,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- The "Sửa lỗi gõ trong ô địa chỉ" picker in "Tinh chỉnh" could not be changed back after it was set
+  to "Tắt" with "Tính năng thử nghiệm" off: the row still belonged to the closed gate, so it greyed
+  out and stayed there. The address-bar fix is a shipped setting now, always selectable and saved
+  whatever that master switch says.
+
 - Holding Backspace in Firefox stopped deleting after one character, in Preedit, Surrounding and
   ForwardBackspace alike: the field was emptied, then each further press was handed to the session's
   own pass-through, which that window ignores while the key is held (`Xin chào các bạn` kept its
