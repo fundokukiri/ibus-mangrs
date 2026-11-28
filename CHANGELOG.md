@@ -10,6 +10,10 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- The log in the "Gỡ lỗi" tab stops updating once it has filled its 5000-line window: the pane
+  decided what to draw by comparing line counts, and a full window drops as many lines as it gains,
+  so it drew nothing more until the window was reopened. It follows the newest lines by their own
+  position now.
 - Surrounding mode types correctly in Google Docs on Chrome: the browser reported only its tab-search
   box, so the mode's delete never reached the document and every word stacked
   (`Xin chaoào cacác caâuậ nheé`). Such a field is now deleted with real Backspace presses, the
