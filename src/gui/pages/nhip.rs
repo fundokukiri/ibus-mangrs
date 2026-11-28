@@ -55,8 +55,14 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         .build();
     let rows = rows(ui);
     let mut placed: Vec<(gtk4::Widget, Bucket)> = Vec::new();
+    // The marker pause dims as a whole row, like the gated ones, so the
+    // handle is kept here instead of only the spin inside it.
+    let mut marker_row = None;
     for row in &rows {
         let widget = spin_or_switch_row(row);
+        if row.config == "marker_wait_ms" {
+            marker_row = Some(widget.clone());
+        }
         // The tooltip leads with the config key, then three catalogue lines:
         // what the key does, the modes it reaches, what raising it does. All
         // four travel through `t` so an English window reads English.
@@ -81,7 +87,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
     group.set_header_suffix(Some(&header_controls(&rows, placed)));
     // The marker pause only exists for one address-bar style: the dot that
     // makes a browser drop its inline completion. Locked for the other two.
-    gate_marker_pause(ui);
+    if let Some(row) = marker_row {
+        gate_marker_pause(ui, &row);
+    }
     // Every spin saves on its own: the table has no apply button.
     for spin in rows.iter().map(|r| r.spin.clone()) {
         let s = ui.save_cb.clone();
@@ -159,12 +167,11 @@ pub(crate) fn reset_spins(defaults: &[(gtk4::SpinButton, u64)]) {
 
 /// The marker pause follows the address-bar style: editable only while
 /// "Chèn dấu ·" is the pick.
-fn gate_marker_pause(ui: &Rc<Ui>) {
-    ui.marker_wait_spin
-        .set_sensitive(ui.dodge_fix.selected() == 2);
-    let spin = ui.marker_wait_spin.clone();
+fn gate_marker_pause(ui: &Rc<Ui>, row: &adw::ActionRow) {
+    row.set_sensitive(ui.dodge_fix.selected() == 2);
+    let row = row.clone();
     ui.dodge_fix
-        .connect_selected_notify(move |d| spin.set_sensitive(d.selected() == 2));
+        .connect_selected_notify(move |d| row.set_sensitive(d.selected() == 2));
 }
 
 /// The group header carries both controls, right of the title: the filter

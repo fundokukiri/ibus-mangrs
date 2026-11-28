@@ -13,6 +13,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   to "Tắt" with "Tính năng thử nghiệm" off: the row still belonged to the closed gate, so it greyed
   out and stayed there. The address-bar fix is a shipped setting now, always selectable and saved
   whatever that master switch says.
+- The row that sets the pause after the `·` marker dims as a whole row, like the gated rows of the
+  same table, while the address-bar style is "Tắt" or "Xoá thẳng"; only the number used to grey out,
+  which read as a broken row instead of one that does not apply.
 
 - Holding Backspace in Firefox stopped deleting after one character, in Preedit, Surrounding and
   ForwardBackspace alike: the field was emptied, then each further press was handed to the session's
