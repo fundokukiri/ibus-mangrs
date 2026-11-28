@@ -27,11 +27,14 @@ debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
-- The "Tinh chỉnh" tab lists every typing pace of the four modes in one table: eight values with the
-  shipped default beside each and a reset button per row plus one for the whole table. Four of them
-  were fixed in the code before and are adjustable now: the wait after a delete (60 ms), the same
-  wait where the delete is a real key press (15 ms, Google Docs), the hold when a window flickers out
-  of focus (100 ms) and the pause after the `·` marker (10 ms).
+- The "Tinh chỉnh" tab lists every value the typing modes read in one table: thirteen rows over the
+  four modes, the shipped default beside each value, a reset for the row and one for the whole table,
+  and a filter that narrows the table to the timings or to the deleting behaviour. Each row's tooltip
+  names the `config.toml` key it edits and what that key does. Four values were fixed in the code
+  before and are adjustable now: the wait after a delete (60 ms), the same wait where the delete is a
+  real key press (15 ms, Google Docs), the hold when a window flickers out of focus (100 ms) and the
+  pause after the `·` marker (10 ms). The rows behind "Tính năng thử nghiệm" sit in the same table and
+  grey out while that switch is off.
 - On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
   the `input` group; the kernel device stays as the fallback.
 - On Hyprland and sway a rewritten word is typed through the compositor's own virtual keyboard
