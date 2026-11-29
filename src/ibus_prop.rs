@@ -90,7 +90,7 @@ pub const METHODS: &[(&str, &str, &str)] = &[
 /// keys land in saved menu designs, and `ModeConfig::key()` is the one
 /// canonical spelling.
 pub const MODES: &[(&str, &str, &str)] = &[
-    ("preedit", "Gạch chân (preedit)", "Underline (preedit)"),
+    ("preedit", "Gạch chân", "Underline"),
     ("surrounding", "Surrounding text", "Surrounding text"),
     ("flow", "Flow", "Flow"),
     ("forwardbackspace", "Forward Backspace", "Forward Backspace"),
@@ -754,7 +754,7 @@ mod tests {
         let vi = flat(&properties(&config));
         assert!(vi.contains(&("enabled".into(), "Bật tiếng Việt".into())));
         assert!(
-            vi.contains(&("display:preedit".into(), "Gạch chân (preedit)".into())),
+            vi.contains(&("display:preedit".into(), "Gạch chân".into())),
             "vi radio label: {vi:?}"
         );
         assert!(
@@ -765,7 +765,7 @@ mod tests {
         let en = flat(&properties(&config));
         assert!(en.contains(&("enabled".into(), "Vietnamese typing".into())));
         assert!(
-            en.contains(&("display:preedit".into(), "Underline (preedit)".into())),
+            en.contains(&("display:preedit".into(), "Underline".into())),
             "en radio label: {en:?}"
         );
         assert!(

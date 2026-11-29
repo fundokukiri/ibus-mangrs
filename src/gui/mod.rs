@@ -99,11 +99,7 @@ const METHODS: &[(&str, &str)] = &[
 /// leaves holes in the visible list, so position is no longer a mapping
 /// contract.
 const MODE_LABELS: &[(ModeConfig, &str, &str)] = &[
-    (
-        ModeConfig::Preedit,
-        "Gạch chân (preedit)",
-        "Underline (preedit)",
-    ),
+    (ModeConfig::Preedit, "Gạch chân", "Underline"),
     (
         ModeConfig::Surrounding,
         "Surrounding text",
@@ -145,7 +141,7 @@ const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
 /// combo index is the mapping contract for `refresh`/`read`. The default
 /// leads, like every combo in the window.
 const NAV_KEY_MODES: &[(&str, &str)] = &[
-    ("Chuyển ngay (mặc định)", "Move at once (default)"),
+    ("Chuyển ngay", "Move at once"),
     ("Nuốt phím đầu", "Swallow the first press"),
     ("Phát lại phím", "Replay the key"),
 ];
