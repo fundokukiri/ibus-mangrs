@@ -2876,8 +2876,13 @@ fn report_with_the_word_far_from_the_caret_is_ignored() {
 fn inline_suggestions_switch_later_words_to_preedit() {
     // Chrome appends inline autocomplete after the caret mid-word. Its
     // rewrite delete is dropped and a repair would crash mutter, so later
-    // words are shown as preedit (no rewrite delete needed).
+    // words are shown as preedit (no rewrite delete needed). The address-bar
+    // fix is on by default now, so the fallback is exercised with it off.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        dodge_inline_autocomplete: false,
+        ..Config::default()
+    });
     e.set_client(Some("gnome-shell".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
     let mut text = String::new();

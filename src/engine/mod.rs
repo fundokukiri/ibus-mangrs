@@ -691,7 +691,7 @@ impl Engine {
             last_committed_word: None,
             prev_committed_word: None,
             suggest_words: false,
-            dodge_inline_autocomplete: false,
+            dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             learn_dir: std::path::PathBuf::new(),
             picks: None,

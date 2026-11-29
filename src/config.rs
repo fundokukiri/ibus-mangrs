@@ -65,7 +65,7 @@ pub struct Config {
     /// Experimental: a browser's inline autocomplete appends its completion
     /// after the caret, so a rewrite delete lands on that text (an address
     /// bar committed `oỏ` for `o` then `r`). On, keys go straight to the app
-    /// while the completion is visible. Off by default.
+    /// while the completion is visible. On by default, with the `raw` style.
     pub dodge_inline_autocomplete: bool,
     /// Which of the two address-bar fixes runs while that switch is on.
     pub autocomplete_fix: AutocompleteFix,
@@ -967,7 +967,7 @@ impl Default for Config {
             keep_composed_words: false,
             keep_repeats_raw: false,
             suggest_words: false,
-            dodge_inline_autocomplete: false,
+            dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
             backspace_tone: BackspaceToneConfig::WholeChar,
