@@ -1957,6 +1957,48 @@ fn surrounding_repairs_from_the_report() {
 }
 
 #[test]
+fn a_report_that_lost_the_head_of_the_word_is_adopted() {
+    // Chrome's omnibox drops its inline completion together with the
+    // characters a protocol delete asked for, so the screen ends up holding a
+    // suffix of the composition. Ignoring that report kept the lost head for
+    // the rest of the word in every commit-as-you-type mode (the log shows it
+    // in Flow, Surrounding and ForwardBackspace): each later rewrite counted a
+    // character the screen no longer had. Nothing is deleted here — the
+    // application's text is adopted. Preedit owns its composition and stays
+    // untouched.
+    for mode in [Mode::Flow, Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.set_capabilities(CAP_SURROUNDING_TEXT);
+        type_str(&mut e, "tie");
+        assert_eq!(e.tail(), "tie", "{mode:?}: the composition started whole");
+
+        e.set_surrounding("ie".into(), 2);
+        let actions = e.verify_surrounding(mode);
+        assert!(
+            actions.is_empty(),
+            "{mode:?}: adopting the client's text deletes nothing: {actions:?}"
+        );
+        assert_eq!(
+            e.tail(),
+            "ie",
+            "{mode:?}: the model keeps a head the client lost"
+        );
+    }
+
+    let mut preedit = Engine::new(Method::Telex, Mode::Preedit);
+    preedit.set_capabilities(CAP_SURROUNDING_TEXT);
+    type_str(&mut preedit, "tie");
+    preedit.set_surrounding("ie".into(), 2);
+    let before = preedit.tail().to_string();
+    preedit.verify_surrounding(Mode::Preedit);
+    assert_eq!(
+        preedit.tail(),
+        before,
+        "preedit owns its composition; a report is not evidence about it"
+    );
+}
+
+#[test]
 fn surrounding_repairs_swallowed_delete() {
     // The word "tie" is committed; typing the second `e` turns it into
     // `ê` by deleting 1 char and inserting `ê`. The client drops the

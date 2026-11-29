@@ -118,10 +118,7 @@ impl Engine {
     /// `tail` walks its own characters; every offset in the report is derived
     /// from the caret's byte position or stepped from the end.
     pub(super) fn verify_surrounding(&mut self, mode: Mode) -> Vec<Action> {
-        // Only Surrounding verifies: preedit still owns the composition and
-        // the forward transports keep their own bookkeeping, so a repair
-        // delete there would eat real text.
-        if mode != Mode::Surrounding || self.tail.is_empty() {
+        if self.tail.is_empty() {
             return Vec::new();
         }
         let Some((text, cursor)) = &self.surrounding else {
@@ -139,7 +136,35 @@ impl Engine {
             self.repair_delete = None;
             return Vec::new();
         }
-
+        // The client lost the head of the word: an inline completion dropped
+        // together with the characters a protocol delete asked for, so the
+        // screen now holds a suffix of what we believe we wrote (Chrome's
+        // omnibox does this, and every commit-as-you-type mode then kept
+        // rewriting a head that was gone — the leading letter stayed lost for
+        // the whole word). Nothing is deleted here: the application's text is
+        // adopted, which is safe in any mode. Preedit is left alone — it owns
+        // its composition and a report there is not evidence about it.
+        if mode != Mode::Preedit
+            && !actual.is_empty()
+            && actual.chars().count() < tail.chars().count()
+            && tail.ends_with(actual)
+        {
+            debug_log::log(&format!(
+                "st fix=head_lost tail_len={} kept={}",
+                tail.chars().count(),
+                actual.chars().count()
+            ));
+            // Owned copy: the report borrow must end before the state moves.
+            let prefix = actual.to_string();
+            self.sync_from_surrounding(&prefix);
+            return Vec::new();
+        }
+        // Only Surrounding verifies the delete-shaped drifts: preedit still
+        // owns the composition and the forward transports keep their own
+        // bookkeeping, so a repair delete there would eat real text.
+        if mode != Mode::Surrounding {
+            return Vec::new();
+        }
         if !self.deletes_allowed() {
             return Vec::new();
         }
