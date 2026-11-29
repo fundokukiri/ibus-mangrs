@@ -1957,6 +1957,83 @@ fn surrounding_repairs_from_the_report() {
 }
 
 #[test]
+fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
+    // The reference (ArecaIME, `browser_autocomplete` + its Keys backend)
+    // commits `·` first, so the browser drops its inline suggestion and its
+    // selection, then presses real Backspace keys — the protocol delete made
+    // Chrome drop the suggestion together with one of our letters. "Xoá thẳng"
+    // keeps the protocol delete (no marker, so the selection still stands), and
+    // with the switch off nothing here runs at all.
+    for (fix, keys) in [
+        (crate::config::AutocompleteFix::Marker, true),
+        (crate::config::AutocompleteFix::Raw, false),
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        // A caret-only report that describes our own text (the omnibox sends
+        // one after every change), then the completion selection right after
+        // the caret. Both are needed: the second arms the fix, the first is what
+        // tells the engine a protocol delete would reach our characters.
+        e.set_surrounding("opencode.ai".into(), 1);
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        let actions = e.process_char('r');
+
+        let forward = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+            )
+        });
+        let protocol = actions.iter().any(|a| matches!(a, Action::DeleteBefore(_)));
+        assert_eq!(
+            forward, keys,
+            "{fix:?}: real keys for the marker style: {actions:?}"
+        );
+        assert_eq!(
+            protocol, !keys,
+            "{fix:?}: never both transports: {actions:?}"
+        );
+        assert!(
+            replay(&actions).contains('ỏ'),
+            "{fix:?}: the mark must still land: {actions:?}"
+        );
+    }
+
+    // Switch off: the transport follows the mode, exactly as before the fix.
+    let mut e = engine(
+        Mode::ForwardBackspace,
+        Config {
+            experimental_features: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Marker,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_surrounding("o".into(), 1);
+    e.process_char('o');
+    e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+    let actions = e.process_char('r');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "switch off: the address-bar branch is not reached: {actions:?}"
+    );
+}
+
+#[test]
 fn a_report_that_lost_the_head_of_the_word_is_adopted() {
     // Chrome's omnibox drops its inline completion together with the
     // characters a protocol delete asked for, so the screen ends up holding a
