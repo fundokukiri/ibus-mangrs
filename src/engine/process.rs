@@ -395,6 +395,17 @@ impl Engine {
         // protocol delete targets the caret itself, so the app drops its
         // completion and the marked word lands where it belongs.
         if self.autocomplete_selection() {
+            // Address-bar fix, marker style: `·` starts no suggestion, so the
+            // browser drops its inline completion and its selection before the
+            // deletes arrive, and real key presses then remove exactly our own
+            // characters. That is the reference strategy (ArecaIME's Keys
+            // backend): the protocol delete made Chrome drop the suggestion
+            // together with one of our letters. Only the marker style changes —
+            // "raw" and every non-browser client keep the protocol delete,
+            // and with the switch off this whole branch is skipped.
+            if self.marker_delete() {
+                return Action::ForwardBackspaces(n);
+            }
             return self.tracked_delete(n, insert_len);
         }
         if self.forward_by_keys(mode) {

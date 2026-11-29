@@ -9,6 +9,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- With the "Dấu chấm (·)" address-bar fix, the dot now clears the browser's inline suggestion before the letters are removed, and the removal then
+  uses real key presses instead of the protocol delete: Chrome used to drop the suggestion together with one of the typed letters. "Xoá thẳng" and
+  devices outside the browser family keep the old behaviour, and with the address-bar fix off nothing changes.
+
 - The first letter of a word could disappear in Chrome's address bar when a mark was changed while
   its inline suggestion was showing: the suggestion went away together with the letters the engine
   asked to delete, and the engine kept counting the letter that was gone, so the rest of the word
