@@ -246,9 +246,6 @@ title = "Gợi ý từ khi gõ"
 subtitle = "Dải gợi ý cạnh con trỏ"
 
 
-[rows.forward_repeat]
-subtitle = "Gửi phím lặp khi giữ phím"
-
 [rows.dodge_fix]
 title = "Sửa lỗi gõ trong ô địa chỉ"
 subtitle = "Trước ra oỏ, giờ ra ỏ"
@@ -529,6 +526,14 @@ effect = "Chỉnh"
 [groups.tune.channel]
 title = "Kênh gửi chữ"
 
+[groups.tune.held]
+title = "Giữ phím Backspace"
+description = "Cửa sổ do compositor chuyển tiếp (terminal, Firefox) bỏ phím lặp khi giữ Backspace. Tắt thì phím lặp do phiên tự chuyển, như trước."
+
+[rows.forward_repeat]
+title = "Gửi phím lặp khi giữ Backspace"
+subtitle = "Cho cửa sổ qua relay"
+
 [groups.tune.xim]
 title = "Tương thích X11/XIM"
 description = "Cho app X11 trực tiếp và app XIM (Java/JetBrains)."
@@ -728,6 +733,7 @@ emoji_enabled = "Gõ :smile: ra emoji. Tên không khớp thì giữ nguyên ch�
 dictionary_enabled = "Từ trong từ điển cá nhân không bị trả về chuỗi phím gốc."
 debug_log = "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Khi bật sẽ hỏi có ghi nội dung đang gõ và từng phím hay không. Log tự cắt mỗi 5 MB."
 x11_delete = "Cách xoá từ ở app X11: xoá đuôi từ như ibus-bamboo, hoặc chỉ xoá theo báo cáo của app."
+forward_repeat = "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
 preedit_xim = "Dùng cửa sổ gạch chân riêng cho app XIM như Java và JetBrains, vốn không nhận gạch chân của IBus."
 backspace_interval = "Nhịp gửi Backspace. Giảm nếu xoá chậm, tăng nếu app xử lý không kịp."
 post_delay = "Chờ một chút sau khi viết lại cả từ, dành cho app xử lý phím chậm."

@@ -215,9 +215,9 @@ pub(super) fn widgets() -> Rc<Ui> {
     let forward_repeat = switch_row(
         &t(
             "rows.forward_repeat.title",
-            "Giữ Backspace ở terminal relay",
+            "Gửi phím lặp khi giữ Backspace",
         ),
-        &t("rows.forward_repeat.subtitle", "Gửi phím lặp khi giữ phím"),
+        &t("rows.forward_repeat.subtitle", "Cho cửa sổ qua relay"),
     );
     let suggest_words = switch_row(
         &t("rows.suggest_words.title", "Gợi ý từ khi gõ"),
@@ -641,6 +641,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         suggest_words,
         "tips.suggest_words",
         "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
+    );
+    tip!(
+        forward_repeat,
+        "tips.forward_repeat",
+        "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
     );
     tip!(
         dodge_fix,

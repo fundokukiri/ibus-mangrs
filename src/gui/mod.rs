@@ -910,7 +910,6 @@ impl Ui {
             config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
             config.suggest_words = saved_experimental.suggest_words;
-            config.dodge_inline_autocomplete = saved_experimental.dodge_inline_autocomplete;
             config.echo_stale_enabled = saved_experimental.echo_stale_enabled;
             config.echo_stale_ms = saved_experimental.echo_stale_ms;
             config.idle_commit_enabled = saved_experimental.idle_commit_enabled;
@@ -936,14 +935,12 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 7] = [
-            self.forward_repeat.upcast_ref(),
+        let rows: [&gtk4::Widget; 5] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
-            self.dodge_fix.upcast_ref(),
         ];
         for row in rows {
             row.set_sensitive(on);
@@ -961,7 +958,6 @@ impl Ui {
                 .set_sensitive(gate && self.echo_stale_switch.is_active());
             self.idle_commit_spin
                 .set_sensitive(gate && self.idle_commit_switch.is_active());
-            self.dodge_fix.set_sensitive(gate);
         }
     }
 
@@ -979,8 +975,6 @@ impl Ui {
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
-        self.dodge_fix
-            .set_selected(dodge_index(d.dodge_inline_autocomplete, d.autocomplete_fix));
         self.preferred_backend.set_selected(0);
         self.echo_stale_switch.set_active(d.echo_stale_enabled);
         self.echo_stale_spin.set_value(d.echo_stale_ms as f64);
@@ -1001,8 +995,6 @@ impl Ui {
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
-        self.dodge_fix
-            .set_selected(dodge_index(c.dodge_inline_autocomplete, c.autocomplete_fix));
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
         self.echo_stale_switch.set_active(c.echo_stale_enabled);

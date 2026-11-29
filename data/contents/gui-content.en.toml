@@ -244,9 +244,6 @@ title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
 
 
-[rows.forward_repeat]
-subtitle = "Send the repeat of a held key"
-
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
 subtitle = "Used to type oỏ, now ỏ"
@@ -527,6 +524,14 @@ effect = "Adjusting"
 [groups.tune.channel]
 title = "Text channel"
 
+[groups.tune.held]
+title = "Held Backspace"
+description = "A window the compositor relays (a terminal, Firefox) drops the repeat presses of a held Backspace. Off leaves the repeats to the session, as before."
+
+[rows.forward_repeat]
+title = "Send the repeat of a held Backspace"
+subtitle = "For a relayed window"
+
 [groups.tune.xim]
 title = "X11/XIM compatibility"
 description = "For direct X11 apps and XIM apps (Java/JetBrains)."
@@ -724,6 +729,7 @@ emoji_enabled = "Typing :smile: gives an emoji. A name that does not match stays
 dictionary_enabled = "Words in my dictionary are never reverted to raw keys."
 debug_log = "The engine writes its decisions to ~/.cache/ibus-mangrs/debug.log. Turning it on asks whether to log the text and every key. The log rotates at 5 MB."
 x11_delete = "How words are deleted in direct X11 apps: erase the word tail like ibus-bamboo, or only as the app reports."
+forward_repeat = "The engine sends the repeat presses of a held Backspace itself instead of leaving them to the session. A relayed window (a terminal, Firefox) drops those presses, so with this off a hold deletes one character. On by default."
 preedit_xim = "Uses a separate underline window for XIM apps such as Java and JetBrains, which ignore IBus preedit."
 backspace_interval = "The Backspace pace. Lower it if deletion lags, raise it if the app cannot keep up."
 post_delay = "A small wait after rewriting a whole word, for apps with slow key handling."

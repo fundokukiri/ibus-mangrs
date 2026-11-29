@@ -331,8 +331,8 @@ pub struct Engine {
     /// one for a client that deletes with real keys every time.
     echo_apply_grace_ms: u64,
     key_delete_grace_ms: u64,
-    /// Experimental: forward the repeated presses of a held Backspace for a
-    /// relayed client that reports no text.
+    /// Send the repeat of a held Backspace instead of leaving it to the
+    /// session's pass-through.
     forward_repeat_delete: bool,
     /// Focus-bounce window and marker pause (ms).
     focus_bounce_ms: u64,
@@ -470,8 +470,8 @@ pub struct Engine {
     /// one strip switch: the model's compounds, single words and next-word
     /// lists all serve under it, the dictionary being out of the strip.
     suggest_words: bool,
-    /// The `dodge_inline_autocomplete` switch, baked under the experimental
-    /// gate like the strip.
+    /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
+    /// the experimental features.
     dodge_inline_autocomplete: bool,
     /// Which address-bar fix runs under that switch (see `AutocompleteFix`).
     autocomplete_fix: AutocompleteFix,
@@ -666,7 +666,7 @@ impl Engine {
             echo_apply_grace_ms: 60,
             key_delete_grace_ms: 15,
             focus_bounce_ms: 100,
-            forward_repeat_delete: false,
+            forward_repeat_delete: true,
             marker_wait_ms: 10,
             echo_stale_enabled: false,
             echo_stale_ms: Self::DEFAULT_ECHO_STALE_MS,
@@ -838,7 +838,7 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
-        self.dodge_inline_autocomplete = experimental && config.dodge_inline_autocomplete;
+        self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
         // so an open strip always personalizes and a closed one touches
@@ -869,7 +869,7 @@ impl Engine {
         self.echo_apply_grace_ms = config.echo_apply_grace_ms;
         self.key_delete_grace_ms = config.key_delete_grace_ms;
         self.focus_bounce_ms = config.focus_bounce_ms;
-        self.forward_repeat_delete = experimental && config.forward_repeat_delete;
+        self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
         self.echo_stale_enabled = experimental && config.echo_stale_enabled;
         self.echo_stale_ms = config.echo_stale_ms;
@@ -1856,10 +1856,14 @@ impl Engine {
             // deletion, until the key was released), so the repeat is sent as
             // a forwarded key event instead. The first press of the hold keeps
             // the pass-through exactly as before.
-            let forward_repeat = repeating
-                && self.forward_repeat_delete
-                && self.injection_forbidden()
-                && self.surrounding.is_none();
+            // Measured in the owner's logs for a terminal and for Firefox in
+            // three modes: the repeat presses reach the engine, the app deletes
+            // one character and then ignores the rest until the key is released
+            // (86 presses, one deletion) — the report of that app's own text
+            // proves the deletion, not the pass-through. A key the engine sends
+            // itself does land there.
+            let forward_repeat =
+                repeating && self.forward_repeat_delete && self.injection_forbidden();
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
             } else {
@@ -1871,10 +1875,15 @@ impl Engine {
             // would resurrect text they are deleting.
             self.idle_committed = None;
             if forward_repeat {
-                // A forwarded key event, not `Action::Forward`: that one
-                // emits nothing and the server turns it into the same
-                // pass-through the relay drops (measured: 399 repeats
-                // "forwarded" and not one character deleted).
+                // A real key event, never `Action::Forward`: that one emits
+                // nothing and the server turns it into the same pass-through
+                // the relay drops (measured: 399 repeats and not one character
+                // deleted). Injection is the transport proven to reach a
+                // reporting client (Flow's `op=inject` deletes in Firefox);
+                // the forwarded event is what reaches one without a report.
+                if self.may_inject() {
+                    return Some(vec![Action::InjectBackspaces(1)]);
+                }
                 return Some(vec![Action::ForwardBackspaces(1)]);
             }
             return None;

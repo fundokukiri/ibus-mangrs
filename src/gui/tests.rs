@@ -1032,12 +1032,36 @@ fn the_address_bar_row_maps_both_keys() {
 fn the_marker_pause_follows_the_address_bar_style() {
     let ui = widgets();
     let _page = crate::gui::pages::tune::build(&ui);
+    // The address-bar picker left the experimental tab, so the master gate
+    // no longer locks it: a closed gate must not strand the user on "Tắt".
+    ui.experimental_features.set_active(false);
+    ui.set_experimental_sensitive(false);
     for (pick, editable) in [(0u32, false), (1, false), (2, true)] {
         ui.dodge_fix.set_selected(pick);
+        assert!(
+            ui.dodge_fix.is_sensitive(),
+            "pick {pick}: the picker stays usable with the gate closed"
+        );
         assert_eq!(
             ui.marker_wait_spin.is_sensitive(),
             editable,
             "pick {pick}: the marker pause editable == {editable}"
+        );
+        // The whole row dims with it, like a gated row — not just the number.
+        let mut found = None;
+        let mut at = ui.marker_wait_spin.parent();
+        while let Some(w) = at {
+            if let Some(row) = w.clone().downcast::<adw::ActionRow>().ok() {
+                found = Some(row);
+                break;
+            }
+            at = w.parent();
+        }
+        let row = found.expect("the spin sits in its row");
+        assert_eq!(
+            row.is_sensitive(),
+            editable,
+            "pick {pick}: the row dims as a whole"
         );
     }
 }
@@ -1794,9 +1818,9 @@ fn every_switch_triggers_save() {
         &ui.capitalize_macro,
         &ui.macro_in_off_mode,
         &ui.macro_valid_words,
-        &ui.forward_repeat,
         &ui.emoji_enabled,
         &ui.dictionary_enabled,
+        &ui.forward_repeat,
         &ui.hide_underline,
         // `debug_log` has its own confirmation dialog and is covered by
         // `debug_mode_switch_keeps_the_dialog_choice` instead.

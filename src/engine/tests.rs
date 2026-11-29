@@ -1242,7 +1242,9 @@ fn inline_suggestion_passthrough_is_gated() {
         "a user selection keeps the mode's transport: {actions:?}"
     );
 
-    // Gate closed: a saved switch changes nothing.
+    // The address-bar fix is a shipped setting: the experimental gate no
+    // longer turns it off (its row left that tab, and a closed gate used to
+    // lock the picker on "Tắt").
     let mut e = engine(
         Mode::ForwardBackspace,
         Config {
@@ -1257,10 +1259,8 @@ fn inline_suggestion_passthrough_is_gated() {
     e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
     let actions = e.process_char('r');
     assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::ForwardBackspaces(1))),
-        "gate closed keeps the forwarded Backspace: {actions:?}"
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the fix runs with the gate closed: {actions:?}"
     );
 }
 
@@ -1515,23 +1515,21 @@ fn a_browser_reporting_another_widget_deletes_with_real_keys() {
 }
 
 #[test]
-fn the_held_backspace_repeat_is_forwarded_when_the_trial_is_on() {
-    // A relayed terminal reports no text, so a held Backspace's repeat
-    // presses only reach it through the session pass-through — which drops
-    // them (91 presses, no deletion, until the key was released). With the
-    // trial switch on, the repeat is forwarded as a key event; the first
-    // press of the hold, and every press with the switch off, stay exactly as
-    // they were.
-    let build = |trial: bool, client: &str, report: bool| {
+fn the_held_backspace_repeat_is_sent_by_the_engine() {
+    // Measured on the owner's machine, twice: a held Backspace in a window the
+    // compositor relays (a terminal, Firefox in three modes) deletes one
+    // character and then nothing — 86 presses, one deletion — because the
+    // session's pass-through of a repeat never reaches the window. A key the
+    // engine sends itself does, so the repeat carries it. The first press of
+    // the hold, and a window that is not relayed, stay untouched.
+    let build = |client: &str, report: bool| {
         let mut e = Engine::new(Method::Telex, Mode::ForwardBackspace);
         e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
         e.set_uinput_available(true);
         e.set_client(Some(client.into()));
-        e.set_app_name(Some("wayland:Alacritty".into()));
+        e.set_app_name(Some("wayland:firefox".into()));
         e.apply_config(&Config {
             mode: crate::config::ModeConfig::ForwardBackspace,
-            experimental_features: trial,
-            forward_repeat_delete: trial,
             ..Config::default()
         });
         if report {
@@ -1540,38 +1538,33 @@ fn the_held_backspace_repeat_is_forwarded_when_the_trial_is_on() {
         e
     };
 
-    // The switch off: nothing changes, the repeat is still the app's business.
-    let mut off = build(false, "gnome-shell", false);
-    assert!(off.backspace().is_none(), "first press: the app deletes");
+    let mut relayed = build("gnome-shell", false);
     assert!(
-        off.backspace().is_none(),
-        "repeat with the trial off: unchanged"
-    );
-
-    // The switch on, relayed client, no report: the repeat is forwarded.
-    let mut on = build(true, "gnome-shell", false);
-    assert!(
-        on.backspace().is_none(),
+        relayed.backspace().is_none(),
         "the first press keeps pass-through"
     );
-    let repeat = on.backspace().expect("the repeat is forwarded");
+    let repeat = relayed.backspace().expect("the repeat is sent");
     assert!(
-        matches!(repeat.as_slice(), [Action::ForwardBackspaces(1)]),
-        "a real key event, not Action::Forward (which emits nothing): {repeat:?}"
+        matches!(
+            repeat.as_slice(),
+            [Action::ForwardBackspaces(1)] | [Action::InjectBackspaces(1)]
+        ),
+        "a real key event, never Action::Forward (which emits nothing): {repeat:?}"
     );
 
-    // Not the relay (X11 names its own program): no change.
-    let mut x11 = build(true, "Alacritty", false);
-    assert!(x11.backspace().is_none(), "first press");
-    assert!(x11.backspace().is_none(), "X11 keeps the pass-through");
-
-    // A client that reports its text: no change either.
-    let mut reporting = build(true, "gnome-shell", true);
+    // A window that reports its text loses the same pass-through, so it is
+    // covered too — its report is not proof that the press arrived.
+    let mut reporting = build("gnome-shell", true);
     assert!(reporting.backspace().is_none(), "first press");
     assert!(
-        reporting.backspace().is_none(),
-        "a report means no relay loss"
+        reporting.backspace().is_some(),
+        "a reported window gets the repeat from the engine as well"
     );
+
+    // Not relayed (X11 names its own program): the app handles its own keys.
+    let mut x11 = build("Alacritty", false);
+    assert!(x11.backspace().is_none(), "first press");
+    assert!(x11.backspace().is_none(), "X11 keeps the pass-through");
 }
 
 #[test]
