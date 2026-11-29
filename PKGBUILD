@@ -10,7 +10,6 @@ url="https://github.com/fundokukiri/ibus-mangrs"
 license=("GPL3")
 depends=("ibus" "gtk4" "libadwaita" "adwaita-icon-theme")
 makedepends=("rust")
-install=ibus-mangrs.install
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=("SKIP")
 
