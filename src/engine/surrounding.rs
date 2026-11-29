@@ -132,6 +132,18 @@ impl Engine {
             .map_or(text.len(), |(byte, _)| byte);
         let actual: &str = &text[..prefix_end];
         let tail: &str = &self.tail;
+        // Diagnostic for the head-loss class: the report holds less text than
+        // the composition. Every candidate passes here, so a report that shows
+        // up without a matching `st fix=head_lost` names the test that dropped
+        // it (mode, or the suffix shape). Cheap and text-free by design.
+        if debug_log::enabled() && actual.chars().count() < tail.chars().count() {
+            debug_log::log(&format!(
+                "st probe=short tail_len={} actual_len={} mode={mode:?} suffix={}",
+                tail.chars().count(),
+                actual.chars().count(),
+                tail.ends_with(actual)
+            ));
+        }
         if actual.ends_with(tail) {
             self.repair_delete = None;
             return Vec::new();
