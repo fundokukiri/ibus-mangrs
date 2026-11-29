@@ -7,6 +7,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- A fresh install now arrives with "Sửa lỗi gõ trong ô địa chỉ" on, style "Xoá thẳng", instead of
+  "Tắt": typing in a browser's address bar no longer comes out as `oỏ` before anyone finds the
+  setting. An existing `config.toml` keeps whatever it already says.
+- Two combo labels lost their parenthetical: "Gạch chân (preedit)" is "Gạch chân" and "Chuyển ngay
+  (mặc định)" is "Chuyển ngay", in the settings window and the panel menu alike.
+
 ### Fixed
 
 - With the "Dấu chấm (·)" address-bar fix, the dot now clears the browser's inline suggestion before the letters are removed, and the removal then
