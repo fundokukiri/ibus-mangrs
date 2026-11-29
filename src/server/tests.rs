@@ -3278,7 +3278,7 @@ fn picker_keys_map_onto_entries() {
     // A shorter list renders exactly its entries and marks the current one.
     let short = vec![ModeConfig::Preedit, ModeConfig::Off];
     let entries = picker_entries(&short, ModeConfig::Off, true);
-    assert_eq!(entries, vec!["Underline (preedit)", "● OFF"]);
+    assert_eq!(entries, vec!["Underline", "● OFF"]);
 }
 
 #[test]

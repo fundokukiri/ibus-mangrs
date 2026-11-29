@@ -381,7 +381,7 @@ fn tile(cell: &Cell) -> gtk4::Widget {
     value.add_css_class("diag-value");
     value.set_xalign(0.0);
     value.set_selectable(true);
-    // Wrapped, not clipped: a tile is 128 px wide, and "Gạch chân (preedit)"
+    // Wrapped, not clipped: a tile is 128 px wide, and a long mode label
     // would otherwise end in an ellipsis that says nothing.
     value.set_wrap(true);
     value.set_tooltip_text(Some(cell.hint.as_deref().unwrap_or(&cell.value)));
