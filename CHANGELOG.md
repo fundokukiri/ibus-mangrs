@@ -9,6 +9,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- The first letter of a word could disappear in Chrome's address bar when a mark was changed while
+  its inline suggestion was showing: the suggestion went away together with the letters the engine
+  asked to delete, and the engine kept counting the letter that was gone, so the rest of the word
+  stayed one character short — in Flow, Surrounding and ForwardBackspace alike, with the
+  "Dấu chấm (·)" and "Xoá thẳng" address-bar fixes, never with the fix off. The engine now adopts the
+  text the application actually holds and keeps typing from it.
+
 - The "Sửa lỗi gõ trong ô địa chỉ" picker in "Tinh chỉnh" could not be changed back after it was set
   to "Tắt" with "Tính năng thử nghiệm" off: the row still belonged to the closed gate, so it greyed
   out and stayed there. The address-bar fix is a shipped setting now, always selectable and saved
