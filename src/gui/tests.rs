@@ -129,10 +129,10 @@ fn labels_follow_the_language() {
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
     assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xóa dấu trước");
-    assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân (preedit)");
+    assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
     assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Tone first");
-    assert_eq!(mode_label(ModeConfig::Preedit), "Underline (preedit)");
+    assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.
     set_language("vi");
@@ -1263,7 +1263,7 @@ fn cycle_subtitle_lists_the_five_modes() {
         .expect("the sequence row");
     assert_eq!(
         sequence.subtitle().as_ref().map(|s| s.as_str()),
-        Some("Gạch chân (preedit) → Surrounding text → Flow → Forward Backspace → OFF"),
+        Some("Gạch chân → Surrounding text → Flow → Forward Backspace → OFF"),
         "the sequence joins the five labels in shipped order"
     );
 }
