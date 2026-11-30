@@ -1014,7 +1014,7 @@ impl Engine {
             .unwrap_or(self.backspace_interval_ms)
             // Only a hair wider: a visibly slower delete is worse than the
             // characters a longer gap would save.
-            + (self.extra_wait_ms() / u64::from(adaptive::STEP_MS)).min(4)
+            + self.extra_wait_ms().div_ceil(10).min(4)
     }
 
     pub fn post_delay_ms(&self) -> u64 {
