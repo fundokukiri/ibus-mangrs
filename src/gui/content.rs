@@ -945,6 +945,12 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             if !watch_window.is_visible() {
                 return gtk4::glib::ControlFlow::Break;
             }
+            // A hotkey asked for one app's timing window while this window was
+            // already open: the request file is the only channel, since a
+            // second launch hands its arguments to nobody.
+            if let Some(pattern) = crate::config::take_app_tuning_request() {
+                open_app_tuning(&watch_ui, watch_window.upcast_ref(), &pattern);
+            }
             let m = config_mtime();
             if m != watch_mtime.get() {
                 watch_mtime.set(m);
@@ -960,7 +966,17 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
 
     descriptions_into_tooltips(&window);
     window.present();
+    // The hotkey's request may have been waiting for this window to exist.
+    if let Some(pattern) = crate::config::take_app_tuning_request() {
+        open_app_tuning(&ui, window.upcast_ref(), &pattern);
+    }
     window
+}
+
+/// Open the per-app timing window for `pattern` over `parent`.
+fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) {
+    let readable = crate::appname::display_name(pattern);
+    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable);
 }
 
 /// Wire every boolean row the window owns to the save funnel — one

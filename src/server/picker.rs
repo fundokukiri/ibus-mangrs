@@ -20,7 +20,7 @@ pub(super) const PICKER_PAGE_SIZE: u32 = 9;
 /// The picker's entries: the visible display modes in dropdown order, the
 /// entry currently in force for the target prefixed with a dot marker.
 pub(super) fn picker_entries(visible: &[ModeConfig], current: ModeConfig, en: bool) -> Vec<String> {
-    visible
+    let mut entries: Vec<String> = visible
         .iter()
         .map(|mode| {
             let label = ibus_prop::mode_label(*mode, en);
@@ -30,7 +30,20 @@ pub(super) fn picker_entries(visible: &[ModeConfig], current: ModeConfig, en: bo
                 label.to_string()
             }
         })
-        .collect()
+        .collect();
+    // The last row is not a mode: it opens the timing window. `s` picks it
+    // (digits stay on the modes, so an old habit keeps working).
+    entries.push(if en {
+        "[s] Customize timings…".to_string()
+    } else {
+        "[s] Tùy chỉnh thông số…".to_string()
+    });
+    entries
+}
+
+/// Rows the menu draws: the visible modes plus the tune row.
+fn picker_rows(visible_len: usize) -> usize {
+    visible_len + 1
 }
 
 /// The mode a picker row resolves to right now: the rule/app mode, else the
@@ -49,6 +62,8 @@ pub(super) enum PickerKey {
     /// Move the highlight by this many entries (wrapping).
     Move(i32),
     Cancel,
+    /// The `s` key (or Enter on the last row): open the timing window.
+    Tune,
     /// Any other key: close the picker and let the key reach the engine.
     Ignore,
 }
@@ -101,6 +116,7 @@ impl PickerState {
             65364 => PickerKey::Move(1),                     // Down
             k @ 0x31..=0x39 => PickerKey::Select((k - 0x31) as usize),
             0x30 => PickerKey::SelectLast,
+            0x73 => PickerKey::Tune, // `s`, next to the row it moves to
             _ => PickerKey::Ignore,
         }
     }
@@ -307,12 +323,18 @@ impl EngineHandler {
                 true
             }
             PickerKey::SelectLast => {
+                // `0` still means the last mode, not the tune row.
                 let len = ModeConfig::ALL.len();
                 self.apply_picker_entry(len.saturating_sub(1), out);
                 true
             }
+            PickerKey::Tune => {
+                let index = ModeConfig::ALL.len();
+                self.apply_picker_entry(index, out);
+                true
+            }
             PickerKey::Move(delta) => {
-                let len = ModeConfig::ALL.len();
+                let len = picker_rows(ModeConfig::ALL.len());
                 if len > 0 {
                     if let Some(p) = self.picker.as_mut() {
                         p.cursor = (p.cursor as i32 + delta).rem_euclid(len as i32) as usize;
@@ -339,6 +361,14 @@ impl EngineHandler {
         let Some(state) = self.picker.take() else {
             return;
         };
+        if index >= ModeConfig::ALL.len() {
+            // The tune row: the settings window owns that editor, so the
+            // engine only asks for it and steps out of the way.
+            self.open_tuning_window(&state);
+            out.push(signal("HideLookupTable"));
+            out.push(signal("HideAuxiliaryText"));
+            return;
+        }
         let mut config = Config::load();
         let Some(mode) = ModeConfig::ALL.get(index).copied() else {
             out.push(signal("HideLookupTable"));
@@ -373,6 +403,33 @@ impl EngineHandler {
             .and_then(|m| m.modified().ok());
         out.push(signal("HideLookupTable"));
         out.push(signal("HideAuxiliaryText"));
+    }
+
+    /// Put the settings window in front of the user, on the timings of the
+    /// app the menu was opened for. A named app leaves a request the window
+    /// consumes (it is single-instance, so a second launch would lose its
+    /// arguments); the global scope just asks for the tuning page.
+    fn open_tuning_window(&self, state: &PickerState) {
+        let global = state.is_global();
+        if !global && crate::config::request_app_tuning(&state.target).is_err() {
+            debug_log::log("ext picker ok=0 why=tuning_request");
+        }
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let mut cmd = std::process::Command::new(exe);
+        cmd.arg("-gui");
+        if global {
+            // No rule to name: the whole table is what the user wants.
+            cmd.arg("--page=tune");
+        }
+        if cmd.spawn().is_err() {
+            debug_log::log("ext picker ok=0 why=gui_spawn");
+        }
+        debug_log::log(&format!(
+            "ext picker verbose=tuning scope={}",
+            if global { "global" } else { "app" }
+        ));
     }
 
     /// Close the picker without writing anything.
