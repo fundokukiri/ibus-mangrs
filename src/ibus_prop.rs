@@ -675,14 +675,22 @@ fn lookup_table_shape(
 
 /// The serialized `IBusLookupTable` for the per-app rule picker, ready for
 /// a `v` slot. The engine shows it at the caret the way ibus-bamboo's
-/// Shift+` menu does: one page of entries the panel lays out as it likes
-/// (orientation free, default 1..n labels).
+/// Shift+` menu does: one page of entries the panel lays out as it likes.
+/// The labels are blank on purpose: an empty label list makes the panel
+/// number the rows 1..n, and this menu is picked with the mouse or the
+/// arrows, never with a digit.
 pub fn lookup_table_variant(
     page_size: u32,
     cursor: u32,
     candidates: &[String],
 ) -> Variant<Box<dyn RefArg>> {
-    lookup_table_shape(page_size, cursor, true, 2, candidates, &[])
+    let labels = blank_labels(candidates.len());
+    lookup_table_shape(page_size, cursor, true, 2, candidates, &labels)
+}
+
+/// One space per row: enough to keep the panel from substituting 1..n.
+fn blank_labels(rows: usize) -> Vec<String> {
+    (0..rows).map(|_| " ".to_string()).collect()
 }
 
 /// The serialized `IBusLookupTable` for the whole suggestion strip: the
@@ -1115,6 +1123,36 @@ mod tests {
         };
         assert_eq!(text(&parts.7), vec!["một".to_string(), "hai".to_string()]);
         assert_eq!(text(&parts.8), ["1.", "2.", "3.", "4.", "5."]);
+    }
+
+    #[test]
+    fn the_picker_table_sends_blank_labels() {
+        // An empty label list makes the panel number the rows 1..n; this menu
+        // is picked by mouse or arrows, so a "6." beside the last row is noise
+        // (the owner reported exactly that).
+        let table = lookup_table_variant(9, 0, &["a".into(), "b".into()]);
+        let parts = table
+            .0
+            .as_any()
+            .downcast_ref::<(
+                String,
+                crate::ibus_text::Props,
+                u32,
+                u32,
+                bool,
+                bool,
+                i32,
+                Vec<Variant<Box<dyn RefArg>>>,
+                Vec<Variant<Box<dyn RefArg>>>,
+            )>()
+            .expect("IBusLookupTable fields");
+        let labels: Vec<String> = parts
+            .8
+            .iter()
+            .map(|v| crate::ibus_text::text_from_variant(v).expect("IBusText"))
+            .collect();
+        assert_eq!(labels, vec![" ".to_string(), " ".to_string()]);
+        assert_eq!(blank_labels(6).len(), 6);
     }
 
     #[test]
