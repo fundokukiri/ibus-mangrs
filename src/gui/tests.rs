@@ -86,6 +86,7 @@ fn gtk_widget_scenarios() {
     rule_rows_round_trip_through_read();
     a_rule_row_offers_per_app_tuning();
     the_tuning_dialog_writes_and_clears_an_app_block();
+    the_per_app_tuning_window_can_be_closed();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -564,6 +565,41 @@ fn rules_add_group_merges_the_focus_chip() {
 
 /// The rules tab offers per-app timings from the row's own menu: the entry
 /// sits above the move/delete items, first thing in the popover.
+/// The per-app window must be closable: the first version used
+/// `adw::PreferencesDialog`, whose floating sheet draws no close button at
+/// all, so the only way out was Esc and the window read as stuck.
+fn the_per_app_tuning_window_can_be_closed() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-per-app-close")
+        .build();
+    Config::default().save().expect("config on");
+    let parent = crate::gui::content::build(&app, Some("rules"));
+    parent.present();
+    let ui = widgets();
+    let (window, _rows) = crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    window.set_transient_for(Some(&parent));
+    window.present();
+    let ctx = gtk4::glib::MainContext::default();
+    let pump = |n: usize| {
+        for _ in 0..n {
+            while ctx.pending() {
+                ctx.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    pump(30);
+    let close = descendants::<gtk4::Button>(window.upcast_ref())
+        .into_iter()
+        .find(|b| b.label().as_deref() == Some("Đóng"))
+        .expect("a visible close button");
+    assert!(close.is_visible(), "the close button must be on screen");
+    close.emit_clicked();
+    pump(20);
+    assert!(!window.is_visible(), "the close button closes the window");
+    window.destroy();
+}
+
 fn a_rule_row_offers_per_app_tuning() {
     let ui = widgets();
     ui.fill_rules(&[crate::config::AppRule {
