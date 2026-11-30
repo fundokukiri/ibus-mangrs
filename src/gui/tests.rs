@@ -88,6 +88,7 @@ fn gtk_widget_scenarios() {
     the_per_app_tuning_window_can_be_closed();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_lives_behind_the_gate();
+    a_picker_request_opens_the_app_tuning_window();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -1199,6 +1200,67 @@ fn the_marker_pause_follows_the_address_bar_style() {
 /// then the two fix styles, and picking "off" must not forget the style.
 /// The adaptive wait is a trial: it only rides the experimental gate, and
 /// its switch is the one thing the user sets (the wait itself is learnt).
+/// The picker's tune row cannot pass arguments to a window that is already
+/// running (single instance), so the engine leaves a request file and the
+/// window consumes it. A stale one must never pop a dialog.
+fn a_picker_request_opens_the_app_tuning_window() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-tuning-request")
+        .build();
+    Config::default().save().expect("config on");
+    let path = Config::path()
+        .expect("config path")
+        .parent()
+        .expect("dir")
+        .join("tuning-request");
+    // A request older than the window's patience is dropped, not acted on.
+    std::fs::write(&path, "1 kate").expect("stale request");
+    assert_eq!(
+        crate::config::take_app_tuning_request(),
+        None,
+        "a stale request is not a dialog"
+    );
+    assert!(!path.exists(), "taking it removes the file either way");
+
+    crate::config::request_app_tuning("kate").expect("request");
+    assert_eq!(
+        crate::config::take_app_tuning_request().as_deref(),
+        Some("kate")
+    );
+    assert_eq!(
+        crate::config::take_app_tuning_request(),
+        None,
+        "one request opens one window"
+    );
+
+    // The window honours a fresh request at startup.
+    crate::config::request_app_tuning("kate").expect("request");
+    let _window = crate::gui::content::build(&app, Some("rules"));
+    let toplevels = || -> Vec<gtk4::Window> {
+        let model = gtk4::Window::toplevels();
+        let mut out = Vec::new();
+        for i in 0..model.n_items() {
+            if let Some(obj) = model.item(i) {
+                if let Ok(window) = obj.downcast::<gtk4::Window>() {
+                    out.push(window);
+                }
+            }
+        }
+        out
+    };
+    let titled: Vec<gtk4::Window> = toplevels()
+        .into_iter()
+        .filter(|w| w.title().as_deref() == Some("Tùy chỉnh riêng cho Kate"))
+        .collect();
+    assert!(
+        !titled.is_empty(),
+        "the request opens the app's timing window"
+    );
+    for window in titled {
+        window.destroy();
+    }
+}
+
 fn the_adaptive_switch_lives_behind_the_gate() {
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);

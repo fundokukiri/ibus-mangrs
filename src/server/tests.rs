@@ -3245,12 +3245,28 @@ fn the_picker_retries_the_extension_before_falling_back_to_the_global_mode() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// The `s` key's keyval, so the test reads as the key not the number.
+fn state_key_s() -> super::picker::PickerKey {
+    super::picker::PickerState::new("e2epick".into(), 0).on_key(0x73)
+}
+
 #[test]
 fn picker_keys_map_onto_entries() {
     use super::picker::{picker_entries, PickerKey, PickerState};
     let all = crate::config::ModeConfig::ALL;
     let len = picker_entries(&all, ModeConfig::Preedit, false).len();
-    assert_eq!(len, all.len(), "every display mode, nothing else");
+    assert_eq!(len, all.len() + 1, "the modes plus the tune row");
+    assert!(
+        picker_entries(&all, ModeConfig::Preedit, false)
+            .last()
+            .is_some_and(|row| row.starts_with("[s] ")),
+        "the last row opens the timing window"
+    );
+    assert_eq!(
+        state_key_s(),
+        PickerKey::Tune,
+        "`s` reaches the tune row without a digit"
+    );
     let state = PickerState::new("e2epick".into(), 1);
     // Digits 1..9 pick entries 1..9, 0 picks the last; Enter picks the
     // highlighted entry; Up/Down move the highlight.
@@ -3278,13 +3294,17 @@ fn picker_keys_map_onto_entries() {
     // A shorter list renders exactly its entries and marks the current one.
     let short = vec![ModeConfig::Preedit, ModeConfig::Off];
     let entries = picker_entries(&short, ModeConfig::Off, true);
-    assert_eq!(entries, vec!["Underline", "● OFF"]);
+    assert_eq!(
+        entries,
+        vec!["Underline", "● OFF", "[s] Customize timings…"]
+    );
 }
 
 #[test]
 fn picker_cursor_moves_with_wrap() {
-    // The same arithmetic the Move arm runs: wrapping over the visible list.
-    let len = crate::config::ModeConfig::ALL.len() as i32;
+    // The same arithmetic the Move arm runs: wrapping over the rows the menu
+    // draws, the tune row included.
+    let len = (crate::config::ModeConfig::ALL.len() + 1) as i32;
     let mut cursor = 2usize;
     for delta in [1, -1, -1] {
         cursor = (cursor as i32 + delta).rem_euclid(len) as usize;

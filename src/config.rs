@@ -1200,6 +1200,45 @@ impl Config {
     }
 }
 
+/// Where the engine leaves "open this app's timing window" for the settings
+/// window: the picker's tune row writes it, the window's poller consumes it.
+/// A file, not a CLI argument, because the settings window is single-instance
+/// and a second launch would drop its arguments on the floor.
+fn tuning_request_path() -> Option<std::path::PathBuf> {
+    Config::path().and_then(|p| p.parent().map(|dir| dir.join("tuning-request")))
+}
+
+/// Ask the settings window to open the per-app timing window for `pattern`.
+pub fn request_app_tuning(pattern: &str) -> std::io::Result<()> {
+    let path = tuning_request_path()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no config dir"))?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    std::fs::write(path, format!("{stamp} {pattern}"))
+}
+
+/// Take a pending request, if it is fresh. An old one is dropped: a window
+/// opened long after the hotkey must not pop a dialog.
+pub fn take_app_tuning_request() -> Option<String> {
+    /// Seconds a request stays worth acting on.
+    const TTL: u64 = 10;
+    let path = tuning_request_path()?;
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    let (stamp, pattern) = text.trim().split_once(' ')?;
+    let stamp: u64 = stamp.parse().ok()?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (now.saturating_sub(stamp) <= TTL && !pattern.is_empty()).then(|| pattern.to_string())
+}
+
 /// Serialize `config` over `existing`, leaving unknown keys in place.
 fn merge(existing: &str, config: &Config) -> Result<String, toml::ser::Error> {
     let mut table: toml::Table = toml::from_str(existing).unwrap_or_default();
