@@ -1751,7 +1751,6 @@ fn the_open_log_pane_picks_up_what_is_written() {
                 .expect("a write");
         }
     }
-    pump(900);
     // The log's own scroller keeps the newest line in view: no pause unless
     // the button says so.
     let log_scroller = descendants::<gtk4::ScrolledWindow>(overlay.upcast_ref())
@@ -1762,8 +1761,25 @@ fn the_open_log_pane_picks_up_what_is_written() {
         })
         .expect("the log's scroller");
     let adj = log_scroller.vadjustment();
+    let buffer = descendants::<gtk4::TextView>(overlay.upcast_ref())
+        .first()
+        .map(|view| view.buffer())
+        .expect("the log's view");
+    let arrived = |buffer: &gtk4::TextBuffer| {
+        buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .contains("ctx fill=39")
+    };
+    let at_bottom = |adj: &gtk4::Adjustment| adj.value() >= adj.upper() - adj.page_size() - 2.0;
+    // The pane reads the file on its own timer, so wait for the lines and the
+    // follow instead of a fixed pause: a fixed one left the view at the top on
+    // a slow host (1 run in 10 on the virtual display).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline && !(arrived(&buffer) && at_bottom(&adj)) {
+        pump(20);
+    }
     assert!(
-        adj.value() >= adj.upper() - adj.page_size() - 2.0,
+        at_bottom(&adj),
         "the newest line is the one in view: value={} upper={} page={}",
         adj.value(),
         adj.upper(),
