@@ -61,6 +61,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // page (menu "Mở bảng gõ tắt…"); GTK parses argv itself and rejects
     // these arguments, so read them here and hand GTK an empty argv.
     let page = std::env::args().find_map(|a| a.strip_prefix("--page=").map(str::to_string));
+    // The app-rule menu opens one app's timing window: the settings window
+    // itself must stay closed (the owner asked for the popup only), so this
+    // launch builds the widgets for `read()` but presents just the dialog.
+    let dialog_only = std::env::args().any(|a| a == "--tuning-window");
     // Before any widget text resolves: t() reads the per-process language.
     set_language(&Config::load().language);
     let app = adw::Application::builder()
@@ -72,6 +76,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     app.connect_activate(move |app| {
         if let Some(window) = app.windows().first() {
             window.present();
+            return;
+        }
+        if dialog_only {
+            match content::build_dialog_only(app) {
+                // Nothing may outlive the dialog in this mode: no settings
+                // window was shown, so closing the popup ends the process.
+                Some(dialog) => {
+                    let app = app.clone();
+                    dialog.connect_close_request(move |_| {
+                        app.quit();
+                        gtk4::glib::Propagation::Proceed
+                    });
+                }
+                None => app.quit(),
+            }
             return;
         }
         build(app, page.as_deref());
