@@ -24,6 +24,7 @@
 
 use std::time::{Duration, Instant, SystemTime};
 
+use crate::app_tuning::Tuning;
 use crate::bamboo_wrapper::{encode, BambooWrapper, Charset, Method, Outcome};
 use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config};
 use crate::debug_log::{self, brief};
@@ -444,6 +445,10 @@ pub struct Engine {
     /// into two string compares. The key covers `app_name`/`client` changes
     /// by itself; `apply_config` clears it because the rules changed.
     rule_cache: Option<RuleCache>,
+    /// Per-app timing overrides from the config, keyed by rule pattern.
+    app_tuning: crate::app_tuning::AppTuning,
+    /// The focused app's overrides; refreshed whenever `rule_cache` is.
+    rule_tuning: Tuning,
     /// Suggestion strip (experimental `suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
@@ -570,21 +575,31 @@ impl Engine {
     /// whose report never described our word (every mark key pays it), the
     /// general one everywhere else.
     pub fn echo_apply_grace_ms(&self) -> u64 {
-        if self.key_delete_only() {
-            self.key_delete_grace_ms.max(Self::MIN_PARK_MS)
+        let global = if self.key_delete_only() {
+            self.key_delete_grace_ms
         } else {
-            self.echo_apply_grace_ms.max(Self::MIN_PARK_MS)
-        }
+            self.echo_apply_grace_ms
+        };
+        let app = if self.key_delete_only() {
+            self.rule_tuning.key_delete_grace_ms
+        } else {
+            self.rule_tuning.echo_apply_grace_ms
+        };
+        app.unwrap_or(global).max(Self::MIN_PARK_MS)
     }
 
     /// How long a focus-out in the middle of a burst is held back.
     pub fn focus_bounce_ms(&self) -> u64 {
-        self.focus_bounce_ms
+        self.rule_tuning
+            .focus_bounce_ms
+            .unwrap_or(self.focus_bounce_ms)
     }
 
     /// Pause between the trial `.` marker and the Backspaces behind it.
     pub fn marker_wait_ms(&self) -> u64 {
-        self.marker_wait_ms
+        self.rule_tuning
+            .marker_wait_ms
+            .unwrap_or(self.marker_wait_ms)
     }
 
     /// How long the Flow Backspace correction waits before rewriting the
@@ -659,6 +674,8 @@ impl Engine {
             emoji_mtime: None,
             suggestions: false,
             rule_cache: None,
+            app_tuning: Default::default(),
+            rule_tuning: Tuning::default(),
             capitalize_next: false,
             cap_word: false,
             backspace_interval_ms: 5,
@@ -758,8 +775,10 @@ impl Engine {
             self.tail.clear();
         }
         self.app_rules = config.app_rules.clone();
+        self.app_tuning = config.app_tuning.clone();
         // The cached rule resolution belongs to the previous rule set.
         self.rule_cache = None;
+        self.rule_tuning = Tuning::default();
         // The experimental master gate: with it off every experimental
         // feature is forced off here, no matter what its own switch says —
         // the switches and values stay saved for when the gate reopens.
@@ -980,11 +999,13 @@ impl Engine {
 
     /// Uinput pacing, from the config (ms between rewrite steps).
     pub fn backspace_interval_ms(&self) -> u64 {
-        self.backspace_interval_ms
+        self.rule_tuning
+            .backspace_interval_ms
+            .unwrap_or(self.backspace_interval_ms)
     }
 
     pub fn post_delay_ms(&self) -> u64 {
-        self.post_delay_ms
+        self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms)
     }
 
     /// The lost-echo stale window: the custom value when the switch is on,
@@ -993,7 +1014,7 @@ impl Engine {
     /// different lengths of time — both go through this getter.
     pub fn echo_stale(&self) -> Duration {
         Duration::from_millis(if self.echo_stale_enabled {
-            self.echo_stale_ms
+            self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms)
         } else {
             Self::DEFAULT_ECHO_STALE_MS
         })
@@ -1011,7 +1032,12 @@ impl Engine {
     /// can only reorder text for the user who set it; the two server-side
     /// rewrite parks stay on the built-in constant and are not tunable.
     pub fn per_key_delay(&self) -> Duration {
-        Duration::from_millis(self.flow_per_key_delay_ms.clamp(0, 500))
+        Duration::from_millis(
+            self.rule_tuning
+                .flow_per_key_delay_ms
+                .unwrap_or(self.flow_per_key_delay_ms)
+                .clamp(0, 500),
+        )
     }
 
     /// The client dropped the protocol delete at least once; the server
@@ -1488,6 +1514,8 @@ impl Engine {
         }
         let effective = self.rule_target_name();
         let mode = crate::config::app_rule_mode(&self.app_rules, effective).map(Mode::from);
+        let tuning = crate::app_tuning::resolve(&self.app_tuning, &self.app_rules, effective);
+        self.rule_tuning = tuning;
         self.rule_cache = Some(RuleCache {
             app: self.app_name.clone(),
             client: self.client.clone(),
@@ -2655,8 +2683,9 @@ impl Engine {
                 // Flow's transport is the injected Backspaces (see the
                 // per-key coalesce), paced like every Flow rewrite.
                 actions.push(Action::InjectBackspaces(held as u32));
-                if self.post_delay_ms > 0 {
-                    actions.push(Action::PostDelay(self.post_delay_ms));
+                let post = self.post_delay_ms();
+                if post > 0 {
+                    actions.push(Action::PostDelay(post));
                 }
             } else {
                 actions.push(self.delete_action(mode, held as u32, text.chars().count()));
@@ -2787,7 +2816,11 @@ impl Engine {
         }
         // The floor keeps a hand-edited 0 from committing between every
         // keystroke; the GUI range starts at 300 ms.
-        let idle_ms = self.idle_commit_ms.max(50);
+        let idle_ms = self
+            .rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms)
+            .max(50);
         if self.idle_commit_enabled
             && self.preedit_commit_pending()
             && self
@@ -2841,7 +2874,11 @@ impl Engine {
         // The idle-commit deadline: a paused preedit word must wake the loop.
         if self.idle_commit_enabled && self.preedit_visible && !self.wrapper.output().is_empty() {
             if let Some(t) = self.last_key_at {
-                let idle_ms = self.idle_commit_ms.max(50) as u128;
+                let idle_ms = self
+                    .rule_tuning
+                    .idle_commit_ms
+                    .unwrap_or(self.idle_commit_ms)
+                    .max(50) as u128;
                 deadlines.push(idle_ms.saturating_sub(t.elapsed().as_millis()).max(1) as u64);
             }
         }
