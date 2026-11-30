@@ -815,7 +815,12 @@ impl Engine {
                 self.tail = replace_tail(&self.tail, 1, "");
                 let want = encode(self.charset, &self.wrapper.output());
                 self.deferred_fix = Some((
-                    Instant::now() + Duration::from_millis(self.flow_backspace_restore_delay_ms),
+                    Instant::now()
+                        + Duration::from_millis(
+                            self.rule_tuning
+                                .flow_backspace_restore_delay_ms
+                                .unwrap_or(self.flow_backspace_restore_delay_ms),
+                        ),
                     want,
                 ));
                 debug_log::log("del mode=per_key fix=undone_mark");
@@ -914,7 +919,11 @@ impl Engine {
                     if differs {
                         self.deferred_fix = Some((
                             Instant::now()
-                                + Duration::from_millis(self.flow_backspace_restore_delay_ms),
+                                + Duration::from_millis(
+                                    self.rule_tuning
+                                        .flow_backspace_restore_delay_ms
+                                        .unwrap_or(self.flow_backspace_restore_delay_ms),
+                                ),
                             want,
                         ));
                         debug_log::log("del mode=per_key fix=tone_first");

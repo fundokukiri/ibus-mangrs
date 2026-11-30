@@ -1455,6 +1455,44 @@ fn config_rule_bypasses_the_delete_fallback() {
 }
 
 #[test]
+fn a_matching_rule_supplies_the_timings_for_its_app() {
+    // The rule that decides an app's mode decides its pacing too, and the
+    // numbers arrive at focus — never from a file read on the key path.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            post_delay_ms: Some(90),
+            backspace_interval_ms: Some(25),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert_eq!(e.post_delay_ms(), 90);
+    assert_eq!(e.backspace_interval_ms(), 25);
+
+    // Another app keeps the global values.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert_eq!(e.post_delay_ms(), Config::default().post_delay_ms);
+    assert_eq!(
+        e.backspace_interval_ms(),
+        Config::default().backspace_interval_ms
+    );
+}
+
+#[test]
 fn a_browser_reporting_another_widget_deletes_with_real_keys() {
     // Google Docs in Chrome on Wayland: the report is the tab-search box
     // (`text="_"`) while the canvas holds the typed word, so the protocol
