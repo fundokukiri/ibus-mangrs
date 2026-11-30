@@ -331,6 +331,8 @@ struct Ui {
     /// Blocks row save handlers while `fill_rules` rebuilds the rows: the
     /// mode dropdown fires `selected_notify` on a programmatic set too.
     rules_loading: Rc<RefCell<bool>>,
+    /// Experimental: the adaptive wait's one switch.
+    adaptive_wait: adw::SwitchRow,
     /// Per-app timing overrides as edited in the rules tab's dialog. Kept
     /// here because no widget shows them: `read` writes this cell out, so a
     /// save of any other setting cannot drop the table.
@@ -699,6 +701,7 @@ impl Ui {
         self.backspace_interval
             .set_value(config.backspace_interval_ms as f64);
         self.post_delay.set_value(config.post_delay_ms as f64);
+        self.adaptive_wait.set_active(config.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(config.echo_stale_enabled);
         self.echo_stale_spin
             .set_sensitive(config.echo_stale_enabled);
@@ -878,6 +881,7 @@ impl Ui {
         config.dictionary_enabled = self.dictionary_enabled.is_active();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
         config.post_delay_ms = self.post_delay.value() as u64;
+        config.adaptive_wait_enabled = self.adaptive_wait.is_active();
         config.echo_stale_enabled = self.echo_stale_switch.is_active();
         config.echo_stale_ms = self.echo_stale_spin.value() as u64;
         config.idle_commit_enabled = self.idle_commit_switch.is_active();
@@ -937,11 +941,12 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 5] = [
+        let rows: [&gtk4::Widget; 6] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.suggest_words.upcast_ref(),
+            self.adaptive_wait.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
@@ -978,6 +983,7 @@ impl Ui {
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
+        self.adaptive_wait.set_active(d.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(d.echo_stale_enabled);
         self.echo_stale_spin.set_value(d.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
@@ -999,6 +1005,7 @@ impl Ui {
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
+        self.adaptive_wait.set_active(c.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(c.echo_stale_enabled);
         self.echo_stale_spin.set_value(c.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(c.idle_commit_enabled);

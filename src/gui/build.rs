@@ -234,6 +234,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             &t("rows.dodge_fix.marker", "Chèn dấu ·"),
         ],
     );
+    let adaptive_wait = switch_row(
+        &t("rows.adaptive_wait.title", "Tự chờ lâu hơn khi máy chậm"),
+        &t(
+            "rows.adaptive_wait.subtitle",
+            "Dội về muộn thì chờ thêm, tối đa 30 ms",
+        ),
+    );
     let preferred_backend = combo_row(
         &t("rows.preferred_backend.title", "Cách chèn phím"),
         &t("rows.preferred_backend.subtitle", "Ưu tiên cách chèn phím"),
@@ -658,6 +665,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Chọn cách chèn phím được ưu tiên. Để tự động là tốt nhất, chỉ đổi khi cần thử nghiệm."
     );
     tip!(
+        adaptive_wait,
+        "tips.adaptive_wait",
+        "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
+    );
+    tip!(
         echo_stale_switch,
         "tips.echo_stale",
         "Chờ các phím Backspace ảo quay về trước khi đổ chữ đã commit, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
@@ -772,6 +784,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         focus_bounce_spin,
         marker_wait_spin,
         nhip_gated: Rc::new(RefCell::new(Vec::new())),
+        adaptive_wait,
         echo_stale_switch,
         echo_stale_spin,
         idle_commit_switch,

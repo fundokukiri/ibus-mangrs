@@ -1455,6 +1455,39 @@ fn config_rule_bypasses_the_delete_fallback() {
 }
 
 #[test]
+fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
+    // The experimental switch decides whether a late echo buys extra wait;
+    // with it off every number stays exactly what the user set.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(1);
+    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base, "off: nothing is learnt");
+
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(1);
+    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(
+        e.echo_apply_grace_ms(),
+        base + 30,
+        "a 40 ms round trip buys the capped step"
+    );
+    assert_eq!(
+        e.backspace_interval_ms(),
+        Config::default().backspace_interval_ms + 3,
+        "the delete gap only widens by a hair"
+    );
+    assert_eq!(e.post_delay_ms(), Config::default().post_delay_ms + 30);
+}
+
+#[test]
 fn a_matching_rule_supplies_the_timings_for_its_app() {
     // The rule that decides an app's mode decides its pacing too, and the
     // numbers arrive at focus — never from a file read on the key path.

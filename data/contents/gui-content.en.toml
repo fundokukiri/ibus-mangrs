@@ -260,6 +260,10 @@ title = "Clear learned data"
 subtitle = "Learning starts over"
 button = "Clear"
 
+[rows.adaptive_wait]
+title = "Wait longer when the machine lags"
+subtitle = "Late echoes add a little wait, max 30 ms"
+
 [rows.preferred_backend]
 title = "Key injection"
 subtitle = "Preferred way to inject keys"
@@ -695,6 +699,7 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
+adaptive_wait = "Experimental: when an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Tuning stays the floor."
 debug_buffer = "The text currently in the test box, read from the box itself rather than from the IME."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
 debug_hide = "On: the report replaces what was typed with *** and keeps only the macro count. Off: it carries both."
