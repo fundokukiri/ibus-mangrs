@@ -2,9 +2,12 @@ use super::*;
 
 /// True on GTK's virtual broadway display, where a presented window goes
 /// nowhere the user can see. `MANGRS_GUI_TESTS=1` allows a deliberate run on
-/// a real desktop.
+/// a real desktop; `=0` and an empty value count as off, so setting it to
+/// "off" cannot open windows.
 fn virtual_display() -> bool {
-    std::env::var_os("MANGRS_GUI_TESTS").is_some()
+    let allowed =
+        std::env::var("MANGRS_GUI_TESTS").is_ok_and(|value| !value.is_empty() && value != "0");
+    allowed
         || gtk4::gdk::Display::default()
             .is_some_and(|d| d.backend() == gtk4::gdk::Backend::Broadway)
 }
@@ -36,8 +39,8 @@ fn restart_script_respawns_the_xim_bridge_on_wayland() {
 /// tests flake with "Attempted to initialize GTK from two different
 /// threads" depending on the scheduler. One test runs every widget
 /// scenario sequentially on the one thread that initialized GTK; each
-/// scenario keeps its own assertions. Needs a display; skips where GTK
-/// cannot start.
+/// scenario keeps its own assertions. Needs a display, and fails rather
+/// than skips without one (see `virtual_display`).
 #[test]
 fn gtk_widget_scenarios() {
     // Serialized against the text.rs language tests: both sides read the
