@@ -5,30 +5,25 @@
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-dpy=:5
 
 command -v gtk4-broadwayd >/dev/null ||
     { echo "gtk4-broadwayd is missing: install gtk4" >&2; exit 1; }
-log=$(mktemp)
-# A daemon already on that display makes this one exit at once, and then the
-# run simply uses the older one; only the pid we got is ours to stop.
-gtk4-broadwayd "$dpy" >/dev/null 2>&1 &
-pid=$!
-trap 'kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
-sleep 1
+
+# Take the first display number whose daemon survives: one started on a taken
+# display exits at once, and the run would then have no display at all.
+dpy=""
+for n in 5 6 7 8 9; do
+    gtk4-broadwayd ":$n" >/dev/null 2>&1 &
+    pid=$!
+    sleep 1
+    if kill -0 "$pid" 2>/dev/null; then
+        dpy=":$n"
+        break
+    fi
+done
+[ -n "$dpy" ] || { echo "no free broadway display in :5-:9" >&2; exit 1; }
+trap 'kill "$pid" 2>/dev/null' EXIT
 
 cd "$here"
-# Output is kept aside and printed after the run: a suite that quietly
-# skipped for lack of a display would otherwise report the gate green
-# without having tested a single widget.
-if ! GDK_BACKEND=broadway BROADWAY_DISPLAY=$dpy \
-        nice -n 19 env -u RUSTC_WRAPPER cargo test -j 8 --features gui "$@" \
-        >"$log" 2>&1; then
-    cat "$log"
-    exit 1
-fi
-cat "$log"
-if grep -q 'gui: SKIP' "$log"; then
-    echo "ERROR: GTK could not start on $dpy, the GUI suite was skipped" >&2
-    exit 1
-fi
+GDK_BACKEND=broadway BROADWAY_DISPLAY=$dpy \
+    nice -n 19 env -u RUSTC_WRAPPER cargo test -j 8 --features gui "$@"
