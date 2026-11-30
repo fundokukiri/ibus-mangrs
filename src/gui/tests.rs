@@ -1202,8 +1202,27 @@ fn the_marker_pause_follows_the_address_bar_style() {
 /// its switch is the one thing the user sets (the wait itself is learnt).
 /// The picker's tune row cannot pass arguments to a window that is already
 /// running (single instance), so the engine leaves a request file and the
-/// window consumes it. A stale one must never pop a dialog.
+/// window consumes it. A stale one must never pop a dialog, and the hotkey
+/// must bring up the popup alone — not the whole settings window.
 fn a_picker_request_opens_the_app_tuning_window() {
+    let toplevels = || -> Vec<gtk4::Window> {
+        let model = gtk4::Window::toplevels();
+        let mut out = Vec::new();
+        for i in 0..model.n_items() {
+            if let Some(obj) = model.item(i) {
+                if let Ok(window) = obj.downcast::<gtk4::Window>() {
+                    out.push(window);
+                }
+            }
+        }
+        out
+    };
+    let tuning_windows = || -> Vec<gtk4::Window> {
+        toplevels()
+            .into_iter()
+            .filter(|w| w.title().as_deref() == Some("Tùy chỉnh riêng cho Kate"))
+            .collect()
+    };
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs.test-tuning-request")
         .build();
@@ -1233,32 +1252,48 @@ fn a_picker_request_opens_the_app_tuning_window() {
         "one request opens one window"
     );
 
-    // The window honours a fresh request at startup.
-    crate::config::request_app_tuning("kate").expect("request");
-    let _window = crate::gui::content::build(&app, Some("rules"));
-    let toplevels = || -> Vec<gtk4::Window> {
-        let model = gtk4::Window::toplevels();
-        let mut out = Vec::new();
-        for i in 0..model.n_items() {
-            if let Some(obj) = model.item(i) {
-                if let Ok(window) = obj.downcast::<gtk4::Window>() {
-                    out.push(window);
-                }
-            }
-        }
-        out
+    // The hotkey path: the popup appears and the settings window does not.
+    let popups_before = tuning_windows().len();
+    let visible_titles = |skip: &str| -> Vec<String> {
+        toplevels()
+            .into_iter()
+            .filter(|w| w.is_visible())
+            .filter_map(|w| w.title().map(|t| t.to_string()))
+            .filter(|t| t != skip)
+            .collect()
     };
-    let titled: Vec<gtk4::Window> = toplevels()
-        .into_iter()
-        .filter(|w| w.title().as_deref() == Some("Tùy chỉnh riêng cho Kate"))
-        .collect();
-    assert!(
-        !titled.is_empty(),
-        "the request opens the app's timing window"
+    let others_before = visible_titles("Tùy chỉnh riêng cho Kate").len();
+    crate::config::request_app_tuning("kate").expect("request");
+    let dialog = crate::gui::content::build_dialog_only(&app).expect("a dialog");
+    assert!(dialog.is_visible(), "the per-app window is on screen");
+    assert_eq!(
+        tuning_windows().len(),
+        popups_before + 1,
+        "one popup, not a settings window"
     );
-    for window in titled {
-        window.destroy();
+    assert_eq!(
+        visible_titles("Tùy chỉnh riêng cho Kate").len(),
+        others_before,
+        "the settings window stays closed"
+    );
+    dialog.destroy();
+    assert!(
+        crate::gui::content::build_dialog_only(&app).is_none(),
+        "no request, nothing to show"
+    );
+
+    // With the window already open, the poller's path opens it over that
+    // window instead (the same dialog, now transient for the settings one).
+    crate::config::request_app_tuning("kate").expect("request");
+    let window = crate::gui::content::build(&app, Some("rules"));
+    assert!(
+        !tuning_windows().is_empty(),
+        "the request opens the timing window"
+    );
+    for popped in tuning_windows() {
+        popped.destroy();
     }
+    window.destroy();
 }
 
 fn the_adaptive_switch_lives_behind_the_gate() {

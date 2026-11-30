@@ -133,11 +133,18 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
     (window, rows)
 }
 
-/// Present the window over the settings window.
-pub(crate) fn open(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>, pattern: &str, readable: &str) {
+/// Present the window over the settings window and hand it back, so a caller
+/// that opened it on its own can quit when it closes.
+pub(crate) fn open(
+    ui: &Rc<Ui>,
+    parent: &impl IsA<gtk4::Widget>,
+    pattern: &str,
+    readable: &str,
+) -> gtk4::Window {
     let (window, _rows) = build(ui, pattern, readable);
     if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
         window.set_transient_for(Some(&root));
     }
     window.present();
+    window.upcast()
 }

@@ -25,6 +25,21 @@ thread_local! {
 /// GTK's own `app.windows()` proved unreliable to depend on.
 #[allow(deprecated)]
 pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::ApplicationWindow {
+    build_inner(app, initial_page, true).0
+}
+
+/// Only the per-app timing window, never the settings window: a hotkey asked
+/// for one app and nothing else may appear. `None` when no request was
+/// waiting (nothing to show, nothing to keep the process alive).
+pub(super) fn build_dialog_only(app: &adw::Application) -> Option<gtk4::Window> {
+    build_inner(app, Some("rules"), false).2
+}
+
+fn build_inner(
+    app: &adw::Application,
+    initial_page: Option<&str>,
+    present: bool,
+) -> (adw::ApplicationWindow, Rc<Ui>, Option<gtk4::Window>) {
     let config = Config::load();
     let macros = Macros::load();
     let dictionary = Dictionary::load();
@@ -965,18 +980,19 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
     }
 
     descriptions_into_tooltips(&window);
-    window.present();
-    // The hotkey's request may have been waiting for this window to exist.
-    if let Some(pattern) = crate::config::take_app_tuning_request() {
-        open_app_tuning(&ui, window.upcast_ref(), &pattern);
+    if present {
+        window.present();
     }
-    window
+    // The hotkey's request may have been waiting for this window to exist.
+    let dialog = crate::config::take_app_tuning_request()
+        .map(|pattern| open_app_tuning(&ui, window.upcast_ref(), &pattern));
+    (window, ui, dialog)
 }
 
 /// Open the per-app timing window for `pattern` over `parent`.
-fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) {
+fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) -> gtk4::Window {
     let readable = crate::appname::display_name(pattern);
-    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable);
+    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable)
 }
 
 /// Wire every boolean row the window owns to the save funnel — one
