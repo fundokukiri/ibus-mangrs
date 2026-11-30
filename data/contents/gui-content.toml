@@ -262,6 +262,10 @@ title = "Xoá dữ liệu đã học"
 subtitle = "Bộ gõ học lại từ đầu"
 button = "Xoá"
 
+[rows.adaptive_wait]
+title = "Tự chờ lâu hơn khi máy chậm"
+subtitle = "Dội về muộn thì chờ thêm, tối đa 30 ms"
+
 [rows.preferred_backend]
 title = "Cách chèn phím"
 subtitle = "Ưu tiên cách chèn phím"
@@ -698,6 +702,7 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở Cài đặt"
 
 [tips]
+adaptive_wait = "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
 debug_buffer = "Chữ đang có trong ô thử, lấy ngay từ ô chứ không phải từ bộ gõ."
 debug_log_pause = "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại."
 debug_hide = "Bật: báo cáo thay chữ đã gõ bằng ***, macro chỉ còn số lượng. Tắt: báo cáo mang cả hai."

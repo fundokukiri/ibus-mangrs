@@ -152,6 +152,10 @@ pub struct Config {
     /// built-in default applies while the switch is off. Too small risks
     /// lost characters; too large makes words appear late.
     pub echo_stale_enabled: bool,
+    /// Experimental: add a little wait when an injected key's echo comes back
+    /// late, so a busy machine stops losing characters.
+    #[serde(default)]
+    pub adaptive_wait_enabled: bool,
     pub echo_stale_ms: u64,
     /// Commit a paused preedit word after `idle_commit_ms` of no keys.
     /// Off by default: the underline then holds until a terminator, which
@@ -1005,6 +1009,7 @@ impl Default for Config {
             post_delay_ms: 5,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
+            adaptive_wait_enabled: false,
             echo_stale_ms: 150,
             idle_commit_enabled: false,
             idle_commit_ms: 700,

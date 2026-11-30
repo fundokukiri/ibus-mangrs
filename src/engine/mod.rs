@@ -32,6 +32,7 @@ use crate::emoji::UserEmoji;
 use crate::macros::{Dictionary, Macros};
 use crate::suggest::{merge_user_entries, SuggestTable};
 
+mod adaptive;
 mod helpers;
 mod process;
 use process::CandidateEnd;
@@ -449,6 +450,9 @@ pub struct Engine {
     app_tuning: crate::app_tuning::AppTuning,
     /// The focused app's overrides; refreshed whenever `rule_cache` is.
     rule_tuning: Tuning,
+    /// Experimental: the extra wait learnt from late echo round trips.
+    adaptive: adaptive::AdaptiveWait,
+    adaptive_enabled: bool,
     /// Suggestion strip (experimental `suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
@@ -585,7 +589,7 @@ impl Engine {
         } else {
             self.rule_tuning.echo_apply_grace_ms
         };
-        app.unwrap_or(global).max(Self::MIN_PARK_MS)
+        app.unwrap_or(global).max(Self::MIN_PARK_MS) + self.extra_wait_ms()
     }
 
     /// How long a focus-out in the middle of a burst is held back.
@@ -676,6 +680,8 @@ impl Engine {
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
+            adaptive: adaptive::AdaptiveWait::default(),
+            adaptive_enabled: false,
             capitalize_next: false,
             cap_word: false,
             backspace_interval_ms: 5,
@@ -891,6 +897,10 @@ impl Engine {
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
         self.echo_stale_enabled = experimental && config.echo_stale_enabled;
+        self.adaptive_enabled = experimental && config.adaptive_wait_enabled;
+        if !self.adaptive_enabled {
+            self.adaptive = adaptive::AdaptiveWait::default();
+        }
         self.echo_stale_ms = config.echo_stale_ms;
         self.idle_commit_enabled = experimental && config.idle_commit_enabled;
         self.idle_commit_ms = config.idle_commit_ms;
@@ -1002,10 +1012,23 @@ impl Engine {
         self.rule_tuning
             .backspace_interval_ms
             .unwrap_or(self.backspace_interval_ms)
+            // Only a hair wider: a visibly slower delete is worse than the
+            // characters a longer gap would save.
+            + (self.extra_wait_ms() / u64::from(adaptive::STEP_MS)).min(4)
     }
 
     pub fn post_delay_ms(&self) -> u64 {
-        self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms)
+        self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms) + self.extra_wait_ms()
+    }
+
+    /// The experimental wait learnt from late echo round trips (ms); zero
+    /// while the switch is off.
+    fn extra_wait_ms(&self) -> u64 {
+        if self.adaptive_enabled {
+            u64::from(self.adaptive.extra_ms())
+        } else {
+            0
+        }
     }
 
     /// The lost-echo stale window: the custom value when the switch is on,
@@ -1074,6 +1097,9 @@ impl Engine {
                     ));
                     self.pending_injected = 0;
                     self.last_inject = None;
+                    // The echo never came: not a calm rewrite, and the lag
+                    // was not measurable — start over rather than learn.
+                    self.adaptive.begin();
                     stale = true;
                 }
             }
@@ -1086,6 +1112,15 @@ impl Engine {
     pub fn take_injected_echo(&mut self) -> bool {
         if self.pending_injected > 0 {
             self.pending_injected -= 1;
+            if self.adaptive_enabled {
+                if let Some(sent) = self.last_inject {
+                    self.adaptive
+                        .observe_roundtrip(sent.elapsed().as_millis() as u64);
+                }
+                if self.pending_injected == 0 {
+                    self.adaptive.settle();
+                }
+            }
             true
         } else {
             false
