@@ -14,6 +14,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   setting. An existing `config.toml` keeps whatever it already says.
 - Two combo labels lost their parenthetical: "Gạch chân (preedit)" is "Gạch chân" and "Chuyển ngay
   (mặc định)" is "Chuyển ngay", in the settings window and the panel menu alike.
+- In the "Nhịp gõ" table, "Chờ phím ảo quay về" and "Tự chốt từ khi ngừng gõ" fade as a whole row while
+their own switch is off, the way "Chờ sau dấu ·" fades when another address-bar style is picked; the
+switch itself stays clickable, so the feature can still be turned back on.
 
 ### Fixed
 
