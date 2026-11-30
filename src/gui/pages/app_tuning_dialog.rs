@@ -115,15 +115,10 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
         });
     }
     page.add(&group);
-    let header = adw::HeaderBar::new();
-    let close = gtk4::Button::with_label(&t("misc.close", "Đóng"));
-    {
-        let window = window.clone();
-        close.connect_clicked(move |_| window.close());
-    }
-    header.pack_end(&close);
+    // The header bar draws the window's own close button; Esc is the second
+    // way out for keyboard users.
     let view = adw::ToolbarView::new();
-    view.add_top_bar(&header);
+    view.add_top_bar(&adw::HeaderBar::new());
     view.set_content(Some(&page));
     window.set_content(Some(&view));
     // Esc closes it too: a modal window without a keyboard way out traps
