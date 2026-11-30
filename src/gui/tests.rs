@@ -87,6 +87,7 @@ fn gtk_widget_scenarios() {
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
     the_marker_pause_follows_the_address_bar_style();
+    the_adaptive_switch_lives_behind_the_gate();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -994,6 +995,7 @@ fn refresh_round_trips_every_widget() {
             mode: ModeConfig::Preedit,
         }],
         app_tuning: baseline.app_tuning,
+        adaptive_wait_enabled: baseline.adaptive_wait_enabled,
         // One custom shortcut: the round-trip must carry it through
         // refresh/read like the menu design does.
         custom_hotkeys: vec![crate::config::CustomHotkey {
@@ -1195,6 +1197,30 @@ fn the_marker_pause_follows_the_address_bar_style() {
 
 /// The address-bar row is one dropdown over two config keys: off first,
 /// then the two fix styles, and picking "off" must not forget the style.
+/// The adaptive wait is a trial: it only rides the experimental gate, and
+/// its switch is the one thing the user sets (the wait itself is learnt).
+fn the_adaptive_switch_lives_behind_the_gate() {
+    let ui = widgets();
+    let _page = crate::gui::pages::experimental::build(&ui);
+    ui.adaptive_wait.set_active(true);
+    assert!(
+        ui.read().adaptive_wait_enabled,
+        "the switch writes the config key"
+    );
+    ui.experimental_features.set_active(false);
+    ui.set_experimental_sensitive(false);
+    assert!(!ui.adaptive_wait.is_sensitive(), "gate off locks the row");
+    ui.show_experimental_defaults();
+    assert!(
+        !ui.adaptive_wait.is_active(),
+        "gate off shows the shipped default, not the saved choice"
+    );
+    ui.set_experimental_sensitive(true);
+    assert!(ui.adaptive_wait.is_sensitive(), "gate on unlocks it");
+    ui.adaptive_wait.set_active(false);
+    assert!(!ui.read().adaptive_wait_enabled);
+}
+
 fn the_address_bar_row_maps_both_keys() {
     use super::{dodge_from_index, dodge_index};
     use crate::config::AutocompleteFix;

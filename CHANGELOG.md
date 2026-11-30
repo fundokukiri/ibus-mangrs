@@ -9,6 +9,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Trial feature "Tự chờ lâu hơn khi máy chậm" (Thử nghiệm tab, off by default): when an injected
+  Backspace comes back late — a busy machine or a slow app — the wait before the word is delivered
+  grows on its own, at most 30 ms, and shrinks back after a run of calm typing. The number you set
+  in "Tinh chỉnh" stays the minimum, whether it is the shared value or a per-app one. It only reacts
+  to late echoes: an app that never echoes keys teaches it nothing. Turning the switch off returns
+  every timing to exactly the configured value.
+
 - Each app rule now offers "Tùy chỉnh thông số…" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the

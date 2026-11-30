@@ -63,6 +63,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let tuning = adw::PreferencesGroup::builder()
         .title(t("groups.experimental.tuning.title", "Tinh chỉnh"))
         .build();
+    tuning.add(&ui.adaptive_wait);
     tuning.add(&ui.preferred_backend);
     page.add(&tuning);
 
@@ -72,6 +73,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     decorate_experimental(&ui.keep_composed_words);
     decorate_experimental(&ui.keep_repeats_raw);
     decorate_experimental(&ui.suggest_words);
+    decorate_experimental(&ui.adaptive_wait);
     decorate_experimental(&ui.preferred_backend);
     // The amber trough cannot be expressed with built-in classes; load the
     // tab's one CSS block onto the display (a display exists whenever the
