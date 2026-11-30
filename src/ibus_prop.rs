@@ -683,14 +683,18 @@ pub fn lookup_table_variant(
     page_size: u32,
     cursor: u32,
     candidates: &[String],
+    labels: &[String],
 ) -> Variant<Box<dyn RefArg>> {
-    let labels = blank_labels(candidates.len());
-    lookup_table_shape(page_size, cursor, true, 2, candidates, &labels)
+    lookup_table_shape(page_size, cursor, true, 2, candidates, labels)
 }
 
-/// One space per row: enough to keep the panel from substituting 1..n.
-fn blank_labels(rows: usize) -> Vec<String> {
-    (0..rows).map(|_| " ".to_string()).collect()
+/// The labels for the picker: a digit per mode row, and a blank one for the
+/// tune row — the panel substitutes `1..n` for an empty list, and a "6."
+/// beside a row no digit picks is noise.
+pub fn picker_labels(modes: usize) -> Vec<String> {
+    let mut labels: Vec<String> = (1..=modes).map(|i| format!("{i}.")).collect();
+    labels.push(" ".to_string());
+    labels
 }
 
 /// The serialized `IBusLookupTable` for the whole suggestion strip: the
@@ -1126,11 +1130,12 @@ mod tests {
     }
 
     #[test]
-    fn the_picker_table_sends_blank_labels() {
-        // An empty label list makes the panel number the rows 1..n; this menu
-        // is picked by mouse or arrows, so a "6." beside the last row is noise
-        // (the owner reported exactly that).
-        let table = lookup_table_variant(9, 0, &["a".into(), "b".into()]);
+    fn the_picker_labels_number_the_modes_and_skip_the_tune_row() {
+        // The panel numbers a table with no labels at all; a blank one for the
+        // tune row keeps its "6." off the last row (the owner's report).
+        assert_eq!(picker_labels(5), ["1.", "2.", "3.", "4.", "5.", " "]);
+        let labels = picker_labels(5);
+        let table = lookup_table_variant(9, 0, &["a".into(), "b".into()], &labels);
         let parts = table
             .0
             .as_any()
@@ -1146,13 +1151,12 @@ mod tests {
                 Vec<Variant<Box<dyn RefArg>>>,
             )>()
             .expect("IBusLookupTable fields");
-        let labels: Vec<String> = parts
+        let sent: Vec<String> = parts
             .8
             .iter()
             .map(|v| crate::ibus_text::text_from_variant(v).expect("IBusText"))
             .collect();
-        assert_eq!(labels, vec![" ".to_string(), " ".to_string()]);
-        assert_eq!(blank_labels(6).len(), 6);
+        assert_eq!(sent, labels);
     }
 
     #[test]
