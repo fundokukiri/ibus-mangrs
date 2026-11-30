@@ -248,6 +248,14 @@ pub struct Config {
     pub nav_key_while_preedit: String,
     /// Per-application display mode overrides (phase 9).
     pub app_rules: Vec<AppRule>,
+    /// Per-app timing overrides, keyed by the pattern of the matching rule
+    /// (`app_tuning`). Only the keys that differ from the global values are
+    /// written, so an untuned config keeps this table empty.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::app_tuning::AppTuning::is_empty"
+    )]
+    pub app_tuning: crate::app_tuning::AppTuning,
     /// Shortcuts the user assigned beyond the four built-in hotkeys (those
     /// are the defaults). Unknown actions or unusable specs are skipped
     /// when the engine builds its shortcut registry.
@@ -1018,6 +1026,7 @@ impl Default for Config {
             preedit_for_xim: true,
             nav_key_while_preedit: "forward".into(),
             app_rules: Vec::new(),
+            app_tuning: Default::default(),
             custom_hotkeys: Vec::new(),
             quick_menu: default_quick_menu(),
             menu_modes: default_menu_modes(),
@@ -2158,5 +2167,28 @@ children = ["preedit", "flow"]
         assert!(app_rule_matches("wayland:chrome", Some("wayland:chrome")));
         assert!(app_rule_matches("x11:chrome", Some("x11:chrome")));
         assert!(app_rule_matches("chrome", Some("wayland:chrome")));
+    }
+
+    #[test]
+    fn the_compact_app_tuning_table_round_trips() {
+        // Only the keys an app actually changes may reach the file: a global
+        // default written ten times per app would bury config.toml.
+        let c: Config = toml::from_str("[app_tuning.\"chrome\"]\npost_delay_ms = 90\n").unwrap();
+        let t = &c.app_tuning["chrome"];
+        assert_eq!(t.post_delay_ms, Some(90));
+        assert_eq!(t.backspace_interval_ms, None);
+        assert_eq!(t.idle_commit_ms, None);
+        let text = toml::to_string(&c).unwrap();
+        // The block is the whole table: no defaults, nothing else added.
+        let at = text
+            .find("[app_tuning.chrome]")
+            .unwrap_or_else(|| panic!("{text}"));
+        assert_eq!(&text[at..], "[app_tuning.chrome]\npost_delay_ms = 90\n");
+    }
+
+    #[test]
+    fn an_untuned_config_writes_no_app_tuning_table() {
+        let text = toml::to_string(&Config::default()).unwrap();
+        assert!(!text.contains("app_tuning"), "{text}");
     }
 }
