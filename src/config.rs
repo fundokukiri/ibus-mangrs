@@ -1203,6 +1203,13 @@ fn merge(existing: &str, config: &Config) -> Result<String, toml::ser::Error> {
             table.insert(key, value);
         }
     }
+    // An empty app_tuning serializes to nothing at all, and a key missing from
+    // the new table means "keep the file's copy" — the only way to clear the
+    // last per-app override is to drop the table here, or the block the user
+    // just switched off survives every later save.
+    if config.app_tuning.is_empty() {
+        table.remove("app_tuning");
+    }
     toml::to_string_pretty(&table)
 }
 
@@ -2184,6 +2191,27 @@ children = ["preedit", "flow"]
             .find("[app_tuning.chrome]")
             .unwrap_or_else(|| panic!("{text}"));
         assert_eq!(&text[at..], "[app_tuning.chrome]\npost_delay_ms = 90\n");
+    }
+
+    #[test]
+    fn clearing_every_override_drops_the_table_from_the_file() {
+        // `save` merges, and a table absent from the new config is kept as an
+        // unknown key — which resurrected a block the user had switched off.
+        let existing = "enabled = true\n\n[app_tuning.\"chrome\"]\npost_delay_ms = 5000\n";
+        let text = merge(existing, &Config::default()).unwrap();
+        assert!(!text.contains("app_tuning"), "{text}");
+        // A block that still has keys overwrites the old one as before.
+        let mut c = Config::default();
+        c.app_tuning.insert(
+            "chrome".into(),
+            crate::app_tuning::Tuning {
+                post_delay_ms: Some(90),
+                ..Default::default()
+            },
+        );
+        let text = merge(existing, &c).unwrap();
+        assert!(text.contains("post_delay_ms = 90"), "{text}");
+        assert!(!text.contains("5000"), "{text}");
     }
 
     #[test]
