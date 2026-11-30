@@ -93,6 +93,7 @@ capture_bad_key = "Phím này không dùng được, thử phím khác"
 conflict_used = "Đã dùng cho: {f}"
 cancel = "Hủy"
 delete = "Xóa"
+tune = "Tùy chỉnh thông số…"
 deleted_toast = "Đã xóa"
 undo = "Hoàn tác"
 save_alert_heading = "Không lưu được cấu hình"
@@ -422,6 +423,11 @@ tooltip = "Thao tác với luật này"
 up = "Lên"
 down = "Xuống"
 delete = "Xóa"
+
+[app_tuning]
+title = "Tinh chỉnh cho {app}"
+group = "Thông số riêng của app"
+description = "Chỉ áp cho app này. Công tắc tắt là dùng giá trị chung; bật rồi chỉnh thì số này thắng giá trị chung."
 
 [rules]
 add_button = "Thêm luật"

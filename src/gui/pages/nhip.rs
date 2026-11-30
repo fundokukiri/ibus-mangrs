@@ -297,6 +297,11 @@ pub(crate) struct TimingMeta {
     pub gated: bool,
     /// The shipped default, read off a fresh config.
     pub default_of: fn(&crate::config::Config) -> u64,
+    /// The table's spin for this row; the dialog reads the global value
+    /// from it, so the two never hold different "chung" numbers.
+    pub spin_of: fn(&Ui) -> gtk4::SpinButton,
+    /// The switch that gates this value globally, for the two optional ones.
+    pub switch_of: Option<fn(&Ui) -> gtk4::Switch>,
 }
 
 /// The ten timings, in table order — the dialog lists them in this order too.
@@ -313,6 +318,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Uinput,
         gated: false,
         default_of: |c| c.backspace_interval_ms,
+        spin_of: |ui: &Ui| ui.backspace_interval.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "post_delay_ms",
@@ -326,6 +333,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Uinput,
         gated: false,
         default_of: |c| c.post_delay_ms,
+        spin_of: |ui: &Ui| ui.post_delay.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "echo_apply_grace_ms",
@@ -339,6 +348,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.echo_apply_grace_ms,
+        spin_of: |ui: &Ui| ui.echo_apply_grace_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "key_delete_grace_ms",
@@ -352,6 +363,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.key_delete_grace_ms,
+        spin_of: |ui: &Ui| ui.key_delete_grace_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "flow_per_key_delay_ms",
@@ -365,6 +378,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.flow_per_key_delay_ms,
+        spin_of: |ui: &Ui| ui.flow_per_key_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "flow_backspace_restore_delay_ms",
@@ -378,6 +393,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.flow_backspace_restore_delay_ms,
+        spin_of: |ui: &Ui| ui.flow_backspace_restore_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "focus_bounce_ms",
@@ -391,6 +408,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.focus_bounce_ms,
+        spin_of: |ui: &Ui| ui.focus_bounce_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "marker_wait_ms",
@@ -404,6 +423,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: false,
         default_of: |c| c.marker_wait_ms,
+        spin_of: |ui: &Ui| ui.marker_wait_spin.clone(),
+        switch_of: None,
     },
     TimingMeta {
         config: "echo_stale_ms",
@@ -417,6 +438,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: true,
         default_of: |c| c.echo_stale_ms,
+        spin_of: |ui: &Ui| ui.echo_stale_spin.clone(),
+        switch_of: Some(|ui: &Ui| ui.echo_stale_switch.clone()),
     },
     TimingMeta {
         config: "idle_commit_ms",
@@ -430,6 +453,8 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         bucket: Bucket::Park,
         gated: true,
         default_of: |c| c.idle_commit_ms,
+        spin_of: |ui: &Ui| ui.idle_commit_spin.clone(),
+        switch_of: Some(|ui: &Ui| ui.idle_commit_switch.clone()),
     },
 ];
 
@@ -439,30 +464,9 @@ pub(crate) fn catalogue() -> &'static [TimingMeta] {
 
 fn rows(ui: &Rc<Ui>) -> Vec<Row> {
     let d = crate::config::Config::default();
-    // Same order as TIMINGS; `the_timing_catalogue_matches_the_table` fails
-    // if the two drift apart.
-    let widgets: [(gtk4::SpinButton, Option<gtk4::Switch>); 10] = [
-        (ui.backspace_interval.clone(), None),
-        (ui.post_delay.clone(), None),
-        (ui.echo_apply_grace_spin.clone(), None),
-        (ui.key_delete_grace_spin.clone(), None),
-        (ui.flow_per_key_spin.clone(), None),
-        (ui.flow_backspace_restore_spin.clone(), None),
-        (ui.focus_bounce_spin.clone(), None),
-        (ui.marker_wait_spin.clone(), None),
-        (
-            ui.echo_stale_spin.clone(),
-            Some(ui.echo_stale_switch.clone()),
-        ),
-        (
-            ui.idle_commit_spin.clone(),
-            Some(ui.idle_commit_switch.clone()),
-        ),
-    ];
     TIMINGS
         .iter()
-        .zip(widgets)
-        .map(|(m, (spin, switch))| Row {
+        .map(|m| Row {
             key: m.key,
             config: m.config,
             title: m.title,
@@ -471,8 +475,8 @@ fn rows(ui: &Rc<Ui>) -> Vec<Row> {
             scope: m.scope,
             effect: m.effect,
             modes: m.modes,
-            spin,
-            switch,
+            spin: (m.spin_of)(ui),
+            switch: m.switch_of.map(|f| f(ui)),
             bucket: m.bucket,
             default: (m.default_of)(&d),
             gated: m.gated,

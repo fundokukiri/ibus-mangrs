@@ -84,6 +84,8 @@ fn gtk_widget_scenarios() {
     the_timing_catalogue_matches_the_table();
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
+    a_rule_row_offers_per_app_tuning();
+    the_tuning_dialog_writes_and_clears_an_app_block();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -558,6 +560,64 @@ fn rules_add_group_merges_the_focus_chip() {
         let (min_h, _, _, _) = btn.measure(gtk4::Orientation::Vertical, -1);
         assert_eq!((min_w, min_h), (36, 36), "icon buttons must share 36px");
     }
+}
+
+/// The rules tab offers per-app timings from the row's own menu: the entry
+/// sits above the move/delete items, first thing in the popover.
+fn a_rule_row_offers_per_app_tuning() {
+    let ui = widgets();
+    ui.fill_rules(&[crate::config::AppRule {
+        pattern: "kate".into(),
+        mode: ModeConfig::Preedit,
+    }]);
+    let row = ui
+        .rules_box
+        .row_at_index(0)
+        .and_downcast::<adw::ActionRow>()
+        .expect("rule row");
+    let more = descendants::<gtk4::MenuButton>(row.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the row has a ⋮ menu");
+    let pop = more.popover().expect("the menu button holds a popover");
+    let labels: Vec<String> = descendants::<gtk4::Label>(pop.upcast_ref())
+        .iter()
+        .map(|l| l.text().to_string())
+        .collect();
+    assert_eq!(
+        labels.first().map(String::as_str),
+        Some("Tùy chỉnh thông số…"),
+        "the tuning entry leads the menu: {labels:?}"
+    );
+}
+
+/// Turning a row on writes an override, turning it off removes it — and a
+/// block that loses its last key leaves no empty table in config.toml.
+fn the_tuning_dialog_writes_and_clears_an_app_block() {
+    let ui = widgets();
+    let (_dialog, rows) = crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    assert_eq!(rows.len(), 10, "every timing is offered");
+    let row = rows
+        .iter()
+        .find(|r| r.key == "backspace_interval_ms")
+        .expect("the pacing row");
+    let block = |ui: &Rc<Ui>| ui.read().app_tuning;
+
+    row.switch.set_active(true);
+    row.spin.set_value(25.0);
+    assert_eq!(
+        block(&ui)["kate"].backspace_interval_ms,
+        Some(25),
+        "the switch and the spin both write the override"
+    );
+    assert!(row.spin.is_sensitive(), "an override can be edited");
+
+    row.switch.set_active(false);
+    assert!(
+        !ui.read().app_tuning.contains_key("kate"),
+        "clearing the last key drops the block"
+    );
+    assert!(!row.spin.is_sensitive(), "a cleared row is locked again");
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded

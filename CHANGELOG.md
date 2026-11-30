@@ -7,6 +7,16 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Added
+
+- Each app rule now offers "Tùy chỉnh thông số…" in its ⋮ menu: the same ten timings as the
+  "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
+  have to share one pacing. A switch left off means "use the shared value"; turning it on makes the
+  number win for that app only. The values live in `config.toml` as `[app_tuning."chrome"]` with
+  just the keys the app changes — two lines per tuned app, nothing at all for the rest, and clearing
+  the last switch removes its block. Deleting a rule deletes its numbers with it (undo restores
+  both). Verified by unit and GUI tests only; not yet tried in a live app session.
+
 ### Changed
 
 - "Tinh chỉnh" moved up the sidebar: it now sits right below "Dấu & Chính tả" instead of down with the

@@ -41,6 +41,44 @@ impl Tuning {
     }
 }
 
+impl Tuning {
+    /// One field by its config key — the name the GUI catalogue carries, so
+    /// the dialog and the file cannot disagree about a spelling.
+    pub fn set(&mut self, key: &str, value: Option<u64>) -> bool {
+        let slot = match key {
+            "backspace_interval_ms" => &mut self.backspace_interval_ms,
+            "post_delay_ms" => &mut self.post_delay_ms,
+            "echo_apply_grace_ms" => &mut self.echo_apply_grace_ms,
+            "key_delete_grace_ms" => &mut self.key_delete_grace_ms,
+            "flow_per_key_delay_ms" => &mut self.flow_per_key_delay_ms,
+            "flow_backspace_restore_delay_ms" => &mut self.flow_backspace_restore_delay_ms,
+            "focus_bounce_ms" => &mut self.focus_bounce_ms,
+            "marker_wait_ms" => &mut self.marker_wait_ms,
+            "echo_stale_ms" => &mut self.echo_stale_ms,
+            "idle_commit_ms" => &mut self.idle_commit_ms,
+            _ => return false,
+        };
+        *slot = value;
+        true
+    }
+
+    pub fn get(&self, key: &str) -> Option<u64> {
+        match key {
+            "backspace_interval_ms" => self.backspace_interval_ms,
+            "post_delay_ms" => self.post_delay_ms,
+            "echo_apply_grace_ms" => self.echo_apply_grace_ms,
+            "key_delete_grace_ms" => self.key_delete_grace_ms,
+            "flow_per_key_delay_ms" => self.flow_per_key_delay_ms,
+            "flow_backspace_restore_delay_ms" => self.flow_backspace_restore_delay_ms,
+            "focus_bounce_ms" => self.focus_bounce_ms,
+            "marker_wait_ms" => self.marker_wait_ms,
+            "echo_stale_ms" => self.echo_stale_ms,
+            "idle_commit_ms" => self.idle_commit_ms,
+            _ => None,
+        }
+    }
+}
+
 /// Keyed by a rule's pattern — the same string `app_rule_matches` compares.
 pub type AppTuning = BTreeMap<String, Tuning>;
 
