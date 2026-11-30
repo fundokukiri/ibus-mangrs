@@ -45,9 +45,11 @@ fn gtk_widget_scenarios() {
     let _g = crate::gui::text::LANG_TEST_LOCK
         .lock()
         .unwrap_or_else(|p| p.into_inner());
+    // No silent skip: a suite that quietly tested nothing would still look
+    // like a green gate, so a missing display is a failure that names the
+    // supported way to run it.
     if gtk4::init().is_err() {
-        eprintln!("gui: SKIP (no display)");
-        return;
+        panic!("gui: GTK could not start — run ./scripts/gui-test.sh");
     }
     // These scenarios present real windows, and the owner asked for none
     // flashing over the desktop they work on: a compositor that is not the
