@@ -1,5 +1,14 @@
 use super::*;
 
+/// True on GTK's virtual broadway display, where a presented window goes
+/// nowhere the user can see. `MANGRS_GUI_TESTS=1` allows a deliberate run on
+/// a real desktop.
+fn virtual_display() -> bool {
+    std::env::var_os("MANGRS_GUI_TESTS").is_some()
+        || gtk4::gdk::Display::default()
+            .is_some_and(|d| d.backend() == gtk4::gdk::Backend::Broadway)
+}
+
 #[test]
 fn restart_script_respawns_the_xim_bridge_on_wayland() {
     // The Wayland restart must bring ibus-x11 back: nothing else respawns
@@ -39,6 +48,16 @@ fn gtk_widget_scenarios() {
     if gtk4::init().is_err() {
         eprintln!("gui: SKIP (no display)");
         return;
+    }
+    // These scenarios present real windows, and the owner asked for none
+    // flashing over the desktop they work on: a compositor that is not the
+    // virtual broadway display means a misconfigured run, which fails loudly
+    // here instead of quietly drawing on someone's screen.
+    if !virtual_display() {
+        panic!(
+            "gui: refusing to open windows on the real desktop — run \
+             ./scripts/gui-test.sh, or set MANGRS_GUI_TESTS=1 to allow it"
+        );
     }
     // Sandbox the config dir for the whole scenario run: the rebuild
     // scenario drives the REAL row handler, whose save funnel writes the
