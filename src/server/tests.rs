@@ -3256,11 +3256,12 @@ fn picker_keys_map_onto_entries() {
     let all = crate::config::ModeConfig::ALL;
     let len = picker_entries(&all, ModeConfig::Preedit, false).len();
     assert_eq!(len, all.len() + 1, "the modes plus the tune row");
-    assert!(
+    assert_eq!(
         picker_entries(&all, ModeConfig::Preedit, false)
             .last()
-            .is_some_and(|row| row.starts_with("[s] ")),
-        "the last row opens the timing window"
+            .map(String::as_str),
+        Some("Tùy chỉnh"),
+        "the last row opens the timing window, with no key hint"
     );
     assert_eq!(
         state_key_s(),
@@ -3294,10 +3295,7 @@ fn picker_keys_map_onto_entries() {
     // A shorter list renders exactly its entries and marks the current one.
     let short = vec![ModeConfig::Preedit, ModeConfig::Off];
     let entries = picker_entries(&short, ModeConfig::Off, true);
-    assert_eq!(
-        entries,
-        vec!["Underline", "● OFF", "[s] Customize timings…"]
-    );
+    assert_eq!(entries, vec!["Underline", "● OFF", "Customize"]);
 }
 
 #[test]

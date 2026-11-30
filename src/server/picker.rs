@@ -2,7 +2,7 @@
 //! the ibus-bamboo Shift+` flow, no GTK window involved. The engine opens
 //! it on the app-rule hotkey with the rule target it resolved at press
 //! time (once the popup is up, the focused "app" would be the app itself).
-//! One flat page of the visible display modes plus a tune row: the highlight
+//! One flat page of the visible display modes plus a tune row ("Tùy chỉnh"): the highlight
 //! starts on the mode in force — GNOME draws the lookup-table cursor as the
 //! blue hover — and the auxiliary line names the app and its mode. Up/Down
 //! move the highlight, Enter picks it, a click picks a row directly, Escape or
@@ -33,12 +33,13 @@ pub(super) fn picker_entries(visible: &[ModeConfig], current: ModeConfig, en: bo
             }
         })
         .collect();
-    // The last row is not a mode: it opens the timing window. `s` picks it
-    // (digits stay on the modes, so an old habit keeps working).
+    // The last row is not a mode: it opens the timing window. No key hint in
+    // the text — the auxiliary line already names the keys, and the row is
+    // reachable like any other (`s` still works for it as a shortcut).
     entries.push(if en {
-        "[s] Customize timings…".to_string()
+        "Customize".to_string()
     } else {
-        "[s] Tùy chỉnh thông số…".to_string()
+        "Tùy chỉnh".to_string()
     });
     entries
 }
