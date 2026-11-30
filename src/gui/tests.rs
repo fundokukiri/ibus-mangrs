@@ -81,6 +81,7 @@ fn gtk_widget_scenarios() {
     nhip_rows_name_their_modes();
     the_marker_pause_follows_the_address_bar_style();
     the_switch_rows_fade_with_their_switch();
+    the_timing_catalogue_matches_the_table();
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
     macro_page_helpers_count_and_preview();
@@ -868,6 +869,7 @@ fn refresh_round_trips_every_widget() {
             pattern: "kate".into(),
             mode: ModeConfig::Preedit,
         }],
+        app_tuning: baseline.app_tuning,
         // One custom shortcut: the round-trip must carry it through
         // refresh/read like the menu design does.
         custom_hotkeys: vec![crate::config::CustomHotkey {
@@ -1093,6 +1095,38 @@ fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
         at = w.parent();
     }
     panic!("the widget sits in an action row");
+}
+
+/// The per-app dialog and the "Nhịp gõ" table read one catalogue: a rename on
+/// either side must not silently drop a row from the other, and a key the
+/// config does not carry would be a number nobody can save.
+#[test]
+fn the_timing_catalogue_matches_the_table() {
+    let cat = crate::gui::pages::nhip::catalogue();
+    assert_eq!(cat.len(), 10, "ten timings ship in the table");
+    // Every catalogue row names a real `Tuning` field: the dialog writes the
+    // same keys this list holds.
+    let all = crate::app_tuning::Tuning {
+        backspace_interval_ms: Some(1),
+        post_delay_ms: Some(1),
+        echo_apply_grace_ms: Some(1),
+        key_delete_grace_ms: Some(1),
+        flow_per_key_delay_ms: Some(1),
+        flow_backspace_restore_delay_ms: Some(1),
+        focus_bounce_ms: Some(1),
+        marker_wait_ms: Some(1),
+        echo_stale_ms: Some(1),
+        idle_commit_ms: Some(1),
+    };
+    let text = toml::to_string(&all).unwrap();
+    for m in cat {
+        assert!(
+            text.contains(m.config),
+            "{} is not a Tuning field",
+            m.config
+        );
+        assert!(m.key.starts_with("rows."), "{} needs a text key", m.config);
+    }
 }
 
 /// A row whose switch is off fades as a whole, but the switch itself stays
