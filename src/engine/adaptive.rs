@@ -31,13 +31,19 @@ impl AdaptiveWait {
         self.lag_seen = false;
     }
 
+    /// Lag that must not teach anything (too few keys in the rewrite to trust
+    /// the measurement) still marks the rewrite as not calm.
+    pub fn note_lag(&mut self) {
+        self.lag_seen = true;
+        self.stable = 0;
+    }
+
     /// An injected Backspace's echo came back after `ms`.
     pub fn observe_roundtrip(&mut self, ms: u64) {
         if ms < LAG_THRESHOLD_MS {
             return;
         }
-        self.lag_seen = true;
-        self.stable = 0;
+        self.note_lag();
         let rounded = ms.min(MAX_MS as u64).div_ceil(STEP_MS as u64) * STEP_MS as u64;
         self.extra_ms = (self.extra_ms + STEP_MS)
             .min(MAX_MS)
