@@ -9,6 +9,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- "Tinh chỉnh" moved up the sidebar: it now sits right below "Dấu & Chính tả" instead of down with the
+  advanced pages, so the timing table is next to the tone options it tunes. The `Alt+N` numbering
+  follows the new order, and the emoji page's "Phím tắt mở bảng emoji" shortcut still lands on
+  "Phím tắt".
 - A fresh install now arrives with "Sửa lỗi gõ trong ô địa chỉ" on, style "Xoá thẳng", instead of
   "Tắt": typing in a browser's address bar no longer comes out as `oỏ` before anyone finds the
   setting. An existing `config.toml` keeps whatever it already says.
