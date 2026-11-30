@@ -11,7 +11,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::*;
-use crate::gui::debug_report::{backend_from_log, backend_why_from_log, sections, Facts, Section};
+use crate::gui::debug_report::{
+    adaptive_from_log, backend_from_log, backend_why_from_log, sections, Facts, Section,
+};
 use crate::gui::engine_probe;
 use crate::gui::latency::{self, SPARK};
 use crate::gui::log_decode::{composing, mask_private, parse, Kind, Line};
@@ -350,6 +352,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             let log_lines = reader.borrow().recent(200);
             let backend = backend_from_log(&log_lines);
             let backend_why = backend_why_from_log(&log_lines);
+            let adaptive = adaptive_from_log(&log_lines);
             sections(&Facts {
                 preferred: config.preferred_backend,
                 mode: config.mode,
@@ -359,6 +362,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 engine: engine.as_ref(),
                 backend: backend.as_deref(),
                 backend_why: backend_why.as_deref(),
+                adaptive: adaptive.as_deref(),
                 machine: &machine,
             })
         })

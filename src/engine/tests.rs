@@ -1469,8 +1469,8 @@ fn the_adaptive_wait_logs_why_it_moved() {
         adaptive_wait_enabled: true,
         ..Config::default()
     });
-    e.add_injected(1);
-    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
     assert!(e.take_injected_echo());
     crate::debug_log::test_reset();
     let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -1487,8 +1487,8 @@ fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
     // with it off every number stays exactly what the user set.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     let base = e.echo_apply_grace_ms();
-    e.add_injected(1);
-    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
     assert!(e.take_injected_echo());
     assert_eq!(e.echo_apply_grace_ms(), base, "off: nothing is learnt");
 
@@ -1498,8 +1498,8 @@ fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
         ..Config::default()
     });
     let base = e.echo_apply_grace_ms();
-    e.add_injected(1);
-    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
     assert!(e.take_injected_echo());
     assert_eq!(
         e.echo_apply_grace_ms(),
@@ -1512,6 +1512,93 @@ fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
         "the delete gap only widens by a hair"
     );
     assert_eq!(e.post_delay_ms(), Config::default().post_delay_ms + 30);
+}
+
+#[test]
+fn a_single_key_burst_is_too_noisy_to_teach_the_adaptive_wait() {
+    // One injected Backspace can be late for reasons that say nothing about
+    // the machine; it must neither raise the wait nor count as calm.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(1);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base, "one key teaches nothing");
+}
+
+#[test]
+fn the_round_trip_is_measured_from_the_bursts_first_key() {
+    // The last injected key is fresh even when the burst started long ago;
+    // measuring that one hid the lag that matters.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    e.last_inject = Some(Instant::now());
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base + 30);
+}
+
+#[test]
+fn the_adaptive_wait_is_learnt_per_app_and_capped_by_the_total() {
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    let chrome_base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), chrome_base + 30);
+
+    // Another app — one no rule covers — keeps its own, unraised wait.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert_eq!(
+        e.echo_apply_grace_ms(),
+        Config::default().echo_apply_grace_ms,
+        "a slow app must not slow the others"
+    );
+
+    // The total cap: 190 ms plus a learnt 30 ms would pass 200, so only 10
+    // lands. Checked on the post-rewrite pause, which has no per-client
+    // branch of its own.
+    let c = Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        post_delay_ms: 190,
+        ..Config::default()
+    };
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.apply_config(&c);
+    let _ = e.effective_mode();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.post_delay_ms(), 200, "the total stops at 200 ms");
 }
 
 #[test]

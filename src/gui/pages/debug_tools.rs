@@ -494,6 +494,7 @@ mod tests {
             engine: None,
             backend: Some("uinput"),
             backend_why: None,
+            adaptive: None,
         };
         let sections = crate::gui::debug_report::sections(&facts);
         let joined = backend_cell(&sections).expect("the backend row");

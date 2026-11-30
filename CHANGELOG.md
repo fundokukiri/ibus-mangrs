@@ -9,14 +9,15 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- Trial feature "Tự chờ lâu hơn khi máy chậm" (Thử nghiệm tab, off by default): when an injected
+- Trial feature "Chế độ thích ứng" (Thử nghiệm tab, off by default): when an injected
   Backspace comes back late — a busy machine or a slow app — the wait before the word is delivered
   grows on its own in 5 ms steps up to 30 ms, and shrinks back after a run of calm typing. The number you set
   in "Tinh chỉnh" stays the minimum, whether it is the shared value or a per-app one. It only reacts
-  to late echoes: an app that never echoes keys teaches it nothing. Turning the switch off returns
-  every timing to exactly the configured value. With debug logging on, every change writes one
-  `adapt` line saying the new wait and why (`why=roundtrip` with the measured round trip, or
-  `why=calm` when a step is given back).
+  to late echoes: an app that never echoes keys teaches it nothing. It learns per app, measures the
+  round trip from the first key of a rewrite, ignores single-key rewrites as jitter, and never pushes
+  a single wait past 200 ms. Turning the switch off returns every timing to exactly the configured
+  value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
+  newest one as "Chờ thêm khi máy chậm".
 
 - Each app rule now offers "Tùy chỉnh thông số…" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer

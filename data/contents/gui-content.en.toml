@@ -261,7 +261,7 @@ subtitle = "Learning starts over"
 button = "Clear"
 
 [rows.adaptive_wait]
-title = "Wait longer when the machine lags"
+title = "Adaptive mode"
 subtitle = "Late echoes add a little wait, max 30 ms"
 
 [rows.preferred_backend]
