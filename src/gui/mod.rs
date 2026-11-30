@@ -331,6 +331,10 @@ struct Ui {
     /// Blocks row save handlers while `fill_rules` rebuilds the rows: the
     /// mode dropdown fires `selected_notify` on a programmatic set too.
     rules_loading: Rc<RefCell<bool>>,
+    /// Per-app timing overrides as edited in the rules tab's dialog. Kept
+    /// here because no widget shows them: `read` writes this cell out, so a
+    /// save of any other setting cannot drop the table.
+    app_tuning: RefCell<crate::app_tuning::AppTuning>,
     /// The save funnel, wired in `build` once the window exists; rows are
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
@@ -613,6 +617,7 @@ impl Ui {
         // Same for the visible-mode list: read() always pins an explicit
         // list and the engine coerces a hidden current mode to the first
         // visible entry, so the copy being displayed must match both.
+        *self.app_tuning.borrow_mut() = config.app_tuning.clone();
         *self.mode_choices.borrow_mut() = ModeConfig::ALL.to_vec();
         self.enabled.set_active(config.enabled);
         self.method.set_selected(method_index(config.method));
@@ -892,6 +897,7 @@ impl Ui {
         // everything it just pushed into the widgets, and the rule rows are
         // among those widgets.
         config.app_rules = self.rules_from_rows();
+        config.app_tuning = self.app_tuning.borrow().clone();
         config.custom_hotkeys = self
             .custom
             .borrow()

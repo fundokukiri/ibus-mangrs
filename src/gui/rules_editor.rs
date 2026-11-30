@@ -280,6 +280,18 @@ impl Ui {
                 });
             });
         }
+        let tune_btn = list_button(&t("rows.rule_menu.tune", "Tùy chỉnh thông số…"));
+        {
+            let ui = self.clone();
+            let pop = pop.clone();
+            let pattern = pattern.to_string();
+            let readable = readable.clone();
+            tune_btn.connect_clicked(move |btn| {
+                pop.popdown();
+                crate::gui::pages::app_tuning_dialog::open(&ui, btn, &pattern, &readable);
+            });
+        }
+        menu.append(&tune_btn);
         menu.append(&up_btn);
         let down_btn = list_button(&t("rows.rule_menu.down", "Xuống"));
         down_btn.set_sensitive(idx + 1 < total);
@@ -307,6 +319,8 @@ impl Ui {
             };
             del_btn.connect_clicked(move |_| {
                 pop.popdown();
+                // The app's timings leave with its rule; undo brings both back.
+                let tuning = ui.app_tuning.borrow_mut().remove(&rule.pattern);
                 ui.edit_rules(|rules| {
                     if idx < rules.len() {
                         rules.remove(idx);
@@ -321,7 +335,13 @@ impl Ui {
                     {
                         let ui = ui.clone();
                         let rule = rule.clone();
+                        let tuning = tuning.clone();
                         toast.connect_button_clicked(move |_| {
+                            if let Some(tuning) = tuning.clone() {
+                                ui.app_tuning
+                                    .borrow_mut()
+                                    .insert(rule.pattern.clone(), tuning);
+                            }
                             ui.edit_rules(|rules| {
                                 let at = idx.min(rules.len());
                                 rules.insert(at, rule.clone());
