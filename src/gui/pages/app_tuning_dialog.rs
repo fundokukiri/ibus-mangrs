@@ -14,17 +14,18 @@ pub(crate) struct TuningRow {
     pub spin: gtk4::SpinButton,
 }
 
-/// Build (without presenting) the dialog for one rule's pattern. Every change
-/// saves at once, like the table: the window has no apply button.
-pub(crate) fn build(
-    ui: &Rc<Ui>,
-    pattern: &str,
-    readable: &str,
-) -> (adw::PreferencesDialog, Vec<TuningRow>) {
+/// Build (without presenting) the window for one rule's pattern. Every change
+/// saves at once, like the table: there is no apply button. A plain
+/// `adw::Window`, not `adw::PreferencesDialog`: the latter's floating sheet
+/// draws no close button at all, so Esc was the only way out.
+pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window, Vec<TuningRow>) {
+    let window = adw::Window::builder()
+        .modal(true)
+        .default_width(620)
+        .default_height(680)
+        .build();
     let title = t("app_tuning.title", "Tinh chỉnh cho {app}").replace("{app}", readable);
-    let dialog = adw::PreferencesDialog::new();
-    dialog.set_title(&title);
-    dialog.set_search_enabled(false);
+    window.set_title(Some(&title));
 
     let page = adw::PreferencesPage::new();
     let group = adw::PreferencesGroup::builder()
@@ -114,12 +115,40 @@ pub(crate) fn build(
         });
     }
     page.add(&group);
-    dialog.add(&page);
-    (dialog, rows)
+    let header = adw::HeaderBar::new();
+    let close = gtk4::Button::with_label(&t("misc.close", "Đóng"));
+    {
+        let window = window.clone();
+        close.connect_clicked(move |_| window.close());
+    }
+    header.pack_end(&close);
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&header);
+    view.set_content(Some(&page));
+    window.set_content(Some(&view));
+    // Esc closes it too: a modal window without a keyboard way out traps
+    // anyone who reaches for the keyboard instead of the button.
+    let esc = gtk4::EventControllerKey::new();
+    {
+        let window = window.clone();
+        esc.connect_key_pressed(move |_, key, _, _| {
+            if key == gtk4::gdk::Key::Escape {
+                window.close();
+                gtk4::glib::Propagation::Stop
+            } else {
+                gtk4::glib::Propagation::Proceed
+            }
+        });
+    }
+    window.add_controller(esc);
+    (window, rows)
 }
 
-/// Present the dialog over the settings window.
-pub(crate) fn open(ui: &Rc<Ui>, window: &impl IsA<gtk4::Widget>, pattern: &str, readable: &str) {
-    let (dialog, _rows) = build(ui, pattern, readable);
-    dialog.present(Some(window));
+/// Present the window over the settings window.
+pub(crate) fn open(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>, pattern: &str, readable: &str) {
+    let (window, _rows) = build(ui, pattern, readable);
+    if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
+        window.set_transient_for(Some(&root));
+    }
+    window.present();
 }
