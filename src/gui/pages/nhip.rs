@@ -5,6 +5,12 @@
 
 use super::*;
 
+/// A row whose switch is off fades as a whole, the way a locked row does;
+/// its switch has to stay live so the feature can come back, so the fade
+/// is a class instead of `set_sensitive` on the row.
+const NHIP_OFF: &str = "nhip-off";
+const NHIP_CSS: &str = ".nhip-off { opacity: 0.5; }";
+
 /// The filter's two buckets: the two uinput pacing values, and everything
 /// that parks a commit.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -78,6 +84,20 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
             line("effect", row.effect)
         );
         widget.set_tooltip_text(Some(&text));
+        if let Some(switch) = &row.switch {
+            let fade = {
+                let widget = widget.clone();
+                move |on: bool| {
+                    if on {
+                        widget.remove_css_class(NHIP_OFF);
+                    } else {
+                        widget.add_css_class(NHIP_OFF);
+                    }
+                }
+            };
+            fade(switch.is_active());
+            switch.connect_active_notify(move |sw| fade(sw.is_active()));
+        }
         if row.gated {
             ui.nhip_gated.borrow_mut().push(widget.clone().upcast());
         }
@@ -85,6 +105,15 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         group.add(&widget);
     }
     group.set_header_suffix(Some(&header_controls(&rows, placed)));
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(NHIP_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
     // The marker pause only exists for one address-bar style: the dot that
     // makes a browser drop its inline completion. Locked for the other two.
     if let Some(row) = marker_row {

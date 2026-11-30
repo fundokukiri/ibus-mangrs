@@ -56,6 +56,7 @@ fn gtk_widget_scenarios() {
     nhip_header_carries_the_filter_and_the_reset();
     nhip_rows_name_their_modes();
     the_marker_pause_follows_the_address_bar_style();
+    the_switch_rows_fade_with_their_switch();
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
     macro_page_helpers_count_and_preview();
@@ -1048,21 +1049,52 @@ fn the_marker_pause_follows_the_address_bar_style() {
             "pick {pick}: the marker pause editable == {editable}"
         );
         // The whole row dims with it, like a gated row — not just the number.
-        let mut found = None;
-        let mut at = ui.marker_wait_spin.parent();
-        while let Some(w) = at {
-            if let Some(row) = w.clone().downcast::<adw::ActionRow>().ok() {
-                found = Some(row);
-                break;
-            }
-            at = w.parent();
-        }
-        let row = found.expect("the spin sits in its row");
+        let row = owning_row(&ui.marker_wait_spin);
         assert_eq!(
             row.is_sensitive(),
             editable,
             "pick {pick}: the row dims as a whole"
         );
+    }
+}
+
+/// The nearest `adw::ActionRow` above a widget — a timing row's spin sits
+/// in suffixes, so no direct parent link leads to the row.
+fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
+    let mut at = widget.parent();
+    while let Some(w) = at {
+        if let Ok(row) = w.clone().downcast::<adw::ActionRow>() {
+            return row;
+        }
+        at = w.parent();
+    }
+    panic!("the widget sits in an action row");
+}
+
+/// A row whose switch is off fades as a whole, but the switch itself stays
+/// clickable — the feature can still come back.
+fn the_switch_rows_fade_with_their_switch() {
+    let ui = widgets();
+    let _page = crate::gui::pages::tune::build(&ui);
+    for (switch, spin) in [
+        (&ui.echo_stale_switch, &ui.echo_stale_spin),
+        (&ui.idle_commit_switch, &ui.idle_commit_spin),
+    ] {
+        let row = owning_row(spin);
+        let off = |row: &adw::ActionRow| row.has_css_class("nhip-off");
+        // Toggling saves through the shared funnel, which the later
+        // scenarios and the tests on other threads read back: put the
+        // switch where it was.
+        let was = switch.is_active();
+        switch.set_active(false);
+        assert!(off(&row), "switch off fades the row");
+        assert!(
+            switch.is_sensitive(),
+            "the switch stays live so the feature can come back"
+        );
+        switch.set_active(true);
+        assert!(!off(&row), "switch on restores the row");
+        switch.set_active(was);
     }
 }
 
