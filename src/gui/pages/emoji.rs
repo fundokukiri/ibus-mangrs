@@ -1,6 +1,6 @@
 //! Page "Emoji": shortcode typing and the user's own shortcode table
 //! (which overrides or extends the embedded one). The picker shortcut row
-//! activates the window's `page-8` action — the Phím tắt page, the 8th
+//! activates the window's `page-9` action — the Phím tắt page, the 9th
 //! entry in content.rs's sidebar order — so no shell handle is needed;
 //! the row re-renders on map, because the shortcut may have changed on
 //! that page since.
@@ -61,11 +61,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         shortcut_row.connect_map(move |_| render(&row_for_map));
     }
     shortcut_row.connect_activated(|row| {
-        // page-8: the hotkeys page's window action (content.rs numbers the
-        // pages 1-based in their sidebar order). The action exists for
-        // every sidebar page; a miss only means that order changed, and
-        // there is nothing to recover with.
-        let _ = row.activate_action("page-8", None);
+        // page-9: the hotkeys page's window action (content.rs numbers the
+        // pages 1-based in their sidebar order). Renumber it whenever a page
+        // is moved above hotkeys, or this jumps somewhere else.
+        let _ = row.activate_action("page-9", None);
     });
     settings.add(&shortcut_row);
     page.add(&settings);
