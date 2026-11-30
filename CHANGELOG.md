@@ -14,7 +14,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   grows on its own, at most 30 ms, and shrinks back after a run of calm typing. The number you set
   in "Tinh chỉnh" stays the minimum, whether it is the shared value or a per-app one. It only reacts
   to late echoes: an app that never echoes keys teaches it nothing. Turning the switch off returns
-  every timing to exactly the configured value.
+  every timing to exactly the configured value. With debug logging on, every change writes one
+  `adapt` line saying the new wait and why (`why=roundtrip` with the measured round trip, or
+  `why=calm` when a step is given back).
 
 - Each app rule now offers "Tùy chỉnh thông số…" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
