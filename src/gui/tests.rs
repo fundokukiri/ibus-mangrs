@@ -566,8 +566,9 @@ fn rules_add_group_merges_the_focus_chip() {
 /// The rules tab offers per-app timings from the row's own menu: the entry
 /// sits above the move/delete items, first thing in the popover.
 /// The per-app window must be closable: the first version used
-/// `adw::PreferencesDialog`, whose floating sheet draws no close button at
-/// all, so the only way out was Esc and the window read as stuck.
+/// `adw::PreferencesDialog`, whose floating sheet draws no header bar and no
+/// close button at all, so the only way out was Esc and the window read as
+/// stuck. It is a plain window now, with the header bar's own close button.
 fn the_per_app_tuning_window_can_be_closed() {
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs.test-per-app-close")
@@ -589,15 +590,21 @@ fn the_per_app_tuning_window_can_be_closed() {
         }
     };
     pump(30);
-    let close = descendants::<gtk4::Button>(window.upcast_ref())
+    let header = descendants::<adw::HeaderBar>(window.upcast_ref())
         .into_iter()
-        .find(|b| b.label().as_deref() == Some("Đóng"))
-        .expect("a visible close button");
-    assert!(close.is_visible(), "the close button must be on screen");
-    close.emit_clicked();
+        .next()
+        .expect("the window has a header bar");
+    assert!(
+        header.shows_end_title_buttons(),
+        "the header keeps the window's close button"
+    );
+    assert!(
+        window.is_decorated(),
+        "the window is decorated, so the compositor draws a close button"
+    );
+    window.close();
     pump(20);
-    assert!(!window.is_visible(), "the close button closes the window");
-    window.destroy();
+    assert!(!window.is_visible(), "closing hides the window");
 }
 
 fn a_rule_row_offers_per_app_tuning() {

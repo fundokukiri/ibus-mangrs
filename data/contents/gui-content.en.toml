@@ -36,7 +36,6 @@ none = "No results"
 page_kind = "Page"
 
 [misc]
-close = "Close"
 status_stale = "a newer build is installed, restart IBus"
 debug_copy_path = "Copy path"
 section_try = "Try typing"
