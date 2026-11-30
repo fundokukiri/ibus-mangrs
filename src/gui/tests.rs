@@ -79,7 +79,6 @@ fn gtk_widget_scenarios() {
     nhip_rows_name_their_config_key();
     nhip_header_carries_the_filter_and_the_reset();
     nhip_rows_name_their_modes();
-    the_marker_pause_follows_the_address_bar_style();
     the_switch_rows_fade_with_their_switch();
     the_timing_catalogue_matches_the_table();
     rules_add_group_merges_the_focus_chip();
@@ -87,6 +86,7 @@ fn gtk_widget_scenarios() {
     a_rule_row_offers_per_app_tuning();
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
+    the_marker_pause_follows_the_address_bar_style();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -590,6 +590,19 @@ fn the_per_app_tuning_window_can_be_closed() {
         }
     };
     pump(30);
+    assert_eq!(
+        window.title().as_deref(),
+        Some("Tùy chỉnh riêng cho Kate"),
+        "the title names the app"
+    );
+    let group = descendants::<adw::PreferencesGroup>(window.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the rows sit in a group");
+    assert!(
+        group.title().is_empty() && group.description().is_none_or(|d| d.is_empty()),
+        "the group carries no heading of its own"
+    );
     let header = descendants::<adw::HeaderBar>(window.upcast_ref())
         .into_iter()
         .next()
@@ -639,7 +652,15 @@ fn a_rule_row_offers_per_app_tuning() {
 fn the_tuning_dialog_writes_and_clears_an_app_block() {
     let ui = widgets();
     let (_dialog, rows) = crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
-    assert_eq!(rows.len(), 10, "every timing is offered");
+    assert_eq!(
+        rows.len(),
+        9,
+        "nine of the ten rows get a per-app override (the · marker pause does not)"
+    );
+    assert!(
+        !rows.iter().any(|r| r.key == "marker_wait_ms"),
+        "the · marker pause is not tunable per app"
+    );
     let row = rows
         .iter()
         .find(|r| r.key == "backspace_interval_ms")
@@ -1142,21 +1163,6 @@ fn nhip_table_edits_and_resets_every_timing() {
     );
 }
 
-/// The address-bar row is one dropdown over two config keys: off first,
-/// then the two fix styles, and picking "off" must not forget the style.
-#[test]
-fn the_address_bar_row_maps_both_keys() {
-    use super::{dodge_from_index, dodge_index};
-    use crate::config::AutocompleteFix;
-    assert_eq!(dodge_index(false, AutocompleteFix::Raw), 0);
-    assert_eq!(dodge_index(false, AutocompleteFix::Marker), 0);
-    assert_eq!(dodge_index(true, AutocompleteFix::Raw), 1);
-    assert_eq!(dodge_index(true, AutocompleteFix::Marker), 2);
-    assert_eq!(dodge_from_index(0), (false, None));
-    assert_eq!(dodge_from_index(1), (true, Some(AutocompleteFix::Raw)));
-    assert_eq!(dodge_from_index(2), (true, Some(AutocompleteFix::Marker)));
-}
-
 /// The marker pause is only reachable while the address-bar style is the
 /// `·` marker: the other two styles never press it.
 fn the_marker_pause_follows_the_address_bar_style() {
@@ -1187,6 +1193,20 @@ fn the_marker_pause_follows_the_address_bar_style() {
     }
 }
 
+/// The address-bar row is one dropdown over two config keys: off first,
+/// then the two fix styles, and picking "off" must not forget the style.
+fn the_address_bar_row_maps_both_keys() {
+    use super::{dodge_from_index, dodge_index};
+    use crate::config::AutocompleteFix;
+    assert_eq!(dodge_index(false, AutocompleteFix::Raw), 0);
+    assert_eq!(dodge_index(false, AutocompleteFix::Marker), 0);
+    assert_eq!(dodge_index(true, AutocompleteFix::Raw), 1);
+    assert_eq!(dodge_index(true, AutocompleteFix::Marker), 2);
+    assert_eq!(dodge_from_index(0), (false, None));
+    assert_eq!(dodge_from_index(1), (true, Some(AutocompleteFix::Raw)));
+    assert_eq!(dodge_from_index(2), (true, Some(AutocompleteFix::Marker)));
+}
+
 /// The nearest `adw::ActionRow` above a widget — a timing row's spin sits
 /// in suffixes, so no direct parent link leads to the row.
 fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
@@ -1206,7 +1226,7 @@ fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
 #[test]
 fn the_timing_catalogue_matches_the_table() {
     let cat = crate::gui::pages::nhip::catalogue();
-    assert_eq!(cat.len(), 10, "ten timings ship in the table");
+    assert_eq!(cat.len(), 10, "the table ships ten timings");
     // Every catalogue row names a real `Tuning` field: the dialog writes the
     // same keys this list holds.
     let all = crate::app_tuning::Tuning {

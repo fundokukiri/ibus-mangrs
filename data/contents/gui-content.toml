@@ -425,9 +425,7 @@ down = "Xuống"
 delete = "Xóa"
 
 [app_tuning]
-title = "Tinh chỉnh cho {app}"
-group = "Thông số riêng của app"
-description = "Chỉ áp cho app này. Công tắc tắt là dùng giá trị chung; bật rồi chỉnh thì số này thắng giá trị chung."
+title = "Tùy chỉnh riêng cho {app}"
 
 [rules]
 add_button = "Thêm luật"
