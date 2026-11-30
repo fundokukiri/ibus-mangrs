@@ -1114,11 +1114,23 @@ impl Engine {
             self.pending_injected -= 1;
             if self.adaptive_enabled {
                 if let Some(sent) = self.last_inject {
-                    self.adaptive
-                        .observe_roundtrip(sent.elapsed().as_millis() as u64);
+                    let was = self.adaptive.extra_ms();
+                    let roundtrip = sent.elapsed().as_millis() as u64;
+                    self.adaptive.observe_roundtrip(roundtrip);
+                    let now = self.adaptive.extra_ms();
+                    if now != was && debug_log::enabled() {
+                        // Why the wait moved, so a report can say whether the
+                        // machine lagged or the wait was just given back.
+                        debug_log::log(&format!("adapt extra={now} ms={roundtrip} why=roundtrip"));
+                    }
                 }
                 if self.pending_injected == 0 {
+                    let was = self.adaptive.extra_ms();
                     self.adaptive.settle();
+                    let now = self.adaptive.extra_ms();
+                    if now != was && debug_log::enabled() {
+                        debug_log::log(&format!("adapt extra={now} why=calm"));
+                    }
                 }
             }
             true

@@ -1455,6 +1455,33 @@ fn config_rule_bypasses_the_delete_fallback() {
 }
 
 #[test]
+fn the_adaptive_wait_logs_why_it_moved() {
+    // A report has to be able to say whether the machine lagged or the wait
+    // was simply given back, so each move is one line carrying both.
+    let _guard = crate::debug_log::test_guard();
+    let dir = crate::debug_log::TempLogDir::new("adapt-log");
+    let path = dir.dir().join("debug.log");
+    *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
+    crate::debug_log::set_enabled(true);
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    e.add_injected(1);
+    e.last_inject = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    crate::debug_log::test_reset();
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        text.lines()
+            .any(|l| l.contains(" adapt extra=30 ") && l.contains("why=roundtrip")),
+        "{text}"
+    );
+}
+
+#[test]
 fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
     // The experimental switch decides whether a late echo buys extra wait;
     // with it off every number stays exactly what the user set.
