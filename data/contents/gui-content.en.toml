@@ -423,9 +423,7 @@ down = "Down"
 delete = "Delete"
 
 [app_tuning]
-title = "Timings for {app}"
-group = "This app's own timings"
-description = "Applies to this app only. A switch left off uses the shared value; turn it on and the number here wins."
+title = "Customize for {app}"
 
 [rules]
 add_button = "Add a rule"
