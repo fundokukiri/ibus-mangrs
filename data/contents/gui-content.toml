@@ -263,7 +263,7 @@ subtitle = "Bộ gõ học lại từ đầu"
 button = "Xoá"
 
 [rows.adaptive_wait]
-title = "Tự chờ lâu hơn khi máy chậm"
+title = "Chế độ thích ứng"
 subtitle = "Dội về muộn thì chờ thêm, tối đa 30 ms"
 
 [rows.preferred_backend]

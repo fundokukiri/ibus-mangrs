@@ -85,11 +85,18 @@ pub type AppTuning = BTreeMap<String, Tuning>;
 /// Values for the focused client: those of the first rule that matches it, in
 /// config order — the same rule `app_rule_mode` picks for the mode — or none.
 pub fn resolve(app_tuning: &AppTuning, rules: &[AppRule], target: Option<&str>) -> Tuning {
+    matched_pattern(rules, target)
+        .and_then(|pattern| app_tuning.get(pattern).cloned())
+        .unwrap_or_default()
+}
+
+/// The pattern of the first rule matching `target`, in config order: what an
+/// app is classified by, both for its timings and for its adaptive wait.
+pub fn matched_pattern<'a>(rules: &'a [AppRule], target: Option<&str>) -> Option<&'a str> {
     rules
         .iter()
         .find(|rule| app_rule_matches(&rule.pattern, target))
-        .and_then(|rule| app_tuning.get(&rule.pattern).cloned())
-        .unwrap_or_default()
+        .map(|rule| rule.pattern.as_str())
 }
 
 #[cfg(test)]

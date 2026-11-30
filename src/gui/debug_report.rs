@@ -109,6 +109,9 @@ pub(super) struct Facts<'a> {
     /// job, `preferred` is the backend the user forced, and `denied` means
     /// their choice could not be built on this machine.
     pub backend_why: Option<&'a str>,
+    /// The last adaptive-wait move the log recorded ("+20 ms, round trip
+    /// 22 ms"), or `None` while the engine never moved it.
+    pub adaptive: Option<&'a str>,
 }
 
 /// The rows, grouped the way the right-hand column stacks them. The version,
@@ -281,6 +284,15 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
     } else {
         actual
     });
+    // Only shown once the engine has actually moved the wait: a row reading
+    // "0 ms" beside a binary that could not do it would be a lie.
+    if let Some(moved) = facts.adaptive {
+        insert.push(Cell::info(
+            "adaptive",
+            &t("rows.debug_info.adaptive", "Chờ thêm khi máy chậm"),
+            moved.to_string(),
+        ));
+    }
     // The mode is global and the backend has per-app rules, so a pasted copy of
     // these three rows tells a maintainer nothing they cannot infer.
     out.push(Section {
@@ -335,6 +347,30 @@ pub(super) fn backend_from_log(lines: &[String]) -> Option<String> {
         }
     }
     transport_from_log(lines)
+}
+
+/// The last adaptive-wait move: `adapt extra=N ... why=roundtrip|calm`. The
+/// window cannot read the engine's memory, so the log line is the only source.
+pub(super) fn adaptive_from_log(lines: &[String]) -> Option<String> {
+    let line = lines.iter().rev().find(|l| l.contains(" adapt extra="))?;
+    let extra = line
+        .split("adapt extra=")
+        .nth(1)?
+        .split_whitespace()
+        .next()?;
+    let why = line
+        .split("why=")
+        .nth(1)
+        .map(|w| w.split_whitespace().next().unwrap_or(""));
+    let roundtrip = line
+        .split(" ms=")
+        .nth(1)
+        .map(|m| m.split_whitespace().next().unwrap_or(""));
+    Some(match (why, roundtrip) {
+        (Some("calm"), _) => format!("+{extra} ms — máy đã êm lại"),
+        (_, Some(ms)) => format!("+{extra} ms — phím ảo về sau {ms} ms"),
+        _ => format!("+{extra} ms"),
+    })
 }
 
 /// The reason on the engine's own `ctx backend=... why=...` line: `matrix`
@@ -499,6 +535,7 @@ mod tests {
             engine,
             backend,
             backend_why,
+            adaptive: None,
         }
     }
 
@@ -557,6 +594,24 @@ mod tests {
         assert!(
             !stale.iter().any(|c| c.label == "Register"),
             "the registration row is gone: it says the same thing on every working install"
+        );
+    }
+
+    #[test]
+    fn the_adaptive_row_reads_the_last_move_from_the_log() {
+        let lines = |text: &str| -> Vec<String> { text.lines().map(|l| l.to_string()).collect() };
+        assert_eq!(adaptive_from_log(&lines("del mode=per_key")), None);
+        assert_eq!(
+            adaptive_from_log(&lines(
+                "1 adapt extra=20 ms=22 why=roundtrip burst=3\n2 adapt extra=15 why=calm"
+            ))
+            .as_deref(),
+            Some("+15 ms — máy đã êm lại"),
+            "the newest line wins"
+        );
+        assert_eq!(
+            adaptive_from_log(&lines("1 adapt extra=30 ms=40 why=roundtrip burst=2")).as_deref(),
+            Some("+30 ms — phím ảo về sau 40 ms")
         );
     }
 

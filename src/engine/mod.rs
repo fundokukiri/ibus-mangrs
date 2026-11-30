@@ -450,9 +450,18 @@ pub struct Engine {
     app_tuning: crate::app_tuning::AppTuning,
     /// The focused app's overrides; refreshed whenever `rule_cache` is.
     rule_tuning: Tuning,
-    /// Experimental: the extra wait learnt from late echo round trips.
-    adaptive: adaptive::AdaptiveWait,
+    /// Experimental: the extra wait learnt from late echo round trips, one
+    /// learner per rule pattern (empty key: apps no rule covers), so a slow
+    /// app cannot quietly slow every other one down.
+    adaptive: std::collections::BTreeMap<String, adaptive::AdaptiveWait>,
+    /// The pattern the focused app matches — the key into `adaptive`.
+    adaptive_key: String,
     adaptive_enabled: bool,
+    /// First injection of the current burst and how many keys it holds: the
+    /// round trip is measured from the burst's start, and a single-key burst
+    /// is too noisy to learn from.
+    burst_start: Option<Instant>,
+    burst_count: u32,
     /// Suggestion strip (experimental `suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
@@ -574,6 +583,9 @@ impl Engine {
     /// as its deletes overtakes them on a mutter relay (`titiến`), so a
     /// config value of 0 is not honoured.
     pub const MIN_PARK_MS: u64 = 5;
+    /// The highest a single wait may reach through adaptive learning. Past
+    /// this the number is the user's own choice and lag must not add to it.
+    pub const ADAPTIVE_TOTAL_MAX_MS: u64 = 200;
 
     /// This context's parked-commit grace: the Docs-class grace for a client
     /// whose report never described our word (every mark key pays it), the
@@ -589,7 +601,8 @@ impl Engine {
         } else {
             self.rule_tuning.echo_apply_grace_ms
         };
-        app.unwrap_or(global).max(Self::MIN_PARK_MS) + self.extra_wait_ms()
+        let base = app.unwrap_or(global).max(Self::MIN_PARK_MS);
+        base + self.extra_wait_ms(base)
     }
 
     /// How long a focus-out in the middle of a burst is held back.
@@ -680,8 +693,11 @@ impl Engine {
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
-            adaptive: adaptive::AdaptiveWait::default(),
+            adaptive: Default::default(),
+            adaptive_key: String::new(),
             adaptive_enabled: false,
+            burst_start: None,
+            burst_count: 0,
             capitalize_next: false,
             cap_word: false,
             backspace_interval_ms: 5,
@@ -899,7 +915,7 @@ impl Engine {
         self.echo_stale_enabled = experimental && config.echo_stale_enabled;
         self.adaptive_enabled = experimental && config.adaptive_wait_enabled;
         if !self.adaptive_enabled {
-            self.adaptive = adaptive::AdaptiveWait::default();
+            self.adaptive.clear();
         }
         self.echo_stale_ms = config.echo_stale_ms;
         self.idle_commit_enabled = experimental && config.idle_commit_enabled;
@@ -1014,21 +1030,33 @@ impl Engine {
             .unwrap_or(self.backspace_interval_ms)
             // Only a hair wider: a visibly slower delete is worse than the
             // characters a longer gap would save.
-            + self.extra_wait_ms().div_ceil(10).min(4)
+            + self.extra_wait_ms(
+                self.rule_tuning
+                    .backspace_interval_ms
+                    .unwrap_or(self.backspace_interval_ms),
+            )
+            .div_ceil(10)
+            .min(4)
     }
 
     pub fn post_delay_ms(&self) -> u64 {
-        self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms) + self.extra_wait_ms()
+        let base = self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms);
+        base + self.extra_wait_ms(base)
     }
 
     /// The experimental wait learnt from late echo round trips (ms); zero
-    /// while the switch is off.
-    fn extra_wait_ms(&self) -> u64 {
-        if self.adaptive_enabled {
-            u64::from(self.adaptive.extra_ms())
-        } else {
-            0
+    /// while the switch is off. It never pushes one wait past `TOTAL_MAX_MS`:
+    /// a value already that large is the user's choice, not a machine lag.
+    fn extra_wait_ms(&self, base: u64) -> u64 {
+        if !self.adaptive_enabled {
+            return 0;
         }
+        let learnt = self
+            .adaptive
+            .get(&self.adaptive_key)
+            .map(|a| u64::from(a.extra_ms()))
+            .unwrap_or(0);
+        learnt.min(Self::ADAPTIVE_TOTAL_MAX_MS.saturating_sub(base))
     }
 
     /// The lost-echo stale window: the custom value when the switch is on,
@@ -1073,7 +1101,14 @@ impl Engine {
     /// forwarded, not processed.
     pub fn add_injected(&mut self, n: u32) {
         if n > 0 {
+            if self.pending_injected == 0 {
+                // A fresh burst: the round trip to learn from is this key's,
+                // not the last one's — measuring the last key hid the lag.
+                self.burst_start = Some(Instant::now());
+                self.burst_count = 0;
+            }
             self.pending_injected += n;
+            self.burst_count += n;
             self.last_inject = Some(Instant::now());
         }
     }
@@ -1099,7 +1134,12 @@ impl Engine {
                     self.last_inject = None;
                     // The echo never came: not a calm rewrite, and the lag
                     // was not measurable — start over rather than learn.
-                    self.adaptive.begin();
+                    self.burst_start = None;
+                    self.burst_count = 0;
+                    self.adaptive
+                        .entry(self.adaptive_key.clone())
+                        .or_default()
+                        .begin();
                     stale = true;
                 }
             }
@@ -1113,24 +1153,38 @@ impl Engine {
         if self.pending_injected > 0 {
             self.pending_injected -= 1;
             if self.adaptive_enabled {
-                if let Some(sent) = self.last_inject {
-                    let was = self.adaptive.extra_ms();
-                    let roundtrip = sent.elapsed().as_millis() as u64;
-                    self.adaptive.observe_roundtrip(roundtrip);
-                    let now = self.adaptive.extra_ms();
+                let measured = self
+                    .burst_start
+                    .or(self.last_inject)
+                    .map(|start| start.elapsed().as_millis() as u64);
+                if let Some(ms) = measured {
+                    let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
+                    let was = entry.extra_ms();
+                    if self.burst_count >= 2 {
+                        entry.observe_roundtrip(ms);
+                    } else {
+                        // One key is jitter, not a signal: mark the rewrite as
+                        // lagging so it cannot decay the wait either.
+                        entry.note_lag();
+                    }
+                    let now = entry.extra_ms();
                     if now != was && debug_log::enabled() {
-                        // Why the wait moved, so a report can say whether the
-                        // machine lagged or the wait was just given back.
-                        debug_log::log(&format!("adapt extra={now} ms={roundtrip} why=roundtrip"));
+                        debug_log::log(&format!(
+                            "adapt extra={now} ms={ms} why=roundtrip burst={}",
+                            self.burst_count
+                        ));
                     }
                 }
                 if self.pending_injected == 0 {
-                    let was = self.adaptive.extra_ms();
-                    self.adaptive.settle();
-                    let now = self.adaptive.extra_ms();
+                    let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
+                    let was = entry.extra_ms();
+                    entry.settle();
+                    let now = entry.extra_ms();
                     if now != was && debug_log::enabled() {
                         debug_log::log(&format!("adapt extra={now} why=calm"));
                     }
+                    self.burst_start = None;
+                    self.burst_count = 0;
                 }
             }
             true
@@ -1562,7 +1616,11 @@ impl Engine {
         let effective = self.rule_target_name();
         let mode = crate::config::app_rule_mode(&self.app_rules, effective).map(Mode::from);
         let tuning = crate::app_tuning::resolve(&self.app_tuning, &self.app_rules, effective);
+        let key = crate::app_tuning::matched_pattern(&self.app_rules, effective)
+            .unwrap_or_default()
+            .to_string();
         self.rule_tuning = tuning;
+        self.adaptive_key = key;
         self.rule_cache = Some(RuleCache {
             app: self.app_name.clone(),
             client: self.client.clone(),
