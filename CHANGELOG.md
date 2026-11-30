@@ -9,8 +9,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- The `Shift+~` app menu now ends with "Tùy chỉnh": click it, or move with the arrows and
-  press Enter, and that app's timing window opens by itself — the settings window does not open with
+- The `Shift+~` app menu now ends with "Tùy chỉnh" and the rows carry no numbers: click an entry,
+  or move with the arrows with
+  Enter, and that app's timing window opens by itself — the settings window does not open with
   it. Number keys no longer pick a mode: in the menu they type on as usual, so the menu is driven by
   the mouse, the arrows and Enter.
 - Trial feature "Chế độ thích ứng" (Thử nghiệm tab, off by default): when an injected
