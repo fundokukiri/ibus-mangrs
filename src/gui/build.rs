@@ -741,6 +741,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         rule_add_mode_pick,
         rules_overlay,
         rules_loading,
+        app_tuning: RefCell::new(crate::app_tuning::AppTuning::new()),
         desktop_icon,
         show_toasts,
         desktop_icon_loading,
