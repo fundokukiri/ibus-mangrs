@@ -15,7 +15,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   number win for that app only. The values live in `config.toml` as `[app_tuning."chrome"]` with
   just the keys the app changes — two lines per tuned app, nothing at all for the rest, and clearing
   the last switch removes its block. Deleting a rule deletes its numbers with it (undo restores
-  both). Verified by unit and GUI tests only; not yet tried in a live app session.
+  both). The window opens with a "Đóng" button and closes on Esc. Verified by unit and GUI tests
+  only; not yet tried in a live app session.
 
 ### Changed
 
