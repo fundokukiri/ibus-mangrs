@@ -24,17 +24,11 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
         .default_width(620)
         .default_height(680)
         .build();
-    let title = t("app_tuning.title", "Tinh chỉnh cho {app}").replace("{app}", readable);
+    let title = t("app_tuning.title", "Tùy chỉnh riêng cho {app}").replace("{app}", readable);
     window.set_title(Some(&title));
 
     let page = adw::PreferencesPage::new();
-    let group = adw::PreferencesGroup::builder()
-        .title(t("app_tuning.group", "Thông số riêng của app"))
-        .description(t(
-            "app_tuning.description",
-            "Chỉ áp cho app này. Công tắc tắt là dùng giá trị chung; bật rồi chỉnh thì số này thắng giá trị chung.",
-        ))
-        .build();
+    let group = adw::PreferencesGroup::new();
 
     let current = ui
         .app_tuning
@@ -43,7 +37,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
         .cloned()
         .unwrap_or_default();
     let mut rows = Vec::new();
-    for meta in catalogue() {
+    for meta in catalogue().iter().filter(|m| m.per_app) {
         let global = (meta.spin_of)(ui).value() as u64;
         let row = adw::ActionRow::new();
         row.set_title(&t(&format!("{}.title", meta.key), meta.title));

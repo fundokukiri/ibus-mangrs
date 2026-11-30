@@ -66,9 +66,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
     let mut marker_row = None;
     for row in &rows {
         let widget = spin_or_switch_row(row);
-        if row.config == "marker_wait_ms" {
-            marker_row = Some(widget.clone());
-        }
         // The tooltip leads with the config key, then three catalogue lines:
         // what the key does, the modes it reaches, what raising it does. All
         // four travel through `t` so an English window reads English.
@@ -98,6 +95,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
             fade(switch.is_active());
             switch.connect_active_notify(move |sw| fade(sw.is_active()));
         }
+        if row.config == "marker_wait_ms" {
+            marker_row = Some(widget.clone());
+        }
         if row.gated {
             ui.nhip_gated.borrow_mut().push(widget.clone().upcast());
         }
@@ -105,6 +105,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         group.add(&widget);
     }
     group.set_header_suffix(Some(&header_controls(&rows, placed)));
+    // The marker pause only exists for one address-bar style: the dot that
+    // makes a browser drop its inline completion. Locked for the other two.
+    if let Some(row) = marker_row {
+        gate_marker_pause(ui, &row);
+    }
     if let Some(display) = gtk4::gdk::Display::default() {
         let provider = gtk4::CssProvider::new();
         provider.load_from_data(NHIP_CSS);
@@ -113,11 +118,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
             &provider,
             gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
-    }
-    // The marker pause only exists for one address-bar style: the dot that
-    // makes a browser drop its inline completion. Locked for the other two.
-    if let Some(row) = marker_row {
-        gate_marker_pause(ui, &row);
     }
     // Every spin saves on its own: the table has no apply button.
     for spin in rows.iter().map(|r| r.spin.clone()) {
@@ -295,6 +295,8 @@ pub(crate) struct TimingMeta {
     pub bucket: Bucket,
     /// Behind the experimental gate: locked while the gate is off.
     pub gated: bool,
+    /// Whether a per-app override makes sense for this value at all.
+    pub per_app: bool,
     /// The shipped default, read off a fresh config.
     pub default_of: fn(&crate::config::Config) -> u64,
     /// The table's spin for this row; the dialog reads the global value
@@ -304,7 +306,7 @@ pub(crate) struct TimingMeta {
     pub switch_of: Option<fn(&Ui) -> gtk4::Switch>,
 }
 
-/// The ten timings, in table order — the dialog lists them in this order too.
+/// The timings, in table order — the per-app window lists them in this order too.
 pub(crate) const TIMINGS: [TimingMeta; 10] = [
     TimingMeta {
         config: "backspace_interval_ms",
@@ -317,6 +319,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S,F,FB]",
         bucket: Bucket::Uinput,
         gated: false,
+        per_app: true,
         default_of: |c| c.backspace_interval_ms,
         spin_of: |ui: &Ui| ui.backspace_interval.clone(),
         switch_of: None,
@@ -332,6 +335,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S,F,FB]",
         bucket: Bucket::Uinput,
         gated: false,
+        per_app: true,
         default_of: |c| c.post_delay_ms,
         spin_of: |ui: &Ui| ui.post_delay.clone(),
         switch_of: None,
@@ -347,6 +351,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: true,
         default_of: |c| c.echo_apply_grace_ms,
         spin_of: |ui: &Ui| ui.echo_apply_grace_spin.clone(),
         switch_of: None,
@@ -362,6 +367,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: true,
         default_of: |c| c.key_delete_grace_ms,
         spin_of: |ui: &Ui| ui.key_delete_grace_spin.clone(),
         switch_of: None,
@@ -377,6 +383,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[F]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: true,
         default_of: |c| c.flow_per_key_delay_ms,
         spin_of: |ui: &Ui| ui.flow_per_key_spin.clone(),
         switch_of: None,
@@ -392,6 +399,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[F]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: true,
         default_of: |c| c.flow_backspace_restore_delay_ms,
         spin_of: |ui: &Ui| ui.flow_backspace_restore_spin.clone(),
         switch_of: None,
@@ -407,6 +415,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[P,S,F,FB]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: true,
         default_of: |c| c.focus_bounce_ms,
         spin_of: |ui: &Ui| ui.focus_bounce_spin.clone(),
         switch_of: None,
@@ -422,6 +431,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
         gated: false,
+        per_app: false,
         default_of: |c| c.marker_wait_ms,
         spin_of: |ui: &Ui| ui.marker_wait_spin.clone(),
         switch_of: None,
@@ -437,6 +447,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
         gated: true,
+        per_app: true,
         default_of: |c| c.echo_stale_ms,
         spin_of: |ui: &Ui| ui.echo_stale_spin.clone(),
         switch_of: Some(|ui: &Ui| ui.echo_stale_switch.clone()),
@@ -452,6 +463,7 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         modes: "[P]",
         bucket: Bucket::Park,
         gated: true,
+        per_app: true,
         default_of: |c| c.idle_commit_ms,
         spin_of: |ui: &Ui| ui.idle_commit_spin.clone(),
         switch_of: Some(|ui: &Ui| ui.idle_commit_switch.clone()),

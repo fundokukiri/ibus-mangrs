@@ -15,14 +15,18 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   number win for that app only. The values live in `config.toml` as `[app_tuning."chrome"]` with
   just the keys the app changes — two lines per tuned app, nothing at all for the rest, and clearing
   the last switch removes its block. Deleting a rule deletes its numbers with it (undo restores
-  both). The window carries a normal header bar with the close button, and Esc closes it too.
-  Verified by unit and GUI tests only; not yet tried in a live app session.
+  both). The window is titled "Tùy chỉnh riêng cho <app>", carries a normal header bar with the
+  close button, and Esc closes it too. Verified by unit and GUI tests only; not yet tried in a live
+  app session.
 - Turning every switch off in that window really does remove the app's numbers from
   `config.toml`: the save merges unknown keys into the file, so the emptied table used to be kept and
   the app stayed slow (a 5000 ms delay kept applying) even after the switch was off.
 
 ### Changed
 
+- "Chờ sau dấu ·" is the one timing the per-app window does not offer: it belongs to a single
+  address-bar style, so it stays a shared value in the "Nhịp gõ" table and cannot be overridden
+  per app.
 - "Tinh chỉnh" moved up the sidebar: it now sits right below "Dấu & Chính tả" instead of down with the
   advanced pages, so the timing table is next to the tone options it tunes. The `Alt+N` numbering
   follows the new order, and the emoji page's "Phím tắt mở bảng emoji" shortcut still lands on
