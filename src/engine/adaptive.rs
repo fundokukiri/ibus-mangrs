@@ -3,8 +3,9 @@
 //! stops losing characters. It only ever adds to the value the user set, is
 //! capped, and decays after a run of calm rewrites.
 
-/// One step, matching the granularity the timings are tuned in.
-pub(crate) const STEP_MS: u32 = 10;
+/// One step: six of them reach the cap, so a slow machine gets helped part of
+/// the way instead of all at once.
+pub(crate) const STEP_MS: u32 = 5;
 /// Never add more than this on top of the user's value.
 pub const MAX_MS: u32 = 30;
 /// A round trip under this is normal jitter, not lag.
@@ -84,7 +85,7 @@ mod tests {
         assert_eq!(a.extra_ms(), 20);
         // A bigger lag jumps straight to its rounded value.
         a.observe_roundtrip(24);
-        assert_eq!(a.extra_ms(), 30);
+        assert_eq!(a.extra_ms(), 25);
         // The cap holds no matter what is measured.
         a.observe_roundtrip(900);
         assert_eq!(a.extra_ms(), MAX_MS);
@@ -110,7 +111,7 @@ mod tests {
         assert_eq!(a.extra_ms(), 30, "a lagged rewrite restarts the count");
         a.begin();
         a.settle();
-        assert_eq!(a.extra_ms(), 20);
+        assert_eq!(a.extra_ms(), 25);
     }
 
     #[test]
@@ -127,7 +128,7 @@ mod tests {
         assert_eq!(a.extra_ms(), 30, "four calm rewrites are not enough");
         a.begin();
         a.settle();
-        assert_eq!(a.extra_ms(), 20, "the fifth gives a step back");
+        assert_eq!(a.extra_ms(), 25, "the fifth gives a step back");
         for _ in 0..100 {
             a.begin();
             a.settle();
