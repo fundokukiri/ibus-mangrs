@@ -3324,7 +3324,12 @@ fn picker_cursor_moves_with_wrap() {
 fn lookup_table_variant_has_the_wire_signature() {
     // Captured from libibus 1.5.34's own serialization (GI): the candidate
     // popup refuses to render anything else.
-    let table = ibus_prop::lookup_table_variant(9, 2, &["a".into(), "b".into()]);
+    let table = ibus_prop::lookup_table_variant(
+        9,
+        2,
+        &["a".into(), "b".into()],
+        &ibus_prop::picker_labels(1),
+    );
     assert_eq!(table.0.signature(), "(sa{sv}uubbiavav)");
 }
 

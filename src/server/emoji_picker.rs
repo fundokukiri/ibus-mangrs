@@ -319,7 +319,14 @@ impl EngineHandler {
             // The cursor highlights the row the arrows moved to; the panel
             // renders it and Enter commits exactly that row.
             let table =
-                ibus_prop::lookup_table_variant(EMOJI_PAGE_SIZE, state.cursor as u32, &labels);
+                // No labels: the panel's default 1..n matches this menu,
+                // where the digits do pick.
+                ibus_prop::lookup_table_variant(
+                    EMOJI_PAGE_SIZE,
+                    state.cursor as u32,
+                    &labels,
+                    &[],
+                );
             out.push(signal("UpdateLookupTable").append2(table, true));
         }
         out.push(

@@ -273,8 +273,13 @@ impl EngineHandler {
         };
         let entries = picker_entries(&ModeConfig::ALL, current, config.language == "en");
         let current_label = ibus_prop::mode_label(current, config.language == "en").to_string();
-        let table =
-            ibus_prop::lookup_table_variant(PICKER_PAGE_SIZE, state.cursor as u32, &entries);
+        let labels = ibus_prop::picker_labels(ModeConfig::ALL.len());
+        let table = ibus_prop::lookup_table_variant(
+            PICKER_PAGE_SIZE,
+            state.cursor as u32,
+            &entries,
+            &labels,
+        );
         out.push(signal("UpdateLookupTable").append2(table, true));
         // One short line: the app, the mode in force, and the keys the menu
         // answers to (nothing else advertises them).
