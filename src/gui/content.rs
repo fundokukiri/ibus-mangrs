@@ -93,6 +93,11 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             "accessories-character-map-symbolic",
         ),
         (
+            "tune",
+            t("pages.tune", "Tinh chỉnh"),
+            "applications-engineering-symbolic",
+        ),
+        (
             "macros",
             t("pages.macros", "Gõ tắt"),
             "edit-find-replace-symbolic",
@@ -134,11 +139,6 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             "utilities-terminal-symbolic",
         ),
         (
-            "tune",
-            t("pages.tune", "Tinh chỉnh"),
-            "applications-engineering-symbolic",
-        ),
-        (
             "about",
             t("pages.about", "Giới thiệu"),
             "help-about-symbolic",
@@ -151,6 +151,7 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
     let page_boxes: [&gtk4::Widget; 13] = [
         typing_page.upcast_ref(),
         tone_page.upcast_ref(),
+        tune_page.upcast_ref(),
         macro_page.upcast_ref(),
         emoji_page.upcast_ref(),
         data_page.upcast_ref(),
@@ -160,7 +161,6 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
         experimental_page.upcast_ref(),
         other_page.upcast_ref(),
         debug_page.upcast_ref(),
-        tune_page.upcast_ref(),
         about_page.upcast_ref(),
     ];
     let stack = gtk4::Stack::new();
@@ -260,9 +260,9 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             .unwrap_or("")
     };
     let groups: [&[&str]; 3] = [
-        &["typing", "tone", "macros", "emoji", "data"],
+        &["typing", "tone", "tune", "macros", "emoji", "data"],
         &["rules", "panel", "hotkeys"],
-        &["experimental", "tune", "other"],
+        &["experimental", "other"],
     ];
     for (gi, group) in groups.iter().copied().enumerate() {
         if gi > 0 {
