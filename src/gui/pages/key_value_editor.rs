@@ -152,9 +152,20 @@ pub(crate) fn section(
     error.add_css_class("caption");
     error.set_xalign(0.0);
     error.set_visible(false);
+    // The two buttons sit on one row under the fields, Huỷ on the left and
+    // Thêm on the right, the way the app's other confirmation pairs read.
+    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
+    cancel.set_widget_name("add-cancel");
+    cancel.add_css_class("flat");
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
     add.set_widget_name("add-commit");
     add.add_css_class("suggested-action");
+    let gap = gtk4::Box::new(Orientation::Vertical, 0);
+    gap.set_hexpand(true);
+    let footer = gtk4::Box::new(Orientation::Horizontal, 8);
+    footer.append(&cancel);
+    footer.append(&gap);
+    footer.append(&add);
     let form = gtk4::Box::new(Orientation::Vertical, 8);
     form.set_margin_top(12);
     form.set_margin_bottom(12);
@@ -164,7 +175,7 @@ pub(crate) fn section(
     form.append(&key_in);
     form.append(&value_in);
     form.append(&error);
-    form.append(&add);
+    form.append(&footer);
     let add_popover = gtk4::Popover::new();
     add_popover.set_child(Some(&form));
     reveal.set_popover(Some(&add_popover));
@@ -314,6 +325,16 @@ pub(crate) fn section(
         // Typing again is the answer to the complaint, so it clears it.
         let error_for_key = error.clone();
         key_in.connect_changed(move |_| error_for_key.set_visible(false));
+        let popover = add_popover.clone();
+        let key_row = key_in.clone();
+        let value_row = value_in.clone();
+        let error_label = error.clone();
+        cancel.connect_clicked(move |_| {
+            key_row.set_text("");
+            value_row.set_text("");
+            error_label.set_visible(false);
+            popover.popdown();
+        });
     }
     {
         let filter = filter.clone();
