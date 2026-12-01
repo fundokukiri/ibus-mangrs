@@ -38,7 +38,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   is saved at once — it never touches the text box, whose focus-leave used to be the only save
   trigger, so added rows vanished when the window was closed. Switching the window to English no longer
   leaves these tables in Vietnamese: their text keys sat inside the wrong table, so every lookup fell
-  back to the Vietnamese default.
+  back to the Vietnamese default. The add fields on those tables now stay hidden behind a "Thêm" button in
+  the toolbar and only appear when it is pressed, in a padded card of their own.
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Dấu & Chính tả, Dấu & điều hướng, Nhịp gõ, plus Thử nghiệm
