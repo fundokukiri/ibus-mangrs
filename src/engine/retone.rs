@@ -140,6 +140,13 @@ impl Engine {
         // compared (its report window changes between reports).
         let at = cursor as usize;
         if at == 0 || chars.get(at - 1) != Some(&pending.key) {
+            // A canvas editor reports its hidden textarea instead of the
+            // document (Google Docs sends "_" or the whole document as a
+            // selection), so this is the line that names the reason.
+            debug_log::log(&format!(
+                "buf retone skipped why=no_key_at_caret ok=0 key={}",
+                pending.key
+            ));
             return Vec::new();
         }
         let at = at - 1;
