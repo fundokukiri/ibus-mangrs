@@ -2523,6 +2523,19 @@ fn format_combos_keep_presets_and_unknowns() {
     assert_eq!(ui.date_format.selected(), 2);
     assert_eq!(ui.read().time_format, TIME_FORMATS[1]);
     assert_eq!(ui.read().date_format, DATE_FORMATS[2]);
+    // The dropdowns show examples, never the strftime codes; the pattern
+    // behind each label is the preset at that index.
+    let item = |dd: &gtk4::DropDown, i: u32| {
+        dd.model()
+            .and_then(|m| m.item(i))
+            .and_downcast::<gtk4::StringObject>()
+            .map(|o| o.string().to_string())
+            .unwrap_or_default()
+    };
+    assert_eq!(item(&ui.time_format, 0), "14:30");
+    assert_eq!(item(&ui.time_format, 2), "14h30");
+    assert_eq!(item(&ui.date_format, 0), "05/03/2026");
+    assert_eq!(item(&ui.date_format, 3), "2026-03-05");
 
     // One row holds both dropdowns and one live line: time then date.
     let page = crate::gui::pages::macros::build(&ui);
