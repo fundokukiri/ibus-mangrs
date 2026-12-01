@@ -152,31 +152,19 @@ pub(crate) fn section(
     error.add_css_class("caption");
     error.set_xalign(0.0);
     error.set_visible(false);
-    // The two buttons close the popup from its bottom edge, split into equal
-    // halves: Huỷ on the left, Thêm on the right.
-    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
-    cancel.set_widget_name("add-cancel");
-    cancel.add_css_class("flat");
-    cancel.set_hexpand(true);
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
     add.set_widget_name("add-commit");
     add.add_css_class("suggested-action");
-    add.set_hexpand(true);
-    let footer = gtk4::Box::new(Orientation::Horizontal, 8);
-    footer.set_homogeneous(true);
-    footer.set_margin_top(4);
-    footer.append(&cancel);
-    footer.append(&add);
     let form = gtk4::Box::new(Orientation::Vertical, 8);
     form.set_margin_top(12);
     form.set_margin_bottom(12);
     form.set_margin_start(12);
     form.set_margin_end(12);
-    form.set_width_request(340);
+    form.set_width_request(320);
     form.append(&key_in);
     form.append(&value_in);
     form.append(&error);
-    form.append(&footer);
+    form.append(&add);
     let add_popover = gtk4::Popover::new();
     add_popover.set_child(Some(&form));
     reveal.set_popover(Some(&add_popover));
@@ -326,16 +314,6 @@ pub(crate) fn section(
         // Typing again is the answer to the complaint, so it clears it.
         let error_for_key = error.clone();
         key_in.connect_changed(move |_| error_for_key.set_visible(false));
-        let popover = add_popover.clone();
-        let key_row = key_in.clone();
-        let value_row = value_in.clone();
-        let error_label = error.clone();
-        cancel.connect_clicked(move |_| {
-            key_row.set_text("");
-            value_row.set_text("");
-            error_label.set_visible(false);
-            popover.popdown();
-        });
     }
     {
         let filter = filter.clone();

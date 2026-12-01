@@ -427,13 +427,7 @@ fn the_add_button_carries_its_form() {
         .and_downcast::<gtk4::MenuButton>()
         .expect("the reveal button");
     let popover = reveal.popover().expect("the add popover");
-    for name in [
-        "add-key",
-        "add-value",
-        "add-error",
-        "add-cancel",
-        "add-commit",
-    ] {
+    for name in ["add-key", "add-value", "add-error", "add-commit"] {
         assert!(
             find_widget_named(popover.upcast_ref(), name).is_some(),
             "{name} is in the popover"
