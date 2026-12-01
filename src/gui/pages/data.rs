@@ -6,6 +6,29 @@
 
 use super::*;
 
+/// A "Bảng | Văn bản" switch: the table for scanning, the raw text for pasting
+/// a whole list. Both edit the same buffer, so there is no second copy of the
+/// data to keep in step.
+fn view_stack<W: IsA<gtk4::Widget>>(table: gtk4::Widget, raw: &W, page: &str) -> gtk4::Stack {
+    let stack = gtk4::Stack::new();
+    stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
+    stack.add_titled(
+        &table,
+        Some("table"),
+        &t(&format!("{page}.view_table"), "Bảng"),
+    );
+    stack.add_titled(raw, Some("raw"), &t(&format!("{page}.view_raw"), "Văn bản"));
+    stack
+}
+
+fn view_switcher(stack: &gtk4::Stack) -> gtk4::StackSwitcher {
+    let switcher = gtk4::StackSwitcher::new();
+    switcher.set_stack(Some(stack));
+    switcher.set_halign(gtk4::Align::Start);
+    switcher.set_margin_bottom(6);
+    switcher
+}
+
 /// One icon+label button: the label is detached from the stock button and
 /// re-parented into an icon+label box (a button child can only be set
 /// once).
@@ -65,13 +88,19 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .description(t("groups.data.words.description", "Mỗi dòng một từ."))
         .build();
     words.set_header_suffix(Some(&header));
-    words.add(&scroll);
+    let stack = view_stack(
+        pair_table::build(&ui.dictionary_text.buffer(), false),
+        &scroll,
+        "groups.data.words",
+    );
+    words.add(&view_switcher(&stack));
+    words.add(&stack);
     page.add(&words);
 
     // The switch gates the editor: a dead text area reads as a bug, so it
     // visibly disables and dims with the dictionary off (the text is kept,
     // and a caret caught typing does not stay behind in the dead editor).
-    gate_editor(&ui.dictionary_enabled, &scroll);
+    gate_editor(&ui.dictionary_enabled, &stack);
     // Bulk edits (paste a word list) happen in a real editor, not this card.
     open_btn.connect_clicked(move |_| {
         if let Some(path) = crate::macros::Dictionary::path() {

@@ -295,6 +295,8 @@ description = "Expand abbreviations into full phrases"
 
 [groups.macros.raw]
 title = "Shorthand table"
+view_table = "Table"
+view_raw = "Text"
 description = "One key=value pair per line. Use <tt>$TIME</tt> and <tt>$DATE</tt> to insert the time and the date."
 hint = "vn=Vietnam\ntphcm=Ho Chi Minh City\ngio=$TIME"
 count = "{n} items"
@@ -355,6 +357,8 @@ subtitle = "Assign it on the Shortcuts page"
 
 [groups.emoji.raw]
 title = "Custom emoji table"
+view_table = "Table"
+view_raw = "Text"
 description = "One <tt>name=emoji</tt> pair per line. Overrides or adds shortcodes (lowercase)."
 hint = "cuoi=😄\ntim=❤️\nok=👌"
 count = "{n} items"
@@ -378,6 +382,8 @@ description = "Words in the dictionary are never restored to raw keys."
 
 [groups.data.words]
 title = "Word list"
+view_table = "Table"
+view_raw = "Text"
 description = "One word per line."
 count = "{n} words"
 open_button = "Open file"
@@ -440,6 +446,15 @@ import.picked = "Will take {app}'s settings"
 import.apply = "Apply"
 import.cancel = "Cancel"
 import.done = "Took {app}'s settings"
+
+table.search = "Find a row…"
+table.all = "All"
+table.dups = "Duplicates"
+table.new_key = "new key…"
+table.new_value = "value…"
+table.add = "Add"
+table.delete = "Delete this row"
+table.duplicate = "duplicate key — the lower row wins"
 
 [rules]
 add_button = "Add a rule"

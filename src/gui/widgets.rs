@@ -578,7 +578,7 @@ pub(super) fn bounded_card_editor(
 /// off (the bounded editor dims via CSS), and — when it turns off while
 /// the user was typing, e.g. through a live config reload — the caret must
 /// not stay behind in the dead editor, so focus is released.
-pub(crate) fn gate_editor(switch: &adw::SwitchRow, editor: &gtk4::ScrolledWindow) {
+pub(crate) fn gate_editor<W: IsA<gtk4::Widget>>(switch: &adw::SwitchRow, editor: &W) {
     switch
         .bind_property("active", editor, "sensitive")
         .sync_create()
