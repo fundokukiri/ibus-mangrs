@@ -29,16 +29,18 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
-- Each app rule's "Tùy chỉnh" window now holds more than timings, laid out in the same groups as the
-  drawn design: Kiểu gõ, Khôi phục & ngoại lệ, Câu & viết hoa, Gõ tắt & emoji, Chèn phím & hiển thị,
-  then Nhịp gõ. One app can differ in 24 typing switches and 6 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá dấu,
+- Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
+  settings window it mirrors: Cách gõ, Hiển thị, Dấu thanh, Chính tả, Tự động, Ký tự đặc biệt, Gõ
+  tắt, Từ điển của tôi, Dấu & điều hướng, Nhịp gõ, Giữ phím Backspace, Tương thích X11/XIM, Dấu & gõ
+  tắt. Every menu shows the answer in force and picking the shared value again drops the override; a
+  "Bỏ riêng cho app này" action at the bottom clears the whole block. One app can differ in 23 typing
+  switches and 4 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá dấu,
   điều hướng khi còn từ, kiểu sửa ô địa chỉ). Each switch shows the answer in force; flipping it
   writes an override for that app only and marks the row "khác chung", the ↺ button drops the
-  override again, and going back to the global answer leaves no key behind. So a code editor can turn
-  off gõ tắt and tự viết hoa while every other app keeps them. Three quick bundles ("Văn bản", "Code
-  / Terminal", "Chat") set a whole group with one click, "Bỏ hết riêng" clears the app's block, and
-  "Áp dụng bộ cài này cho app khác" copies the block onto another rule. The engine reads the result
-  per focused app; nothing new is written for an app you leave alone.
+  going back to the global answer leaves no key behind. So a code editor can turn off gõ tắt and tự
+  viết hoa while every other app keeps them. "Áp dụng bộ cài này cho app khác" at the very bottom
+  copies the block onto another rule. The engine reads the result per focused app; nothing new is
+  written for an app you leave alone.
 - Each app rule now offers "Tùy chỉnh" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the

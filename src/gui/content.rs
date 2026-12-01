@@ -18,6 +18,15 @@ const SAVE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(300)
 thread_local! {
     static PENDING_REBUILD: RefCell<Option<gtk4::glib::SourceId>> =
         const { RefCell::new(None) };
+    /// The per-app popup this process opened, if any. A dialog-only process
+    /// holds no settings window, so a second launch (the user opening the
+    /// settings window) must know a popup is on screen instead of quitting.
+    static POPUP: RefCell<Option<gtk4::Window>> = const { RefCell::new(None) };
+}
+
+/// True while this process shows the per-app popup.
+pub(super) fn popup_is_open() -> bool {
+    POPUP.with(|popup| popup.borrow().as_ref().is_some_and(|w| w.is_visible()))
 }
 
 /// Build the whole settings window (pages, shell, wiring) and present it.
@@ -992,7 +1001,18 @@ fn build_inner(
 /// Open the per-app timing window for `pattern` over `parent`.
 fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) -> gtk4::Window {
     let readable = crate::appname::display_name(pattern);
-    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable).0
+    let window = crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable).0;
+    POPUP.with(|popup| *popup.borrow_mut() = Some(window.clone()));
+    let closed = window.clone();
+    window.connect_close_request(move |_| {
+        POPUP.with(|popup| {
+            if popup.borrow().as_ref() == Some(&closed) {
+                *popup.borrow_mut() = None;
+            }
+        });
+        gtk4::glib::Propagation::Proceed
+    });
+    window
 }
 
 /// Wire every boolean row the window owns to the save funnel — one

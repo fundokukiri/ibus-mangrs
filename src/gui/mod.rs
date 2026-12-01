@@ -78,6 +78,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.present();
             return;
         }
+        // A popup-only process can still be asked for the settings window: a
+        // second launch activates this one instead of starting another, so
+        // build the window and keep the popup on top of it.
+        if dialog_only && content::popup_is_open() {
+            build(app, page.as_deref());
+            return;
+        }
         if dialog_only {
             match content::build_dialog_only(app) {
                 // Nothing may outlive the dialog in this mode: no settings
