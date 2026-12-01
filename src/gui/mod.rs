@@ -185,11 +185,13 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
-pub(crate) const BACKSPACE_TONE_VALUES: &[&str] = &["tonefirst", "wholechar", "unikeywalk"];
+pub(crate) const BACKSPACE_TONE_VALUES: &[&str] =
+    &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
 pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Xóa dấu trước", "Tone first"),
     ("Xóa cả dấu và chữ", "Whole character"),
     ("Unikey (lùi từng phím)", "Unikey (walk back)"),
+    ("Xóa cả chữ, hoàn dấu", "Whole character, mark returns"),
 ];
 /// The experimental retone's three choices, in `RetoneMode` order.
 pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
@@ -745,6 +747,7 @@ impl Ui {
                 BackspaceToneConfig::ToneFirst => 0,
                 BackspaceToneConfig::WholeChar => 1,
                 BackspaceToneConfig::UnikeyWalk => 2,
+                BackspaceToneConfig::WholeCharRestore => 3,
             });
         self.nav_key_while_preedit
             .set_selected(nav_key_selected(&config.nav_key_while_preedit));
@@ -926,6 +929,7 @@ impl Ui {
         config.backspace_tone = match self.backspace_tone.selected() {
             1 => BackspaceToneConfig::WholeChar,
             2 => BackspaceToneConfig::UnikeyWalk,
+            3 => BackspaceToneConfig::WholeCharRestore,
             _ => BackspaceToneConfig::ToneFirst,
         };
         config.nav_key_while_preedit = match self.nav_key_while_preedit.selected() {

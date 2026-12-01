@@ -18,6 +18,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   reports the text around the caret; that leaves out canvas editors such as Google Docs (Chrome
   reports their whole document as a selection, or a lone `_`) and terminals, and the Microsoft layout
   and VNI-French presets keep plain typing.
+- A fourth choice for "Xóa dấu bằng Backspace": "Xóa cả chữ, hoàn dấu". It deletes a visible
+  character per Backspace like "Xóa cả dấu và chữ", except right after a key took the mark off:
+  `chào` + `f` shows `chaof`, and the next Backspace brings the mark back (`chào`), then the following
+  ones delete one character at a time (`chà`, `ch`, `c`).
 - The `Shift+~` app menu ends with a sixth row, "Tùy chỉnh", numbered like the others: the digits
   still pick the display modes, `6` opens that row, and so do a click and the arrows with Enter. It
   opens the app's timing window by itself — the settings window does not open with it.
