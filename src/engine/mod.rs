@@ -1687,6 +1687,18 @@ impl Engine {
         self.suggest_words = experimental && effective.suggest_words;
         self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
         self.autocomplete_fix = effective.autocomplete_fix;
+        // The personal dictionary follows the app too: opening the file is
+        // gated by its mtime, so this costs a stat per focus change.
+        if effective.dictionary_enabled {
+            let time = file_time(Dictionary::path().as_deref());
+            if self.dictionary.is_none() || time != self.dictionary_mtime {
+                self.dictionary_mtime = time;
+                self.dictionary = Some(Dictionary::load());
+            }
+        } else {
+            self.dictionary = None;
+            self.dictionary_mtime = None;
+        }
         self.hide_underline = effective.hide_underline;
         self.forward_repeat_delete = effective.forward_repeat_delete;
         self.bypass_url = effective.bypass_url;

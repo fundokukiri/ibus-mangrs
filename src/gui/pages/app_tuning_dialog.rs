@@ -155,6 +155,22 @@ const PICK_ROWS: &[(&str, &str, &str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "nav_key_while_preedit",
+        "Điều hướng khi còn từ",
+        "Phím mũi tên đầu tiên khi còn từ gõ dở",
+        &[
+            ("Đi như bình thường", "forward"),
+            ("Nuốt phím đầu", "swallow"),
+            ("Gửi lại phím", "replay"),
+        ],
+    ),
+    (
+        "autocomplete_fix",
+        "Sửa ô địa chỉ kiểu gì",
+        "Khi bật sửa lỗi gõ trong ô địa chỉ",
+        &[("Xoá thẳng", "raw"), ("Chèn dấu ·", "marker")],
+    ),
+    (
         "backspace_tone",
         "Xóa dấu bằng Backspace",
         "Cách xoá dấu khi Backspace",
@@ -181,7 +197,9 @@ pub(crate) struct TuningRow {
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ChoiceRow {
     pub key: &'static str,
-    pub choice: gtk4::DropDown,
+    /// The dropdown of a choice row, or the switch of a switch row.
+    pub choice: Option<gtk4::DropDown>,
+    pub switch: Option<gtk4::Switch>,
 }
 
 /// Write one override and save, dropping the block when it ends up empty.
@@ -191,6 +209,23 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
     edit(entry);
     if entry.is_empty() {
         map.remove(pattern);
+    }
+    drop(map);
+    ui.fire_save();
+}
+
+/// Copy one app's block onto another rule's pattern; an empty source clears
+/// the target instead of writing an empty table.
+pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
+    let block = ui.app_tuning.borrow().get(from).cloned();
+    let mut map = ui.app_tuning.borrow_mut();
+    match block {
+        Some(t) if !t.is_empty() => {
+            map.insert(to.to_string(), t);
+        }
+        _ => {
+            map.remove(to);
+        }
     }
     drop(map);
     ui.fire_save();
@@ -342,39 +377,122 @@ pub(crate) fn build(
         }
         row.add_suffix(&pick);
         behave.add(&row);
-        choices.push(ChoiceRow { key, choice: pick });
+        choices.push(ChoiceRow {
+            key,
+            choice: Some(pick),
+            switch: None,
+        });
     }
+    let globals = crate::app_tuning::Tuning::from_config(&crate::config::Config::load());
     for (key, title, subtitle) in BOOL_ROWS {
         let row = adw::ActionRow::new();
         row.set_title(&t(&format!("{key}.title"), title));
         row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
-        let current_value = current.bool_of(key);
-        let labels: Vec<&str> = TRISTATE.iter().map(|(label, _)| *label).collect();
-        let pick = gtk4::DropDown::from_strings(&labels);
-        pick.set_valign(gtk4::Align::Center);
-        pick.set_selected(match current_value {
-            None => 0,
-            Some(true) => 1,
-            Some(false) => 2,
-        });
+        let set = current.bool_of(key);
+        let global = globals.bool_of(key).unwrap_or(false);
+        let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "khác chung")));
+        badge.add_css_class("accent");
+        badge.add_css_class("caption");
+        badge.set_visible(set.is_some());
+        let reset = gtk4::Button::from_icon_name("edit-undo-symbolic");
+        reset.add_css_class("flat");
+        reset.set_tooltip_text(Some(&t(
+            "app_tuning.reset_row",
+            "Bỏ riêng cho app này, dùng lại giá trị chung",
+        )));
+        reset.set_visible(set.is_some());
+        let switch = gtk4::Switch::new();
+        switch.set_valign(gtk4::Align::Center);
+        switch.set_active(set.unwrap_or(global));
         {
             let ui = ui.clone();
             let pattern = pattern.to_string();
             let key = *key;
-            pick.connect_selected_notify(move |dd| {
-                let value = TRISTATE
-                    .get(dd.selected() as usize)
-                    .and_then(|(_, value)| *value);
+            let badge = badge.clone();
+            let reset = reset.clone();
+            switch.connect_active_notify(move |sw| {
+                let on = sw.is_active();
+                // Back to the global answer means no key at all: a row the
+                // user left alone leaves nothing behind in the file.
+                let value = (on != global).then_some(on);
                 write(&ui, &pattern, |t| {
                     t.set_bool(key, value);
                 });
+                badge.set_visible(value.is_some());
+                reset.set_visible(value.is_some());
             });
         }
-        row.add_suffix(&pick);
+        {
+            let ui = ui.clone();
+            let pattern = pattern.to_string();
+            let key = *key;
+            let switch = switch.clone();
+            let badge = badge.clone();
+            reset.connect_clicked(move |_| {
+                write(&ui, &pattern, |t| {
+                    t.set_bool(key, None);
+                });
+                badge.set_visible(false);
+                switch.set_active(global);
+            });
+        }
+        row.add_suffix(&badge);
+        row.add_suffix(&reset);
+        row.add_suffix(&switch);
         behave.add(&row);
-        choices.push(ChoiceRow { key, choice: pick });
+        choices.push(ChoiceRow {
+            key,
+            choice: None,
+            switch: Some(switch),
+        });
     }
     page.add(&behave);
+
+    // --- carry this app's block to another rule ---
+    let others: Vec<String> = ui
+        .read()
+        .app_rules
+        .iter()
+        .map(|rule| rule.pattern.clone())
+        .filter(|p| p != pattern)
+        .collect();
+    if !others.is_empty() {
+        let group = adw::PreferencesGroup::new();
+        let row = adw::ActionRow::new();
+        row.set_title(&t(
+            "app_tuning.copy.title",
+            "Áp dụng bộ cài này cho app khác",
+        ));
+        row.set_subtitle(&t(
+            "app_tuning.copy.subtitle",
+            "Chép mọi giá trị riêng của app này sang luật đã chọn",
+        ));
+        let menu = gtk4::MenuButton::new();
+        menu.set_icon_name("pan-down-symbolic");
+        menu.set_valign(gtk4::Align::Center);
+        menu.add_css_class("flat");
+        let pop = gtk4::Popover::new();
+        let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        for other in others {
+            let item = list_button(&other);
+            {
+                let ui = ui.clone();
+                let pop = pop.clone();
+                let from = pattern.to_string();
+                let to = other.clone();
+                item.connect_clicked(move |_| {
+                    pop.popdown();
+                    copy_block(&ui, &from, &to);
+                });
+            }
+            list.append(&item);
+        }
+        pop.set_child(Some(&list));
+        menu.set_popover(Some(&pop));
+        row.add_suffix(&menu);
+        group.add(&row);
+        page.add(&group);
+    }
 
     // --- the timings, unchanged ---
     let group = adw::PreferencesGroup::builder()

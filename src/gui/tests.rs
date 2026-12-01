@@ -87,7 +87,7 @@ fn gtk_widget_scenarios() {
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
     closing_the_tuning_popup_saves_the_number();
-    the_behaviour_rows_carry_three_answers();
+    the_behaviour_rows_write_and_drop_overrides();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -715,9 +715,10 @@ fn closing_the_tuning_popup_saves_the_number() {
     );
 }
 
-/// A behaviour row answers three ways: follow the global value, force it on,
-/// or force it off for this app — the case a plain switch cannot express.
-fn the_behaviour_rows_carry_three_answers() {
+/// A behaviour row is the mockup's switch: it shows the answer in force, a
+/// flip writes the opposite for this app only, and the reset drops the
+/// override so the row follows the global value again.
+fn the_behaviour_rows_write_and_drop_overrides() {
     let ui = widgets();
     let saved = crate::config::Config {
         macro_enabled: true,
@@ -725,6 +726,7 @@ fn the_behaviour_rows_carry_three_answers() {
     };
     let macros = crate::gui::Macros::load();
     let dictionary = crate::gui::Dictionary::load();
+    saved.save().expect("seed config");
     ui.refresh(&saved, &macros, &dictionary);
     let (_dialog, _rows, choices) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
@@ -732,8 +734,10 @@ fn the_behaviour_rows_carry_three_answers() {
         .iter()
         .find(|r| r.key == "macro_enabled")
         .expect("the shorthand switch");
+    let switch = row.switch.clone().expect("a switch row");
 
-    row.choice.set_selected(2); // "Tắt"
+    assert!(switch.is_active(), "the switch shows the global answer");
+    switch.set_active(false);
     assert_eq!(
         ui.read()
             .app_tuning
@@ -742,10 +746,10 @@ fn the_behaviour_rows_carry_three_answers() {
         Some(false),
         "an app can turn off what the global setting turns on"
     );
-    row.choice.set_selected(0); // "Theo chung"
+    switch.set_active(true);
     assert!(
         !ui.read().app_tuning.contains_key("kate"),
-        "clearing the answer drops the block"
+        "going back to the global answer drops the block"
     );
 
     // A choice row stores the same spelling config.toml uses.
@@ -753,7 +757,11 @@ fn the_behaviour_rows_carry_three_answers() {
         .iter()
         .find(|r| r.key == "method")
         .expect("the method row");
-    keying.choice.set_selected(3); // Telex + VNI
+    keying
+        .choice
+        .clone()
+        .expect("a dropdown row")
+        .set_selected(3);
     assert!(
         ui.read()
             .app_tuning
@@ -761,6 +769,15 @@ fn the_behaviour_rows_carry_three_answers() {
             .is_some_and(|t| t.choice_is("method", "telexvni")),
         "the pick lands as the config spelling"
     );
+
+    // Carrying the block to another rule copies the overrides and leaves the
+    // source alone.
+    crate::gui::pages::app_tuning_dialog::copy_block(&ui, "kate", "chrome");
+    let read = ui.read().app_tuning;
+    assert_eq!(read.get("chrome"), read.get("kate"));
+    // An empty source clears the target rather than writing an empty table.
+    crate::gui::pages::app_tuning_dialog::copy_block(&ui, "nothing", "chrome");
+    assert!(!ui.read().app_tuning.contains_key("chrome"));
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded
