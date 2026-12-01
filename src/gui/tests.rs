@@ -88,6 +88,7 @@ fn gtk_widget_scenarios() {
     the_per_app_tuning_window_can_be_closed();
     closing_the_tuning_popup_saves_the_number();
     the_behaviour_rows_write_and_drop_overrides();
+    the_address_bar_row_maps_both_keys();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -608,7 +609,7 @@ fn the_per_app_tuning_window_can_be_closed() {
         .collect();
     let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
-        .map(|g| crate::gui::t(&format!("{}.title", g.key), g.title).replace("&amp;", "&"))
+        .map(|g| crate::gui::t(&format!("{}.title", g.key), g.title))
         .chain(std::iter::once(crate::gui::t(
             "groups.tune.nhip.title",
             "Nhịp gõ",
@@ -1654,7 +1655,7 @@ fn nhip_rows_name_their_config_key() {
             "{needle}: the tooltip must say what raising and lowering does, got {tip:?}"
         );
         assert!(
-            tip.contains("modes_tooltip") == false,
+            !tip.contains("modes_tooltip"),
             "{needle}: the badge tooltip must stay on the badge"
         );
     }
