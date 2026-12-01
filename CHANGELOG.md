@@ -30,17 +30,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   newest one as "Chờ thêm khi máy chậm".
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
-  settings window it mirrors: Cách gõ, Hiển thị, Dấu thanh, Chính tả, Tự động, Ký tự đặc biệt, Gõ
-  tắt, Từ điển của tôi, Dấu & điều hướng, Nhịp gõ, Giữ phím Backspace, Tương thích X11/XIM, Dấu & gõ
-  tắt. Every menu shows the answer in force and picking the shared value again drops the override; a
-  "Bỏ riêng cho app này" action at the bottom clears the whole block. One app can differ in 23 typing
-  switches and 4 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá dấu,
-  điều hướng khi còn từ, kiểu sửa ô địa chỉ). Each switch shows the answer in force; flipping it
-  writes an override for that app only and marks the row "khác chung", the ↺ button drops the
-  going back to the global answer leaves no key behind. So a code editor can turn off gõ tắt and tự
-  viết hoa while every other app keeps them. "Áp dụng bộ cài này cho app khác" at the very bottom
-  copies the block onto another rule. The engine reads the result per focused app; nothing new is
-  written for an app you leave alone.
+  settings window it mirrors — Cách gõ, Chính tả, Tự động, Ký tự đặc biệt, Dấu & điều hướng, Nhịp gõ,
+  plus Dấu & gõ tắt for the trial features. Every menu shows the answer in force, picking the shared
+  value again drops the override, a "Modify" mark sits on rows that differ from the shared value, and
+  "Bỏ riêng cho app này" at the bottom clears the whole block. The trial rows stay locked while the
+  Thử nghiệm switch is off, since nothing they set could apply. "Áp dụng bộ cài này cho app khác" at
+  the very bottom copies the block onto another rule.
 - Each app rule now offers "Tùy chỉnh" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the
