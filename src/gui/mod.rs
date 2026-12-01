@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use crate::config::{
     AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config, MenuNode,
-    MethodConfig, ModeConfig, PreferredBackendConfig, W2uConfig,
+    MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode, W2uConfig,
 };
 use crate::macros::{Dictionary, Macros};
 use gtk4::prelude::*;
@@ -191,6 +191,12 @@ pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Xóa cả dấu và chữ", "Whole character"),
     ("Unikey (lùi từng phím)", "Unikey (walk back)"),
 ];
+/// The experimental retone's three choices, in `RetoneMode` order.
+pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Sửa dấu", "Fix the mark"),
+    ("Sửa dấu + về cuối dòng", "Fix the mark, caret to line end"),
+];
 /// The nav-key behaviors while a preedit commit is pending, in
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default
@@ -340,7 +346,7 @@ struct Ui {
     keep_repeats_raw: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
     /// committed word repairs its mark (see `engine::retone`).
-    retone_committed: adw::SwitchRow,
+    retone_committed: adw::ComboRow,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -506,6 +512,14 @@ type TabHook = Rc<dyn Fn(bool)>;
 
 /// The combo-row index for a `nav_key_while_preedit` value — shared by
 /// refresh.
+fn retone_selected(mode: RetoneMode) -> u32 {
+    match mode {
+        RetoneMode::Mark => 1,
+        RetoneMode::MarkLineEnd => 2,
+        RetoneMode::Off => 0,
+    }
+}
+
 fn nav_key_selected(v: &str) -> u32 {
     match v {
         "swallow" => 1,
@@ -745,7 +759,8 @@ impl Ui {
         self.keep_composed_words
             .set_active(config.keep_composed_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
-        self.retone_committed.set_active(config.retone_committed);
+        self.retone_committed
+            .set_selected(retone_selected(config.retone_committed));
         self.suggest_words.set_active(config.suggest_words);
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
@@ -932,7 +947,11 @@ impl Ui {
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_composed_words = self.keep_composed_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
-        config.retone_committed = self.retone_committed.is_active();
+        config.retone_committed = match self.retone_committed.selected() {
+            1 => RetoneMode::Mark,
+            2 => RetoneMode::MarkLineEnd,
+            _ => RetoneMode::Off,
+        };
         config.suggest_words = self.suggest_words.is_active();
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
@@ -1042,7 +1061,8 @@ impl Ui {
             .set_active(d.macro_expand_valid_words);
         self.keep_composed_words.set_active(d.keep_composed_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
-        self.retone_committed.set_active(d.retone_committed);
+        self.retone_committed
+            .set_selected(retone_selected(d.retone_committed));
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
@@ -1061,7 +1081,8 @@ impl Ui {
             .set_active(c.macro_expand_valid_words);
         self.keep_composed_words.set_active(c.keep_composed_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
-        self.retone_committed.set_active(c.retone_committed);
+        self.retone_committed
+            .set_selected(retone_selected(c.retone_committed));
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend

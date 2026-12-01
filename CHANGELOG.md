@@ -9,13 +9,15 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- "Sửa dấu từ đã gõ", an experimental switch in "Thử nghiệm": put the caret inside or right after a
-  word already typed — with an arrow key or a click — and type the tone key to fix the whole word
-  instead of starting a new one (`chao` + `f` gives `chào`, `chào` + `s` gives `cháo`), and the same
-  tone key again takes the mark off. Only the mark changes, never the letters, and the switch off
-  leaves typing exactly as before. It needs an application that reports the text around the caret;
-  that leaves out canvas editors such as Google Docs (Chrome reports their whole document as a
-  selection, or a lone `_`), and the Microsoft layout and VNI-French presets keep plain typing.
+- "Sửa dấu từ đã gõ", an experimental row in "Thử nghiệm" with three choices: "Tắt", "Sửa dấu", and
+  "Sửa dấu + về cuối dòng". Put the caret inside or right after a word already typed — with an arrow
+  key or a click — and type the tone key to fix the whole word instead of starting a new one (`chao` +
+  `f` gives `chào`, `chào` + `s` gives `cháo`), and the same tone key again takes the mark off. Only
+  the mark changes, never the letters; the third choice then moves the caret to the end of the line so
+  the sentence can be typed on. "Tắt" leaves typing exactly as before. It needs an application that
+  reports the text around the caret; that leaves out canvas editors such as Google Docs (Chrome
+  reports their whole document as a selection, or a lone `_`) and terminals, and the Microsoft layout
+  and VNI-French presets keep plain typing.
 - The `Shift+~` app menu ends with a sixth row, "Tùy chỉnh", numbered like the others: the digits
   still pick the display modes, `6` opens that row, and so do a click and the arrows with Enter. It
   opens the app's timing window by itself — the settings window does not open with it.

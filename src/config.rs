@@ -55,7 +55,8 @@ pub struct Config {
     /// `cháo`, and the same key again takes the mark off. Only the mark
     /// changes — letters, `w` and the digit marks keep their normal typing.
     /// Needs a client that reports its surrounding text. Off by default.
-    pub retone_committed: bool,
+    #[serde(default, deserialize_with = "retone_mode_from_toml")]
+    pub retone_committed: RetoneMode,
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
@@ -672,6 +673,44 @@ pub enum ModeConfig {
     Off,
 }
 
+/// The experimental `retone_committed` switch: repair a committed word's mark
+/// from the caret, and whether the caret then walks to the end of the line so
+/// the sentence can be typed on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RetoneMode {
+    /// The shipped default: a tone key always starts a new word.
+    #[default]
+    Off,
+    /// Repair the mark; the caret stays at the end of the repaired word.
+    Mark,
+    /// Repair the mark, then move the caret to the end of the line.
+    MarkLineEnd,
+}
+
+impl RetoneMode {
+    pub fn is_on(self) -> bool {
+        self != RetoneMode::Off
+    }
+}
+
+/// TOML reads the switch as a name (`off`, `mark`, `mark_line_end`); a file
+/// written while it was an on/off switch still holds `true`/`false`, which
+/// must not reset the rest of the config.
+fn retone_mode_from_toml<'de, D: serde::Deserializer<'de>>(d: D) -> Result<RetoneMode, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Repr {
+        Switch(bool),
+        Name(RetoneMode),
+    }
+    Ok(match Repr::deserialize(d)? {
+        Repr::Switch(true) => RetoneMode::Mark,
+        Repr::Switch(false) => RetoneMode::Off,
+        Repr::Name(mode) => mode,
+    })
+}
+
 /// How Backspace treats a word that carries a tone — the engine maps the
 /// config onto this per keystroke (the uinput modes force `UnikeyWalk`:
 /// their screen shows the raw keys, which a skipped tone would desync from
@@ -985,7 +1024,7 @@ impl Default for Config {
             extended_onsets: false,
             keep_composed_words: false,
             keep_repeats_raw: false,
-            retone_committed: false,
+            retone_committed: RetoneMode::Off,
             suggest_words: false,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
@@ -1313,6 +1352,30 @@ mod tests {
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
         assert!(c.enabled_hotkey.is_empty());
+    }
+
+    #[test]
+    fn retone_mode_reads_names_and_the_old_switch() {
+        // The switch era wrote a bool; the enum era writes a name. Both must
+        // load, and a file written by either must not reset the rest.
+        let c = Config::from_toml("retone_committed = true\nmode = \"flow\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::Mark);
+        assert_eq!(c.mode, ModeConfig::Flow, "the rest of the file still loads");
+        let c = Config::from_toml("retone_committed = false\n");
+        assert_eq!(c.retone_committed, RetoneMode::Off);
+        let c = Config::from_toml("retone_committed = \"mark\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::Mark);
+        let c = Config::from_toml("retone_committed = \"mark_line_end\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::MarkLineEnd);
+        // Round trip: what the settings window saves reads back the same.
+        for mode in [RetoneMode::Off, RetoneMode::Mark, RetoneMode::MarkLineEnd] {
+            let text = toml::to_string(&Config {
+                retone_committed: mode,
+                ..Config::default()
+            })
+            .expect("serialize");
+            assert_eq!(Config::from_toml(&text).retone_committed, mode);
+        }
     }
 
     #[test]

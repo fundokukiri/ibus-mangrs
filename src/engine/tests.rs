@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{Config, MethodConfig, ModeConfig};
+use crate::config::{Config, MethodConfig, ModeConfig, RetoneMode};
 
 /// Feed keystrokes like a real client: it reports capabilities and a
 /// SetSurroundingText update after every visible change. The first report
@@ -7082,7 +7082,11 @@ fn retone_setup(word: &str, mode: Mode, on: bool, armed: bool) -> Engine {
     let mut e = Engine::new(Method::Telex, mode);
     e.apply_config(&Config {
         mode: mode.into(),
-        retone_committed: on,
+        retone_committed: if on {
+            RetoneMode::Mark
+        } else {
+            RetoneMode::Off
+        },
         experimental_features: true,
         ..Config::default()
     });
@@ -7171,7 +7175,7 @@ fn retone_off_leaves_every_key_untouched() {
 fn retone_needs_the_experimental_gate() {
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
     e.apply_config(&Config {
-        retone_committed: true,
+        retone_committed: RetoneMode::Mark,
         experimental_features: false,
         ..Config::default()
     });
@@ -7212,7 +7216,7 @@ fn retone_needs_a_surrounding_report() {
     // No report means no word: the feature never guesses from its own tail.
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
     e.apply_config(&Config {
-        retone_committed: true,
+        retone_committed: RetoneMode::Mark,
         experimental_features: true,
         ..Config::default()
     });
@@ -7254,6 +7258,65 @@ fn retone_arms_one_key_only() {
     let mut e = retone_setup("chào", Mode::Preedit, true, true);
     e.process_char('w');
     assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_line_end_walks_the_caret_to_the_end_of_the_line() {
+    let mut e = retone_setup("xin chao bạn nhé", Mode::Preedit, true, false);
+    e.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::MarkLineEnd,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn nhé".into(), 12);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn nhé".into(), 9);
+    // "chào" ends at index 8, so eight characters remain before the line end.
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteBefore(5),
+            Action::Commit("chào".into()),
+            Action::ForwardRight(8)
+        ]
+    );
+}
+
+#[test]
+fn retone_line_end_choice_does_not_walk_past_a_newline() {
+    // The line ends where the report says it does: the caret stops there
+    // instead of walking into the next line's text.
+    let mut e = retone_setup("chào\nbạn", Mode::Preedit, true, false);
+    e.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::MarkLineEnd,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.note_caret_click();
+    e.set_surrounding("chào\nbạn".into(), 4);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chaof\nbạn".into(), 5);
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
+        "the caret is already at the line end: {actions:?}"
+    );
+}
+
+#[test]
+fn retone_mark_choice_leaves_the_caret_at_the_word() {
+    let mut e = retone_setup("xin chao bạn nhé", Mode::Preedit, true, false);
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn nhé".into(), 12);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn nhé".into(), 9);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())],
+        "the default choice must not move the caret"
+    );
 }
 
 #[test]
