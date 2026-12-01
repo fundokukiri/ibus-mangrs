@@ -9,6 +9,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Fixed: in Flow, with "Xóa cả chữ, hoàn dấu" chosen, a Backspace after a removed mark sometimes lost
+  the mark for good (`cậu` gave `câu`, `đồng` gave `đông`): Flow's own rewrite forgets which key undid
+  the mark, so the restore never ran. Preedit, Surrounding and ForwardBackspace were unaffected.
 - Fixed: in Flow a Backspace kept the letters it deleted while the other modes recomposed them: `push`
   plus Backspace now gives `pú` in Flow too, as Preedit, Surrounding and ForwardBackspace do.
 - "Sửa dấu từ đã gõ", an experimental row in "Thử nghiệm" with three choices: "Tắt", "Sửa dấu", and

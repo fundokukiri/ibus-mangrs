@@ -7519,3 +7519,52 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
         assert!(e.deferred_fix.is_none(), "{keys}");
     }
 }
+
+#[test]
+fn flow_restores_the_mark_where_preedit_does() {
+    // Owner: in Flow ("Xóa cả chữ, hoàn dấu") the mark sometimes did not come
+    // back, while "Xóa dấu trước" worked. Flow's per-key rewrite clears
+    // `undo_in_word`/`undo_key_at`, so the undone-mark branch never ran and the
+    // plain delete ate both the tone key and the mark. Every Backspace model
+    // must land what Preedit lands.
+    let cases = [
+        "chaoff", "caaujj", "ddoongff", "tungff", "teee", "vieetjj", "hoccj", "chao", "vietj",
+    ];
+    for model in [
+        BackspaceToneConfig::UnikeyWalk,
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::WholeChar,
+        BackspaceToneConfig::WholeCharRestore,
+    ] {
+        for keys in cases {
+            let mut p = engine(
+                Mode::Preedit,
+                Config {
+                    backspace_tone: model,
+                    ..Config::default()
+                },
+            );
+            p.set_client(Some("gtk4-im:test".into()));
+            p.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+            let _ = type_str(&mut p, keys);
+            let _ = p.backspace();
+            let want = p.preedit_text();
+
+            let mut e = per_key_engine(Mode::Flow);
+            e.apply_config(&Config {
+                mode: Mode::Flow.into(),
+                backspace_tone: model,
+                ..Config::default()
+            });
+            let _ = type_str(&mut e, keys);
+            let _ = flush_per_key(&mut e);
+            let _ = e.backspace();
+            e.backspace_down = false;
+            if let Some((d, _)) = e.deferred_fix.as_mut() {
+                *d = Instant::now() - Duration::from_millis(1);
+            }
+            let _ = e.tick();
+            assert_eq!(e.tail, want, "{keys} {model:?}");
+        }
+    }
+}
