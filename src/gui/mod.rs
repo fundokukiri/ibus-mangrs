@@ -109,7 +109,20 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// (Vietnamese, English) display labels for the combo item lists. POSITION
 /// is the index contract between the item list and refresh/read — pairs are
 /// never reordered, only rendered in the window's language via `labels`.
-const METHODS: &[(&str, &str)] = &[
+/// The config value behind each item, in the table's order: the per-app
+/// window renders the same list, so an item cannot differ between the two.
+pub(crate) const METHOD_VALUES: &[&str] = &[
+    "telex",
+    "telex2",
+    "telexw",
+    "telexvni",
+    "telexvniviqr",
+    "vni",
+    "vnifrench",
+    "viqr",
+    "microsoft",
+];
+pub(crate) const METHODS: &[(&str, &str)] = &[
     ("Telex", "Telex"),
     ("Telex 2", "Telex 2"),
     ("Telex W", "Telex W"),
@@ -139,7 +152,20 @@ const MODE_LABELS: &[(ModeConfig, &str, &str)] = &[
     ),
     (ModeConfig::Off, "OFF", "OFF"),
 ];
-const CHARSETS: &[(&str, &str)] = &[
+pub(crate) const CHARSET_VALUES: &[&str] = &[
+    "unicode",
+    "nfd",
+    "tcvn3",
+    "vni",
+    "viqr",
+    "viscii",
+    "vps",
+    "cp1258",
+    "bkhcm",
+    "vietwarex",
+    "vietwarefull",
+];
+pub(crate) const CHARSETS: &[(&str, &str)] = &[
     ("Unicode", "Unicode"),
     ("Unicode tổ hợp", "Unicode (combining)"),
     ("TCVN3", "TCVN3"),
@@ -152,12 +178,15 @@ const CHARSETS: &[(&str, &str)] = &[
     ("Vietware X", "Vietware X"),
     ("Vietware Full", "Vietware Full"),
 ];
-const ON_OFF_MODES: &[(&str, &str)] = &[
+/// `bracket`: off, not at word start, everywhere.
+pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"];
+pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
-const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
+pub(crate) const BACKSPACE_TONE_VALUES: &[&str] = &["tonefirst", "wholechar", "unikeywalk"];
+pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Xóa dấu trước", "Tone first"),
     ("Xóa cả dấu và chữ", "Whole character"),
     ("Unikey (lùi từng phím)", "Unikey (walk back)"),
@@ -166,7 +195,8 @@ const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default
 /// leads, like every combo in the window.
-const NAV_KEY_MODES: &[(&str, &str)] = &[
+pub(crate) const NAV_KEY_VALUES: &[&str] = &["forward", "swallow", "replay"];
+pub(crate) const NAV_KEY_MODES: &[(&str, &str)] = &[
     ("Chuyển ngay", "Move at once"),
     ("Nuốt phím đầu", "Swallow the first press"),
     ("Phát lại phím", "Replay the key"),

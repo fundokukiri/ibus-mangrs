@@ -286,6 +286,9 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
+            "nav_key_while_preedit" => {
+                self.nav_key_while_preedit = value.map(str::to_string);
+            }
             _ => return false,
         }
         true
