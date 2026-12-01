@@ -86,6 +86,7 @@ fn gtk_widget_scenarios() {
     a_rule_row_offers_per_app_tuning();
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
+    closing_the_tuning_popup_saves_the_number();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_lives_behind_the_gate();
     a_picker_request_opens_the_app_tuning_window();
@@ -684,6 +685,30 @@ fn the_tuning_dialog_writes_and_clears_an_app_block() {
         "clearing the last key drops the block"
     );
     assert!(!row.spin.is_sensitive(), "a cleared row is locked again");
+}
+
+/// A value typed in the popup must survive closing it: in the standalone
+/// popup the process quits right afterwards, so the debounced save would be
+/// lost (the owner reported exactly that for the numbers, while the switches
+/// saved).
+fn closing_the_tuning_popup_saves_the_number() {
+    let ui = widgets();
+    let parent = gtk4::Window::new();
+    let (dialog, rows) = crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
+    let row = rows
+        .iter()
+        .find(|r| r.key == "post_delay_ms")
+        .expect("the delivery pace row");
+    row.switch.set_active(true);
+    row.spin.set_value(90.0);
+    dialog.close();
+
+    let saved = crate::config::Config::load();
+    assert_eq!(
+        saved.app_tuning.get("kate").and_then(|t| t.post_delay_ms),
+        Some(90),
+        "closing the popup writes what was typed"
+    );
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded

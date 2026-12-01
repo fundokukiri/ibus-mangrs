@@ -992,7 +992,7 @@ fn build_inner(
 /// Open the per-app timing window for `pattern` over `parent`.
 fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) -> gtk4::Window {
     let readable = crate::appname::display_name(pattern);
-    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable)
+    crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable).0
 }
 
 /// Wire every boolean row the window owns to the save funnel — one
