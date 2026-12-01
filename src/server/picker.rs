@@ -277,7 +277,7 @@ impl EngineHandler {
         };
         let entries = picker_entries(&ModeConfig::ALL, current, config.language == "en");
         let current_label = ibus_prop::mode_label(current, config.language == "en").to_string();
-        let labels = ibus_prop::picker_labels(ModeConfig::ALL.len());
+        let labels = ibus_prop::picker_labels(entries.len());
         let table = ibus_prop::lookup_table_variant(
             PICKER_PAGE_SIZE,
             state.cursor as u32,

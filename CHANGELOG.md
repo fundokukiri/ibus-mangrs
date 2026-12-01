@@ -9,10 +9,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- The `Shift+~` app menu now ends with "Tùy chỉnh", the one row without a number (1–5 still name the
-  display modes, and the digit keys still pick them). Click that row, or move to it with the arrows
-  and press Enter, and the app's timing window opens by itself — the settings window does not open
-  with it.
+- The `Shift+~` app menu ends with a sixth row, "Tùy chỉnh", numbered like the others: the digits
+  still pick the display modes, `6` opens that row, and so do a click and the arrows with Enter. It
+  opens the app's timing window by itself — the settings window does not open with it.
 - The emoji picker's shortcut is now `Ctrl+`` ` (grave) instead of `Ctrl+~`: the old default needed
   Shift on a US layout. The settings window and the debug dump show the new binding, and a config
   file still carrying the shipped `Ctrl+~` is moved over on the next start — a binding you picked
