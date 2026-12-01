@@ -814,11 +814,27 @@ impl Engine {
         // this key is being handled never reach the application (measured in
         // the owner's log: 3 injected presses, no echo, only the commit
         // landed, and the word duplicated).
-        if self.wrapper.undo_in_word()
-            && self.undo_key_at == Some(self.wrapper.raw().chars().count())
+        // The undone mark is seen two ways: `undo_in_word` with the key it
+        // happened on (the narrow shape, still tracked), or — for the setting
+        // that returns the mark by itself — the one-shot flag the wrapper
+        // consumes. Flow's per-key rewrite clears the first pair, which is why
+        // "Xóa cả chữ, hoàn dấu" lost the mark there while Preedit kept it.
+        // "Xóa cả chữ" deletes a visible character on purpose, so it is the one
+        // model where an undone mark must not bring the mark back.
+        let restore_by_flag = self.wrapper.undid_mark()
+            && !matches!(self.backspace_tone, BackspaceToneConfig::WholeChar);
+        if (self.wrapper.undo_in_word()
+            && self.undo_key_at == Some(self.wrapper.raw().chars().count()))
+            || restore_by_flag
         {
             self.wrapper.set_backspace_tone(self.backspace_tone);
             if self.wrapper.backspace().is_some() {
+                if restore_by_flag
+                    && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+                {
+                    // Only the restore model consumes the flag itself.
+                    self.wrapper.take_undid_mark();
+                }
                 self.undo_key_at = None;
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
