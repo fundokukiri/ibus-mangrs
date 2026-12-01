@@ -140,11 +140,31 @@ pub(crate) fn open(
     parent: &impl IsA<gtk4::Widget>,
     pattern: &str,
     readable: &str,
-) -> gtk4::Window {
-    let (window, _rows) = build(ui, pattern, readable);
+) -> (gtk4::Window, Vec<TuningRow>) {
+    let (window, rows) = build(ui, pattern, readable);
     if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
         window.set_transient_for(Some(&root));
     }
+    // The settings window flushes its debounced save when it closes; this
+    // window must do the same, or the value typed last dies with it — and in
+    // the standalone popup the process quits the moment it closes. Spins
+    // commit their typed text first, since a close can arrive with the caret
+    // still in the box (the caller keeps the rows, so the handler owns clones).
+    let spins: Vec<gtk4::SpinButton> = rows.iter().map(|r| r.spin.clone()).collect();
+    {
+        let ui = ui.clone();
+        window.connect_close_request(move |_| {
+            for spin in &spins {
+                spin.update();
+            }
+            // A close is no place for a modal: log instead, so the failure
+            // still reaches the debug log.
+            if let Err(e) = ui.save_all() {
+                crate::debug_log::log(&format!("cfg ok=0 why=save err={e}"));
+            }
+            gtk4::glib::Propagation::Proceed
+        });
+    }
     window.present();
-    window.upcast()
+    (window.upcast(), rows)
 }
