@@ -124,7 +124,7 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     every_switch_triggers_save();
     the_retone_switch_saves_its_key();
-    the_auto_correct_switch_writes_both_keys();
+    the_restore_switch_saves_its_key();
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
@@ -1395,7 +1395,6 @@ fn refresh_round_trips_every_widget() {
         dodge_inline_autocomplete: true,
         autocomplete_fix: crate::config::AutocompleteFix::Raw,
         preferred_backend: crate::config::PreferredBackendConfig::WlrVirtualKeyboard,
-        auto_restore: false,
         bypass_url: false,
         w2u: W2uConfig::NonStart,
         backspace_tone: BackspaceToneConfig::ToneFirst,
@@ -3416,17 +3415,14 @@ fn the_empty_log_pane_keeps_polling_for_new_lines() {
     win.close();
 }
 
-/// "Trả lại phím khi gõ sai" is the only switch for both keys: the window
-/// writes `auto_correct` and its fallback `auto_restore` together, so a file
-/// can never end up with one on and the other off.
-fn the_auto_correct_switch_writes_both_keys() {
+/// "Khôi phục từ không phải tiếng Việt" is one switch for one key now: what
+/// the row shows is what the file and the engine read.
+fn the_restore_switch_saves_its_key() {
     let ui = widgets();
     ui.auto_correct.set_active(false);
-    let off = ui.read();
-    assert!(!off.auto_correct && !off.auto_restore, "off turns both off");
+    assert!(!ui.read().auto_correct, "off lands in the file");
     ui.auto_correct.set_active(true);
-    let on = ui.read();
-    assert!(on.auto_correct && on.auto_restore, "on turns both on");
+    assert!(ui.read().auto_correct, "on lands in the file");
 }
 
 /// The committed-word retone row sits on the experimental page, offers three

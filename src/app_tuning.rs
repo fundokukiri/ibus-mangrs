@@ -46,8 +46,6 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extended_finals: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub auto_restore: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bypass_url: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_composed_words: Option<bool>,
@@ -115,7 +113,6 @@ impl Tuning {
             auto_correct,
             extended_onsets,
             extended_finals,
-            auto_restore,
             bypass_url,
             keep_composed_words,
             keep_repeats_raw,
@@ -161,7 +158,6 @@ impl Tuning {
             "auto_correct" => &mut self.auto_correct,
             "extended_onsets" => &mut self.extended_onsets,
             "extended_finals" => &mut self.extended_finals,
-            "auto_restore" => &mut self.auto_restore,
             "bypass_url" => &mut self.bypass_url,
             "keep_composed_words" => &mut self.keep_composed_words,
             "keep_repeats_raw" => &mut self.keep_repeats_raw,
@@ -216,7 +212,6 @@ impl Tuning {
             auto_correct: Some(c.auto_correct),
             extended_onsets: Some(c.extended_onsets),
             extended_finals: Some(c.extended_finals),
-            auto_restore: Some(c.auto_restore),
             bypass_url: Some(c.bypass_url),
             keep_composed_words: Some(c.keep_composed_words),
             keep_repeats_raw: Some(c.keep_repeats_raw),
@@ -256,7 +251,6 @@ impl Tuning {
             auto_correct,
             extended_onsets,
             extended_finals,
-            auto_restore,
             bypass_url,
             keep_composed_words,
             keep_repeats_raw,

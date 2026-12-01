@@ -281,7 +281,6 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("method", "actions.hotkey_method"),
     ("auto_capitalize", "actions.hotkey_auto_capitalize"),
     ("abbreviations", "actions.hotkey_abbrev"),
-    ("auto_restore", "actions.hotkey_auto_restore"),
     ("auto_correct", "actions.hotkey_auto_correct"),
     ("bypass_url", "actions.hotkey_bypass_url"),
     ("dictionary", "actions.hotkey_dictionary"),
@@ -912,10 +911,7 @@ impl Ui {
         config.preedit_for_xim = self.preedit_xim.is_active();
         config.modern_tone_style = self.modern.is_active();
         config.free_tone_marking = self.free.is_active();
-        // One row drives both keys: `auto_restore` is the fallback for a file
-        // where `auto_correct` is off, and the window keeps them together.
         config.auto_correct = self.auto_correct.is_active();
-        config.auto_restore = config.auto_correct;
         config.extended_finals = self.extended_finals.is_active();
         config.extended_onsets = self.extended_onsets.is_active();
         config.abbreviations = self.abbrev.is_active();

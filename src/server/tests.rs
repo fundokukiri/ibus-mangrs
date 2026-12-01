@@ -3594,7 +3594,7 @@ fn a_reload_pushes_only_the_properties_a_change_touched() {
 
     // One toggle is the item plus its containing folder, not the whole list.
     let mut toggle = knob.clone();
-    toggle.auto_restore = false;
+    toggle.abbreviations = !toggle.abbreviations;
     let mut out = Vec::new();
     crate::server::prop::update_all_properties(&toggle, &mut last, &mut out);
     assert!(
