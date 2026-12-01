@@ -297,6 +297,8 @@ description = "Mở rộng cụm tắt thành câu đầy đủ"
 
 [groups.macros.raw]
 title = "Nội dung gõ tắt"
+view_table = "Bảng"
+view_raw = "Văn bản"
 description = "Mỗi dòng một cặp khóa=nội dung. Dùng <tt>$TIME</tt> và <tt>$DATE</tt> để chèn giờ và ngày."
 hint = "vn=Việt Nam\ntphcm=Thành phố Hồ Chí Minh\ngio=$TIME"
 count = "{n} mục"
@@ -357,6 +359,8 @@ subtitle = "Gán ở trang Phím tắt"
 
 [groups.emoji.raw]
 title = "Bảng emoji riêng"
+view_table = "Bảng"
+view_raw = "Văn bản"
 description = "Mỗi dòng một cặp <tt>ten=emoji</tt>. Ghi đè hoặc thêm shortcode (chữ thường)."
 hint = "cuoi=😄\ntim=❤️\nok=👌"
 count = "{n} mục"
@@ -380,6 +384,8 @@ description = "Từ trong từ điển không bị khôi phục về chuỗi ph�
 
 [groups.data.words]
 title = "Danh sách từ"
+view_table = "Bảng"
+view_raw = "Văn bản"
 description = "Mỗi dòng một từ."
 count = "{n} từ"
 open_button = "Mở tệp"
@@ -442,6 +448,15 @@ import.picked = "Sẽ lấy bộ cài của {app}"
 import.apply = "Áp dụng"
 import.cancel = "Huỷ"
 import.done = "Đã lấy bộ cài của {app}"
+
+table.search = "Tìm dòng…"
+table.all = "Tất cả"
+table.dups = "Trùng"
+table.new_key = "khoá mới…"
+table.new_value = "nội dung…"
+table.add = "Thêm"
+table.delete = "Xoá dòng này"
+table.duplicate = "trùng khoá — dòng dưới thắng"
 
 [rules]
 add_button = "Thêm luật"
