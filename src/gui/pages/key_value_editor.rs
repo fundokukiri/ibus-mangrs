@@ -151,16 +151,13 @@ pub(crate) fn section(
 
     // Adding gets its own small window: the list is what the page is for, so
     // the two fields only exist while something is being added.
+    // A plain sheet: no header bar, so no close glyph — Huỷ at the bottom is
+    // the way out. The content is a box rather than a scroller because a
+    // scroller with no requested height is what made it collapse.
     let add_dialog = adw::Dialog::new();
     add_dialog.set_widget_name("add-dialog");
-    add_dialog.set_content_width(400);
-    let dlg_bar = adw::HeaderBar::new();
-    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
-    dlg_bar.pack_start(&cancel);
-    let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
-    add.set_widget_name("add-commit");
-    add.add_css_class("suggested-action");
-    dlg_bar.pack_end(&add);
+    add_dialog.set_content_width(460);
+    add_dialog.set_can_close(true);
     let key_in = adw::EntryRow::builder()
         .title(t("editor.key_title", "Khoá"))
         .build();
@@ -179,25 +176,30 @@ pub(crate) fn section(
     error.add_css_class("error");
     error.add_css_class("caption");
     error.set_xalign(0.0);
-    error.set_margin_start(12);
-    error.set_margin_end(12);
-    error.set_margin_top(6);
     error.set_visible(false);
-    let dlg_column = gtk4::Box::new(Orientation::Vertical, 0);
-    dlg_column.set_margin_start(12);
-    dlg_column.set_margin_end(12);
-    dlg_column.set_margin_top(6);
+    // The pair closes the sheet from its bottom edge, half the width each.
+    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
+    cancel.set_widget_name("add-cancel");
+    cancel.add_css_class("flat");
+    cancel.set_hexpand(true);
+    let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    add.set_widget_name("add-commit");
+    add.add_css_class("suggested-action");
+    add.set_hexpand(true);
+    let footer = gtk4::Box::new(Orientation::Horizontal, 8);
+    footer.set_homogeneous(true);
+    footer.append(&cancel);
+    footer.append(&add);
+    let dlg_column = gtk4::Box::new(Orientation::Vertical, 12);
+    dlg_column.set_margin_top(18);
+    dlg_column.set_margin_bottom(18);
+    dlg_column.set_margin_start(18);
+    dlg_column.set_margin_end(18);
     dlg_column.append(&dlg_group);
     dlg_column.append(&error);
-    let dlg_scroll = gtk4::ScrolledWindow::builder()
-        .child(&dlg_column)
-        .hscrollbar_policy(gtk4::PolicyType::Never)
-        .build();
-    let dlg_view = adw::ToolbarView::new();
-    dlg_view.add_top_bar(&dlg_bar);
-    dlg_view.set_content(Some(&dlg_scroll));
+    dlg_column.append(&footer);
     let dlg_toasts = adw::ToastOverlay::new();
-    dlg_toasts.set_child(Some(&dlg_view));
+    dlg_toasts.set_child(Some(&dlg_column));
     add_dialog.set_child(Some(&dlg_toasts));
     #[cfg(test)]
     LAST_DIALOG.with(|last| *last.borrow_mut() = Some(add_dialog.clone()));
@@ -368,6 +370,16 @@ pub(crate) fn section(
         // Typing again is the answer to the complaint, so it clears it.
         let error_for_key = error.clone();
         key_in.connect_changed(move |_| error_for_key.set_visible(false));
+        let dialog = add_dialog.clone();
+        let key_row = key_in.clone();
+        let value_row = value_in.clone();
+        let error_label = error.clone();
+        cancel.connect_clicked(move |_| {
+            key_row.set_text("");
+            value_row.set_text("");
+            error_label.set_visible(false);
+            dialog.close();
+        });
     }
     {
         let filter = filter.clone();
