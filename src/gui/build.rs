@@ -798,7 +798,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         key_delete_grace_spin,
         focus_bounce_spin,
         marker_wait_spin,
-        nhip_gated: Rc::new(RefCell::new(Vec::new())),
         adaptive_wait,
         echo_stale_switch,
         echo_stale_spin,
