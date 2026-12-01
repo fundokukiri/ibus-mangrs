@@ -100,6 +100,7 @@ fn gtk_widget_scenarios() {
     the_text_view_sits_in_its_card();
     the_add_bar_waits_behind_its_button();
     adding_from_the_table_saves();
+    a_duplicate_key_is_refused_out_loud();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
     toggling_off_releases_the_editor_caret();
@@ -436,6 +437,34 @@ fn the_add_bar_waits_behind_its_button() {
         !reveal.is_visible(),
         "its button steps aside while it is open"
     );
+}
+
+/// A key that is already in the list is refused with a toast and a red field,
+/// instead of appending a row the engine would ignore.
+fn a_duplicate_key_is_refused_out_loud() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("tks = cảm ơn bạn");
+    let page = crate::gui::pages::macros::build(&ui);
+    find_widget_named(page.upcast_ref(), "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the reveal button")
+        .emit_clicked();
+    let key = find_entry_with_placeholder(page.upcast_ref(), "khoá").expect("the key field");
+    let value =
+        find_entry_with_placeholder(page.upcast_ref(), "nội dung").expect("the value field");
+    key.set_text("TKS");
+    value.set_text("khác");
+    find_widget_named(page.upcast_ref(), "add-commit")
+        .and_downcast::<gtk4::Button>()
+        .expect("the add button")
+        .emit_clicked();
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "tks = cảm ơn bạn",
+        "the list is left alone"
+    );
+    assert!(key.has_css_class("error"), "and the field says why");
+    assert_eq!(key.text(), "TKS", "the typed key stays so it can be fixed");
 }
 
 /// A row added from the table must be written to the file: it never touches
