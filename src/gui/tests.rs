@@ -91,6 +91,7 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
+    the_reset_puts_the_rows_back_in_front_of_the_user();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -584,7 +585,7 @@ fn the_per_app_tuning_window_can_be_closed() {
     let parent = crate::gui::content::build(&app, Some("rules"));
     parent.present();
     let ui = widgets();
-    let (window, _rows, _choices) =
+    let (window, _rows, _choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     window.set_transient_for(Some(&parent));
     window.present();
@@ -667,7 +668,7 @@ fn a_rule_row_offers_per_app_tuning() {
 /// block that loses its last key leaves no empty table in config.toml.
 fn the_tuning_dialog_writes_and_clears_an_app_block() {
     let ui = widgets();
-    let (_dialog, rows, _choices) =
+    let (_dialog, rows, _choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     assert_eq!(
         rows.len(),
@@ -708,7 +709,7 @@ fn the_tuning_dialog_writes_and_clears_an_app_block() {
 fn closing_the_tuning_popup_saves_the_number() {
     let ui = widgets();
     let parent = gtk4::Window::new();
-    let (dialog, rows, _choices) =
+    let (dialog, rows, _choices, _resets) =
         crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
     let row = rows
         .iter()
@@ -739,7 +740,7 @@ fn the_behaviour_rows_write_and_drop_overrides() {
     let dictionary = crate::gui::Dictionary::load();
     saved.save().expect("seed config");
     ui.refresh(&saved, &macros, &dictionary);
-    let (_dialog, _rows, choices) =
+    let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let row = choices
         .iter()
@@ -805,7 +806,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     .save()
     .expect("gate off on disk");
     ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
-    let (_dialog, _rows, choices) =
+    let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
         .iter()
@@ -822,7 +823,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     .save()
     .expect("gate on");
     ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
-    let (_dialog, _rows, choices) =
+    let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
         .iter()
@@ -862,6 +863,65 @@ fn the_choice_rows_carry_the_settings_windows_own_items() {
             }
         }
     }
+}
+
+/// Resetting an app must show on screen at once: the row goes back to the
+/// shared answer while the window stays open (it used to look untouched until
+/// the popup was reopened).
+fn the_reset_puts_the_rows_back_in_front_of_the_user() {
+    let ui = widgets();
+    let mut block = crate::app_tuning::Tuning::default();
+    block.set_bool("auto_capitalize", Some(false));
+    block.set("echo_stale_ms", Some(300));
+    let mut config = crate::config::Config {
+        auto_capitalize: true,
+        echo_stale_ms: 120,
+        ..crate::config::Config::default()
+    };
+    config.app_tuning.insert("kate".to_string(), block);
+    config.save_fresh().expect("globals on disk");
+    ui.refresh(
+        &crate::config::Config::load(),
+        &crate::gui::Macros::load(),
+        &crate::gui::Dictionary::load(),
+    );
+
+    let (_window, rows, choices, resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let switch = choices
+        .iter()
+        .find(|r| r.key == "auto_capitalize")
+        .and_then(|r| r.switch.clone())
+        .expect("the capitalising switch");
+    assert!(!switch.is_active(), "the app's own answer leads");
+    let timing = rows
+        .iter()
+        .find(|r| r.key == "echo_stale_ms")
+        .expect("the echo spin");
+    assert!(
+        timing.switch.is_active(),
+        "this app overrides the echo wait"
+    );
+    assert_eq!(timing.spin.value() as u64, 300);
+
+    for (_, reset) in &resets {
+        reset();
+    }
+
+    assert!(switch.is_active(), "the shared answer is back on screen");
+    assert!(!timing.switch.is_active(), "and the timing is cleared");
+    assert_eq!(
+        timing.spin.value() as u64,
+        120,
+        "the number shows the shared value again"
+    );
+    assert!(
+        !ui.read()
+            .app_tuning
+            .get("kate")
+            .is_some_and(|t| !t.is_empty()),
+        "the block is gone too"
+    );
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded
