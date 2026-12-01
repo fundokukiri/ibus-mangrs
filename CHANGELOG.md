@@ -14,7 +14,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   instead of starting a new one (`chao` + `f` gives `chào`, `chào` + `s` gives `cháo`), and the same
   tone key again takes the mark off. Only the mark changes, never the letters, and the switch off
   leaves typing exactly as before. It needs an application that reports the text around the caret;
-  the Microsoft layout and VNI-French presets keep plain typing.
+  that leaves out canvas editors such as Google Docs (Chrome reports their whole document as a
+  selection, or a lone `_`), and the Microsoft layout and VNI-French presets keep plain typing.
 - The `Shift+~` app menu ends with a sixth row, "Tùy chỉnh", numbered like the others: the digits
   still pick the display modes, `6` opens that row, and so do a click and the arrows with Enter. It
   opens the app's timing window by itself — the settings window does not open with it.
