@@ -40,8 +40,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   leaves these tables in Vietnamese: their text keys sat inside the wrong table, so every lookup fell
   back to the Vietnamese default. The add fields on those tables now stay hidden behind a "Thêm" button in
   the toolbar and only appear when it is pressed, in a padded card of their own. Pressing the "+" button on those tables now opens the same kind of popup as "Khôi phục mặc định?" in
-  "Nâng cao" — so it is the same width — with the key/value fields inside and "Huỷ" / "Thêm" along its
-  bottom.
+  "Nâng cao" — about a fifth wider than that one — with the key/value fields inside and "Huỷ" / "Thêm"
+  along its bottom.
   inside the page. The "Trùng" filter button
   is gone: adding a key that is already in the list now shows a toast "Khoá này đã có rồi" and marks the
   field instead of appending a row the engine ignores.
