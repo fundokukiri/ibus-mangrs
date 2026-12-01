@@ -1051,6 +1051,7 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.macro_valid_words);
     on_change!(ui.keep_composed_words);
     on_change!(ui.keep_repeats_raw);
+    on_change!(ui.retone_committed);
     on_change!(ui.suggest_words);
     on_change!(ui.forward_repeat);
     let s = Rc::clone(&save);

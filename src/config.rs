@@ -49,6 +49,13 @@ pub struct Config {
     /// timer. Off by default: today a hold stops at the composed pair
     /// (`o` → `ô`).
     pub keep_repeats_raw: bool,
+    /// Experimental: a tone key repairs a word that is already committed.
+    /// Move the caret to the end of the word (an arrow key or a click) and
+    /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
+    /// `cháo`, and the same key again takes the mark off. Only the mark
+    /// changes — letters, `w` and the digit marks keep their normal typing.
+    /// Needs a client that reports its surrounding text. Off by default.
+    pub retone_committed: bool,
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
@@ -978,6 +985,7 @@ impl Default for Config {
             extended_onsets: false,
             keep_composed_words: false,
             keep_repeats_raw: false,
+            retone_committed: false,
             suggest_words: false,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,

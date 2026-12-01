@@ -1220,6 +1220,11 @@ fn process_key(
             && engine.preedit_commit_pending();
         let nav_behavior = engine.nav_key_while_preedit();
         let actions = engine.reset();
+        // A navigation key moves the caret: the experimental retone may repair
+        // the word it lands after (a no-op while the feature is off).
+        if keymap::is_navigation_key(keyval) {
+            engine.note_caret_move();
+        }
         let injected = emit_key(engine, injection, &actions, out, conn);
         add_injected_batch(engine, burst, injected);
         if nav_pending {

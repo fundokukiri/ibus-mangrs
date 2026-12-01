@@ -47,6 +47,7 @@ impl Engine {
                 "st anchor=selection anchor={anchor} cur={cursor} dropped=1"
             ));
             self.surrounding = None;
+            self.pending_retone = None;
             return Vec::new();
         }
         let cursor = cursor as usize;
@@ -92,6 +93,13 @@ impl Engine {
         // The previous report (only the inline-suggestion check below still
         // needs it); the incoming text is cloned once for the store.
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
+        // The experimental retone rides this report: the pending key's landing
+        // is settled against it before anything else runs.
+        let settled = if self.retone_committed {
+            self.settle_pending_retone()
+        } else {
+            Vec::new()
+        };
         // Inline autocomplete: the app appends suggestion text after the
         // caret without the caret moving past it. Only the transition from
         // "caret at the end" counts — text after the caret is normal when
@@ -107,7 +115,7 @@ impl Engine {
                 }
             }
         }
-        Vec::new()
+        settled
     }
 
     /// Compare what the client reports before the cursor with what we believe

@@ -7072,3 +7072,298 @@ fn a_picked_vietnamese_word_moves_up_inside_its_band() {
         "the picks finally lift họ over học: {many:?}"
     );
 }
+
+// --- experimental retone of a committed word (`retone_committed`) ---
+
+/// An engine showing `word` in the application with the caret behind it, as
+/// the client reports it after a click or after typing the word and moving
+/// back to it. `armed` marks the caret move the feature waits for.
+fn retone_setup(word: &str, mode: Mode, on: bool, armed: bool) -> Engine {
+    let mut e = Engine::new(Method::Telex, mode);
+    e.apply_config(&Config {
+        mode: mode.into(),
+        retone_committed: on,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.set_method(Method::Telex);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    // The client reports the caret *after* the move, which is the order the
+    // feature insists on.
+    if armed {
+        e.note_caret_move();
+    }
+    e.set_surrounding(word.into(), word.chars().count() as u32);
+    e
+}
+
+/// The same, with a caret placed inside the word instead of at its end.
+fn retone_setup_mid(word: &str, cursor: u32) -> Engine {
+    let mut e = retone_setup(word, Mode::Preedit, true, true);
+    e.set_surrounding(word.into(), cursor);
+    e
+}
+
+/// The application typing the forwarded tone key at the caret, as its next
+/// report shows it.
+fn land_key(e: &mut Engine, word: &str, key: char) -> Vec<Action> {
+    let text = format!("{word}{key}");
+    e.set_surrounding(text, word.chars().count() as u32 + 1)
+}
+
+fn deleted_something(actions: &[Action]) -> bool {
+    actions
+        .iter()
+        .any(|a| matches!(a, Action::DeleteBefore(_) | Action::ForwardBackspaces(_)))
+}
+
+#[test]
+fn retone_rewrites_only_after_the_app_shows_the_key() {
+    // The owner's wish: the caret is put behind a finished word (a click or an
+    // arrow key), then the tone key repairs it instead of starting a new word.
+    // The key goes out as plain text first; the delete waits for the report
+    // that proves where it landed.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_drops_the_key_when_the_app_reports_something_else() {
+    // A report that does not show the key at the caret is no proof: nothing is
+    // deleted, and the typed letter stays where the application put it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chào".into(), 4);
+    assert!(!deleted_something(&actions), "{actions:?}");
+    // The pending is gone; a matching report later must not fire either.
+    let actions = e.set_surrounding("chàos".into(), 5);
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_stays_quiet_without_a_caret_move() {
+    // Typing straight on after a word must not touch it: `chào` + `s` right
+    // after the commit is a new word, exactly as before the feature.
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    let actions = e.process_char('s');
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    let actions = land_key(&mut e, "chào", 's');
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_off_leaves_every_key_untouched() {
+    // The switch off is the shipped default: the same armed state must change
+    // nothing, and the arm itself is never even recorded.
+    let mut e = retone_setup("chào", Mode::Preedit, false, true);
+    let actions = e.process_char('s');
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    let actions = land_key(&mut e, "chào", 's');
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_needs_the_experimental_gate() {
+    let mut e = Engine::new(Method::Telex, Mode::Preedit);
+    e.apply_config(&Config {
+        retone_committed: true,
+        experimental_features: false,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_surrounding("chào".into(), 4);
+    e.note_caret_move();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_repairs_a_word_from_a_caret_inside_it() {
+    // A caret inside the word (a click or an arrow key between two letters)
+    // repairs the whole word: the key lands in the middle, and the letters
+    // after it belong to the word as much as the ones before.
+    let mut e = retone_setup_mid("chào", 2);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    // The letters after the caret belong to the word, so the delete starts
+    // before the caret (offset -3, five characters) and the word lands whole.
+    let actions = e.set_surrounding("chsào".into(), 3);
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("cháo".into())
+        ]
+    );
+}
+
+#[test]
+fn retone_leaves_a_non_vietnamese_word_alone() {
+    let mut e = retone_setup("hello", Mode::Preedit, true, true);
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_needs_a_surrounding_report() {
+    // No report means no word: the feature never guesses from its own tail.
+    let mut e = Engine::new(Method::Telex, Mode::Preedit);
+    e.apply_config(&Config {
+        retone_committed: true,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.note_caret_move();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_chains_tone_keys_on_the_same_word() {
+    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and
+    // the tone key twice takes the mark off, as it does inside a word.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+    // The application reports the rewritten word; that report is the evidence
+    // the next tone key waits for.
+    e.set_surrounding("cháo".into(), 4);
+    assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "cháo", 'r'),
+        vec![Action::DeleteBefore(5), Action::Commit("chảo".into())]
+    );
+    e.set_surrounding("chảo".into(), 4);
+    assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chảo", 'r'),
+        vec![Action::DeleteBefore(5), Action::Commit("chao".into())]
+    );
+}
+
+#[test]
+fn retone_arms_one_key_only() {
+    // Any other key ends the chance: the feature never lingers.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    e.process_char('w');
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_leaves_the_word_alone_when_the_app_never_took_the_key() {
+    // The report after the key must hold that key right before the caret; when
+    // it does not (the application dropped it, or the caret moved on), the word
+    // is left exactly as the user sees it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chào".into(), 4);
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_repairs_a_second_click_that_reports_nothing() {
+    // Measured live: the second click came with no report after its `Reset`, so
+    // a rule that waited for one refused it while the first click worked. Only
+    // the report after the key matters.
+    let mut e = retone_setup("xin chao bạn ", Mode::Preedit, true, false);
+    e.note_caret_click();
+    // No report until the key: the application says nothing about the click.
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("bạn\nxin chaof bạn ".into(), 13);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_needs_the_caret_to_actually_move() {
+    // A click where the caret already stands is the user about to type a new
+    // word, not to fix the one behind it (`bạn` + `s` became `bán` live).
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.set_surrounding("chào".into(), 4);
+    e.note_caret_move();
+    e.set_surrounding("chào".into(), 4);
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_arm_ends_at_an_editing_key() {
+    // Measured live: an arm that outlived the caret move let the first letter of
+    // the next word through to the application as plain text (`x` after Enter),
+    // which the feature then refused. Any reset ends it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    e.reset();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_uses_where_the_key_really_landed() {
+    // Measured live: the report that follows a click still carries the caret
+    // from before the click (`cursor=12`, word `bạn`), while the key landed
+    // after `chao`. The word and the delete count come from the report that
+    // shows the key, so the repair lands where the caret really is.
+    let mut e = retone_setup("xin chao bạn", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn".into(), 9);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_repairs_a_click_whose_report_is_stale() {
+    // Measured live: after a space and a click, the report still shows the caret
+    // at the end of the line (`bạn |`) while the click put it behind `chao`.
+    // Nothing about the caret may be read from that report — the report after
+    // the key proves where the key landed.
+    let mut e = retone_setup("xin chao bạn ", Mode::Preedit, true, false);
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn ".into(), 13);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("xin chaof bạn ".into(), 9),
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_surrounding_mode() {
+    let mut e = retone_setup("chào", Mode::Surrounding, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_flow_mode() {
+    let mut e = retone_setup("chào", Mode::Flow, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_forward_backspace_mode() {
+    // A reporting client keeps the protocol delete in this mode; the key
+    // transports stay for the clients that need them.
+    let mut e = retone_setup("chào", Mode::ForwardBackspace, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}

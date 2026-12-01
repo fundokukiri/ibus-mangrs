@@ -36,6 +36,7 @@ mod adaptive;
 mod helpers;
 mod process;
 use process::CandidateEnd;
+mod retone;
 mod surrounding;
 
 #[cfg(test)]
@@ -178,6 +179,17 @@ struct RuleCache {
     client: Option<String>,
     shell_ui: bool,
     mode: Option<Mode>,
+}
+
+/// Experimental `retone_committed`: a tone key typed at the end of a committed
+/// word, out with the application as plain text until its report proves where
+/// it landed (see `retone`).
+struct PendingRetone {
+    /// The key as typed. The word, the delete count and the proof that the key
+    /// landed all come from the report *after* it: a click's report carries the
+    /// caret from before the click, and the application's report window changes
+    /// between reports, so nothing before the key can be compared.
+    key: char,
 }
 
 pub struct Engine {
@@ -326,6 +338,23 @@ pub struct Engine {
     /// Experimental: navigation-key behavior while a preedit commit is
     /// pending (the server reads this per keystroke).
     nav_key_while_preedit: NavKeyWhilePreedit,
+    /// Experimental `retone_committed`: a tone key repairs the committed word
+    /// at the caret (see `retone`). Off by default, under the experimental
+    /// gate.
+    retone_committed: bool,
+    /// The caret move waiting for a tone key: when it happened, and the caret
+    /// the engine believed then. Both only written while the feature is on.
+    retone_armed_at: Option<Instant>,
+    retone_armed_cursor: Option<u32>,
+    /// The arm came from a click. A click's report still carries the caret
+    /// from before the click (measured live), so the two pre-checks that read
+    /// it mean nothing there: only the report after the key decides.
+    retone_armed_click: bool,
+    /// A tone key typed at the end of a committed word, out with the
+    /// application as plain text until its report proves where it landed (see
+    /// `retone`). Rewriting from a believed caret instead removed the wrong
+    /// characters (measured live).
+    pending_retone: Option<PendingRetone>,
     /// Uinput pacing (ms): text/commit step, Backspace gap, post-rewrite idle.
     backspace_interval_ms: u64,
     post_delay_ms: u64,
@@ -670,6 +699,11 @@ impl Engine {
             x11_delete_without_report: false,
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
+            retone_committed: false,
+            retone_armed_at: None,
+            retone_armed_cursor: None,
+            retone_armed_click: false,
+            pending_retone: None,
             delete_dropped: false,
             report_tracks_tail: false,
             delete_verdicts: std::collections::HashMap::new(),
@@ -894,6 +928,7 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
+        self.retone_committed = experimental && config.retone_committed;
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -1698,6 +1733,7 @@ impl Engine {
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
         self.suggest_words = gated("suggest_words", effective.suggest_words);
+        self.retone_committed = gated("retone_committed", effective.retone_committed);
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();
@@ -2318,6 +2354,15 @@ impl Engine {
         self.emoji_word = false;
         self.raw_word_start = 0;
         self.idle_committed = None;
+        // The experimental retone belongs to the caret move that just happened:
+        // any editing key or reset ends it (an arm that outlived the move let a
+        // plain letter through to the application, measured live).
+        self.pending_retone = None;
+        if self.retone_committed {
+            self.retone_armed_at = None;
+            self.retone_armed_cursor = None;
+            self.retone_armed_click = false;
+        }
         self.prev_committed_word = None;
         self.last_committed_word = None;
         // The strip rides the in-flight word; the word is gone here, and a
@@ -2960,7 +3005,11 @@ impl Engine {
     /// exactly like ibus-bamboo's `Reset`.
     pub fn on_client_reset(&mut self) -> Vec<Action> {
         debug_log::log("buf drop why=client_reset");
-        self.drop_pending_word(true)
+        // The reset drops the old word and the old arm; a click in the text
+        // field is the one caret move no key reports, so it arms after.
+        let actions = self.drop_pending_word(true);
+        self.note_caret_click();
+        actions
     }
 
     /// The client `FocusOut`/`Disable`/`FocusOutId`. The preedit is sent with
