@@ -97,6 +97,7 @@ fn gtk_widget_scenarios() {
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
+    the_text_view_sits_in_its_card();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
     toggling_off_releases_the_editor_caret();
@@ -410,6 +411,38 @@ fn emoji_editor_follows_the_switch() {
         gtk4::glib::MainContext::default().iteration(false);
     }
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
+}
+
+/// The Văn bản side of the editor must really be on screen: the text card is a
+/// scrolled card holding the page's own view, so the mode switch has something
+/// to show (it read as a blank strip when the view could not be re-parented).
+fn the_text_view_sits_in_its_card() {
+    let ui = widgets();
+    let page = crate::gui::pages::macros::build(&ui);
+    let card = find_scroll_with(page.upcast_ref::<gtk4::Widget>(), &ui.macros_text)
+        .expect("the text card holds the macro view");
+    assert!(card.has_css_class("card"), "and it is the card frame");
+    assert!(
+        card.min_content_height() >= 240,
+        "with the bounded height the page always had"
+    );
+}
+
+/// Walk the tree for the ScrolledWindow that holds `view`.
+fn find_scroll_with(w: &gtk4::Widget, view: &gtk4::TextView) -> Option<gtk4::ScrolledWindow> {
+    if let Some(scroll) = w.downcast_ref::<gtk4::ScrolledWindow>() {
+        if scroll.child().and_downcast_ref::<gtk4::TextView>() == Some(view) {
+            return Some(scroll.clone());
+        }
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_scroll_with(&c, view) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 /// The format preview rejects invalid strftime patterns (chrono's own verdict,
