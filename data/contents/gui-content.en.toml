@@ -215,7 +215,7 @@ title = "Free tone placement"
 subtitle = "Tone anywhere: hoangf → hoàng"
 
 [rows.auto_correct]
-title = "Restore keys on a mistyped word"
+title = "Restore non-Vietnamese words"
 subtitle = "Unknown syllables return raw keys"
 
 [rows.auto_restore]

@@ -217,7 +217,7 @@ title = "Đặt dấu tự do"
 subtitle = "Đặt dấu tự do trong từ: hoangf → hoàng"
 
 [rows.auto_correct]
-title = "Trả lại phím khi gõ sai"
+title = "Khôi phục từ không phải tiếng Việt"
 subtitle = "Âm tiết lạ thì trả phím gốc"
 
 [rows.auto_restore]
