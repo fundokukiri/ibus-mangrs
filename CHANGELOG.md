@@ -9,6 +9,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
+- Fixed: in Flow a Backspace kept the letters it deleted while the other modes recomposed them: `push`
+  plus Backspace now gives `pú` in Flow too, as Preedit, Surrounding and ForwardBackspace do.
 - "Sửa dấu từ đã gõ", an experimental row in "Thử nghiệm" with three choices: "Tắt", "Sửa dấu", and
   "Sửa dấu + về cuối dòng". Put the caret inside or right after a word already typed — with an arrow
   key or a click — and type the tone key to fix the whole word instead of starting a new one (`chao` +

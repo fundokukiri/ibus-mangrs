@@ -960,6 +960,7 @@ impl Engine {
             actions.push(Action::CommitNow(text));
         }
         let target = replace_tail(&self.tail, 1, "");
+        let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
         for _ in 0..raw_len {
@@ -986,13 +987,45 @@ impl Engine {
                 self.release_word_mode();
             }
         } else {
-            // The word cannot stay tracked; reset also clears the pops a
-            // failed search left behind. The screen edit is still the
-            // user's own Backspace — the word just becomes plain text.
-            self.wrapper.reset();
-            self.release_word_mode();
+            // No prefix of the raw keys deletes to the screen's text, because
+            // the recomposition changes an earlier character: `push` minus
+            // one letter recomposes `pus` to `pú`, which is what every other
+            // mode shows. One key pops (the unikey convention) and the
+            // correction lands past this key's release.
+            self.wrapper.replay_raw(&original);
+            let want = match self.wrapper.backspace() {
+                Some(_) if !self.wrapper.output().is_empty() => {
+                    encode(self.charset, &self.wrapper.output())
+                }
+                _ => {
+                    // A composition that dies with the key stays untracked;
+                    // the screen edit is the user's own Backspace.
+                    self.wrapper.reset();
+                    self.release_word_mode();
+                    self.tail = target.clone();
+                    self.idle_committed = None;
+                    self.note_backspace_forwarded();
+                    actions.push(Action::Forward);
+                    return actions;
+                }
+            };
             self.tail = target;
-            self.idle_committed = None;
+            self.deferred_fix = Some((
+                Instant::now()
+                    + Duration::from_millis(
+                        self.rule_tuning
+                            .flow_backspace_restore_delay_ms
+                            .unwrap_or(self.flow_backspace_restore_delay_ms),
+                    ),
+                want,
+            ));
+            debug_log::log("del mode=per_key fix=recompose");
+            if !self.wrapper.has_composition() {
+                self.release_word_mode();
+            }
+            self.note_backspace_forwarded();
+            actions.push(Action::Forward);
+            return actions;
         }
         self.note_backspace_forwarded();
         actions.push(Action::Forward);
