@@ -428,6 +428,18 @@ delete = "Delete"
 
 [app_tuning]
 title = "Customize for {app}"
+import.window = "Take settings from another app"
+import.into = "Apply to {app}"
+import.title = "Take settings from another app"
+import.subtitle = "Copy another app's own values onto this one"
+import.button = "Choose a source app…"
+import.search = "Find an app or a rule…"
+import.group = "{n} rules for one app"
+import.none = "No source app chosen"
+import.picked = "Will take {app}'s settings"
+import.apply = "Apply"
+import.cancel = "Cancel"
+import.done = "Took {app}'s settings"
 
 [rules]
 add_button = "Add a rule"
