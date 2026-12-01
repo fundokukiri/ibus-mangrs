@@ -8,6 +8,19 @@
 
 use super::*;
 
+#[cfg(test)]
+thread_local! {
+    /// The last dialog built: `AdwDialog` is not a toplevel window, so a test
+    /// cannot find it by walking the window list.
+    static LAST_DIALOG: std::cell::RefCell<Option<adw::Dialog>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn last_dialog() -> Option<adw::Dialog> {
+    LAST_DIALOG.with(|dialog| dialog.borrow().clone())
+}
+
 /// What the caller supplies: the section title, whether a row is one word or a
 /// `key = value` pair, and the words the text view shows when empty.
 pub(crate) struct Spec {
@@ -136,43 +149,78 @@ pub(crate) fn section(
     toolbar.append(&reveal);
     table_box.append(&toolbar);
 
-    // The add bar: two fields and the button, with no label in between.
-    let add_holder = gtk4::Box::new(Orientation::Vertical, 0);
-    add_holder.set_margin_bottom(10);
-    let add_bar = gtk4::Box::new(Orientation::Horizontal, 8);
-    add_bar.add_css_class("card");
-    add_bar.set_margin_start(8);
-    add_bar.set_margin_end(8);
-    add_bar.set_margin_top(8);
-    add_bar.set_margin_bottom(8);
-    let key_in = gtk4::Entry::new();
-    key_in.set_placeholder_text(Some(&t("editor.new_key", "khoá")));
-    key_in.set_hexpand(true);
-    key_in.set_width_chars(10);
-    add_bar.append(&key_in);
-    let value_in = gtk4::Entry::new();
-    if !spec.single {
-        value_in.set_placeholder_text(Some(&t("editor.new_value", "nội dung")));
-        value_in.set_hexpand(true);
-        add_bar.append(&value_in);
-    }
+    // Adding gets its own small window: the list is what the page is for, so
+    // the two fields only exist while something is being added.
+    let add_dialog = adw::Dialog::new();
+    add_dialog.set_widget_name("add-dialog");
+    add_dialog.set_content_width(400);
+    let dlg_bar = adw::HeaderBar::new();
+    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
+    dlg_bar.pack_start(&cancel);
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
     add.set_widget_name("add-commit");
     add.add_css_class("suggested-action");
-    add_bar.append(&add);
-    add_holder.append(&add_bar);
-    add_holder.set_visible(false);
-    add_holder.set_widget_name("add-holder");
-    table_box.append(&add_holder);
+    dlg_bar.pack_end(&add);
+    let key_in = adw::EntryRow::builder()
+        .title(t("editor.key_title", "Khoá"))
+        .build();
+    key_in.set_widget_name("add-key");
+    let value_in = adw::EntryRow::builder()
+        .title(t("editor.value_title", "Nội dung"))
+        .build();
+    value_in.set_widget_name("add-value");
+    value_in.set_visible(!spec.single);
+    let dlg_group = adw::PreferencesGroup::new();
+    dlg_group.set_title(&t("editor.add_title", "Thêm mục mới"));
+    dlg_group.add(&key_in);
+    dlg_group.add(&value_in);
+    let error = gtk4::Label::new(None);
+    error.set_widget_name("add-error");
+    error.add_css_class("error");
+    error.add_css_class("caption");
+    error.set_xalign(0.0);
+    error.set_margin_start(12);
+    error.set_margin_end(12);
+    error.set_margin_top(6);
+    error.set_visible(false);
+    let dlg_column = gtk4::Box::new(Orientation::Vertical, 0);
+    dlg_column.set_margin_start(12);
+    dlg_column.set_margin_end(12);
+    dlg_column.set_margin_top(6);
+    dlg_column.append(&dlg_group);
+    dlg_column.append(&error);
+    let dlg_scroll = gtk4::ScrolledWindow::builder()
+        .child(&dlg_column)
+        .hscrollbar_policy(gtk4::PolicyType::Never)
+        .build();
+    let dlg_view = adw::ToolbarView::new();
+    dlg_view.add_top_bar(&dlg_bar);
+    dlg_view.set_content(Some(&dlg_scroll));
+    let dlg_toasts = adw::ToastOverlay::new();
+    dlg_toasts.set_child(Some(&dlg_view));
+    add_dialog.set_child(Some(&dlg_toasts));
+    #[cfg(test)]
+    LAST_DIALOG.with(|last| *last.borrow_mut() = Some(add_dialog.clone()));
     {
-        let holder = add_holder.clone();
-        let focus = key_in.clone();
-        let hide = reveal.clone();
+        let dialog = add_dialog.clone();
+        let reveal_for_dialog = reveal.clone();
         reveal.connect_clicked(move |_| {
-            holder.set_visible(true);
-            hide.set_visible(false);
-            focus.grab_focus();
+            reveal_for_dialog.set_visible(false);
+            dialog.present(Some(&reveal_for_dialog));
         });
+    }
+    {
+        let dialog = add_dialog.clone();
+        let reveal = reveal.clone();
+        cancel.connect_clicked(move |_| {
+            dialog.close();
+            reveal.set_visible(true);
+        });
+    }
+    {
+        // Coming back to the panel is what puts the button back.
+        let reveal = reveal.clone();
+        add_dialog.connect_closed(move |_| reveal.set_visible(true));
     }
 
     let list = gtk4::ListBox::new();
@@ -256,24 +304,23 @@ pub(crate) fn section(
     };
     rebuild();
 
-    // The add bar appends one line; the caret goes back so a list can be typed
-    // in one run.
+    // One line at a time, from the dialog; the dialog closes on success so the
+    // panel is back in front of the user.
     {
         let buffer = buffer.clone();
         let rebuild = rebuild.clone();
         let suppress = suppress.clone();
         let save = save.clone();
-        let key_in = key_in.clone();
-        let value_in = value_in.clone();
-        let key_focus = key_in.clone();
-        let key_enter = key_in.clone();
-        let toasts = toasts.clone();
-        let value_enter = value_in.clone();
+        let key_row = key_in.clone();
+        let value_row = value_in.clone();
+        let error_label = error.clone();
+        let dialog = add_dialog.clone();
+        let error_text = t("editor.exists", "Khoá này đã có rồi");
         let single = spec.single;
         let commit = move || {
-            let key = key_in.text().trim().to_string();
+            let key = key_row.text().trim().to_string();
             if key.is_empty() {
-                key_in.grab_focus();
+                key_row.grab_focus();
                 return;
             }
             // Two rows with one key never both reach the engine: say so here
@@ -282,17 +329,15 @@ pub(crate) fn section(
                 .iter()
                 .any(|entry| entry.key.eq_ignore_ascii_case(&key))
             {
-                let toast = adw::Toast::new(&t("editor.exists", "Khoá này đã có rồi"));
-                toast.set_timeout(2);
-                toasts.add_toast(toast);
-                key_in.add_css_class("error");
-                key_in.grab_focus();
+                error_label.set_text(&error_text);
+                error_label.set_visible(true);
+                key_row.grab_focus();
                 return;
             }
             let line = if single {
                 key.clone()
             } else {
-                format!("{} = {}", key, value_in.text().trim())
+                format!("{} = {}", key, value_row.text().trim())
             };
             let mut at = buffer.end_iter();
             let empty_buffer = buffer.text(&buffer.start_iter(), &at, false).is_empty();
@@ -304,23 +349,25 @@ pub(crate) fn section(
             suppress.set(true);
             buffer.insert(&mut at, &text);
             suppress.set(false);
-            key_focus.set_text("");
-            value_in.set_text("");
-            key_focus.grab_focus();
+            key_row.set_text("");
+            value_row.set_text("");
+            error_label.set_visible(false);
+            dialog.close();
             rebuild();
             // The buffer is what the page saves, but its save trigger is the
-            // text view's focus-leave — which this row never touches.
+            // text view's focus-leave — which this dialog never touches.
             save();
         };
-        {
-            let commit = commit.clone();
-            add.connect_clicked(move |_| commit());
-        }
-        {
-            let commit = commit.clone();
-            key_enter.connect_activate(move |_| commit());
-        }
-        value_enter.connect_activate(move |_| commit());
+        let commit = std::rc::Rc::new(commit);
+        let run = commit.clone();
+        add.connect_clicked(move |_| run());
+        let run = commit.clone();
+        key_in.connect_apply(move |_| run());
+        let run = commit.clone();
+        value_in.connect_apply(move |_| run());
+        // Typing again is the answer to the complaint, so it clears it.
+        let error_for_key = error.clone();
+        key_in.connect_changed(move |_| error_for_key.set_visible(false));
     }
     {
         let filter = filter.clone();
