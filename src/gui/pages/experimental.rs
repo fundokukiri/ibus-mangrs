@@ -57,6 +57,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     typing.add(&ui.macro_valid_words);
     typing.add(&ui.keep_composed_words);
     typing.add(&ui.keep_repeats_raw);
+    typing.add(&ui.retone_committed);
     typing.add(&ui.suggest_words);
     page.add(&typing);
 
@@ -71,6 +72,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     decorate_experimental(&ui.macro_valid_words);
     decorate_experimental(&ui.keep_composed_words);
     decorate_experimental(&ui.keep_repeats_raw);
+    decorate_experimental(&ui.retone_committed);
     decorate_experimental(&ui.suggest_words);
     decorate_experimental(&ui.preferred_backend);
     // The amber trough cannot be expressed with built-in classes; load the

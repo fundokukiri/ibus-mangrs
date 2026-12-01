@@ -1236,7 +1236,7 @@ fn is_vowel_letter(c: char) -> bool {
 
 /// The method's tone-key characters. Horn/breve/circumflex keys (`w`, `6`,
 /// `ow`...) are not tone keys — a tone skip must keep the vowel shape.
-fn tone_keys(method: Method) -> &'static [char] {
+pub(crate) fn tone_keys(method: Method) -> &'static [char] {
     match method {
         Method::Telex | Method::Telex2 | Method::TelexW => &['s', 'f', 'x', 'j', 'r'],
         Method::Vni | Method::VniFrench | Method::MsLayout => &['1', '2', '3', '4', '5'],
@@ -1248,10 +1248,16 @@ fn tone_keys(method: Method) -> &'static [char] {
     }
 }
 
+/// `text` without its tone marks (`chào` -> `chao`, hooks kept), for the
+/// features that must leave the letters alone.
+pub(crate) fn without_tone(text: &str) -> String {
+    text.chars().map(strip_tone_char).collect()
+}
+
 /// The tone-stripped, horn-keeping base of a vowel (`ề` -> `ê`, `ậ` ->
 /// `â`, `à` -> `a`) — the raw-key encoder's per-character counterpart of
 /// `has_tone_marker`.
-fn strip_tone_char(c: char) -> char {
+pub(crate) fn strip_tone_char(c: char) -> char {
     match c {
         'á' | 'à' | 'ả' | 'ã' | 'ạ' => 'a',
         'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' => 'â',
