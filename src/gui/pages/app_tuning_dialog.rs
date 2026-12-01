@@ -1,9 +1,170 @@
-//! Per-app timings: the rules tab's ⋮ menu opens this, one row per value from
-//! the "Nhịp gõ" table. Each row opts into an override — off means the global
-//! value, so a cleared row leaves no key behind in config.toml.
+//! Per-app settings: the rules tab's ⋮ menu (and the picker's tune row) opens
+//! this — the typing switches this app needs different, then the "Nhịp gõ"
+//! timings. Each row opts into an override: off means the global value, so a
+//! cleared row leaves no key behind in config.toml.
 
 use super::*;
 use crate::gui::pages::nhip::catalogue;
+
+/// The switches this window offers, in order: (config key, title, subtitle).
+/// Only keys the engine reads per rule appear here — a switch that changes
+/// nothing is worse than a missing one.
+const BOOL_ROWS: &[(&str, &str, &str)] = &[
+    (
+        "modern_tone_style",
+        "Đặt dấu kiểu mới",
+        "hòa (chuẩn mới) thay vì hoà (chuẩn cũ)",
+    ),
+    (
+        "free_tone_marking",
+        "Đặt dấu tự do",
+        "Đặt dấu tự do trong từ: hoangf → hoàng",
+    ),
+    (
+        "auto_correct",
+        "Trả lại phím khi gõ sai",
+        "Âm tiết lạ thì trả phím gốc",
+    ),
+    (
+        "auto_restore",
+        "Khôi phục từ nước ngoài",
+        "Từ ngoại lai trả về phím gốc",
+    ),
+    ("extended_onsets", "Âm đầu mở rộng", "f, j, w làm âm đầu"),
+    (
+        "extended_finals",
+        "Âm cuối mở rộng",
+        "g, k, h, nk thay ng, c, nh",
+    ),
+    (
+        "bypass_url",
+        "Không gõ dấu sau URL",
+        "URL giữ nguyên tới dấu cách",
+    ),
+    (
+        "keep_composed_words",
+        "Giữ từ khi gõ thêm phím lạ",
+        "tùng + g → tùngg thay vì tungfg",
+    ),
+    (
+        "keep_repeats_raw",
+        "Giữ phím lặp nguyên bản (Flow)",
+        "giữ o → oooo… thay vì dừng ở ô",
+    ),
+    (
+        "dodge_inline_autocomplete",
+        "Sửa lỗi gõ trong ô địa chỉ",
+        "Trước ra oỏ, giờ ra ỏ",
+    ),
+    (
+        "auto_capitalize",
+        "Tự viết hoa đầu câu",
+        "Sau . ! ? và Enter",
+    ),
+    (
+        "double_space_period",
+        "Hai dấu cách thành dấu chấm",
+        "Thay cho gõ dấu chấm tay",
+    ),
+    ("em_dash", "Gạch ngang dài", "Hai dấu trừ thành gạch dài"),
+    (
+        "macro_enabled",
+        "Bật gõ tắt",
+        "Khoá mở rộng thành cụm khi hết từ",
+    ),
+    (
+        "capitalize_macro",
+        "Viết hoa cụm mở rộng",
+        "Câu mở rộng theo câu đang gõ",
+    ),
+    (
+        "macro_in_off_mode",
+        "Gõ tắt khi tắt tiếng Việt",
+        "Vẫn mở rộng khi tiếng Việt đang tắt",
+    ),
+    (
+        "macro_expand_valid_words",
+        "Gõ tắt thắng từ tiếng Việt",
+        "Khoá trùng từ thật vẫn mở",
+    ),
+    ("emoji_enabled", "Gõ tắt emoji", "Gõ :tên: thành emoji"),
+    (
+        "abbreviations",
+        "Giữ đ trong từ viết tắt",
+        "ddc, ddk không thành đ",
+    ),
+    (
+        "hide_underline",
+        "Ẩn gạch chân",
+        "Chữ đang gõ không có gạch chân",
+    ),
+    (
+        "forward_repeat_delete",
+        "Giữ phím Backspace",
+        "Cửa sổ tự chuyển phím lặp",
+    ),
+    (
+        "preedit_for_xim",
+        "Preedit cho XIM",
+        "Cửa sổ preedit riêng cho app Java/JetBrains",
+    ),
+    ("suggest_words", "Gợi ý từ khi gõ", "Dải gợi ý cạnh con trỏ"),
+];
+
+/// The choice rows: (key, title, subtitle, options as label + config value).
+const PICK_ROWS: &[(&str, &str, &str, &[(&str, &str)])] = &[
+    (
+        "method",
+        "Kiểu gõ",
+        "Cách gõ dấu tiếng Việt",
+        &[
+            ("Telex", "telex"),
+            ("Telex 2", "telex2"),
+            ("Telex + VNI", "telexvni"),
+            ("Telex + VNI + VIQR", "telexvniviqr"),
+            ("Telex W", "telexw"),
+            ("VNI", "vni"),
+            ("VNI (bàn phím Pháp)", "vnifrench"),
+            ("VIQR", "viqr"),
+            ("Microsoft", "microsoft"),
+        ],
+    ),
+    (
+        "charset",
+        "Bảng mã",
+        "Unicode và các bảng mã cũ",
+        &[
+            ("Unicode", "unicode"),
+            ("NFD", "nfd"),
+            ("TCVN3", "tcvn3"),
+            ("VNI Windows", "vni"),
+            ("VIQR", "viqr"),
+            ("VISCII", "viscii"),
+            ("VPS", "vps"),
+            ("CP1258", "cp1258"),
+        ],
+    ),
+    (
+        "bracket",
+        "Phím [ ]",
+        "[ và ] ra ơ, ư theo vị trí",
+        &[
+            ("Tắt", "disabled"),
+            ("Không đầu từ", "nonstart"),
+            ("Mọi vị trí", "everywhere"),
+        ],
+    ),
+    (
+        "backspace_tone",
+        "Xóa dấu bằng Backspace",
+        "Cách xoá dấu khi Backspace",
+        &[
+            ("Dấu trước", "tonefirst"),
+            ("Cả chữ", "wholechar"),
+            ("Đi lùi như Unikey", "unikeywalk"),
+        ],
+    ),
+];
 
 /// One row of the dialog, kept so tests can drive it; the window itself only
 /// needs the widgets, which it already holds.
@@ -14,11 +175,43 @@ pub(crate) struct TuningRow {
     pub spin: gtk4::SpinButton,
 }
 
+/// A three-way row: "theo chung" (no key at all), "bật" or "tắt". A plain
+/// switch could not express the case that matters most — the global answer is
+/// on and this app wants it off.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct ChoiceRow {
+    pub key: &'static str,
+    pub choice: gtk4::DropDown,
+}
+
+/// Write one override and save, dropping the block when it ends up empty.
+fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::Tuning)) {
+    let mut map = ui.app_tuning.borrow_mut();
+    let entry = map.entry(pattern.to_string()).or_default();
+    edit(entry);
+    if entry.is_empty() {
+        map.remove(pattern);
+    }
+    drop(map);
+    ui.fire_save();
+}
+
+/// The three answers of a three-way row, in menu order.
+const TRISTATE: [(&str, Option<bool>); 3] = [
+    ("Theo chung", None),
+    ("Bật", Some(true)),
+    ("Tắt", Some(false)),
+];
+
 /// Build (without presenting) the window for one rule's pattern. Every change
 /// saves at once, like the table: there is no apply button. A plain
 /// `adw::Window`, not `adw::PreferencesDialog`: the latter's floating sheet
 /// draws no close button at all, so Esc was the only way out.
-pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window, Vec<TuningRow>) {
+pub(crate) fn build(
+    ui: &Rc<Ui>,
+    pattern: &str,
+    readable: &str,
+) -> (adw::Window, Vec<TuningRow>, Vec<ChoiceRow>) {
     let window = adw::Window::builder()
         .modal(true)
         .default_width(620)
@@ -28,14 +221,165 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
     window.set_title(Some(&title));
 
     let page = adw::PreferencesPage::new();
-    let group = adw::PreferencesGroup::new();
-
     let current = ui
         .app_tuning
         .borrow()
         .get(pattern)
         .cloned()
         .unwrap_or_default();
+
+    // --- presets: one click for the common bundles, then fine-tune ---
+    let presets = adw::PreferencesGroup::builder()
+        .title(t("app_tuning.presets.title", "Hồ sơ nhanh"))
+        .description(t(
+            "app_tuning.presets.description",
+            "Đặt sẵn một bộ cho app này; sau đó sửa từng dòng nếu muốn.",
+        ))
+        .build();
+    let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+    bar.set_margin_top(6);
+    bar.set_margin_bottom(6);
+    bar.set_margin_start(6);
+    bar.set_margin_end(6);
+    for (label, bundle) in [
+        (
+            "Văn bản",
+            &[
+                ("modern_tone_style", Some(true)),
+                ("auto_correct", Some(true)),
+                ("auto_restore", Some(true)),
+                ("auto_capitalize", Some(true)),
+                ("macro_enabled", Some(true)),
+            ][..],
+        ),
+        (
+            "Code / Terminal",
+            &[
+                ("auto_correct", Some(false)),
+                ("auto_restore", Some(false)),
+                ("auto_capitalize", Some(false)),
+                ("macro_enabled", Some(false)),
+                ("hide_underline", Some(true)),
+            ][..],
+        ),
+        (
+            "Chat",
+            &[
+                ("auto_capitalize", Some(true)),
+                ("double_space_period", Some(true)),
+                ("emoji_enabled", Some(true)),
+                ("hide_underline", Some(true)),
+            ][..],
+        ),
+    ] {
+        let button = gtk4::Button::with_label(label);
+        button.add_css_class("pill");
+        {
+            let ui = ui.clone();
+            let pattern = pattern.to_string();
+            let bundle: Vec<(&str, Option<bool>)> = bundle.iter().map(|(k, v)| (*k, *v)).collect();
+            button.connect_clicked(move |_| {
+                for (key, value) in &bundle {
+                    write(&ui, &pattern, |t| {
+                        t.set_bool(key, *value);
+                    });
+                }
+            });
+        }
+        bar.append(&button);
+    }
+    let reset = gtk4::Button::with_label(&t("app_tuning.presets.reset", "Bỏ hết riêng"));
+    reset.add_css_class("pill");
+    {
+        let ui = ui.clone();
+        let pattern = pattern.to_string();
+        reset.connect_clicked(move |_| write(&ui, &pattern, |t| *t = Default::default()));
+    }
+    bar.append(&reset);
+    presets.add(&bar);
+    page.add(&presets);
+
+    // --- typing behaviour: what this app does differently ---
+    let behave = adw::PreferencesGroup::builder()
+        .title(t("app_tuning.behaviour.title", "Kiểu gõ & thói quen"))
+        .description(t(
+            "app_tuning.behaviour.description",
+            "Theo chung = dùng giá trị của toàn bộ cài đặt; bật/tắt chỉ đổi cho app này.",
+        ))
+        .build();
+    let mut choices = Vec::new();
+    for (key, title, subtitle, options) in PICK_ROWS {
+        let row = adw::ActionRow::new();
+        row.set_title(&t(&format!("{key}.title"), title));
+        row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
+        let inherit = t("app_tuning.inherit", "Theo chung");
+        let mut labels: Vec<&str> = vec![inherit.as_str()];
+        labels.extend(options.iter().map(|(label, _)| *label));
+        let pick = gtk4::DropDown::from_strings(&labels);
+        pick.set_valign(gtk4::Align::Center);
+        pick.set_selected(
+            options
+                .iter()
+                .position(|(_, value)| current.choice_is(key, value))
+                .map(|i| i as u32 + 1)
+                .unwrap_or(0),
+        );
+        {
+            let ui = ui.clone();
+            let pattern = pattern.to_string();
+            let options: Vec<(&str, &str)> = options.to_vec();
+            let key = *key;
+            pick.connect_selected_notify(move |dd| {
+                // "Theo chung" clears the key instead of writing it.
+                let value = (dd.selected() as usize)
+                    .checked_sub(1)
+                    .and_then(|i| options.get(i))
+                    .map(|(_, v)| *v);
+                write(&ui, &pattern, |t| {
+                    t.set_choice(key, value);
+                });
+            });
+        }
+        row.add_suffix(&pick);
+        behave.add(&row);
+        choices.push(ChoiceRow { key, choice: pick });
+    }
+    for (key, title, subtitle) in BOOL_ROWS {
+        let row = adw::ActionRow::new();
+        row.set_title(&t(&format!("{key}.title"), title));
+        row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
+        let current_value = current.bool_of(key);
+        let labels: Vec<&str> = TRISTATE.iter().map(|(label, _)| *label).collect();
+        let pick = gtk4::DropDown::from_strings(&labels);
+        pick.set_valign(gtk4::Align::Center);
+        pick.set_selected(match current_value {
+            None => 0,
+            Some(true) => 1,
+            Some(false) => 2,
+        });
+        {
+            let ui = ui.clone();
+            let pattern = pattern.to_string();
+            let key = *key;
+            pick.connect_selected_notify(move |dd| {
+                let value = TRISTATE
+                    .get(dd.selected() as usize)
+                    .and_then(|(_, value)| *value);
+                write(&ui, &pattern, |t| {
+                    t.set_bool(key, value);
+                });
+            });
+        }
+        row.add_suffix(&pick);
+        behave.add(&row);
+        choices.push(ChoiceRow { key, choice: pick });
+    }
+    page.add(&behave);
+
+    // --- the timings, unchanged ---
+    let group = adw::PreferencesGroup::builder()
+        .title(t("groups.tune.nhip.title", "Nhịp gõ"))
+        .build();
     let mut rows = Vec::new();
     for meta in catalogue().iter().filter(|m| m.per_app) {
         let global = (meta.spin_of)(ui).value() as u64;
@@ -130,7 +474,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> (adw::Window,
         });
     }
     window.add_controller(esc);
-    (window, rows)
+    (window, rows, choices)
 }
 
 /// Present the window over the settings window and hand it back, so a caller
@@ -140,8 +484,8 @@ pub(crate) fn open(
     parent: &impl IsA<gtk4::Widget>,
     pattern: &str,
     readable: &str,
-) -> (gtk4::Window, Vec<TuningRow>) {
-    let (window, rows) = build(ui, pattern, readable);
+) -> (gtk4::Window, Vec<TuningRow>, Vec<ChoiceRow>) {
+    let (window, rows, choices) = build(ui, pattern, readable);
     if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
         window.set_transient_for(Some(&root));
     }
@@ -166,5 +510,5 @@ pub(crate) fn open(
         });
     }
     window.present();
-    (window.upcast(), rows)
+    (window.upcast(), rows, choices)
 }

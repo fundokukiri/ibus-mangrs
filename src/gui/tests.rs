@@ -87,6 +87,7 @@ fn gtk_widget_scenarios() {
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
     closing_the_tuning_popup_saves_the_number();
+    the_behaviour_rows_carry_three_answers();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -580,7 +581,8 @@ fn the_per_app_tuning_window_can_be_closed() {
     let parent = crate::gui::content::build(&app, Some("rules"));
     parent.present();
     let ui = widgets();
-    let (window, _rows) = crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let (window, _rows, _choices) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     window.set_transient_for(Some(&parent));
     window.present();
     let ctx = gtk4::glib::MainContext::default();
@@ -598,13 +600,13 @@ fn the_per_app_tuning_window_can_be_closed() {
         Some("Tùy chỉnh riêng cho Kate"),
         "the title names the app"
     );
-    let group = descendants::<adw::PreferencesGroup>(window.upcast_ref())
+    let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
         .into_iter()
-        .next()
-        .expect("the rows sit in a group");
+        .filter_map(|g| g.title().to_string().into())
+        .collect();
     assert!(
-        group.title().is_empty() && group.description().is_none_or(|d| d.is_empty()),
-        "the group carries no heading of its own"
+        titles.iter().any(|t| t == "Kiểu gõ & thói quen") && titles.iter().any(|t| t == "Nhịp gõ"),
+        "both groups are on screen: {titles:?}"
     );
     let header = descendants::<adw::HeaderBar>(window.upcast_ref())
         .into_iter()
@@ -654,7 +656,8 @@ fn a_rule_row_offers_per_app_tuning() {
 /// block that loses its last key leaves no empty table in config.toml.
 fn the_tuning_dialog_writes_and_clears_an_app_block() {
     let ui = widgets();
-    let (_dialog, rows) = crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let (_dialog, rows, _choices) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     assert_eq!(
         rows.len(),
         9,
@@ -694,7 +697,8 @@ fn the_tuning_dialog_writes_and_clears_an_app_block() {
 fn closing_the_tuning_popup_saves_the_number() {
     let ui = widgets();
     let parent = gtk4::Window::new();
-    let (dialog, rows) = crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
+    let (dialog, rows, _choices) =
+        crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
     let row = rows
         .iter()
         .find(|r| r.key == "post_delay_ms")
@@ -708,6 +712,54 @@ fn closing_the_tuning_popup_saves_the_number() {
         saved.app_tuning.get("kate").and_then(|t| t.post_delay_ms),
         Some(90),
         "closing the popup writes what was typed"
+    );
+}
+
+/// A behaviour row answers three ways: follow the global value, force it on,
+/// or force it off for this app — the case a plain switch cannot express.
+fn the_behaviour_rows_carry_three_answers() {
+    let ui = widgets();
+    let saved = crate::config::Config {
+        macro_enabled: true,
+        ..crate::config::Config::default()
+    };
+    let macros = crate::gui::Macros::load();
+    let dictionary = crate::gui::Dictionary::load();
+    ui.refresh(&saved, &macros, &dictionary);
+    let (_dialog, _rows, choices) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let row = choices
+        .iter()
+        .find(|r| r.key == "macro_enabled")
+        .expect("the shorthand switch");
+
+    row.choice.set_selected(2); // "Tắt"
+    assert_eq!(
+        ui.read()
+            .app_tuning
+            .get("kate")
+            .and_then(|t| t.macro_enabled),
+        Some(false),
+        "an app can turn off what the global setting turns on"
+    );
+    row.choice.set_selected(0); // "Theo chung"
+    assert!(
+        !ui.read().app_tuning.contains_key("kate"),
+        "clearing the answer drops the block"
+    );
+
+    // A choice row stores the same spelling config.toml uses.
+    let keying = choices
+        .iter()
+        .find(|r| r.key == "method")
+        .expect("the method row");
+    keying.choice.set_selected(3); // Telex + VNI
+    assert!(
+        ui.read()
+            .app_tuning
+            .get("kate")
+            .is_some_and(|t| t.choice_is("method", "telexvni")),
+        "the pick lands as the config spelling"
     );
 }
 
@@ -1394,6 +1446,7 @@ fn the_timing_catalogue_matches_the_table() {
         marker_wait_ms: Some(1),
         echo_stale_ms: Some(1),
         idle_commit_ms: Some(1),
+        ..Default::default()
     };
     let text = toml::to_string(&all).unwrap();
     for m in cat {

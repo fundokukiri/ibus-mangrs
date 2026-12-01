@@ -450,6 +450,15 @@ pub struct Engine {
     app_tuning: crate::app_tuning::AppTuning,
     /// The focused app's overrides; refreshed whenever `rule_cache` is.
     rule_tuning: Tuning,
+    /// The global config as last applied: a rule's overrides are laid over
+    /// this, never over a previous rule's values.
+    base_config: crate::config::Config,
+    /// The rule whose overrides are in force, so a focus change only redoes
+    /// the work when the rule really changed (never in the key path).
+    rule_overrides: Option<String>,
+    /// True once a config has been applied: without one there is nothing to
+    /// lay an override over, and `Engine::new` alone must stay untouched.
+    base_ready: bool,
     /// Experimental: the extra wait learnt from late echo round trips, one
     /// learner per rule pattern (empty key: apps no rule covers), so a slow
     /// app cannot quietly slow every other one down.
@@ -693,6 +702,9 @@ impl Engine {
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
+            base_config: crate::config::Config::default(),
+            rule_overrides: None,
+            base_ready: false,
             adaptive: Default::default(),
             adaptive_key: String::new(),
             adaptive_enabled: false,
@@ -798,6 +810,9 @@ impl Engine {
         }
         self.app_rules = config.app_rules.clone();
         self.app_tuning = config.app_tuning.clone();
+        self.base_config = config.clone();
+        self.rule_overrides = None;
+        self.base_ready = true;
         // The cached rule resolution belongs to the previous rule set.
         self.rule_cache = None;
         self.rule_tuning = Tuning::default();
@@ -1622,7 +1637,16 @@ impl Engine {
             .unwrap_or_default()
             .to_string();
         self.rule_tuning = tuning;
-        self.adaptive_key = key;
+        self.adaptive_key = key.clone();
+        // Only touch the wrapper when this rule overrides something, or when
+        // the previous rule did and its values must go back.
+        if self.base_ready
+            && (!self.rule_tuning.is_empty() || self.rule_overrides.is_some())
+            && self.rule_overrides.as_deref() != Some(key.as_str())
+        {
+            self.rule_overrides = Some(key);
+            self.apply_rule_overrides();
+        }
         self.rule_cache = Some(RuleCache {
             app: self.app_name.clone(),
             client: self.client.clone(),
@@ -1630,6 +1654,54 @@ impl Engine {
             mode,
         });
         mode
+    }
+
+    /// Lay the focused rule's overrides over the global config and put the
+    /// result in force. One pass per rule change — the wrapper, the flags and
+    /// the parser's settings all come from the same overlaid config, so a
+    /// setting the engine reads per key needs no second code path.
+    fn apply_rule_overrides(&mut self) {
+        let mut effective = self.base_config.clone();
+        self.rule_tuning.apply_to(&mut effective);
+        let (method, _) = effective.engine_settings();
+        if self.wrapper.set_config(effective.bamboo_config()) | self.wrapper.set_method(method) {
+            self.tail.clear();
+        }
+        self.wrapper.set_abbreviations(effective.abbreviations);
+        let experimental = effective.experimental_features;
+        self.wrapper
+            .set_keep_composed_words(experimental && effective.keep_composed_words);
+        self.wrapper
+            .set_keep_repeats_raw(experimental && effective.keep_repeats_raw);
+        self.auto_restore = effective.auto_restore;
+        self.em_dash = effective.em_dash;
+        self.auto_capitalize = effective.auto_capitalize;
+        self.double_space_period = effective.double_space_period;
+        self.macro_enabled = effective.macro_enabled;
+        self.capitalize_macro = effective.capitalize_macro;
+        self.macro_in_off_mode = effective.macro_in_off_mode;
+        self.macro_expand_valid_words = experimental && effective.macro_expand_valid_words;
+        self.preedit_for_xim = effective.preedit_for_xim;
+        self.nav_key_while_preedit =
+            NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
+        self.suggest_words = experimental && effective.suggest_words;
+        self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
+        self.autocomplete_fix = effective.autocomplete_fix;
+        self.hide_underline = effective.hide_underline;
+        self.forward_repeat_delete = effective.forward_repeat_delete;
+        self.bypass_url = effective.bypass_url;
+        self.emoji_enabled = effective.emoji_enabled;
+        self.backspace_tone = effective.backspace_tone;
+        self.set_charset(effective.charset.into());
+        self.echo_stale_enabled = effective.echo_stale_enabled;
+        self.idle_commit_enabled = effective.idle_commit_enabled;
+        self.adaptive_enabled = effective.adaptive_wait_enabled;
+        if !self.adaptive_enabled {
+            self.adaptive.clear();
+        }
+        if !self.idle_commit_enabled {
+            self.idle_committed = None;
+        }
     }
 
     /// The name App Rules match against: the resolved app name, else the
