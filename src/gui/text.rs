@@ -144,6 +144,48 @@ mod tests {
 
     /// The parity contract: every key the Vietnamese file defines must have
     /// an English entry, so switching languages can never strand a string.
+    /// A key placed after a `[table]` header silently becomes a key *of* that
+    /// table: `t()` then misses it and the code falls back to its Vietnamese
+    /// default, so the English window shows Vietnamese. These are the keys the
+    /// shared table editor asks for; each must resolve in both languages.
+    #[test]
+    fn the_editor_keys_resolve_in_both_languages() {
+        let _g = LANG_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        const KEYS: &[&str] = &[
+            "editor.open_file",
+            "editor.open_dialog",
+            "editor.opened",
+            "editor.table",
+            "editor.text",
+            "editor.search",
+            "editor.new_key",
+            "editor.new_value",
+            "editor.add",
+            "editor.delete",
+            "editor.count",
+            "editor.empty_title",
+            "editor.no_match",
+            "editor.empty.dictionary",
+            "editor.empty.emoji",
+            "editor.empty.macros",
+            "table.dup",
+            "table.dups",
+            "table.dups_hint",
+            "groups.data.words.hint_line",
+            "groups.emoji.raw.hint_line",
+            "groups.emoji.raw.open_tooltip",
+            "groups.macros.raw.hint_line",
+        ];
+        for lang in ["vi", "en"] {
+            set_language(lang);
+            for key in KEYS {
+                let missing = t(key, "__missing__");
+                assert_ne!(missing, "__missing__", "{lang}: {key} is not in the table");
+            }
+        }
+        set_language("vi");
+    }
+
     #[test]
     fn every_vi_key_has_an_en_entry() {
         let _g = LANG_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());

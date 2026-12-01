@@ -13,6 +13,26 @@
 # - Icon names, the mode/charset/method lists and the menu design defaults
 #   are functional data, not content: they stay in the code.
 
+editor.open_file = "Mở tệp"
+editor.open_dialog = "Mở danh sách"
+editor.opened = "Đã mở {file}"
+editor.table = "Bảng"
+editor.text = "Văn bản"
+editor.search = "Tìm dòng…"
+editor.new_key = "khoá"
+editor.new_value = "nội dung"
+editor.add = "Thêm"
+editor.delete = "Xóa"
+editor.count = "{n} mục"
+editor.empty_title = "Chưa có mục nào"
+editor.no_match = "Không có dòng khớp. Thử từ khóa khác."
+editor.empty.dictionary = "Thêm từ để bộ gõ không sửa chúng."
+editor.empty.emoji = "Thêm khóa và emoji, ví dụ vui → 😄."
+editor.empty.macros = "Thêm khóa và cụm từ, ví dụ tks → cảm ơn bạn."
+table.dups = "Trùng"
+table.dups_hint = "Chỉ hiện khoá bị lặp lại"
+table.dup = "Trùng"
+
 [app]
 name = "MăngRS"
 
@@ -246,7 +266,6 @@ subtitle = "giữ o → oooo… thay vì dừng ở ô"
 title = "Gợi ý từ khi gõ"
 subtitle = "Dải gợi ý cạnh con trỏ"
 
-
 [rows.dodge_fix]
 title = "Sửa lỗi gõ trong ô địa chỉ"
 subtitle = "Trước ra oỏ, giờ ra ỏ"
@@ -291,28 +310,6 @@ title = "Nâng cao"
 
 # --- page Gõ tắt ------------------------------------------------------------
 
-editor.open_file = "Mở tệp"
-editor.open_dialog = "Mở danh sách"
-editor.opened = "Đã mở {file}"
-editor.table = "Bảng"
-editor.text = "Văn bản"
-editor.search = "Tìm dòng…"
-editor.new_key = "khoá"
-editor.new_value = "nội dung"
-editor.add = "Thêm"
-editor.delete = "Xóa"
-editor.count = "{n} mục"
-editor.empty_title = "Chưa có mục nào"
-editor.no_match = "Không có dòng khớp. Thử từ khóa khác."
-editor.empty.dictionary = "Thêm từ để bộ gõ không sửa chúng."
-editor.empty.emoji = "Thêm khóa và emoji, ví dụ vui → 😄."
-editor.empty.macros = "Thêm khóa và cụm từ, ví dụ tks → cảm ơn bạn."
-table.dup = "Trùng"
-groups.data.words.hint_line = "Mỗi dòng một từ."
-groups.emoji.raw.hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
-groups.emoji.raw.open_tooltip = "Mở emoji.toml"
-groups.macros.raw.hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
-
 [groups.macros.settings]
 title = "Gõ tắt"
 description = "Mở rộng cụm tắt thành câu đầy đủ"
@@ -329,6 +326,7 @@ error_many = "{k} dòng thiếu dấu =, bắt đầu từ dòng {n}"
 open_button = "Mở tệp"
 open_tooltip = "Mở macros.toml bằng ứng dụng mặc định"
 
+hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
 [rows.formats]
 title = "Định dạng giờ & ngày"
 
@@ -389,6 +387,8 @@ count = "{n} mục"
 error_one = "Dòng {n} thiếu dấu ="
 error_many = "{k} dòng thiếu dấu =, bắt đầu từ dòng {n}"
 
+hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
+open_tooltip = "Mở emoji.toml"
 [rows.macro_key]
 tooltip = "Khóa gõ tắt (gõ xong sẽ mở rộng)"
 
@@ -414,6 +414,7 @@ open_button = "Mở tệp"
 open_tooltip = "Mở tệp từ điển trong trình soạn thảo"
 hint = "github\nlinux\nrust"
 
+hint_line = "Mỗi dòng một từ."
 [rows.dictionary_enabled]
 title = "Dùng từ điển cá nhân"
 subtitle = "~/.config/ibus-mangrs/dictionary.txt"
@@ -669,7 +670,6 @@ title = "Nâng cao"
 [rows.show_toasts]
 title = "Thông báo nhanh"
 subtitle = "Bong bóng báo thao tác"
-
 
 [rows.desktop_icon]
 title = "Hiện trong menu ứng dụng"
@@ -935,4 +935,3 @@ effect = "Tăng: chờ lâu hơn nên ít mất chữ nhưng chữ hiện trễ;
 purpose = "Ngừng gõ quá lâu thì tự chốt từ đang gạch chân, như vừa bấm dấu cách."
 scope = "chế độ còn gạch chân từ đang gõ (Preedit)"
 effect = "Tăng: từ giữ gạch chân lâu hơn; giảm: tự chốt từ sớm, gõ tiếp thành từ mới."
-

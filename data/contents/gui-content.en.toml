@@ -11,6 +11,26 @@
 # - Proper nouns (MăngRS, Telex, VNI, TCVN3, Flow, Turbo, bamboo-core) keep
 #   their spelling; the mode/charset/method item lists live in the code.
 
+editor.open_file = "Open file"
+editor.open_dialog = "Open a list"
+editor.opened = "Opened {file}"
+editor.table = "Table"
+editor.text = "Text"
+editor.search = "Find a row…"
+editor.new_key = "key"
+editor.new_value = "value"
+editor.add = "Add"
+editor.delete = "Delete"
+editor.count = "{n} items"
+editor.empty_title = "Nothing here yet"
+editor.no_match = "No matching row. Try another search."
+editor.empty.dictionary = "Add words so the engine stops correcting them."
+editor.empty.emoji = "Add a key and an emoji, for example vui → 😄."
+editor.empty.macros = "Add a key and a phrase, for example tks → thank you."
+table.dups = "Duplicates"
+table.dups_hint = "Show only keys that repeat"
+table.dup = "Duplicate"
+
 [app]
 name = "MăngRS"
 
@@ -244,7 +264,6 @@ subtitle = "hold o → oooo… instead of stopping at ô"
 title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
 
-
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
 subtitle = "Used to type oỏ, now ỏ"
@@ -289,28 +308,6 @@ title = "Advanced"
 
 # --- page Shorthand ----------------------------------------------------------
 
-editor.open_file = "Open file"
-editor.open_dialog = "Open a list"
-editor.opened = "Opened {file}"
-editor.table = "Table"
-editor.text = "Text"
-editor.search = "Find a row…"
-editor.new_key = "key"
-editor.new_value = "value"
-editor.add = "Add"
-editor.delete = "Delete"
-editor.count = "{n} items"
-editor.empty_title = "Nothing here yet"
-editor.no_match = "No matching row. Try another search."
-editor.empty.dictionary = "Add words so the engine stops correcting them."
-editor.empty.emoji = "Add a key and an emoji, for example vui → 😄."
-editor.empty.macros = "Add a key and a phrase, for example tks → thank you."
-table.dup = "Duplicate"
-groups.data.words.hint_line = "One word per line."
-groups.emoji.raw.hint_line = "One item per line, as key = value."
-groups.emoji.raw.open_tooltip = "Open emoji.toml"
-groups.macros.raw.hint_line = "One item per line, as key = value."
-
 [groups.macros.settings]
 title = "Shorthand"
 description = "Expand abbreviations into full phrases"
@@ -327,6 +324,7 @@ error_many = "{k} lines are missing an =, starting at line {n}"
 open_button = "Open file"
 open_tooltip = "Open macros.toml with the default app"
 
+hint_line = "One item per line, as key = value."
 [rows.formats]
 title = "Time & date format"
 
@@ -387,6 +385,8 @@ count = "{n} items"
 error_one = "Line {n} is missing an ="
 error_many = "{k} lines are missing an =, starting at line {n}"
 
+hint_line = "One item per line, as key = value."
+open_tooltip = "Open emoji.toml"
 [rows.macro_key]
 tooltip = "The shorthand key (expands when the word ends)"
 
@@ -412,6 +412,7 @@ open_button = "Open file"
 open_tooltip = "Open the dictionary file in an editor"
 hint = "github\nlinux\nrust"
 
+hint_line = "One word per line."
 [rows.dictionary_enabled]
 title = "Use my dictionary"
 subtitle = "~/.config/ibus-mangrs/dictionary.txt"
@@ -931,4 +932,3 @@ effect = "Higher: fewer lost characters but words appear late; lower: flushed ea
 purpose = "Stopping for this long commits the underlined word, as if a space was pressed."
 scope = "modes that keep an underline while typing (Preedit)"
 effect = "Higher: the underline lasts longer; lower: the word commits early and the next keys start a new word."
-

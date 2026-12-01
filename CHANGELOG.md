@@ -36,7 +36,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   round delete button). An empty list now explains what to put there instead of showing a blank card,
   and the "Định dạng giờ & ngày" preview ticks with the clock. A row added or deleted from the table
   is saved at once — it never touches the text box, whose focus-leave used to be the only save
-  trigger, so added rows vanished when the window was closed.
+  trigger, so added rows vanished when the window was closed. Switching the window to English no longer
+  leaves these tables in Vietnamese: their text keys sat inside the wrong table, so every lookup fell
+  back to the Vietnamese default.
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Dấu & Chính tả, Dấu & điều hướng, Nhịp gõ, plus Thử nghiệm
