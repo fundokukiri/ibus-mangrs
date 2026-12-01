@@ -151,13 +151,9 @@ pub(crate) fn section(
 
     // Adding gets its own small window: the list is what the page is for, so
     // the two fields only exist while something is being added.
-    // A plain sheet: no header bar, so no close glyph — Huỷ at the bottom is
-    // the way out. The content is a box rather than a scroller because a
-    // scroller with no requested height is what made it collapse.
-    let add_dialog = adw::Dialog::new();
-    add_dialog.set_widget_name("add-dialog");
-    add_dialog.set_content_width(460);
-    add_dialog.set_can_close(true);
+    // The same popup the "Khôi phục mặc định?" button opens, so it is exactly
+    // as wide: an alert with the fields as its extra child and the pair of
+    // buttons along its bottom.
     let key_in = adw::EntryRow::builder()
         .title(t("editor.key_title", "Khoá"))
         .build();
@@ -167,42 +163,30 @@ pub(crate) fn section(
         .build();
     value_in.set_widget_name("add-value");
     value_in.set_visible(!spec.single);
-    let dlg_group = adw::PreferencesGroup::new();
-    dlg_group.set_title(&t("editor.add_title", "Thêm mục mới"));
-    dlg_group.add(&key_in);
-    dlg_group.add(&value_in);
     let error = gtk4::Label::new(None);
     error.set_widget_name("add-error");
     error.add_css_class("error");
     error.add_css_class("caption");
     error.set_xalign(0.0);
     error.set_visible(false);
-    // The pair closes the sheet from its bottom edge, half the width each.
-    let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
-    cancel.set_widget_name("add-cancel");
-    cancel.add_css_class("flat");
-    cancel.set_hexpand(true);
-    let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
-    add.set_widget_name("add-commit");
-    add.add_css_class("suggested-action");
-    add.set_hexpand(true);
-    let footer = gtk4::Box::new(Orientation::Horizontal, 8);
-    footer.set_homogeneous(true);
-    footer.append(&cancel);
-    footer.append(&add);
-    let dlg_column = gtk4::Box::new(Orientation::Vertical, 12);
-    dlg_column.set_margin_top(18);
-    dlg_column.set_margin_bottom(18);
-    dlg_column.set_margin_start(18);
-    dlg_column.set_margin_end(18);
+    let dlg_group = adw::PreferencesGroup::new();
+    dlg_group.add(&key_in);
+    dlg_group.add(&value_in);
+    let dlg_column = gtk4::Box::new(Orientation::Vertical, 8);
     dlg_column.append(&dlg_group);
     dlg_column.append(&error);
-    dlg_column.append(&footer);
-    let dlg_toasts = adw::ToastOverlay::new();
-    dlg_toasts.set_child(Some(&dlg_column));
-    add_dialog.set_child(Some(&dlg_toasts));
+    let add_dialog = adw::AlertDialog::builder()
+        .heading(t("editor.add_title", "Thêm mục mới"))
+        .extra_child(&dlg_column)
+        .build();
+    add_dialog.set_widget_name("add-dialog");
+    add_dialog.add_response("cancel", &t("editor.cancel", "Huỷ"));
+    add_dialog.add_response("apply", &t("editor.add", "Thêm"));
+    add_dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
+    add_dialog.set_default_response(Some("apply"));
+    add_dialog.set_close_response("cancel");
     #[cfg(test)]
-    LAST_DIALOG.with(|last| *last.borrow_mut() = Some(add_dialog.clone()));
+    LAST_DIALOG.with(|last| *last.borrow_mut() = Some(add_dialog.clone().upcast()));
     {
         // The button stays on screen: the dialog needs a widget inside the
         // window to present itself on, and a hidden one leaves it with no host
@@ -211,12 +195,6 @@ pub(crate) fn section(
         reveal.connect_clicked(move |button| {
             button.set_sensitive(false);
             dialog.present(Some(button));
-        });
-    }
-    {
-        let dialog = add_dialog.clone();
-        cancel.connect_clicked(move |_| {
-            dialog.close();
         });
     }
     {
@@ -316,14 +294,15 @@ pub(crate) fn section(
         let key_row = key_in.clone();
         let value_row = value_in.clone();
         let error_label = error.clone();
-        let dialog = add_dialog.clone();
         let error_text = t("editor.exists", "Khoá này đã có rồi");
         let single = spec.single;
-        let commit = move || {
+        // Returns false when nothing was written, so the caller can put the
+        // alert back on screen with the complaint filled in.
+        let commit = move || -> bool {
             let key = key_row.text().trim().to_string();
             if key.is_empty() {
                 key_row.grab_focus();
-                return;
+                return false;
             }
             // Two rows with one key never both reach the engine: say so here
             // instead of appending a row the list will mark as unused.
@@ -334,7 +313,7 @@ pub(crate) fn section(
                 error_label.set_text(&error_text);
                 error_label.set_visible(true);
                 key_row.grab_focus();
-                return;
+                return false;
             }
             let line = if single {
                 key.clone()
@@ -354,32 +333,53 @@ pub(crate) fn section(
             key_row.set_text("");
             value_row.set_text("");
             error_label.set_visible(false);
-            dialog.close();
+            error_label.set_text("");
             rebuild();
             // The buffer is what the page saves, but its save trigger is the
             // text view's focus-leave — which this dialog never touches.
             save();
+            true
         };
         let commit = std::rc::Rc::new(commit);
-        let run = commit.clone();
-        add.connect_clicked(move |_| run());
-        let run = commit.clone();
-        key_in.connect_apply(move |_| run());
-        let run = commit.clone();
-        value_in.connect_apply(move |_| run());
+        {
+            let commit = commit.clone();
+            let dialog = add_dialog.clone();
+            let host = reveal.clone();
+            add_dialog.connect_response(Some("apply"), move |_, _| {
+                if !commit() {
+                    // Any response closes the alert; a refusal puts it back so
+                    // the user can fix the key instead of losing the draft.
+                    dialog.present(host.root().as_ref());
+                }
+            });
+        }
+        {
+            let key_row = key_in.clone();
+            let value_row = value_in.clone();
+            let error_label = error.clone();
+            add_dialog.connect_response(Some("cancel"), move |_, _| {
+                key_row.set_text("");
+                value_row.set_text("");
+                error_label.set_visible(false);
+            });
+        }
+        {
+            let commit = commit.clone();
+            let dialog = add_dialog.clone();
+            let host = reveal.clone();
+            let on_enter = std::rc::Rc::new(move || {
+                if !commit() {
+                    dialog.present(host.root().as_ref());
+                }
+            });
+            let run = on_enter.clone();
+            key_in.connect_apply(move |_| run());
+            let run = on_enter.clone();
+            value_in.connect_apply(move |_| run());
+        }
         // Typing again is the answer to the complaint, so it clears it.
         let error_for_key = error.clone();
         key_in.connect_changed(move |_| error_for_key.set_visible(false));
-        let dialog = add_dialog.clone();
-        let key_row = key_in.clone();
-        let value_row = value_in.clone();
-        let error_label = error.clone();
-        cancel.connect_clicked(move |_| {
-            key_row.set_text("");
-            value_row.set_text("");
-            error_label.set_visible(false);
-            dialog.close();
-        });
     }
     {
         let filter = filter.clone();
