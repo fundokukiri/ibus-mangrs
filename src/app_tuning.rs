@@ -92,8 +92,6 @@ pub struct Tuning {
     pub bracket: Option<crate::config::BracketConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backspace_tone: Option<crate::config::BackspaceToneConfig>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub autocomplete_fix: Option<crate::config::AutocompleteFix>,
     /// `forward` / `swallow` / `replay`, exactly as `config.toml` spells it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nav_key_while_preedit: Option<String>,
@@ -148,9 +146,6 @@ impl Tuning {
         }
         if let Some(v) = self.backspace_tone {
             c.backspace_tone = v;
-        }
-        if let Some(v) = self.autocomplete_fix {
-            c.autocomplete_fix = v;
         }
         if let Some(v) = &self.nav_key_while_preedit {
             c.nav_key_while_preedit = v.clone();
@@ -207,7 +202,6 @@ impl Tuning {
             "charset" => is!(self.charset),
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
-            "autocomplete_fix" => is!(self.autocomplete_fix),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             _ => false,
         }
@@ -292,9 +286,6 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
-            "autocomplete_fix" => {
-                self.autocomplete_fix = value.and_then(from_value);
-            }
             _ => return false,
         }
         true
