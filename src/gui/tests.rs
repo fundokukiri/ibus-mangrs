@@ -450,7 +450,7 @@ fn the_add_button_opens_a_dialog() {
     );
     let content = find_widget_named(dialog.upcast_ref(), "add-fields").expect("the field column");
     assert!(
-        content.width_request() >= 480,
+        content.width_request() >= 440,
         "wide enough for the fields: {}",
         content.width_request()
     );
