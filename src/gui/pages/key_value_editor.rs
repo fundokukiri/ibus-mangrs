@@ -103,7 +103,6 @@ pub(crate) fn section(
 
     let stack = gtk4::Stack::new();
     stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
-    stack.set_vhomogeneous(false);
     column.append(&stack);
 
     // --- C. the table -------------------------------------------------------
@@ -165,41 +164,13 @@ pub(crate) fn section(
     table_box.append(&empty);
     stack.add_titled(&table_frame, Some("table"), &t("editor.table", "Bảng"));
 
-    // --- D. the text view ---------------------------------------------------
+    // --- D. the text view: the very card the page had before -----------------
     let text_box = gtk4::Box::new(Orientation::Vertical, 0);
-    // The same bounded card the page had before: tall enough to read, capped so
-    // a long list never pushes the rest of the page off screen.
-    // The view may have been parented by an earlier build of the page; GTK
-    // refuses a second parent, which would leave the Văn bản tab blank.
-    view.unparent();
-    let card = gtk4::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk4::PolicyType::Never)
-        .min_content_height(240)
-        .max_content_height(420)
-        .child(view)
-        .build();
-    card.add_css_class("card");
-    view.set_monospace(true);
-    view.set_wrap_mode(gtk4::WrapMode::WordChar);
-    view.set_top_margin(14);
-    view.set_bottom_margin(14);
-    view.set_left_margin(16);
-    view.set_right_margin(16);
-    let overlay = gtk4::Overlay::new();
-    overlay.set_child(Some(&card));
-    let placeholder = gtk4::Label::new(Some(spec.placeholder));
-    placeholder.add_css_class("dim-label");
-    placeholder.set_can_target(false);
-    placeholder.set_wrap(true);
-    placeholder.set_xalign(0.0);
-    placeholder.set_yalign(0.0);
-    placeholder.set_margin_top(20);
-    placeholder.set_margin_start(22);
-    overlay.add_overlay(&placeholder);
-    // The card keeps its 240px even when the list is empty, so switching to
-    // Văn bản always lands on a frame rather than a blank strip.
-    text_box.set_size_request(-1, 240);
-    text_box.append(&overlay);
+    text_box.append(&super::super::widgets::bounded_card_editor(
+        view,
+        spec.placeholder,
+        &spec.title,
+    ));
     let hint = gtk4::Label::new(Some(&spec.hint));
     hint.add_css_class("dim-label");
     hint.add_css_class("caption");
@@ -327,19 +298,17 @@ pub(crate) fn section(
         });
     }
     {
+        // The old card shows its own hint, so this handler only keeps the rows
+        // and the count in step with the text.
         let rebuild = rebuild.clone();
-        let placeholder = placeholder.clone();
         let suppress = suppress.clone();
-        buffer.connect_changed(move |buffer| {
-            let empty = buffer
-                .text(&buffer.start_iter(), &buffer.end_iter(), false)
-                .is_empty();
-            placeholder.set_visible(empty);
+        buffer.connect_changed(move |_| {
             if !suppress.get() {
                 rebuild();
             }
         });
     }
+
     {
         let stack_for_table = stack.clone();
         table_btn.connect_toggled(move |button| {

@@ -498,3 +498,70 @@ fn row_labels<W: IsA<gtk4::Widget>>(row: &W) -> (Option<gtk4::Label>, Option<gtk
         .or_else(|| labels.get(1).cloned());
     (title, subtitle)
 }
+
+fn load_editor_css() {
+    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if LOADED.get().is_some() {
+        return;
+    }
+    let _ = LOADED.set(());
+    const EDITOR_CSS: &str = "
+/* insensitive editor content dims; the theme skips TextViews */
+.raw-editor textview:disabled {
+  opacity: 0.45;
+}
+";
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(EDITOR_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
+pub(super) fn bounded_card_editor(
+    view: &TextView,
+    hint_text: &str,
+    a11y_label: &str,
+) -> gtk4::ScrolledWindow {
+    load_editor_css();
+    view.remove_css_class("view");
+    view.set_left_margin(16);
+    view.set_right_margin(16);
+    view.set_top_margin(12);
+    view.set_bottom_margin(12);
+    view.update_property(&[gtk4::accessible::Property::Label(a11y_label)]);
+    let hint = gtk4::Label::new(Some(hint_text));
+    hint.add_css_class("dim-label");
+    hint.add_css_class("monospace");
+    hint.set_xalign(0.0);
+    hint.set_valign(gtk4::Align::Start);
+    hint.set_halign(gtk4::Align::Start);
+    hint.set_margin_start(16);
+    hint.set_margin_top(12);
+    hint.set_can_target(false);
+    hint.set_focusable(false);
+    let overlay = gtk4::Overlay::new();
+    overlay.set_child(Some(view));
+    overlay.add_overlay(&hint);
+    {
+        let hint_into = hint.clone();
+        view.buffer().connect_changed(move |buf| {
+            hint_into.set_visible(buf.char_count() == 0);
+        });
+        hint.set_visible(view.buffer().char_count() == 0);
+    }
+    let scroll = gtk4::ScrolledWindow::new();
+    scroll.add_css_class("card");
+    // The dim-on-disabled rule above is scoped to this class.
+    scroll.add_css_class("raw-editor");
+    scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroll.set_min_content_height(240);
+    scroll.set_max_content_height(420);
+    scroll.set_propagate_natural_height(true);
+    scroll.set_child(Some(&overlay));
+    scroll
+}
