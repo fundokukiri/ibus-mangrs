@@ -7,6 +7,29 @@
 
 use super::*;
 
+/// A "Bảng | Văn bản" switch: the table for scanning, the raw text for pasting
+/// a whole list. Both edit the same buffer, so there is no second copy of the
+/// data to keep in step.
+fn view_stack<W: IsA<gtk4::Widget>>(table: gtk4::Widget, raw: &W, page: &str) -> gtk4::Stack {
+    let stack = gtk4::Stack::new();
+    stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
+    stack.add_titled(
+        &table,
+        Some("table"),
+        &t(&format!("{page}.view_table"), "Bảng"),
+    );
+    stack.add_titled(raw, Some("raw"), &t(&format!("{page}.view_raw"), "Văn bản"));
+    stack
+}
+
+fn view_switcher(stack: &gtk4::Stack) -> gtk4::StackSwitcher {
+    let switcher = gtk4::StackSwitcher::new();
+    switcher.set_stack(Some(stack));
+    switcher.set_halign(gtk4::Align::Start);
+    switcher.set_margin_bottom(6);
+    switcher
+}
+
 /// The current time/date as the engine formats it — chrono's strftime, the
 /// very call inside `Macros::expand`. A pattern chrono rejects (Item::Error)
 /// renders nothing instead of a wrong preview.
@@ -109,13 +132,19 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         ),
         &t("groups.macros.raw.title", "Nội dung gõ tắt"),
     );
-    raw.add(&scroll);
+    let stack = view_stack(
+        pair_table::build(&ui.macros_text.buffer(), true),
+        &scroll,
+        "groups.macros.raw",
+    );
+    raw.add(&view_switcher(&stack));
+    raw.add(&stack);
     raw.add(&error_line);
     page.add(&raw);
 
     // With Gõ tắt off the table is dead weight: it visibly disables with
     // the switch, like the dictionary editor.
-    gate_editor(&ui.macro_enabled, &scroll);
+    gate_editor(&ui.macro_enabled, &stack);
 
     // The count and the error line follow the buffer; the save stays on
     // focus-leave (content.rs), untouched.

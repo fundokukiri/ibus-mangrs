@@ -18,6 +18,7 @@ pub(super) mod import_dialog;
 pub(super) mod macros;
 pub(super) mod nhip;
 pub(super) mod other;
+pub(super) mod pair_table;
 pub(super) mod panel;
 pub(super) mod rules;
 pub(super) mod tone;

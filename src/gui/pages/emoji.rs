@@ -7,6 +7,29 @@
 
 use super::*;
 
+/// A "Bảng | Văn bản" switch: the table for scanning, the raw text for pasting
+/// a whole list. Both edit the same buffer, so there is no second copy of the
+/// data to keep in step.
+fn view_stack<W: IsA<gtk4::Widget>>(table: gtk4::Widget, raw: &W, page: &str) -> gtk4::Stack {
+    let stack = gtk4::Stack::new();
+    stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
+    stack.add_titled(
+        &table,
+        Some("table"),
+        &t(&format!("{page}.view_table"), "Bảng"),
+    );
+    stack.add_titled(raw, Some("raw"), &t(&format!("{page}.view_raw"), "Văn bản"));
+    stack
+}
+
+fn view_switcher(stack: &gtk4::Stack) -> gtk4::StackSwitcher {
+    let switcher = gtk4::StackSwitcher::new();
+    switcher.set_stack(Some(stack));
+    switcher.set_halign(gtk4::Align::Start);
+    switcher.set_margin_bottom(6);
+    switcher
+}
+
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
@@ -99,13 +122,19 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         &t("groups.emoji.raw.hint", "cuoi=😄\ntim=❤️\nok=👌"),
         &t("groups.emoji.raw.title", "Bảng emoji riêng"),
     );
-    raw.add(&scroll);
+    let stack = view_stack(
+        pair_table::build(&ui.emoji_text.buffer(), true),
+        &scroll,
+        "groups.emoji.raw",
+    );
+    raw.add(&view_switcher(&stack));
+    raw.add(&stack);
     raw.add(&error_line);
     page.add(&raw);
 
     // With Gõ tắt emoji off the table is dead weight: it disables with
     // the switch, like the macro and dictionary editors.
-    gate_editor(&ui.emoji_enabled, &scroll);
+    gate_editor(&ui.emoji_enabled, &stack);
 
     // The count and the error line follow the buffer; the save stays on
     // focus-leave (content.rs), untouched.

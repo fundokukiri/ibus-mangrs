@@ -29,6 +29,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
+- The "Gõ tắt", "Bảng emoji riêng" and "Từ điển của tôi" lists gained a table view next to the raw text
+  box (a "Bảng | Văn bản" switch): rows you can read at a glance, a search box, a "Trùng" filter that
+  surfaces duplicate keys, an inline value for editing a row in place, a delete button per row and an
+  add row that takes Enter and keeps the caret. Both views edit the same file, so pasting a whole list
+  still works.
+
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Dấu & Chính tả, Dấu & điều hướng, Nhịp gõ, plus Thử nghiệm
   for the trial features. Its menus read the same item lists as the settings window,

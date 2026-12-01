@@ -93,6 +93,7 @@ fn gtk_widget_scenarios() {
     the_choice_rows_carry_the_settings_windows_own_items();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
+    the_pair_table_reads_rows_and_keeps_comments_in_place();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -982,6 +983,20 @@ fn the_import_window_offers_sources_and_lands_the_block() {
         .expect("the echo spin");
     assert!(timing.switch.is_active(), "and the row follows it");
     assert_eq!(timing.spin.value() as u64, 90);
+}
+
+/// The shared table reads `key=value` lines and remembers each row's buffer
+/// line, so an edit lands on the right line and comments above it survive.
+fn the_pair_table_reads_rows_and_keeps_comments_in_place() {
+    let buffer = gtk4::TextBuffer::new(None);
+    buffer.set_text("vn=Việt Nam\n# ghi chú của tôi\nok=👌\n");
+    let rows = crate::gui::pages::pair_table::rows(&buffer);
+    assert_eq!(rows.len(), 2, "the comment is not a row");
+    assert_eq!(rows[0].key, "vn");
+    assert_eq!(rows[0].line, 0);
+    assert_eq!(rows[1].key, "ok");
+    assert_eq!(rows[1].line, 2, "the comment pushes the second row down");
+    assert_eq!(rows[1].value, "👌");
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded
