@@ -41,8 +41,6 @@ struct Row {
     switch: Option<gtk4::Switch>,
     bucket: Bucket,
     default: u64,
-    /// Behind the experimental gate: locked while the gate is off.
-    gated: bool,
 }
 
 impl Row {
@@ -94,12 +92,14 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
             };
             fade(switch.is_active());
             switch.connect_active_notify(move |sw| fade(sw.is_active()));
+            // The switch owns its number: off locks and dims the value, and
+            // nothing else — least of all the experimental gate — decides.
+            let spin = row.spin.clone();
+            spin.set_sensitive(switch.is_active());
+            switch.connect_active_notify(move |sw| spin.set_sensitive(sw.is_active()));
         }
         if row.config == "marker_wait_ms" {
             marker_row = Some(widget.clone());
-        }
-        if row.gated {
-            ui.nhip_gated.borrow_mut().push(widget.clone().upcast());
         }
         placed.push((widget.clone().upcast(), row.bucket));
         group.add(&widget);
@@ -294,7 +294,6 @@ pub(crate) struct TimingMeta {
     pub modes: &'static str,
     pub bucket: Bucket,
     /// Behind the experimental gate: locked while the gate is off.
-    pub gated: bool,
     /// Whether a per-app override makes sense for this value at all.
     pub per_app: bool,
     /// The shipped default, read off a fresh config.
@@ -318,7 +317,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: xoá chậm mà chắc ở app nặng; giảm: xoá nhanh, dễ mất ký tự nếu app xử lý chậm.",
         modes: "[S,F,FB]",
         bucket: Bucket::Uinput,
-        gated: false,
         per_app: true,
         default_of: |c| c.backspace_interval_ms,
         spin_of: |ui: &Ui| ui.backspace_interval.clone(),
@@ -334,7 +332,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: app kịp xử lý nhưng gõ thấy trễ; giảm: mượt hơn, dễ dính chữ khi app chậm.",
         modes: "[S,F,FB]",
         bucket: Bucket::Uinput,
-        gated: false,
         per_app: true,
         default_of: |c| c.post_delay_ms,
         spin_of: |ui: &Ui| ui.post_delay.clone(),
@@ -350,7 +347,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: chữ chắc chắn hiện sau khi xoá xong nhưng gõ trễ; giảm: mượt hơn, có thể hiện chữ trước dấu.",
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: true,
         default_of: |c| c.echo_apply_grace_ms,
         spin_of: |ui: &Ui| ui.echo_apply_grace_spin.clone(),
@@ -366,7 +362,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: an toàn cho app chậm nhưng gõ trễ; giảm: nhanh hơn, dễ hiện chữ khi chưa xoá xong.",
         modes: "[S]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: true,
         default_of: |c| c.key_delete_grace_ms,
         spin_of: |ui: &Ui| ui.key_delete_grace_spin.clone(),
@@ -382,7 +377,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: dấu hiện chậm mà chắc; giảm: dấu hiện ngay, dễ nhấp nháy hoặc lẫn dấu.",
         modes: "[F]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: true,
         default_of: |c| c.flow_per_key_delay_ms,
         spin_of: |ui: &Ui| ui.flow_per_key_spin.clone(),
@@ -398,7 +392,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: chắc phím Backspace đã xong nên hoàn dấu đúng hơn; giảm: sớm quá thì phím Backspace xoá mất.",
         modes: "[F]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: true,
         default_of: |c| c.flow_backspace_restore_delay_ms,
         spin_of: |ui: &Ui| ui.flow_backspace_restore_spin.clone(),
@@ -414,7 +407,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: giữ từ qua lần mất focus lâu hơn; giảm: reset sớm, dễ mất từ khi cửa sổ nháy.",
         modes: "[P,S,F,FB]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: true,
         default_of: |c| c.focus_bounce_ms,
         spin_of: |ui: &Ui| ui.focus_bounce_spin.clone(),
@@ -430,7 +422,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: browser kịp bỏ gợi ý rồi mới xoá; giảm: xoá sớm, dễ xoá nhầm gợi ý.",
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
-        gated: false,
         per_app: false,
         default_of: |c| c.marker_wait_ms,
         spin_of: |ui: &Ui| ui.marker_wait_spin.clone(),
@@ -446,7 +437,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: chờ lâu hơn nên ít mất chữ nhưng chữ hiện trễ; giảm: đổ chữ sớm, dễ mất chữ khi phím ảo về chậm.",
         modes: "[S,F,FB]",
         bucket: Bucket::Park,
-        gated: true,
         per_app: true,
         default_of: |c| c.echo_stale_ms,
         spin_of: |ui: &Ui| ui.echo_stale_spin.clone(),
@@ -462,7 +452,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         effect: "Tăng: từ giữ gạch chân lâu hơn; giảm: tự chốt từ sớm, gõ tiếp thành từ mới.",
         modes: "[P]",
         bucket: Bucket::Park,
-        gated: true,
         per_app: true,
         default_of: |c| c.idle_commit_ms,
         spin_of: |ui: &Ui| ui.idle_commit_spin.clone(),
@@ -491,7 +480,6 @@ fn rows(ui: &Rc<Ui>) -> Vec<Row> {
             switch: m.switch_of.map(|f| f(ui)),
             bucket: m.bucket,
             default: (m.default_of)(&d),
-            gated: m.gated,
         })
         .collect()
 }

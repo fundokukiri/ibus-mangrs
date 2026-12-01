@@ -16,6 +16,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   Shift on a US layout. The settings window and the debug dump show the new binding, and a config
   file still carrying the shipped `Ctrl+~` is moved over on the next start — a binding you picked
   yourself is left alone.
+- "Chờ phím ảo quay về" and "Tự chốt từ khi ngừng gõ" no longer depend on the Thử nghiệm master
+  switch: their rows in "Tùy chỉnh gõ" stayed greyed out and impossible to toggle while it was off.
+  Each one's own switch is now the only thing that turns it on or off.
 - "Chế độ thích ứng" left the Thử nghiệm tab for "Tùy chỉnh gõ" and is on by default: when an injected
   Backspace comes back late — a busy machine or a slow app — the wait before the word is delivered
   grows on its own in 5 ms steps up to 30 ms, and shrinks back after a run of calm typing. The number you set
