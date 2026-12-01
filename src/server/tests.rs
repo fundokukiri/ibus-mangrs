@@ -3269,11 +3269,11 @@ fn picker_keys_map_onto_entries() {
         "`s` reaches the tune row without a digit"
     );
     let state = PickerState::new("e2epick".into(), 1);
-    // The menu is driven by the highlight and the mouse: digits type on
-    // instead of picking (the owner asked for no number keys), Enter picks the
-    // highlighted entry, Up/Down move the highlight.
-    assert_eq!(state.on_key(0x31), PickerKey::Ignore);
-    assert_eq!(state.on_key(0x30), PickerKey::Ignore);
+    // Digits 1..9 pick entries 1..9, 0 picks the last mode; Enter picks the
+    // highlighted entry; Up/Down move the highlight.
+    assert_eq!(state.on_key(0x31), PickerKey::Select(0));
+    assert_eq!(state.on_key(0x39), PickerKey::Select(8));
+    assert_eq!(state.on_key(0x30), PickerKey::SelectLast);
     assert_eq!(
         state.on_key(65293),
         PickerKey::Select(1),
