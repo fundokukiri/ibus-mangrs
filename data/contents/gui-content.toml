@@ -291,6 +291,28 @@ title = "Nâng cao"
 
 # --- page Gõ tắt ------------------------------------------------------------
 
+editor.open_file = "Mở tệp"
+editor.open_dialog = "Mở danh sách"
+editor.opened = "Đã mở {file}"
+editor.table = "Bảng"
+editor.text = "Văn bản"
+editor.search = "Tìm dòng…"
+editor.new_key = "khoá"
+editor.new_value = "nội dung"
+editor.add = "Thêm"
+editor.delete = "Xóa"
+editor.count = "{n} mục"
+editor.empty_title = "Chưa có mục nào"
+editor.no_match = "Không có dòng khớp. Thử từ khóa khác."
+editor.empty.dictionary = "Thêm từ để bộ gõ không sửa chúng."
+editor.empty.emoji = "Thêm khóa và emoji, ví dụ vui → 😄."
+editor.empty.macros = "Thêm khóa và cụm từ, ví dụ tks → cảm ơn bạn."
+table.dup = "Trùng"
+groups.data.words.hint_line = "Mỗi dòng một từ."
+groups.emoji.raw.hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
+groups.emoji.raw.open_tooltip = "Mở emoji.toml"
+groups.macros.raw.hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
+
 [groups.macros.settings]
 title = "Gõ tắt"
 description = "Mở rộng cụm tắt thành câu đầy đủ"

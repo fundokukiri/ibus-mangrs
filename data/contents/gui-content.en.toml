@@ -289,6 +289,28 @@ title = "Advanced"
 
 # --- page Shorthand ----------------------------------------------------------
 
+editor.open_file = "Open file"
+editor.open_dialog = "Open a list"
+editor.opened = "Opened {file}"
+editor.table = "Table"
+editor.text = "Text"
+editor.search = "Find a row…"
+editor.new_key = "key"
+editor.new_value = "value"
+editor.add = "Add"
+editor.delete = "Delete"
+editor.count = "{n} items"
+editor.empty_title = "Nothing here yet"
+editor.no_match = "No matching row. Try another search."
+editor.empty.dictionary = "Add words so the engine stops correcting them."
+editor.empty.emoji = "Add a key and an emoji, for example vui → 😄."
+editor.empty.macros = "Add a key and a phrase, for example tks → thank you."
+table.dup = "Duplicate"
+groups.data.words.hint_line = "One word per line."
+groups.emoji.raw.hint_line = "One item per line, as key = value."
+groups.emoji.raw.open_tooltip = "Open emoji.toml"
+groups.macros.raw.hint_line = "One item per line, as key = value."
+
 [groups.macros.settings]
 title = "Shorthand"
 description = "Expand abbreviations into full phrases"
