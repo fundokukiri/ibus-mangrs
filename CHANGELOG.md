@@ -19,9 +19,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   reports their whole document as a selection, or a lone `_`) and terminals, and the Microsoft layout
   and VNI-French presets keep plain typing.
 - A fourth choice for "Xóa dấu bằng Backspace": "Xóa cả chữ, hoàn dấu". It deletes a visible
-  character per Backspace like "Xóa cả dấu và chữ", except right after a key took the mark off:
-  `chào` + `f` shows `chaof`, and the next Backspace brings the mark back (`chào`), then the following
-  ones delete one character at a time (`chà`, `ch`, `c`).
+  character per Backspace like "Xóa cả dấu và chữ", except right after a key took a mark off: then one
+  Backspace brings the mark back, and the following ones delete a character at a time. That covers a
+  tone (`chào` + `f` shows `chaof`, then `chào`, `chà`, `ch`, `c`), a tone under a modified letter
+  (`cậu` + `j` shows `câuj`, then `cậu`, `cậ`), and a letter modifier (`ấm` + `a` shows `áma`, then
+  `ấm`, `ấ`).
 - The `Shift+~` app menu ends with a sixth row, "Tùy chỉnh", numbered like the others: the digits
   still pick the display modes, `6` opens that row, and so do a click and the arrows with Enter. It
   opens the app's timing window by itself — the settings window does not open with it.

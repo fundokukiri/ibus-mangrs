@@ -5147,12 +5147,30 @@ fn backspace_steps(tone: BackspaceToneConfig, keys: &str) -> Vec<String> {
 
 #[test]
 fn backspace_whole_char_restore_brings_the_mark_back_first() {
-    // The owner's chain: `chào` + `f` leaves `chaof` on screen; one Backspace
-    // pops that key so the mark returns, then each Backspace deletes a visible
-    // character (`chà`, `ch`, `c`).
+    // The owner's chains, each measured on the wrapper: the key that took the
+    // mark off comes back with it, then every Backspace deletes a visible
+    // character. A tone key, a tone under a letter modifier, and the letter
+    // key of a modifier are all undos.
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
-        ["chaof", "chào", "chà", "ch", "c"]
+        ["chaof", "chào", "chà", "ch", "c"],
+        "chào + f"
+    );
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
+        ["câuj", "cậu", "cậ", "c", ""],
+        "cậu + j"
+    );
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "aasma"),
+        ["áma", "ấm", "ấ", "", ""],
+        "ấm + a"
+    );
+    // The other two choices on the same keys, for contrast: WholeChar loses
+    // the mark with the key, UnikeyWalk pops the key but keeps walking.
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeChar, "caaujj"),
+        ["câuj", "câu", "câ", "c", ""]
     );
 }
 
