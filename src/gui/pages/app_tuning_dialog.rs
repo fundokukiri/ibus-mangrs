@@ -231,13 +231,6 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
     ui.fire_save();
 }
 
-/// The three answers of a three-way row, in menu order.
-const TRISTATE: [(&str, Option<bool>); 3] = [
-    ("Theo chung", None),
-    ("Bật", Some(true)),
-    ("Tắt", Some(false)),
-];
-
 /// Build (without presenting) the window for one rule's pattern. Every change
 /// saves at once, like the table: there is no apply button. A plain
 /// `adw::Window`, not `adw::PreferencesDialog`: the latter's floating sheet
