@@ -9,11 +9,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Added
 
-- The `Shift+~` app menu now ends with "Tùy chỉnh", the one row without a number: click an entry, or
-  move with the arrows and press
-  Enter, and that app's timing window opens by itself — the settings window does not open with
-  it. Number keys no longer pick a mode: in the menu they type on as usual, so the menu is driven by
-  the mouse, the arrows and Enter.
+- The `Shift+~` app menu now ends with "Tùy chỉnh", the one row without a number (1–5 still name the
+  display modes, and the digit keys still pick them). Click that row, or move to it with the arrows
+  and press Enter, and the app's timing window opens by itself — the settings window does not open
+  with it.
 - Trial feature "Chế độ thích ứng" (Thử nghiệm tab, off by default): when an injected
   Backspace comes back late — a busy machine or a slow app — the wait before the word is delivered
   grows on its own in 5 ms steps up to 30 ms, and shrinks back after a run of calm typing. The number you set
