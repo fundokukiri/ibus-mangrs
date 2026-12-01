@@ -45,9 +45,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
-- The date & time format menus now list a concrete example (`14:30`, `05/03/2026`, `2026-03-05`)
-  instead of strftime codes like `%H:%M`; the line under them still shows the real thing as you pick.
-  A format typed by hand keeps working and shows itself in the list.
+- The date & time format menus now list a concrete example instead of strftime codes like `%H:%M`,
+  and the example is the current moment (`14:31`, `05/03/2026`, `2026-03-05`), rebuilt each time the
+  window opens. The line under the menus still shows the real thing as you pick, and a format typed
+  by hand keeps working and shows itself in the list.
 - The "Tinh chỉnh" tab is now "Tùy chỉnh gõ" (EN "Typing tuning"), beside the per-app "Tùy chỉnh"
   window it mirrors.
 - The "Luật theo app" tab is now simply "Ứng dụng": the page is where each app gets its input mode
