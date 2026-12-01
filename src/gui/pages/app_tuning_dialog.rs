@@ -160,6 +160,13 @@ pub(crate) const GROUPS: &[Group] = &[
     },
 ];
 
+/// A row's way back to the shared answer, keyed by its config key.
+pub(crate) type Resets = Vec<(&'static str, Rc<dyn Fn()>)>;
+
+/// What `build` hands back: the window, its timing rows, its switch/choice
+/// rows, and the per-row reset steps.
+pub(crate) type Built = (adw::Window, Vec<TuningRow>, Vec<ChoiceRow>, Resets);
+
 /// One row of the dialog, kept so tests can drive it; the window itself only
 /// needs the widgets, which it already holds.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -213,11 +220,7 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
 /// saves at once, like the table: there is no apply button. A plain
 /// `adw::Window`, not `adw::PreferencesDialog`: the latter's floating sheet
 /// draws no close button at all, so Esc was the only way out.
-pub(crate) fn build(
-    ui: &Rc<Ui>,
-    pattern: &str,
-    readable: &str,
-) -> (adw::Window, Vec<TuningRow>, Vec<ChoiceRow>) {
+pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     let window = adw::Window::builder()
         .modal(true)
         .default_width(620)
@@ -236,6 +239,10 @@ pub(crate) fn build(
 
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
+    // Undoing a row means driving its own widget back to the shared answer:
+    // the row's handler then clears the override, so the model and what the
+    // owner sees can never disagree.
+    let mut resets: Resets = Vec::new();
     let saved = crate::config::Config::load();
     let experimental = saved.experimental_features;
     let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(&saved));
@@ -300,6 +307,21 @@ pub(crate) fn build(
                             });
                         });
                     }
+                    {
+                        let pick = pick.clone();
+                        let key = *key;
+                        let globals = globals.clone();
+                        let values: Vec<&str> = values.to_vec();
+                        resets.push((
+                            key,
+                            Rc::new(move || {
+                                let shared = (0..values.len())
+                                    .find(|i| globals.choice_is(key, values[*i]))
+                                    .unwrap_or(0);
+                                pick.set_selected(shared as u32);
+                            }),
+                        ));
+                    }
                     row.add_suffix(&pick);
                     card.add(&row);
                     choices.push(ChoiceRow {
@@ -338,6 +360,10 @@ pub(crate) fn build(
                             });
                             badge.set_visible(value.is_some());
                         });
+                    }
+                    {
+                        let switch = switch.clone();
+                        resets.push((key, Rc::new(move || switch.set_active(global))));
                     }
                     row.add_suffix(&badge);
                     row.add_suffix(&switch);
@@ -420,6 +446,17 @@ pub(crate) fn build(
             });
         }
 
+        {
+            let switch = switch.clone();
+            let spin = spin.clone();
+            resets.push((
+                meta.config,
+                Rc::new(move || {
+                    spin.set_value(global as f64);
+                    switch.set_active(false);
+                }),
+            ));
+        }
         row.add_suffix(&spin);
         row.add_suffix(&switch);
         group.add(&row);
@@ -432,6 +469,7 @@ pub(crate) fn build(
     page.add(&group);
 
     // --- the two actions, last: clear this app's block, or carry it ---
+    let resets_for_button = Rc::new(resets.clone());
     let actions = adw::PreferencesGroup::new();
     let reset_row = adw::ActionRow::new();
     reset_row.set_title(&t("app_tuning.reset.title", "Bỏ riêng cho app này"));
@@ -446,7 +484,13 @@ pub(crate) fn build(
     {
         let ui = ui.clone();
         let pattern = pattern.to_string();
-        reset.connect_clicked(move |_| write(&ui, &pattern, |t| *t = Default::default()));
+        let for_button = resets_for_button.clone();
+        reset.connect_clicked(move |_| {
+            for (_, reset) in for_button.iter() {
+                reset();
+            }
+            write(&ui, &pattern, |t| *t = Default::default());
+        });
     }
     reset_row.add_suffix(&reset);
     actions.add(&reset_row);
@@ -518,7 +562,7 @@ pub(crate) fn build(
         });
     }
     window.add_controller(esc);
-    (window, rows, choices)
+    (window, rows, choices, resets)
 }
 
 /// Present the window over the settings window and hand it back, so a caller
@@ -528,8 +572,8 @@ pub(crate) fn open(
     parent: &impl IsA<gtk4::Widget>,
     pattern: &str,
     readable: &str,
-) -> (gtk4::Window, Vec<TuningRow>, Vec<ChoiceRow>) {
-    let (window, rows, choices) = build(ui, pattern, readable);
+) -> (gtk4::Window, Vec<TuningRow>, Vec<ChoiceRow>, Resets) {
+    let (window, rows, choices, resets) = build(ui, pattern, readable);
     if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
         window.set_transient_for(Some(&root));
     }
@@ -554,5 +598,5 @@ pub(crate) fn open(
         });
     }
     window.present();
-    (window.upcast(), rows, choices)
+    (window.upcast(), rows, choices, resets)
 }
