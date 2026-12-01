@@ -600,24 +600,21 @@ fn the_per_app_tuning_window_can_be_closed() {
         Some("Tùy chỉnh riêng cho Kate"),
         "the title names the app"
     );
-    // The window mirrors the drawn design one group at a time, in its order.
+    // The window mirrors the settings window's own grouping, in its order:
+    // same keys, same names, same order.
     let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
         .into_iter()
         .map(|g| g.title().to_string())
         .collect();
-    let expected = [
-        "Hồ sơ nhanh",
-        "Kiểu gõ",
-        "Khôi phục & ngoại lệ",
-        "Câu & viết hoa",
-        "Gõ tắt & emoji",
-        "Chèn phím & hiển thị",
-        "Nhịp gõ",
-    ];
-    let shown: Vec<&String> = titles
+    let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
-        .filter(|t| expected.contains(&t.as_str()))
+        .map(|g| crate::gui::t(&format!("{}.title", g.key), g.title).replace("&amp;", "&"))
+        .chain(std::iter::once(crate::gui::t(
+            "groups.tune.nhip.title",
+            "Nhịp gõ",
+        )))
         .collect();
+    let shown: Vec<&String> = titles.iter().filter(|t| expected.contains(t)).collect();
     assert_eq!(shown, expected.iter().collect::<Vec<_>>(), "{titles:?}");
     let header = descendants::<adw::HeaderBar>(window.upcast_ref())
         .into_iter()
@@ -772,7 +769,7 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         .choice
         .clone()
         .expect("a dropdown row")
-        .set_selected(3);
+        .set_selected(2); // "Telex + VNI"
     assert!(
         ui.read()
             .app_tuning
@@ -1371,6 +1368,9 @@ fn a_picker_request_opens_the_app_tuning_window() {
     crate::config::request_app_tuning("kate").expect("request");
     let dialog = crate::gui::content::build_dialog_only(&app).expect("a dialog");
     assert!(dialog.is_visible(), "the per-app window is on screen");
+    // A popup-only process must know a popup is up: that is what makes a
+    // second launch build the settings window instead of quitting.
+    assert!(crate::gui::content::popup_is_open());
     assert_eq!(
         tuning_windows().len(),
         popups_before + 1,
@@ -1380,6 +1380,14 @@ fn a_picker_request_opens_the_app_tuning_window() {
         visible_titles("Tùy chỉnh riêng cho Kate").len(),
         others_before,
         "the settings window stays closed"
+    );
+    dialog.close();
+    for _ in 0..20 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert!(
+        !crate::gui::content::popup_is_open(),
+        "a closed popup leaves no claim behind"
     );
     dialog.destroy();
     assert!(

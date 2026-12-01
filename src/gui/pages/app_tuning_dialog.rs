@@ -12,12 +12,10 @@ pub(crate) enum Row {
     Bool {
         key: &'static str,
         title: &'static str,
-        subtitle: &'static str,
     },
     Pick {
         key: &'static str,
         title: &'static str,
-        subtitle: &'static str,
         options: &'static [(&'static str, &'static str)],
     },
 }
@@ -26,6 +24,8 @@ pub(crate) enum Row {
 /// same names, same order — so a screenshot and the design can be compared
 /// row by row.
 pub(crate) struct Group {
+    /// The settings window's own group key, so the two never drift apart.
+    pub key: &'static str,
     pub title: &'static str,
     pub description: &'static str,
     pub rows: &'static [Row],
@@ -33,13 +33,13 @@ pub(crate) struct Group {
 
 pub(crate) const GROUPS: &[Group] = &[
     Group {
-        title: "Kiểu gõ",
-        description: "Cách bỏ dấu và bảng mã",
+        key: "groups.typing.style",
+        title: "Cách gõ",
+        description: "",
         rows: &[
             Row::Pick {
                 key: "method",
                 title: "Kiểu gõ",
-                subtitle: "Cách gõ dấu tiếng Việt",
                 options: &[
                     ("Telex", "telex"),
                     ("Telex 2", "telex2"),
@@ -55,7 +55,6 @@ pub(crate) const GROUPS: &[Group] = &[
             Row::Pick {
                 key: "charset",
                 title: "Bảng mã",
-                subtitle: "Unicode và các bảng mã cũ",
                 options: &[
                     ("Unicode", "unicode"),
                     ("NFD", "nfd"),
@@ -67,20 +66,86 @@ pub(crate) const GROUPS: &[Group] = &[
                     ("CP1258", "cp1258"),
                 ],
             },
+        ],
+    },
+    Group {
+        key: "groups.typing.display",
+        title: "Hiển thị",
+        description: "",
+        rows: &[Row::Bool {
+            key: "hide_underline",
+            title: "Ẩn gạch chân",
+        }],
+    },
+    Group {
+        key: "groups.tone.tones",
+        title: "Dấu thanh",
+        description: "Kiểu đặt dấu trên nguyên âm",
+        rows: &[
             Row::Bool {
                 key: "modern_tone_style",
                 title: "Đặt dấu kiểu mới",
-                subtitle: "hòa (chuẩn mới) thay vì hoà (chuẩn cũ)",
             },
             Row::Bool {
                 key: "free_tone_marking",
                 title: "Đặt dấu tự do",
-                subtitle: "Đặt dấu tự do trong từ: hoangf → hoàng",
             },
+        ],
+    },
+    Group {
+        key: "groups.tone.spelling",
+        title: "Chính tả",
+        description: "Sửa lỗi và khôi phục từ",
+        rows: &[
+            Row::Bool {
+                key: "auto_correct",
+                title: "Trả lại phím khi gõ sai",
+            },
+            Row::Bool {
+                key: "extended_finals",
+                title: "Âm cuối mở rộng",
+            },
+            Row::Bool {
+                key: "extended_onsets",
+                title: "Âm đầu mở rộng",
+            },
+            Row::Bool {
+                key: "auto_restore",
+                title: "Khôi phục từ nước ngoài",
+            },
+            Row::Bool {
+                key: "bypass_url",
+                title: "Không gõ dấu sau URL",
+            },
+            Row::Bool {
+                key: "abbreviations",
+                title: "Giữ đ trong từ viết tắt",
+            },
+        ],
+    },
+    Group {
+        key: "groups.tone.auto",
+        title: "Tự động",
+        description: "Viết hoa và dấu câu tự động",
+        rows: &[
+            Row::Bool {
+                key: "auto_capitalize",
+                title: "Tự viết hoa đầu câu",
+            },
+            Row::Bool {
+                key: "double_space_period",
+                title: "Hai dấu cách thành dấu chấm",
+            },
+        ],
+    },
+    Group {
+        key: "groups.tone.special",
+        title: "Ký tự đặc biệt",
+        description: "Chuyển đổi phím tắt ký tự",
+        rows: &[
             Row::Pick {
                 key: "bracket",
-                title: "Phím [ ]",
-                subtitle: "[ và ] ra ơ, ư theo vị trí",
+                title: "[ ] thành ơ ư",
                 options: &[
                     ("Tắt", "disabled"),
                     ("Không đầu từ", "nonstart"),
@@ -88,86 +153,60 @@ pub(crate) const GROUPS: &[Group] = &[
                 ],
             },
             Row::Bool {
-                key: "extended_onsets",
-                title: "Âm đầu mở rộng",
-                subtitle: "f, j, w làm âm đầu",
+                key: "em_dash",
+                title: "Gạch ngang dài",
+            },
+        ],
+    },
+    Group {
+        key: "groups.macros.settings",
+        title: "Gõ tắt",
+        description: "Mở rộng cụm tắt thành câu đầy đủ",
+        rows: &[
+            Row::Bool {
+                key: "macro_enabled",
+                title: "Bật gõ tắt",
             },
             Row::Bool {
-                key: "extended_finals",
-                title: "Âm cuối mở rộng",
-                subtitle: "g, k, h, nk thay ng, c, nh",
+                key: "capitalize_macro",
+                title: "Viết hoa cụm mở rộng",
             },
+            Row::Bool {
+                key: "macro_in_off_mode",
+                title: "Gõ tắt khi tắt tiếng Việt",
+            },
+        ],
+    },
+    Group {
+        key: "groups.data.dictionary",
+        title: "Từ điển của tôi",
+        description: "Từ trong từ điển không bị khôi phục về chuỗi phím.",
+        rows: &[Row::Bool {
+            key: "dictionary_enabled",
+            title: "Dùng từ điển cá nhân",
+        }],
+    },
+    Group {
+        key: "groups.tune.marks",
+        title: "Dấu & điều hướng",
+        description: "",
+        rows: &[
             Row::Pick {
                 key: "backspace_tone",
                 title: "Xóa dấu bằng Backspace",
-                subtitle: "Cách xoá dấu khi Backspace",
                 options: &[
                     ("Dấu trước", "tonefirst"),
                     ("Cả chữ", "wholechar"),
                     ("Đi lùi như Unikey", "unikeywalk"),
                 ],
             },
-        ],
-    },
-    Group {
-        title: "Khôi phục & ngoại lệ",
-        description: "Khi nào trả lại phím gốc",
-        rows: &[
-            Row::Bool {
-                key: "auto_correct",
-                title: "Trả lại phím khi gõ sai",
-                subtitle: "Âm tiết lạ thì trả phím gốc",
-            },
-            Row::Bool {
-                key: "auto_restore",
-                title: "Khôi phục từ nước ngoài",
-                subtitle: "Từ ngoại lai trả về phím gốc",
-            },
-            Row::Bool {
-                key: "bypass_url",
-                title: "Không gõ dấu sau URL",
-                subtitle: "URL giữ nguyên tới dấu cách",
-            },
-            Row::Bool {
-                key: "keep_composed_words",
-                title: "Giữ từ khi gõ thêm phím lạ",
-                subtitle: "tùng + g → tùngg thay vì tungfg",
-            },
-            Row::Bool {
-                key: "keep_repeats_raw",
-                title: "Giữ phím lặp nguyên bản (Flow)",
-                subtitle: "giữ o → oooo… thay vì dừng ở ô",
-            },
             Row::Bool {
                 key: "dodge_inline_autocomplete",
                 title: "Sửa lỗi gõ trong ô địa chỉ",
-                subtitle: "Trước ra oỏ, giờ ra ỏ",
-            },
-        ],
-    },
-    Group {
-        title: "Câu & viết hoa",
-        description: "Những gì engine tự thêm khi gõ tiếp",
-        rows: &[
-            Row::Bool {
-                key: "auto_capitalize",
-                title: "Tự viết hoa đầu câu",
-                subtitle: "Sau . ! ? và Enter",
-            },
-            Row::Bool {
-                key: "double_space_period",
-                title: "Hai dấu cách thành dấu chấm",
-                subtitle: "Thay cho gõ dấu chấm tay",
-            },
-            Row::Bool {
-                key: "em_dash",
-                title: "Gạch ngang dài",
-                subtitle: "Hai dấu trừ thành gạch dài",
             },
             Row::Pick {
                 key: "nav_key_while_preedit",
                 title: "Điều hướng khi còn từ",
-                subtitle: "Phím mũi tên đầu tiên khi còn từ gõ dở",
                 options: &[
                     ("Đi như bình thường", "forward"),
                     ("Nuốt phím đầu", "swallow"),
@@ -177,75 +216,43 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        title: "Gõ tắt & emoji",
-        description: "Mở rộng cụm tắt, emoji, từ điển riêng",
+        key: "groups.tune.held",
+        title: "Giữ phím Backspace",
+        description: "",
+        rows: &[Row::Bool {
+            key: "forward_repeat_delete",
+            title: "Giữ phím Backspace",
+        }],
+    },
+    Group {
+        key: "groups.tune.xim",
+        title: "Tương thích X11/XIM",
+        description: "",
+        rows: &[Row::Bool {
+            key: "preedit_for_xim",
+            title: "Cửa sổ preedit riêng cho XIM",
+        }],
+    },
+    Group {
+        key: "groups.experimental.typing",
+        title: "Dấu & gõ tắt",
+        description: "",
         rows: &[
-            Row::Bool {
-                key: "macro_enabled",
-                title: "Bật gõ tắt",
-                subtitle: "Khoá mở rộng thành cụm khi hết từ",
-            },
-            Row::Bool {
-                key: "capitalize_macro",
-                title: "Viết hoa cụm mở rộng",
-                subtitle: "Câu mở rộng theo câu đang gõ",
-            },
-            Row::Bool {
-                key: "macro_in_off_mode",
-                title: "Gõ tắt khi tắt tiếng Việt",
-                subtitle: "Vẫn mở rộng khi tiếng Việt đang tắt",
-            },
             Row::Bool {
                 key: "macro_expand_valid_words",
                 title: "Gõ tắt thắng từ tiếng Việt",
-                subtitle: "Khoá trùng từ thật vẫn mở",
             },
             Row::Bool {
-                key: "emoji_enabled",
-                title: "Gõ tắt emoji",
-                subtitle: "Gõ :tên: thành emoji",
+                key: "keep_composed_words",
+                title: "Giữ từ khi gõ thêm phím lạ",
             },
             Row::Bool {
-                key: "dictionary_enabled",
-                title: "Dùng từ điển cá nhân",
-                subtitle: "Bổ sung từ vào gợi ý",
-            },
-            Row::Bool {
-                key: "abbreviations",
-                title: "Giữ đ trong từ viết tắt",
-                subtitle: "ddc, ddk không thành đ",
-            },
-        ],
-    },
-    Group {
-        title: "Chèn phím & hiển thị",
-        description: "Transport và cách chữ hiện ra",
-        rows: &[
-            Row::Bool {
-                key: "hide_underline",
-                title: "Ẩn gạch chân",
-                subtitle: "Chữ đang gõ không có gạch chân",
-            },
-            Row::Pick {
-                key: "autocomplete_fix",
-                title: "Sửa ô địa chỉ kiểu gì",
-                subtitle: "Khi bật sửa lỗi gõ trong ô địa chỉ",
-                options: &[("Xoá thẳng", "raw"), ("Chèn dấu ·", "marker")],
-            },
-            Row::Bool {
-                key: "preedit_for_xim",
-                title: "Preedit cho XIM",
-                subtitle: "Cửa sổ preedit riêng cho app Java/JetBrains",
-            },
-            Row::Bool {
-                key: "forward_repeat_delete",
-                title: "Giữ phím Backspace",
-                subtitle: "Cửa sổ tự chuyển phím lặp",
+                key: "keep_repeats_raw",
+                title: "Giữ phím lặp nguyên bản (Flow)",
             },
             Row::Bool {
                 key: "suggest_words",
                 title: "Gợi ý từ khi gõ",
-                subtitle: "Dải gợi ý cạnh con trỏ",
             },
         ],
     },
@@ -325,80 +332,11 @@ pub(crate) fn build(
         .cloned()
         .unwrap_or_default();
 
-    // --- presets: one click for the common bundles, then fine-tune ---
-    let presets = adw::PreferencesGroup::builder()
-        .title(t("app_tuning.presets.title", "Hồ sơ nhanh"))
-        .description(t(
-            "app_tuning.presets.description",
-            "Đặt sẵn một bộ cho app này; sau đó sửa từng dòng nếu muốn.",
-        ))
-        .build();
-    let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-    bar.set_margin_top(6);
-    bar.set_margin_bottom(6);
-    bar.set_margin_start(6);
-    bar.set_margin_end(6);
-    for (label, bundle) in [
-        (
-            "Văn bản",
-            &[
-                ("modern_tone_style", Some(true)),
-                ("auto_correct", Some(true)),
-                ("auto_restore", Some(true)),
-                ("auto_capitalize", Some(true)),
-                ("macro_enabled", Some(true)),
-            ][..],
-        ),
-        (
-            "Code / Terminal",
-            &[
-                ("auto_correct", Some(false)),
-                ("auto_restore", Some(false)),
-                ("auto_capitalize", Some(false)),
-                ("macro_enabled", Some(false)),
-                ("hide_underline", Some(true)),
-            ][..],
-        ),
-        (
-            "Chat",
-            &[
-                ("auto_capitalize", Some(true)),
-                ("double_space_period", Some(true)),
-                ("emoji_enabled", Some(true)),
-                ("hide_underline", Some(true)),
-            ][..],
-        ),
-    ] {
-        let button = gtk4::Button::with_label(label);
-        button.add_css_class("pill");
-        {
-            let ui = ui.clone();
-            let pattern = pattern.to_string();
-            let bundle: Vec<(&str, Option<bool>)> = bundle.iter().map(|(k, v)| (*k, *v)).collect();
-            button.connect_clicked(move |_| {
-                for (key, value) in &bundle {
-                    write(&ui, &pattern, |t| {
-                        t.set_bool(key, *value);
-                    });
-                }
-            });
-        }
-        bar.append(&button);
-    }
-    let reset = gtk4::Button::with_label(&t("app_tuning.presets.reset", "Bỏ hết riêng"));
-    reset.add_css_class("pill");
-    {
-        let ui = ui.clone();
-        let pattern = pattern.to_string();
-        reset.connect_clicked(move |_| write(&ui, &pattern, |t| *t = Default::default()));
-    }
-    bar.append(&reset);
-    presets.add(&bar);
-    page.add(&presets);
-
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
-    let globals = crate::app_tuning::Tuning::from_config(&crate::config::Config::load());
+    let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(
+        &crate::config::Config::load(),
+    ));
     for group in GROUPS {
         let card = adw::PreferencesGroup::builder()
             .title(t(
@@ -415,37 +353,45 @@ pub(crate) fn build(
                 Row::Pick {
                     key,
                     title,
-                    subtitle,
                     options,
                 } => {
                     let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("{key}.title"), title));
-                    row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
-                    let inherit = t("app_tuning.inherit", "Theo chung");
-                    let mut labels: Vec<&str> = vec![inherit.as_str()];
-                    labels.extend(options.iter().map(|(label, _)| *label));
+                    row.set_title(&t(&format!("rows.{key}.title"), title));
+                    let row_subtitle = t(&format!("rows.{key}.subtitle"), "");
+                    if !row_subtitle.is_empty() {
+                        row.set_subtitle(&row_subtitle);
+                    }
+                    // No "inherit" entry: the menu shows the answer in force,
+                    // and picking the global one again drops the override.
+                    let labels: Vec<&str> = options.iter().map(|(label, _)| *label).collect();
                     let pick = gtk4::DropDown::from_strings(&labels);
                     pick.set_valign(gtk4::Align::Center);
-                    pick.set_selected(
-                        options
-                            .iter()
-                            .position(|(_, value)| current.choice_is(key, value))
-                            .map(|i| i as u32 + 1)
-                            .unwrap_or(0),
-                    );
+                    let in_force = (0..options.len())
+                        .find(|i| current.choice_is(key, options[*i].1))
+                        .or_else(|| {
+                            (0..options.len()).find(|i| globals.choice_is(key, options[*i].1))
+                        })
+                        .unwrap_or(0);
+                    pick.set_selected(in_force as u32);
                     {
                         let ui = ui.clone();
                         let pattern = pattern.to_string();
                         let options: Vec<(&str, &str)> = options.to_vec();
                         let key = *key;
+                        let globals = globals.clone();
                         pick.connect_selected_notify(move |dd| {
-                            // "Theo chung" clears the key instead of writing it.
-                            let value = (dd.selected() as usize)
-                                .checked_sub(1)
-                                .and_then(|i| options.get(i))
-                                .map(|(_, v)| *v);
+                            let Some((_, value)) = options.get(dd.selected() as usize) else {
+                                return;
+                            };
+                            let value = *value;
+                            let global = options
+                                .iter()
+                                .enumerate()
+                                .rev()
+                                .find(|(_, (_, v))| globals.choice_is(key, v))
+                                .map(|(_, (_, v))| *v);
                             write(&ui, &pattern, |t| {
-                                t.set_choice(key, value);
+                                t.set_choice(key, (global != Some(value)).then_some(value));
                             });
                         });
                     }
@@ -457,27 +403,19 @@ pub(crate) fn build(
                         switch: None,
                     });
                 }
-                Row::Bool {
-                    key,
-                    title,
-                    subtitle,
-                } => {
+                Row::Bool { key, title } => {
                     let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("{key}.title"), title));
-                    row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
+                    row.set_title(&t(&format!("rows.{key}.title"), title));
+                    let row_subtitle = t(&format!("rows.{key}.subtitle"), "");
+                    if !row_subtitle.is_empty() {
+                        row.set_subtitle(&row_subtitle);
+                    }
                     let set = current.bool_of(key);
                     let global = globals.bool_of(key).unwrap_or(false);
                     let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "khác chung")));
                     badge.add_css_class("accent");
                     badge.add_css_class("caption");
                     badge.set_visible(set.is_some());
-                    let reset = gtk4::Button::from_icon_name("edit-undo-symbolic");
-                    reset.add_css_class("flat");
-                    reset.set_tooltip_text(Some(&t(
-                        "app_tuning.reset_row",
-                        "Bỏ riêng cho app này, dùng lại giá trị chung",
-                    )));
-                    reset.set_visible(set.is_some());
                     let switch = gtk4::Switch::new();
                     switch.set_valign(gtk4::Align::Center);
                     switch.set_active(set.unwrap_or(global));
@@ -486,35 +424,17 @@ pub(crate) fn build(
                         let pattern = pattern.to_string();
                         let key = *key;
                         let badge = badge.clone();
-                        let reset = reset.clone();
+                        let globals = globals.clone();
                         switch.connect_active_notify(move |sw| {
                             let on = sw.is_active();
-                            // Back to the global answer means no key at all: a
-                            // row the user left alone leaves nothing behind.
                             let value = (on != global).then_some(on);
                             write(&ui, &pattern, |t| {
                                 t.set_bool(key, value);
                             });
                             badge.set_visible(value.is_some());
-                            reset.set_visible(value.is_some());
-                        });
-                    }
-                    {
-                        let ui = ui.clone();
-                        let pattern = pattern.to_string();
-                        let key = *key;
-                        let switch = switch.clone();
-                        let badge = badge.clone();
-                        reset.connect_clicked(move |_| {
-                            write(&ui, &pattern, |t| {
-                                t.set_bool(key, None);
-                            });
-                            badge.set_visible(false);
-                            switch.set_active(global);
                         });
                     }
                     row.add_suffix(&badge);
-                    row.add_suffix(&reset);
                     row.add_suffix(&switch);
                     card.add(&row);
                     choices.push(ChoiceRow {
@@ -526,52 +446,6 @@ pub(crate) fn build(
             }
         }
         page.add(&card);
-    }
-
-    // --- carry this app's block to another rule ---
-    let others: Vec<String> = ui
-        .read()
-        .app_rules
-        .iter()
-        .map(|rule| rule.pattern.clone())
-        .filter(|p| p != pattern)
-        .collect();
-    if !others.is_empty() {
-        let group = adw::PreferencesGroup::new();
-        let row = adw::ActionRow::new();
-        row.set_title(&t(
-            "app_tuning.copy.title",
-            "Áp dụng bộ cài này cho app khác",
-        ));
-        row.set_subtitle(&t(
-            "app_tuning.copy.subtitle",
-            "Chép mọi giá trị riêng của app này sang luật đã chọn",
-        ));
-        let menu = gtk4::MenuButton::new();
-        menu.set_icon_name("pan-down-symbolic");
-        menu.set_valign(gtk4::Align::Center);
-        menu.add_css_class("flat");
-        let pop = gtk4::Popover::new();
-        let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        for other in others {
-            let item = list_button(&other);
-            {
-                let ui = ui.clone();
-                let pop = pop.clone();
-                let from = pattern.to_string();
-                let to = other.clone();
-                item.connect_clicked(move |_| {
-                    pop.popdown();
-                    copy_block(&ui, &from, &to);
-                });
-            }
-            list.append(&item);
-        }
-        pop.set_child(Some(&list));
-        menu.set_popover(Some(&pop));
-        row.add_suffix(&menu);
-        group.add(&row);
-        page.add(&group);
     }
 
     // --- the timings, unchanged ---
@@ -651,6 +525,73 @@ pub(crate) fn build(
         });
     }
     page.add(&group);
+
+    // --- the two actions, last: clear this app's block, or carry it ---
+    let actions = adw::PreferencesGroup::new();
+    let reset_row = adw::ActionRow::new();
+    reset_row.set_title(&t("app_tuning.reset.title", "Bỏ riêng cho app này"));
+    reset_row.set_subtitle(&t(
+        "app_tuning.reset.subtitle",
+        "Xoá mọi giá trị riêng, dùng lại toàn bộ giá trị chung",
+    ));
+    let reset = gtk4::Button::with_label(&t("app_tuning.reset.button", "Đặt lại"));
+    reset.add_css_class("destructive-action");
+    reset.add_css_class("flat");
+    reset.set_valign(gtk4::Align::Center);
+    {
+        let ui = ui.clone();
+        let pattern = pattern.to_string();
+        reset.connect_clicked(move |_| write(&ui, &pattern, |t| *t = Default::default()));
+    }
+    reset_row.add_suffix(&reset);
+    actions.add(&reset_row);
+    page.add(&actions);
+    // --- carry this app's block to another rule ---
+    let others: Vec<String> = ui
+        .read()
+        .app_rules
+        .iter()
+        .map(|rule| rule.pattern.clone())
+        .filter(|p| p != pattern)
+        .collect();
+    if !others.is_empty() {
+        let group = adw::PreferencesGroup::new();
+        let row = adw::ActionRow::new();
+        row.set_title(&t(
+            "app_tuning.copy.title",
+            "Áp dụng bộ cài này cho app khác",
+        ));
+        row.set_subtitle(&t(
+            "app_tuning.copy.subtitle",
+            "Chép mọi giá trị riêng của app này sang luật đã chọn",
+        ));
+        let menu = gtk4::MenuButton::new();
+        menu.set_icon_name("pan-down-symbolic");
+        menu.set_valign(gtk4::Align::Center);
+        menu.add_css_class("flat");
+        let pop = gtk4::Popover::new();
+        let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        for other in others {
+            let item = list_button(&other);
+            {
+                let ui = ui.clone();
+                let pop = pop.clone();
+                let from = pattern.to_string();
+                let to = other.clone();
+                item.connect_clicked(move |_| {
+                    pop.popdown();
+                    copy_block(&ui, &from, &to);
+                });
+            }
+            list.append(&item);
+        }
+        pop.set_child(Some(&list));
+        menu.set_popover(Some(&pop));
+        row.add_suffix(&menu);
+        group.add(&row);
+        page.add(&group);
+    }
+
     // The header bar draws the window's own close button; Esc is the second
     // way out for keyboard users.
     let view = adw::ToolbarView::new();
