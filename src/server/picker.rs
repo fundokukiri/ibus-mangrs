@@ -5,9 +5,9 @@
 //! One flat page of the visible display modes plus a tune row ("Tùy chỉnh"): the highlight
 //! starts on the mode in force — GNOME draws the lookup-table cursor as the
 //! blue hover — and the auxiliary line names the app and its mode. Up/Down
-//! move the highlight, Enter picks it, a click picks a row directly, Escape or
-//! any other key closes the menu (other keys type on, digits included: the
-//! owner asked for no number keys).
+//! move the highlight, Enter picks it, a digit 1..9 picks that entry directly
+//! (0 the last mode), a click picks a row, Escape or any other key closes the
+//! menu (other keys type on).
 //! Clicking elsewhere resets the client, which closes it too. The choice
 //! updates the highest-priority rule the app currently rides on
 //! (`Config::set_rule_mode_for_target`).
@@ -16,7 +16,7 @@ use super::hotkey::client_prgname;
 use super::*;
 
 /// One page holds every mode plus the tune row: the menu is static, and the
-/// selection is the highlight (arrows, then Enter) or a click.
+/// selection is the highlight (arrows, then Enter), a digit or a click.
 pub(super) const PICKER_PAGE_SIZE: u32 = 9;
 
 /// The picker's entries: the visible display modes in dropdown order, the
@@ -60,6 +60,8 @@ fn picker_current(config: &Config, target: &str) -> ModeConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PickerKey {
     Select(usize),
+    /// The `0` key: the last mode (the tune row has no digit).
+    SelectLast,
     /// Move the highlight by this many entries (wrapping).
     Move(i32),
     Cancel,
@@ -115,7 +117,9 @@ impl PickerState {
             65307 => PickerKey::Cancel,                      // Escape
             65362 => PickerKey::Move(-1),                    // Up
             65364 => PickerKey::Move(1),                     // Down
-            0x73 => PickerKey::Tune,                         // `s`, next to the row it moves to
+            k @ 0x31..=0x39 => PickerKey::Select((k - 0x31) as usize),
+            0x30 => PickerKey::SelectLast,
+            0x73 => PickerKey::Tune, // `s`, next to the row it moves to
             _ => PickerKey::Ignore,
         }
     }
@@ -326,6 +330,12 @@ impl EngineHandler {
                 self.apply_picker_entry(i, out);
                 true
             }
+            PickerKey::SelectLast => {
+                // `0` is the last mode, never the tune row.
+                let len = ModeConfig::ALL.len();
+                self.apply_picker_entry(len.saturating_sub(1), out);
+                true
+            }
             PickerKey::Tune => {
                 let index = ModeConfig::ALL.len();
                 self.apply_picker_entry(index, out);
@@ -474,10 +484,10 @@ mod tests {
     #[test]
     fn a_menu_without_an_extension_picks_by_hand() {
         // No app can be named, so the entries land on the global mode and the
-        // keys still work: Enter, the arrows and Escape. A digit types on.
+        // keys still work: Enter, a digit, the arrows and Escape.
         let state = PickerState::global(0);
         assert!(state.is_global());
-        assert_eq!(state.on_key(0x31), PickerKey::Ignore);
+        assert_eq!(state.on_key(0x31), PickerKey::Select(0));
         assert_eq!(state.on_key(65293), PickerKey::Select(0));
         assert_eq!(state.on_key(65364), PickerKey::Move(1));
         assert_eq!(state.on_key(65307), PickerKey::Cancel);
