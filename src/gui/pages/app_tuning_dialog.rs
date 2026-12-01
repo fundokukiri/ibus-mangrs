@@ -161,7 +161,7 @@ pub(crate) const GROUPS: &[Group] = &[
 ];
 
 /// A row's way back to the shared answer, keyed by its config key.
-pub(crate) type Resets = Vec<(&'static str, Rc<dyn Fn()>)>;
+pub(crate) type Resets = Vec<(&'static str, Rc<dyn Fn(&crate::app_tuning::Tuning)>)>;
 
 /// What `build` hands back: the window, its timing rows, its switch/choice
 /// rows, and the per-row reset steps.
@@ -314,11 +314,17 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                         let values: Vec<&str> = values.to_vec();
                         resets.push((
                             key,
-                            Rc::new(move || {
-                                let shared = (0..values.len())
-                                    .find(|i| globals.choice_is(key, values[*i]))
+                            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                                // The block's own answer leads; a key the block
+                                // leaves alone shows the shared one.
+                                let answer = (0..values.len())
+                                    .find(|i| block.choice_is(key, values[*i]))
+                                    .or_else(|| {
+                                        (0..values.len())
+                                            .find(|i| globals.choice_is(key, values[*i]))
+                                    })
                                     .unwrap_or(0);
-                                pick.set_selected(shared as u32);
+                                pick.set_selected(answer as u32);
                             }),
                         ));
                     }
@@ -363,7 +369,12 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     }
                     {
                         let switch = switch.clone();
-                        resets.push((key, Rc::new(move || switch.set_active(global))));
+                        resets.push((
+                            key,
+                            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                                switch.set_active(block.bool_of(key).unwrap_or(global))
+                            }),
+                        ));
                     }
                     row.add_suffix(&badge);
                     row.add_suffix(&switch);
@@ -451,9 +462,10 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
             let spin = spin.clone();
             resets.push((
                 meta.config,
-                Rc::new(move || {
-                    spin.set_value(global as f64);
-                    switch.set_active(false);
+                Rc::new(move |block: &crate::app_tuning::Tuning| {
+                    let own = block.get(meta.config);
+                    spin.set_value(own.unwrap_or(global) as f64);
+                    switch.set_active(own.is_some());
                 }),
             ));
         }
@@ -486,8 +498,9 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         let pattern = pattern.to_string();
         let for_button = resets_for_button.clone();
         reset.connect_clicked(move |_| {
+            let shared = crate::app_tuning::Tuning::default();
             for (_, reset) in for_button.iter() {
-                reset();
+                reset(&shared);
             }
             write(&ui, &pattern, |t| *t = Default::default());
         });
@@ -495,48 +508,41 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     reset_row.add_suffix(&reset);
     actions.add(&reset_row);
     page.add(&actions);
-    // --- carry this app's block to another rule ---
-    let others: Vec<String> = ui
-        .read()
-        .app_rules
-        .iter()
-        .map(|rule| rule.pattern.clone())
-        .filter(|p| p != pattern)
-        .collect();
-    if !others.is_empty() {
+    // --- take another app's block as this one's own ---
+    if !crate::gui::pages::import_dialog::plan(ui, pattern).is_empty() {
         let group = adw::PreferencesGroup::new();
         let row = adw::ActionRow::new();
-        row.set_title(&t(
-            "app_tuning.copy.title",
-            "Áp dụng bộ cài này cho app khác",
-        ));
+        row.set_title(&t("app_tuning.import.title", "Lấy bộ cài từ app khác"));
         row.set_subtitle(&t(
-            "app_tuning.copy.subtitle",
-            "Chép mọi giá trị riêng của app này sang luật đã chọn",
+            "app_tuning.import.subtitle",
+            "Chép giá trị riêng của app khác vào app này",
         ));
-        let menu = gtk4::MenuButton::new();
-        menu.set_icon_name("pan-down-symbolic");
-        menu.set_valign(gtk4::Align::Center);
-        menu.add_css_class("flat");
-        let pop = gtk4::Popover::new();
-        let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        for other in others {
-            let item = list_button(&other);
-            {
-                let ui = ui.clone();
-                let pop = pop.clone();
-                let from = pattern.to_string();
-                let to = other.clone();
-                item.connect_clicked(move |_| {
-                    pop.popdown();
-                    copy_block(&ui, &from, &to);
+        let open = gtk4::Button::with_label(&t("app_tuning.import.button", "Chọn app nguồn…"));
+        open.add_css_class("flat");
+        open.set_valign(gtk4::Align::Center);
+        {
+            let ui = ui.clone();
+            let pattern = pattern.to_string();
+            let readable = readable.to_string();
+            let steps = Rc::new(resets.clone());
+            let row = row.clone();
+            open.connect_clicked(move |button| {
+                let row = row.clone();
+                let done: Rc<dyn Fn(String)> = Rc::new(move |summary| {
+                    // The summary is the sign that the rows below just changed.
+                    row.set_subtitle(&summary);
                 });
-            }
-            list.append(&item);
+                crate::gui::pages::import_dialog::open(
+                    &ui,
+                    button,
+                    &pattern,
+                    &readable,
+                    steps.as_ref().clone(),
+                    done,
+                );
+            });
         }
-        pop.set_child(Some(&list));
-        menu.set_popover(Some(&pop));
-        row.add_suffix(&menu);
+        row.add_suffix(&open);
         group.add(&row);
         page.add(&group);
     }

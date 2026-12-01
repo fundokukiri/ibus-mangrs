@@ -92,6 +92,7 @@ fn gtk_widget_scenarios() {
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
     the_reset_puts_the_rows_back_in_front_of_the_user();
+    the_import_window_offers_sources_and_lands_the_block();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -905,7 +906,7 @@ fn the_reset_puts_the_rows_back_in_front_of_the_user() {
     assert_eq!(timing.spin.value() as u64, 300);
 
     for (_, reset) in &resets {
-        reset();
+        reset(&crate::app_tuning::Tuning::default());
     }
 
     assert!(switch.is_active(), "the shared answer is back on screen");
@@ -922,6 +923,65 @@ fn the_reset_puts_the_rows_back_in_front_of_the_user() {
             .is_some_and(|t| !t.is_empty()),
         "the block is gone too"
     );
+}
+
+/// The import window offers only the rules that carry a block, groups the
+/// profiles of one app, and lands the chosen block on this app with the row
+/// steps following it.
+fn the_import_window_offers_sources_and_lands_the_block() {
+    let ui = widgets();
+    let mut config = crate::config::Config::default();
+    for pattern in ["*firefox*", "*firefox-p*", "org.gnome.Terminal", "code"] {
+        config.app_rules.push(crate::config::AppRule {
+            pattern: pattern.to_string(),
+            mode: crate::config::ModeConfig::ALL[0],
+        });
+    }
+    for pattern in ["*firefox*", "*firefox-p*"] {
+        config.app_tuning.insert(
+            pattern.to_string(),
+            crate::app_tuning::Tuning {
+                echo_stale_ms: Some(90),
+                ..Default::default()
+            },
+        );
+    }
+    config.save_fresh().expect("rules on disk");
+    ui.refresh(
+        &crate::config::Config::load(),
+        &crate::gui::Macros::load(),
+        &crate::gui::Dictionary::load(),
+    );
+
+    // "code" has no block, and the target itself is never a source.
+    let sources = crate::gui::pages::import_dialog::plan(&ui, "org.gnome.Terminal");
+    assert_eq!(sources.len(), 2, "only rules with something to give");
+    assert_eq!(
+        sources
+            .iter()
+            .filter(|s| s.stem.as_deref() == Some("firefox"))
+            .count(),
+        2,
+        "two profiles fall in one group"
+    );
+
+    let (_window, rows, _choices, steps) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "org.gnome.Terminal", "Terminal");
+    crate::gui::pages::import_dialog::apply(&ui, "*firefox-p*", "org.gnome.Terminal", &steps);
+    assert_eq!(
+        ui.read()
+            .app_tuning
+            .get("org.gnome.Terminal")
+            .and_then(|t| t.echo_stale_ms),
+        Some(90),
+        "the source block landed on this app"
+    );
+    let timing = rows
+        .iter()
+        .find(|r| r.key == "echo_stale_ms")
+        .expect("the echo spin");
+    assert!(timing.switch.is_active(), "and the row follows it");
+    assert_eq!(timing.spin.value() as u64, 90);
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded

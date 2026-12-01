@@ -430,6 +430,18 @@ delete = "Xóa"
 
 [app_tuning]
 title = "Tùy chỉnh riêng cho {app}"
+import.window = "Lấy bộ cài từ app khác"
+import.into = "Áp dụng vào {app}"
+import.title = "Lấy bộ cài từ app khác"
+import.subtitle = "Chép giá trị riêng của app khác vào app này"
+import.button = "Chọn app nguồn…"
+import.search = "Tìm app hoặc luật…"
+import.group = "{n} luật cùng một app"
+import.none = "Chưa chọn app nguồn"
+import.picked = "Sẽ lấy bộ cài của {app}"
+import.apply = "Áp dụng"
+import.cancel = "Huỷ"
+import.done = "Đã lấy bộ cài của {app}"
 
 [rules]
 add_button = "Thêm luật"

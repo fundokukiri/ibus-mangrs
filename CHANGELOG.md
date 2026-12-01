@@ -37,7 +37,7 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   "Bỏ riêng cho app này" at the bottom clears the whole block and the rows jump back to the shared
   answers on the spot (before, the window looked untouched until it was closed and reopened). The trial rows stay locked while the
   Thử nghiệm switch is off, since nothing they set could apply. "Áp dụng bộ cài này cho app khác" at
-  the very bottom copies the block onto another rule.
+  the very bottom takes another app's block into this one.
 - Each app rule now offers "Tùy chỉnh" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the
