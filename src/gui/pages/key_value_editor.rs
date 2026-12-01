@@ -169,11 +169,13 @@ pub(crate) fn section(
     let text_box = gtk4::Box::new(Orientation::Vertical, 0);
     // The same bounded card the page had before: tall enough to read, capped so
     // a long list never pushes the rest of the page off screen.
+    // The view may have been parented by an earlier build of the page; GTK
+    // refuses a second parent, which would leave the Văn bản tab blank.
+    view.unparent();
     let card = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
         .min_content_height(240)
         .max_content_height(420)
-        .propagate_natural_height(true)
         .child(view)
         .build();
     card.add_css_class("card");
@@ -194,6 +196,9 @@ pub(crate) fn section(
     placeholder.set_margin_top(20);
     placeholder.set_margin_start(22);
     overlay.add_overlay(&placeholder);
+    // The card keeps its 240px even when the list is empty, so switching to
+    // Văn bản always lands on a frame rather than a blank strip.
+    text_box.set_size_request(-1, 240);
     text_box.append(&overlay);
     let hint = gtk4::Label::new(Some(&spec.hint));
     hint.add_css_class("dim-label");
