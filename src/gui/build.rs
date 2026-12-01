@@ -252,8 +252,8 @@ pub(super) fn widgets() -> Rc<Ui> {
     // them, and the live example of each on the subtitle. A format the old
     // free-text rows saved that matches no preset is appended by
     // `select_format` instead of being rewritten.
-    let time_format = gtk4::DropDown::from_strings(TIME_FORMATS);
-    let date_format = gtk4::DropDown::from_strings(DATE_FORMATS);
+    let time_format = gtk4::DropDown::from_strings(TIME_FORMAT_LABELS);
+    let date_format = gtk4::DropDown::from_strings(DATE_FORMAT_LABELS);
     let formats_row = action_row(&t("rows.formats.title", "Định dạng giờ & ngày"), "");
     let dot = gtk4::Label::new(Some("·"));
     dot.add_css_class("dim-label");
@@ -270,10 +270,20 @@ pub(super) fn widgets() -> Rc<Ui> {
         let time = time_format.clone();
         let date = date_format.clone();
         dd.connect_selected_notify(move |_| {
-            row.set_subtitle(&pages::macros::formats_line(&time, &date));
+            row.set_subtitle(&pages::macros::formats_line(
+                &time,
+                TIME_FORMATS,
+                &date,
+                DATE_FORMATS,
+            ));
         });
     }
-    formats_row.set_subtitle(&pages::macros::formats_line(&time_format, &date_format));
+    formats_row.set_subtitle(&pages::macros::formats_line(
+        &time_format,
+        TIME_FORMATS,
+        &date_format,
+        DATE_FORMATS,
+    ));
     // The item labels are proper names (LANGUAGES), never translated.
     let language = combo_row(
         &t("rows.language.title", "Ngôn ngữ"),

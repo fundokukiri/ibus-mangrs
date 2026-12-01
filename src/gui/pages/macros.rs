@@ -21,10 +21,15 @@ pub(crate) fn preview(pattern: &str) -> Option<String> {
 /// The merged row's subtitle: both patterns rendered the way the engine
 /// formats them, joined by the same dot the row's widgets carry. An
 /// unusable pattern contributes nothing instead of a wrong example.
-pub(crate) fn formats_line(time: &gtk4::DropDown, date: &gtk4::DropDown) -> String {
-    [time, date]
+pub(crate) fn formats_line(
+    time: &gtk4::DropDown,
+    time_presets: &[&str],
+    date: &gtk4::DropDown,
+    date_presets: &[&str],
+) -> String {
+    [(time, time_presets), (date, date_presets)]
         .iter()
-        .filter_map(|dd| preview(&crate::gui::format_selected(dd)))
+        .filter_map(|(dd, presets)| preview(&crate::gui::format_selected(dd, presets)))
         .collect::<Vec<_>>()
         .join(" · ")
 }
