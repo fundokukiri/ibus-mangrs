@@ -93,11 +93,10 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backspace_tone: Option<crate::config::BackspaceToneConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unicode_channel: Option<crate::config::UnicodeChannel>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preferred_backend: Option<crate::config::PreferredBackendConfig>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autocomplete_fix: Option<crate::config::AutocompleteFix>,
+    /// `forward` / `swallow` / `replay`, exactly as `config.toml` spells it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nav_key_while_preedit: Option<String>,
 }
 
 impl Tuning {
@@ -150,14 +149,11 @@ impl Tuning {
         if let Some(v) = self.backspace_tone {
             c.backspace_tone = v;
         }
-        if let Some(v) = self.unicode_channel {
-            c.unicode_channel = v;
-        }
-        if let Some(v) = self.preferred_backend {
-            c.preferred_backend = v;
-        }
         if let Some(v) = self.autocomplete_fix {
             c.autocomplete_fix = v;
+        }
+        if let Some(v) = &self.nav_key_while_preedit {
+            c.nav_key_while_preedit = v.clone();
         }
     }
 
@@ -211,10 +207,42 @@ impl Tuning {
             "charset" => is!(self.charset),
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
-            "unicode_channel" => is!(self.unicode_channel),
-            "preferred_backend" => is!(self.preferred_backend),
             "autocomplete_fix" => is!(self.autocomplete_fix),
+            "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             _ => false,
+        }
+    }
+
+    /// The same overrides read out of a whole config — the dialog needs the
+    /// global answer for every switch to know what a flip means.
+    pub fn from_config(c: &crate::config::Config) -> Self {
+        Self {
+            modern_tone_style: Some(c.modern_tone_style),
+            free_tone_marking: Some(c.free_tone_marking),
+            auto_correct: Some(c.auto_correct),
+            extended_onsets: Some(c.extended_onsets),
+            extended_finals: Some(c.extended_finals),
+            auto_restore: Some(c.auto_restore),
+            bypass_url: Some(c.bypass_url),
+            keep_composed_words: Some(c.keep_composed_words),
+            keep_repeats_raw: Some(c.keep_repeats_raw),
+            dodge_inline_autocomplete: Some(c.dodge_inline_autocomplete),
+            auto_capitalize: Some(c.auto_capitalize),
+            double_space_period: Some(c.double_space_period),
+            em_dash: Some(c.em_dash),
+            macro_enabled: Some(c.macro_enabled),
+            capitalize_macro: Some(c.capitalize_macro),
+            macro_in_off_mode: Some(c.macro_in_off_mode),
+            macro_expand_valid_words: Some(c.macro_expand_valid_words),
+            emoji_enabled: Some(c.emoji_enabled),
+            dictionary_enabled: Some(c.dictionary_enabled),
+            abbreviations: Some(c.abbreviations),
+            hide_underline: Some(c.hide_underline),
+            forward_repeat_delete: Some(c.forward_repeat_delete),
+            preedit_for_xim: Some(c.preedit_for_xim),
+            suggest_words: Some(c.suggest_words),
+            nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
+            ..Self::default()
         }
     }
 
@@ -264,8 +292,6 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
-            "unicode_channel" => self.unicode_channel = value.and_then(from_value),
-            "preferred_backend" => self.preferred_backend = value.and_then(from_value),
             "autocomplete_fix" => {
                 self.autocomplete_fix = value.and_then(from_value);
             }
