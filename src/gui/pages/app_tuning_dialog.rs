@@ -6,180 +6,249 @@
 use super::*;
 use crate::gui::pages::nhip::catalogue;
 
-/// The switches this window offers, in order: (config key, title, subtitle).
-/// Only keys the engine reads per rule appear here — a switch that changes
-/// nothing is worse than a missing one.
-const BOOL_ROWS: &[(&str, &str, &str)] = &[
-    (
-        "modern_tone_style",
-        "Đặt dấu kiểu mới",
-        "hòa (chuẩn mới) thay vì hoà (chuẩn cũ)",
-    ),
-    (
-        "free_tone_marking",
-        "Đặt dấu tự do",
-        "Đặt dấu tự do trong từ: hoangf → hoàng",
-    ),
-    (
-        "auto_correct",
-        "Trả lại phím khi gõ sai",
-        "Âm tiết lạ thì trả phím gốc",
-    ),
-    (
-        "auto_restore",
-        "Khôi phục từ nước ngoài",
-        "Từ ngoại lai trả về phím gốc",
-    ),
-    ("extended_onsets", "Âm đầu mở rộng", "f, j, w làm âm đầu"),
-    (
-        "extended_finals",
-        "Âm cuối mở rộng",
-        "g, k, h, nk thay ng, c, nh",
-    ),
-    (
-        "bypass_url",
-        "Không gõ dấu sau URL",
-        "URL giữ nguyên tới dấu cách",
-    ),
-    (
-        "keep_composed_words",
-        "Giữ từ khi gõ thêm phím lạ",
-        "tùng + g → tùngg thay vì tungfg",
-    ),
-    (
-        "keep_repeats_raw",
-        "Giữ phím lặp nguyên bản (Flow)",
-        "giữ o → oooo… thay vì dừng ở ô",
-    ),
-    (
-        "dodge_inline_autocomplete",
-        "Sửa lỗi gõ trong ô địa chỉ",
-        "Trước ra oỏ, giờ ra ỏ",
-    ),
-    (
-        "auto_capitalize",
-        "Tự viết hoa đầu câu",
-        "Sau . ! ? và Enter",
-    ),
-    (
-        "double_space_period",
-        "Hai dấu cách thành dấu chấm",
-        "Thay cho gõ dấu chấm tay",
-    ),
-    ("em_dash", "Gạch ngang dài", "Hai dấu trừ thành gạch dài"),
-    (
-        "macro_enabled",
-        "Bật gõ tắt",
-        "Khoá mở rộng thành cụm khi hết từ",
-    ),
-    (
-        "capitalize_macro",
-        "Viết hoa cụm mở rộng",
-        "Câu mở rộng theo câu đang gõ",
-    ),
-    (
-        "macro_in_off_mode",
-        "Gõ tắt khi tắt tiếng Việt",
-        "Vẫn mở rộng khi tiếng Việt đang tắt",
-    ),
-    (
-        "macro_expand_valid_words",
-        "Gõ tắt thắng từ tiếng Việt",
-        "Khoá trùng từ thật vẫn mở",
-    ),
-    ("emoji_enabled", "Gõ tắt emoji", "Gõ :tên: thành emoji"),
-    (
-        "abbreviations",
-        "Giữ đ trong từ viết tắt",
-        "ddc, ddk không thành đ",
-    ),
-    (
-        "hide_underline",
-        "Ẩn gạch chân",
-        "Chữ đang gõ không có gạch chân",
-    ),
-    (
-        "forward_repeat_delete",
-        "Giữ phím Backspace",
-        "Cửa sổ tự chuyển phím lặp",
-    ),
-    (
-        "preedit_for_xim",
-        "Preedit cho XIM",
-        "Cửa sổ preedit riêng cho app Java/JetBrains",
-    ),
-    ("suggest_words", "Gợi ý từ khi gõ", "Dải gợi ý cạnh con trỏ"),
-];
+/// One row of the window: a switch, or a choice with its own options written
+/// the way `config.toml` spells them.
+pub(crate) enum Row {
+    Bool {
+        key: &'static str,
+        title: &'static str,
+        subtitle: &'static str,
+    },
+    Pick {
+        key: &'static str,
+        title: &'static str,
+        subtitle: &'static str,
+        options: &'static [(&'static str, &'static str)],
+    },
+}
 
-/// The choice rows: (key, title, subtitle, options as label + config value).
-const PICK_ROWS: &[(&str, &str, &str, &[(&str, &str)])] = &[
-    (
-        "method",
-        "Kiểu gõ",
-        "Cách gõ dấu tiếng Việt",
-        &[
-            ("Telex", "telex"),
-            ("Telex 2", "telex2"),
-            ("Telex + VNI", "telexvni"),
-            ("Telex + VNI + VIQR", "telexvniviqr"),
-            ("Telex W", "telexw"),
-            ("VNI", "vni"),
-            ("VNI (bàn phím Pháp)", "vnifrench"),
-            ("VIQR", "viqr"),
-            ("Microsoft", "microsoft"),
+/// A group of rows. The window mirrors the drawn design one group at a time —
+/// same names, same order — so a screenshot and the design can be compared
+/// row by row.
+pub(crate) struct Group {
+    pub title: &'static str,
+    pub description: &'static str,
+    pub rows: &'static [Row],
+}
+
+pub(crate) const GROUPS: &[Group] = &[
+    Group {
+        title: "Kiểu gõ",
+        description: "Cách bỏ dấu và bảng mã",
+        rows: &[
+            Row::Pick {
+                key: "method",
+                title: "Kiểu gõ",
+                subtitle: "Cách gõ dấu tiếng Việt",
+                options: &[
+                    ("Telex", "telex"),
+                    ("Telex 2", "telex2"),
+                    ("Telex + VNI", "telexvni"),
+                    ("Telex + VNI + VIQR", "telexvniviqr"),
+                    ("Telex W", "telexw"),
+                    ("VNI", "vni"),
+                    ("VNI (bàn phím Pháp)", "vnifrench"),
+                    ("VIQR", "viqr"),
+                    ("Microsoft", "microsoft"),
+                ],
+            },
+            Row::Pick {
+                key: "charset",
+                title: "Bảng mã",
+                subtitle: "Unicode và các bảng mã cũ",
+                options: &[
+                    ("Unicode", "unicode"),
+                    ("NFD", "nfd"),
+                    ("TCVN3", "tcvn3"),
+                    ("VNI Windows", "vni"),
+                    ("VIQR", "viqr"),
+                    ("VISCII", "viscii"),
+                    ("VPS", "vps"),
+                    ("CP1258", "cp1258"),
+                ],
+            },
+            Row::Bool {
+                key: "modern_tone_style",
+                title: "Đặt dấu kiểu mới",
+                subtitle: "hòa (chuẩn mới) thay vì hoà (chuẩn cũ)",
+            },
+            Row::Bool {
+                key: "free_tone_marking",
+                title: "Đặt dấu tự do",
+                subtitle: "Đặt dấu tự do trong từ: hoangf → hoàng",
+            },
+            Row::Pick {
+                key: "bracket",
+                title: "Phím [ ]",
+                subtitle: "[ và ] ra ơ, ư theo vị trí",
+                options: &[
+                    ("Tắt", "disabled"),
+                    ("Không đầu từ", "nonstart"),
+                    ("Mọi vị trí", "everywhere"),
+                ],
+            },
+            Row::Bool {
+                key: "extended_onsets",
+                title: "Âm đầu mở rộng",
+                subtitle: "f, j, w làm âm đầu",
+            },
+            Row::Bool {
+                key: "extended_finals",
+                title: "Âm cuối mở rộng",
+                subtitle: "g, k, h, nk thay ng, c, nh",
+            },
+            Row::Pick {
+                key: "backspace_tone",
+                title: "Xóa dấu bằng Backspace",
+                subtitle: "Cách xoá dấu khi Backspace",
+                options: &[
+                    ("Dấu trước", "tonefirst"),
+                    ("Cả chữ", "wholechar"),
+                    ("Đi lùi như Unikey", "unikeywalk"),
+                ],
+            },
         ],
-    ),
-    (
-        "charset",
-        "Bảng mã",
-        "Unicode và các bảng mã cũ",
-        &[
-            ("Unicode", "unicode"),
-            ("NFD", "nfd"),
-            ("TCVN3", "tcvn3"),
-            ("VNI Windows", "vni"),
-            ("VIQR", "viqr"),
-            ("VISCII", "viscii"),
-            ("VPS", "vps"),
-            ("CP1258", "cp1258"),
+    },
+    Group {
+        title: "Khôi phục & ngoại lệ",
+        description: "Khi nào trả lại phím gốc",
+        rows: &[
+            Row::Bool {
+                key: "auto_correct",
+                title: "Trả lại phím khi gõ sai",
+                subtitle: "Âm tiết lạ thì trả phím gốc",
+            },
+            Row::Bool {
+                key: "auto_restore",
+                title: "Khôi phục từ nước ngoài",
+                subtitle: "Từ ngoại lai trả về phím gốc",
+            },
+            Row::Bool {
+                key: "bypass_url",
+                title: "Không gõ dấu sau URL",
+                subtitle: "URL giữ nguyên tới dấu cách",
+            },
+            Row::Bool {
+                key: "keep_composed_words",
+                title: "Giữ từ khi gõ thêm phím lạ",
+                subtitle: "tùng + g → tùngg thay vì tungfg",
+            },
+            Row::Bool {
+                key: "keep_repeats_raw",
+                title: "Giữ phím lặp nguyên bản (Flow)",
+                subtitle: "giữ o → oooo… thay vì dừng ở ô",
+            },
+            Row::Bool {
+                key: "dodge_inline_autocomplete",
+                title: "Sửa lỗi gõ trong ô địa chỉ",
+                subtitle: "Trước ra oỏ, giờ ra ỏ",
+            },
         ],
-    ),
-    (
-        "bracket",
-        "Phím [ ]",
-        "[ và ] ra ơ, ư theo vị trí",
-        &[
-            ("Tắt", "disabled"),
-            ("Không đầu từ", "nonstart"),
-            ("Mọi vị trí", "everywhere"),
+    },
+    Group {
+        title: "Câu & viết hoa",
+        description: "Những gì engine tự thêm khi gõ tiếp",
+        rows: &[
+            Row::Bool {
+                key: "auto_capitalize",
+                title: "Tự viết hoa đầu câu",
+                subtitle: "Sau . ! ? và Enter",
+            },
+            Row::Bool {
+                key: "double_space_period",
+                title: "Hai dấu cách thành dấu chấm",
+                subtitle: "Thay cho gõ dấu chấm tay",
+            },
+            Row::Bool {
+                key: "em_dash",
+                title: "Gạch ngang dài",
+                subtitle: "Hai dấu trừ thành gạch dài",
+            },
+            Row::Pick {
+                key: "nav_key_while_preedit",
+                title: "Điều hướng khi còn từ",
+                subtitle: "Phím mũi tên đầu tiên khi còn từ gõ dở",
+                options: &[
+                    ("Đi như bình thường", "forward"),
+                    ("Nuốt phím đầu", "swallow"),
+                    ("Gửi lại phím", "replay"),
+                ],
+            },
         ],
-    ),
-    (
-        "nav_key_while_preedit",
-        "Điều hướng khi còn từ",
-        "Phím mũi tên đầu tiên khi còn từ gõ dở",
-        &[
-            ("Đi như bình thường", "forward"),
-            ("Nuốt phím đầu", "swallow"),
-            ("Gửi lại phím", "replay"),
+    },
+    Group {
+        title: "Gõ tắt & emoji",
+        description: "Mở rộng cụm tắt, emoji, từ điển riêng",
+        rows: &[
+            Row::Bool {
+                key: "macro_enabled",
+                title: "Bật gõ tắt",
+                subtitle: "Khoá mở rộng thành cụm khi hết từ",
+            },
+            Row::Bool {
+                key: "capitalize_macro",
+                title: "Viết hoa cụm mở rộng",
+                subtitle: "Câu mở rộng theo câu đang gõ",
+            },
+            Row::Bool {
+                key: "macro_in_off_mode",
+                title: "Gõ tắt khi tắt tiếng Việt",
+                subtitle: "Vẫn mở rộng khi tiếng Việt đang tắt",
+            },
+            Row::Bool {
+                key: "macro_expand_valid_words",
+                title: "Gõ tắt thắng từ tiếng Việt",
+                subtitle: "Khoá trùng từ thật vẫn mở",
+            },
+            Row::Bool {
+                key: "emoji_enabled",
+                title: "Gõ tắt emoji",
+                subtitle: "Gõ :tên: thành emoji",
+            },
+            Row::Bool {
+                key: "dictionary_enabled",
+                title: "Dùng từ điển cá nhân",
+                subtitle: "Bổ sung từ vào gợi ý",
+            },
+            Row::Bool {
+                key: "abbreviations",
+                title: "Giữ đ trong từ viết tắt",
+                subtitle: "ddc, ddk không thành đ",
+            },
         ],
-    ),
-    (
-        "autocomplete_fix",
-        "Sửa ô địa chỉ kiểu gì",
-        "Khi bật sửa lỗi gõ trong ô địa chỉ",
-        &[("Xoá thẳng", "raw"), ("Chèn dấu ·", "marker")],
-    ),
-    (
-        "backspace_tone",
-        "Xóa dấu bằng Backspace",
-        "Cách xoá dấu khi Backspace",
-        &[
-            ("Dấu trước", "tonefirst"),
-            ("Cả chữ", "wholechar"),
-            ("Đi lùi như Unikey", "unikeywalk"),
+    },
+    Group {
+        title: "Chèn phím & hiển thị",
+        description: "Transport và cách chữ hiện ra",
+        rows: &[
+            Row::Bool {
+                key: "hide_underline",
+                title: "Ẩn gạch chân",
+                subtitle: "Chữ đang gõ không có gạch chân",
+            },
+            Row::Pick {
+                key: "autocomplete_fix",
+                title: "Sửa ô địa chỉ kiểu gì",
+                subtitle: "Khi bật sửa lỗi gõ trong ô địa chỉ",
+                options: &[("Xoá thẳng", "raw"), ("Chèn dấu ·", "marker")],
+            },
+            Row::Bool {
+                key: "preedit_for_xim",
+                title: "Preedit cho XIM",
+                subtitle: "Cửa sổ preedit riêng cho app Java/JetBrains",
+            },
+            Row::Bool {
+                key: "forward_repeat_delete",
+                title: "Giữ phím Backspace",
+                subtitle: "Cửa sổ tự chuyển phím lặp",
+            },
+            Row::Bool {
+                key: "suggest_words",
+                title: "Gợi ý từ khi gõ",
+                subtitle: "Dải gợi ý cạnh con trỏ",
+            },
         ],
-    ),
+    },
 ];
 
 /// One row of the dialog, kept so tests can drive it; the window itself only
@@ -327,119 +396,137 @@ pub(crate) fn build(
     presets.add(&bar);
     page.add(&presets);
 
-    // --- typing behaviour: what this app does differently ---
-    let behave = adw::PreferencesGroup::builder()
-        .title(t("app_tuning.behaviour.title", "Kiểu gõ & thói quen"))
-        .description(t(
-            "app_tuning.behaviour.description",
-            "Theo chung = dùng giá trị của toàn bộ cài đặt; bật/tắt chỉ đổi cho app này.",
-        ))
-        .build();
+    // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
-    for (key, title, subtitle, options) in PICK_ROWS {
-        let row = adw::ActionRow::new();
-        row.set_title(&t(&format!("{key}.title"), title));
-        row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
-        let inherit = t("app_tuning.inherit", "Theo chung");
-        let mut labels: Vec<&str> = vec![inherit.as_str()];
-        labels.extend(options.iter().map(|(label, _)| *label));
-        let pick = gtk4::DropDown::from_strings(&labels);
-        pick.set_valign(gtk4::Align::Center);
-        pick.set_selected(
-            options
-                .iter()
-                .position(|(_, value)| current.choice_is(key, value))
-                .map(|i| i as u32 + 1)
-                .unwrap_or(0),
-        );
-        {
-            let ui = ui.clone();
-            let pattern = pattern.to_string();
-            let options: Vec<(&str, &str)> = options.to_vec();
-            let key = *key;
-            pick.connect_selected_notify(move |dd| {
-                // "Theo chung" clears the key instead of writing it.
-                let value = (dd.selected() as usize)
-                    .checked_sub(1)
-                    .and_then(|i| options.get(i))
-                    .map(|(_, v)| *v);
-                write(&ui, &pattern, |t| {
-                    t.set_choice(key, value);
-                });
-            });
-        }
-        row.add_suffix(&pick);
-        behave.add(&row);
-        choices.push(ChoiceRow {
-            key,
-            choice: Some(pick),
-            switch: None,
-        });
-    }
     let globals = crate::app_tuning::Tuning::from_config(&crate::config::Config::load());
-    for (key, title, subtitle) in BOOL_ROWS {
-        let row = adw::ActionRow::new();
-        row.set_title(&t(&format!("{key}.title"), title));
-        row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
-        let set = current.bool_of(key);
-        let global = globals.bool_of(key).unwrap_or(false);
-        let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "khác chung")));
-        badge.add_css_class("accent");
-        badge.add_css_class("caption");
-        badge.set_visible(set.is_some());
-        let reset = gtk4::Button::from_icon_name("edit-undo-symbolic");
-        reset.add_css_class("flat");
-        reset.set_tooltip_text(Some(&t(
-            "app_tuning.reset_row",
-            "Bỏ riêng cho app này, dùng lại giá trị chung",
-        )));
-        reset.set_visible(set.is_some());
-        let switch = gtk4::Switch::new();
-        switch.set_valign(gtk4::Align::Center);
-        switch.set_active(set.unwrap_or(global));
-        {
-            let ui = ui.clone();
-            let pattern = pattern.to_string();
-            let key = *key;
-            let badge = badge.clone();
-            let reset = reset.clone();
-            switch.connect_active_notify(move |sw| {
-                let on = sw.is_active();
-                // Back to the global answer means no key at all: a row the
-                // user left alone leaves nothing behind in the file.
-                let value = (on != global).then_some(on);
-                write(&ui, &pattern, |t| {
-                    t.set_bool(key, value);
-                });
-                badge.set_visible(value.is_some());
-                reset.set_visible(value.is_some());
-            });
+    for group in GROUPS {
+        let card = adw::PreferencesGroup::builder()
+            .title(t(
+                &format!("app_tuning.group.{}.title", group.title),
+                group.title,
+            ))
+            .description(t(
+                &format!("app_tuning.group.{}.description", group.title),
+                group.description,
+            ))
+            .build();
+        for spec in group.rows {
+            match spec {
+                Row::Pick {
+                    key,
+                    title,
+                    subtitle,
+                    options,
+                } => {
+                    let row = adw::ActionRow::new();
+                    row.set_title(&t(&format!("{key}.title"), title));
+                    row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
+                    let inherit = t("app_tuning.inherit", "Theo chung");
+                    let mut labels: Vec<&str> = vec![inherit.as_str()];
+                    labels.extend(options.iter().map(|(label, _)| *label));
+                    let pick = gtk4::DropDown::from_strings(&labels);
+                    pick.set_valign(gtk4::Align::Center);
+                    pick.set_selected(
+                        options
+                            .iter()
+                            .position(|(_, value)| current.choice_is(key, value))
+                            .map(|i| i as u32 + 1)
+                            .unwrap_or(0),
+                    );
+                    {
+                        let ui = ui.clone();
+                        let pattern = pattern.to_string();
+                        let options: Vec<(&str, &str)> = options.to_vec();
+                        let key = *key;
+                        pick.connect_selected_notify(move |dd| {
+                            // "Theo chung" clears the key instead of writing it.
+                            let value = (dd.selected() as usize)
+                                .checked_sub(1)
+                                .and_then(|i| options.get(i))
+                                .map(|(_, v)| *v);
+                            write(&ui, &pattern, |t| {
+                                t.set_choice(key, value);
+                            });
+                        });
+                    }
+                    row.add_suffix(&pick);
+                    card.add(&row);
+                    choices.push(ChoiceRow {
+                        key,
+                        choice: Some(pick),
+                        switch: None,
+                    });
+                }
+                Row::Bool {
+                    key,
+                    title,
+                    subtitle,
+                } => {
+                    let row = adw::ActionRow::new();
+                    row.set_title(&t(&format!("{key}.title"), title));
+                    row.set_subtitle(&t(&format!("{key}.subtitle"), subtitle));
+                    let set = current.bool_of(key);
+                    let global = globals.bool_of(key).unwrap_or(false);
+                    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "khác chung")));
+                    badge.add_css_class("accent");
+                    badge.add_css_class("caption");
+                    badge.set_visible(set.is_some());
+                    let reset = gtk4::Button::from_icon_name("edit-undo-symbolic");
+                    reset.add_css_class("flat");
+                    reset.set_tooltip_text(Some(&t(
+                        "app_tuning.reset_row",
+                        "Bỏ riêng cho app này, dùng lại giá trị chung",
+                    )));
+                    reset.set_visible(set.is_some());
+                    let switch = gtk4::Switch::new();
+                    switch.set_valign(gtk4::Align::Center);
+                    switch.set_active(set.unwrap_or(global));
+                    {
+                        let ui = ui.clone();
+                        let pattern = pattern.to_string();
+                        let key = *key;
+                        let badge = badge.clone();
+                        let reset = reset.clone();
+                        switch.connect_active_notify(move |sw| {
+                            let on = sw.is_active();
+                            // Back to the global answer means no key at all: a
+                            // row the user left alone leaves nothing behind.
+                            let value = (on != global).then_some(on);
+                            write(&ui, &pattern, |t| {
+                                t.set_bool(key, value);
+                            });
+                            badge.set_visible(value.is_some());
+                            reset.set_visible(value.is_some());
+                        });
+                    }
+                    {
+                        let ui = ui.clone();
+                        let pattern = pattern.to_string();
+                        let key = *key;
+                        let switch = switch.clone();
+                        let badge = badge.clone();
+                        reset.connect_clicked(move |_| {
+                            write(&ui, &pattern, |t| {
+                                t.set_bool(key, None);
+                            });
+                            badge.set_visible(false);
+                            switch.set_active(global);
+                        });
+                    }
+                    row.add_suffix(&badge);
+                    row.add_suffix(&reset);
+                    row.add_suffix(&switch);
+                    card.add(&row);
+                    choices.push(ChoiceRow {
+                        key,
+                        choice: None,
+                        switch: Some(switch),
+                    });
+                }
+            }
         }
-        {
-            let ui = ui.clone();
-            let pattern = pattern.to_string();
-            let key = *key;
-            let switch = switch.clone();
-            let badge = badge.clone();
-            reset.connect_clicked(move |_| {
-                write(&ui, &pattern, |t| {
-                    t.set_bool(key, None);
-                });
-                badge.set_visible(false);
-                switch.set_active(global);
-            });
-        }
-        row.add_suffix(&badge);
-        row.add_suffix(&reset);
-        row.add_suffix(&switch);
-        behave.add(&row);
-        choices.push(ChoiceRow {
-            key,
-            choice: None,
-            switch: Some(switch),
-        });
+        page.add(&card);
     }
-    page.add(&behave);
 
     // --- carry this app's block to another rule ---
     let others: Vec<String> = ui
