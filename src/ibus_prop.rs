@@ -688,13 +688,10 @@ pub fn lookup_table_variant(
     lookup_table_shape(page_size, cursor, true, 2, candidates, labels)
 }
 
-/// The labels for the picker: a digit per mode row, and a blank one for the
-/// tune row — the panel substitutes `1..n` for an empty list, and a "6."
-/// beside a row no digit picks is noise.
-pub fn picker_labels(modes: usize) -> Vec<String> {
-    let mut labels: Vec<String> = (1..=modes).map(|i| format!("{i}.")).collect();
-    labels.push(" ".to_string());
-    labels
+/// The labels for the picker: one digit per row, the tune row included — it
+/// takes its digit like any other row.
+pub fn picker_labels(rows: usize) -> Vec<String> {
+    (1..=rows).map(|i| format!("{i}.")).collect()
 }
 
 /// The serialized `IBusLookupTable` for the whole suggestion strip: the
@@ -1130,11 +1127,9 @@ mod tests {
     }
 
     #[test]
-    fn the_picker_labels_number_the_modes_and_skip_the_tune_row() {
-        // The panel numbers a table with no labels at all; a blank one for the
-        // tune row keeps its "6." off the last row (the owner's report).
-        assert_eq!(picker_labels(5), ["1.", "2.", "3.", "4.", "5.", " "]);
-        let labels = picker_labels(5);
+    fn the_picker_labels_number_every_row() {
+        assert_eq!(picker_labels(6), ["1.", "2.", "3.", "4.", "5.", "6."]);
+        let labels = picker_labels(2);
         let table = lookup_table_variant(9, 0, &["a".into(), "b".into()], &labels);
         let parts = table
             .0
