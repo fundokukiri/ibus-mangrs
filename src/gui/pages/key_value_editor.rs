@@ -62,6 +62,9 @@ pub(crate) fn section(
     view: &gtk4::TextView,
     spec: Spec,
     gate: Option<&adw::SwitchRow>,
+    // The page's save funnel: a row added or deleted here never touches the
+    // text view, so its focus-leave save would never fire.
+    save: Rc<dyn Fn()>,
 ) -> gtk4::Widget {
     let buffer = view.buffer();
     let toasts = adw::ToastOverlay::new();
@@ -191,6 +194,7 @@ pub(crate) fn section(
         let count = count.clone();
         let single = spec.single;
         let empty_hint = spec.empty_hint.clone();
+        let save = save.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
                 list.remove(&child);
@@ -216,7 +220,7 @@ pub(crate) fn section(
                     continue;
                 }
                 shown += 1;
-                add_row(&list, entry, duplicated, &buffer, single);
+                add_row(&list, entry, duplicated, &buffer, single, &save);
             }
             // An empty card looks broken: say what to do instead.
             let nothing = all.is_empty();
@@ -239,6 +243,7 @@ pub(crate) fn section(
         let buffer = buffer.clone();
         let rebuild = rebuild.clone();
         let suppress = suppress.clone();
+        let save = save.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
         let key_focus = key_in.clone();
@@ -270,6 +275,9 @@ pub(crate) fn section(
             value_in.set_text("");
             key_focus.grab_focus();
             rebuild();
+            // The buffer is what the page saves, but its save trigger is the
+            // text view's focus-leave — which this row never touches.
+            save();
         };
         {
             let commit = commit.clone();
@@ -381,6 +389,7 @@ fn add_row(
     duplicated: bool,
     buffer: &gtk4::TextBuffer,
     single: bool,
+    save: &Rc<dyn Fn()>,
 ) {
     let row = adw::ActionRow::new();
     let key = gtk4::Label::new(Some(&entry.key));
@@ -406,6 +415,7 @@ fn add_row(
     {
         let buffer = buffer.clone();
         let line = entry.line;
+        let save = save.clone();
         remove.connect_clicked(move |_| {
             if let Some(start) = buffer.iter_at_line(line) {
                 let mut end = start;
@@ -414,6 +424,7 @@ fn add_row(
                 }
                 let mut from = start;
                 buffer.delete(&mut from, &mut end);
+                save();
             }
         });
     }

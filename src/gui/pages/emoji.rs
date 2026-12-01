@@ -79,6 +79,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
             empty_hint: t("editor.empty.emoji", "Thêm khóa và emoji, ví dụ vui → 😄."),
         },
         Some(&ui.emoji_enabled),
+        {
+            let ui = ui.clone();
+            Rc::new(move || ui.fire_save())
+        },
     );
     raw.add(&editor);
     page.add(&raw);
