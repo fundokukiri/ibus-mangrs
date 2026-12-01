@@ -60,10 +60,12 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        key: "groups.tone.spelling",
-        title: "Chính tả",
+        key: "pages.tone",
+        title: "Dấu & Chính tả",
         experimental: false,
         rows: &[
+            // The spelling rules first, then the automatic ones, then the
+            // key tricks — each block keeps the settings window's order.
             Row::Bool {
                 key: "extended_finals",
                 text: "extended_finals",
@@ -84,13 +86,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "abbrev",
                 title: "Giữ đ trong từ viết tắt",
             },
-        ],
-    },
-    Group {
-        key: "groups.tone.auto",
-        title: "Tự động",
-        experimental: false,
-        rows: &[
             Row::Bool {
                 key: "auto_capitalize",
                 text: "auto_capitalize",
@@ -101,13 +96,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "double_space",
                 title: "Hai dấu cách thành dấu chấm",
             },
-        ],
-    },
-    Group {
-        key: "groups.tone.special",
-        title: "Ký tự đặc biệt",
-        experimental: false,
-        rows: &[
             Row::Pick {
                 key: "bracket",
                 text: "bracket",
@@ -144,8 +132,8 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        key: "groups.experimental.typing",
-        title: "Dấu & gõ tắt",
+        key: "pages.experimental",
+        title: "Thử nghiệm",
         experimental: true,
         rows: &[
             Row::Bool {
