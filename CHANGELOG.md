@@ -29,11 +29,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
-- The "Gõ tắt", "Bảng emoji riêng" and "Từ điển của tôi" lists gained a table view next to the raw text
-  box (a "Bảng | Văn bản" switch): rows you can read at a glance, a search box, a "Trùng" filter that
-  surfaces duplicate keys, an inline value for editing a row in place, a delete button per row and an
-  add row that takes Enter and keeps the caret. Both views edit the same file, so pasting a whole list
-  still works.
+- "Gõ tắt", "Bảng emoji riêng" and "Từ điển của tôi" were rebuilt as one shared editor: a section
+  header with the real item count and an "Mở tệp" button, a "Bảng | Văn bản" switch, a search field,
+  a "Trùng" filter for the two-column tables, an add row of `[khoá] [nội dung] [Thêm]` that takes
+  Enter and keeps the caret, and rows shown as standard settings rows (monospace key, "Trùng" mark, a
+  round delete button). An empty list now explains what to put there instead of showing a blank card,
+  and the "Định dạng giờ & ngày" preview ticks with the clock.
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Dấu & Chính tả, Dấu & điều hướng, Nhịp gõ, plus Thử nghiệm

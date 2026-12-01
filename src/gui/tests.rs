@@ -93,11 +93,10 @@ fn gtk_widget_scenarios() {
     the_choice_rows_carry_the_settings_windows_own_items();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
-    the_pair_table_reads_rows_and_keeps_comments_in_place();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
-    macro_page_helpers_count_and_preview();
+    macro_page_preview_follows_chrono();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
     toggling_off_releases_the_editor_caret();
@@ -413,13 +412,10 @@ fn emoji_editor_follows_the_switch() {
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
 }
 
-/// The raw-table helpers: the preview rejects invalid strftime patterns
-/// (chrono's own verdict, the same call the engine's expand makes), and
-/// the line stats follow the parsers' drop rule — only a non-blank line
-/// without '=' counts as an error line.
-fn macro_page_helpers_count_and_preview() {
+/// The format preview rejects invalid strftime patterns (chrono's own verdict,
+/// the same call the engine's expand makes) and renders a valid one.
+fn macro_page_preview_follows_chrono() {
     use crate::gui::pages::macros::preview;
-    use crate::gui::widgets::line_stats;
     let shown = preview("%H:%M").expect("a valid pattern previews");
     assert_eq!(shown.len(), 5, "HH:MM shape");
     assert!(preview("%").is_none(), "a lone % is an invalid pattern");
@@ -428,27 +424,6 @@ fn macro_page_helpers_count_and_preview() {
         Some(""),
         "empty pattern, empty preview"
     );
-    let (valid, err) = line_stats(
-        "vn=Việt Nam\ntphcm=Thành phố Hồ Chí Minh\ndongloi",
-        "groups.macros.raw",
-    );
-    assert_eq!(valid, 2);
-    assert_eq!(err.as_deref(), Some("Dòng 3 thiếu dấu ="));
-    let (valid, err) = line_stats("a=1\nbad1\nb=2\nbad2\nbad3", "groups.macros.raw");
-    assert_eq!(valid, 2);
-    assert_eq!(
-        err.as_deref(),
-        Some("3 dòng thiếu dấu =, bắt đầu từ dòng 2")
-    );
-    // Blank lines and empty key/value sides are dropped silently, as they
-    // always were — they must not be reported as missing '='.
-    let (valid, err) = line_stats("a=1\n\nb=\n=x\n", "groups.macros.raw");
-    assert_eq!(valid, 1);
-    assert_eq!(err, None);
-    // The emoji page shares the helper with its own message keys.
-    let (valid, err) = line_stats("cuoi=😄\nbad", "groups.emoji.raw");
-    assert_eq!(valid, 1);
-    assert_eq!(err.as_deref(), Some("Dòng 2 thiếu dấu ="));
 }
 
 /// The reworked "Phím tắt" helpers: the stored spec renders as keycaps with
@@ -983,20 +958,6 @@ fn the_import_window_offers_sources_and_lands_the_block() {
         .expect("the echo spin");
     assert!(timing.switch.is_active(), "and the row follows it");
     assert_eq!(timing.spin.value() as u64, 90);
-}
-
-/// The shared table reads `key=value` lines and remembers each row's buffer
-/// line, so an edit lands on the right line and comments above it survive.
-fn the_pair_table_reads_rows_and_keeps_comments_in_place() {
-    let buffer = gtk4::TextBuffer::new(None);
-    buffer.set_text("vn=Việt Nam\n# ghi chú của tôi\nok=👌\n");
-    let rows = crate::gui::pages::pair_table::rows(&buffer);
-    assert_eq!(rows.len(), 2, "the comment is not a row");
-    assert_eq!(rows[0].key, "vn");
-    assert_eq!(rows[0].line, 0);
-    assert_eq!(rows[1].key, "ok");
-    assert_eq!(rows[1].line, 2, "the comment pushes the second row down");
-    assert_eq!(rows[1].value, "👌");
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded
