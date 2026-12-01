@@ -95,7 +95,7 @@ impl Engine {
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
         // The experimental retone rides this report: the pending key's landing
         // is settled against it before anything else runs.
-        let settled = if self.retone_committed {
+        let settled = if self.retone.is_on() {
             self.settle_pending_retone()
         } else {
             Vec::new()

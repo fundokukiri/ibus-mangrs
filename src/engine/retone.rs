@@ -11,7 +11,7 @@ impl Engine {
     /// may start a retone, only if the client reports the caret afterwards,
     /// and only while the feature is on — with it off this writes nothing.
     pub fn note_caret_move(&mut self) {
-        if self.retone_committed {
+        if self.retone.is_on() {
             self.retone_armed_at = Some(Instant::now());
             self.retone_armed_cursor = self.surrounding.as_ref().map(|(_, cursor)| *cursor);
             self.retone_armed_click = false;
@@ -22,7 +22,7 @@ impl Engine {
     /// the caret from before the click, so nothing about the caret may be read
     /// from it — the report after the key is the only evidence.
     pub(super) fn note_caret_click(&mut self) {
-        if self.retone_committed {
+        if self.retone.is_on() {
             self.retone_armed_at = Some(Instant::now());
             self.retone_armed_cursor = None;
             self.retone_armed_click = true;
@@ -211,7 +211,26 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_reaching_delete");
             return Vec::new();
         };
-        vec![delete, Action::Commit(encode(self.charset, &toned))]
+        let mut actions = vec![delete, Action::Commit(encode(self.charset, &toned))];
+        // "Sửa dấu + đưa caret về cuối dòng": the commit leaves the caret at
+        // the end of the repaired word, so the rest of the line is walked with
+        // Right presses — the only transport that can move a caret. A line
+        // end the report window hides (or a soft wrap) still stops there.
+        if self.retone == crate::config::RetoneMode::MarkLineEnd {
+            // The rewritten run occupies [start, end) on screen; the caret
+            // sits right behind it, so the line's tail is what follows it.
+            let rest = chars
+                .get(end..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|c| **c != '\n')
+                .count();
+            if rest > 0 {
+                debug_log::log(&format!("buf retone caret=line_end n={rest}"));
+                actions.push(Action::ForwardRight(rest as u32));
+            }
+        }
+        actions
     }
 }
 
