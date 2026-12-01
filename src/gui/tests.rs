@@ -88,7 +88,7 @@ fn gtk_widget_scenarios() {
     the_per_app_tuning_window_can_be_closed();
     closing_the_tuning_popup_saves_the_number();
     the_marker_pause_follows_the_address_bar_style();
-    the_adaptive_switch_lives_behind_the_gate();
+    the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
     macro_page_helpers_count_and_preview();
     macros_editor_follows_the_switch();
@@ -1321,26 +1321,32 @@ fn a_picker_request_opens_the_app_tuning_window() {
     window.destroy();
 }
 
-fn the_adaptive_switch_lives_behind_the_gate() {
+fn the_adaptive_switch_sits_on_the_tuning_page() {
     let ui = widgets();
-    let _page = crate::gui::pages::experimental::build(&ui);
-    ui.adaptive_wait.set_active(true);
+    let tune = crate::gui::pages::tune::build(&ui);
     assert!(
-        ui.read().adaptive_wait_enabled,
-        "the switch writes the config key"
+        ui.adaptive_wait.is_ancestor(&tune),
+        "the switch lives on the tuning page now"
     );
-    ui.experimental_features.set_active(false);
-    ui.set_experimental_sensitive(false);
-    assert!(!ui.adaptive_wait.is_sensitive(), "gate off locks the row");
-    ui.show_experimental_defaults();
+    let experimental = crate::gui::pages::experimental::build(&ui);
     assert!(
-        !ui.adaptive_wait.is_active(),
-        "gate off shows the shipped default, not the saved choice"
+        !ui.adaptive_wait.is_ancestor(&experimental),
+        "it no longer rides the experimental tab"
     );
-    ui.set_experimental_sensitive(true);
-    assert!(ui.adaptive_wait.is_sensitive(), "gate on unlocks it");
+
     ui.adaptive_wait.set_active(false);
     assert!(!ui.read().adaptive_wait_enabled);
+    ui.adaptive_wait.set_active(true);
+    assert!(ui.read().adaptive_wait_enabled, "the switch writes the key");
+
+    // The experimental gate no longer locks it: it is a plain setting.
+    ui.experimental_features.set_active(false);
+    ui.set_experimental_sensitive(false);
+    assert!(ui.adaptive_wait.is_sensitive(), "gate off leaves it alone");
+    assert!(
+        ui.adaptive_wait.is_active(),
+        "gate off keeps the saved choice"
+    );
 }
 
 fn the_address_bar_row_maps_both_keys() {

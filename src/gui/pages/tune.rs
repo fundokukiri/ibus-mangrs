@@ -25,6 +25,18 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     // windows, each with its shipped default and a reset.
     page.add(&nhip::build(ui));
 
+    // The adaptive wait sits above the timing table it drives: it widens the
+    // waits the table sets, so the switch belongs next to them.
+    let adaptive = adw::PreferencesGroup::builder()
+        .title(t("groups.tune.adaptive.title", "Chế độ thích ứng"))
+        .description(t(
+            "groups.tune.adaptive.description",
+            "Máy chậm hoặc app dội phím về muộn thì tự chờ thêm, tối đa 30 ms. Số trong bảng vẫn là mức tối thiểu.",
+        ))
+        .build();
+    adaptive.add(&ui.adaptive_wait);
+    page.add(&adaptive);
+
     // X11/XIM workarounds last: they matter for those windows only.
     let xim = adw::PreferencesGroup::builder()
         .title(t("groups.tune.xim.title", "Tương thích X11/XIM"))

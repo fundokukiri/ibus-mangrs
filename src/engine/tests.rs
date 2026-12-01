@@ -1483,9 +1483,13 @@ fn the_adaptive_wait_logs_why_it_moved() {
 
 #[test]
 fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
-    // The experimental switch decides whether a late echo buys extra wait;
-    // with it off every number stays exactly what the user set.
+    // The switch decides whether a late echo buys extra wait; with it off
+    // every number stays exactly what the user set.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        adaptive_wait_enabled: false,
+        ..Config::default()
+    });
     let base = e.echo_apply_grace_ms();
     e.add_injected(2);
     e.burst_start = Some(Instant::now() - Duration::from_millis(40));
@@ -1493,7 +1497,6 @@ fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
     assert_eq!(e.echo_apply_grace_ms(), base, "off: nothing is learnt");
 
     e.apply_config(&Config {
-        experimental_features: true,
         adaptive_wait_enabled: true,
         ..Config::default()
     });

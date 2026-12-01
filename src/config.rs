@@ -1009,7 +1009,7 @@ impl Default for Config {
             post_delay_ms: 5,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
-            adaptive_wait_enabled: false,
+            adaptive_wait_enabled: true,
             echo_stale_ms: 150,
             idle_commit_enabled: false,
             idle_commit_ms: 700,
