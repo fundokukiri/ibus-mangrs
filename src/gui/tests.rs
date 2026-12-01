@@ -90,6 +90,7 @@ fn gtk_widget_scenarios() {
     the_behaviour_rows_write_and_drop_overrides();
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
+    the_choice_rows_carry_the_settings_windows_own_items();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -771,7 +772,7 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         .choice
         .clone()
         .expect("a dropdown row")
-        .set_selected(2); // "Telex + VNI"
+        .set_selected(3); // "Telex + VNI", in the settings window's order
     assert!(
         ui.read()
             .app_tuning
@@ -831,6 +832,36 @@ fn the_trial_rows_follow_the_trial_gate() {
         trial.switch.clone().expect("a switch").is_sensitive(),
         "gate on makes it editable again"
     );
+}
+
+/// Every choice row lists the settings window's own items, and every value it
+/// carries is a spelling `config.toml` accepts — a typo here would silently
+/// pick nothing.
+fn the_choice_rows_carry_the_settings_windows_own_items() {
+    use crate::gui::pages::app_tuning_dialog::{Row, GROUPS};
+    for group in GROUPS {
+        for row in group.rows {
+            let Row::Pick {
+                key, pairs, values, ..
+            } = row
+            else {
+                continue;
+            };
+            assert_eq!(
+                pairs.len(),
+                values.len(),
+                "{key}: labels and values must line up"
+            );
+            for value in *values {
+                let mut tuning = crate::app_tuning::Tuning::default();
+                assert!(tuning.set_choice(key, Some(value)), "{key} is not a choice");
+                assert!(
+                    tuning.choice_is(key, value),
+                    "{key}: {value:?} does not parse back"
+                );
+            }
+        }
+    }
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded

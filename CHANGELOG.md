@@ -31,7 +31,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Chính tả, Tự động, Ký tự đặc biệt, Dấu & điều hướng, Nhịp gõ,
-  plus Dấu & gõ tắt for the trial features. Every menu shows the answer in force, picking the shared
+  plus Dấu & gõ tắt for the trial features. Its menus read the same item lists as the settings window,
+  word for word and in the same order (the item names used to be typed by hand, so they drifted). Every menu shows the answer in force, picking the shared
   value again drops the override, a "Modify" mark sits on rows that differ from the shared value, and
   "Bỏ riêng cho app này" at the bottom clears the whole block. The trial rows stay locked while the
   Thử nghiệm switch is off, since nothing they set could apply. "Áp dụng bộ cài này cho app khác" at

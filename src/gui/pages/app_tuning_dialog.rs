@@ -19,7 +19,10 @@ pub(crate) enum Row {
         key: &'static str,
         text: &'static str,
         title: &'static str,
-        options: &'static [(&'static str, &'static str)],
+        /// The settings window's own item table, so both windows read the
+        /// same words in the same order.
+        pairs: &'static [(&'static str, &'static str)],
+        values: &'static [&'static str],
     },
 }
 
@@ -44,32 +47,15 @@ pub(crate) const GROUPS: &[Group] = &[
                 key: "method",
                 text: "method",
                 title: "Kiểu gõ",
-                options: &[
-                    ("Telex", "telex"),
-                    ("Telex 2", "telex2"),
-                    ("Telex + VNI", "telexvni"),
-                    ("Telex + VNI + VIQR", "telexvniviqr"),
-                    ("Telex W", "telexw"),
-                    ("VNI", "vni"),
-                    ("VNI (bàn phím Pháp)", "vnifrench"),
-                    ("VIQR", "viqr"),
-                    ("Microsoft", "microsoft"),
-                ],
+                pairs: crate::gui::METHODS,
+                values: crate::gui::METHOD_VALUES,
             },
             Row::Pick {
                 key: "charset",
                 text: "charset",
                 title: "Bảng mã",
-                options: &[
-                    ("Unicode", "unicode"),
-                    ("NFD", "nfd"),
-                    ("TCVN3", "tcvn3"),
-                    ("VNI Windows", "vni"),
-                    ("VIQR", "viqr"),
-                    ("VISCII", "viscii"),
-                    ("VPS", "vps"),
-                    ("CP1258", "cp1258"),
-                ],
+                pairs: crate::gui::CHARSETS,
+                values: crate::gui::CHARSET_VALUES,
             },
         ],
     },
@@ -126,11 +112,8 @@ pub(crate) const GROUPS: &[Group] = &[
                 key: "bracket",
                 text: "bracket",
                 title: "[ ] thành ơ ư",
-                options: &[
-                    ("Tắt", "disabled"),
-                    ("Không đầu từ", "nonstart"),
-                    ("Mọi vị trí", "everywhere"),
-                ],
+                pairs: crate::gui::ON_OFF_MODES,
+                values: crate::gui::ON_OFF_VALUES,
             },
             Row::Bool {
                 key: "em_dash",
@@ -148,21 +131,15 @@ pub(crate) const GROUPS: &[Group] = &[
                 key: "backspace_tone",
                 text: "backspace_tone",
                 title: "Xóa dấu bằng Backspace",
-                options: &[
-                    ("Dấu trước", "tonefirst"),
-                    ("Cả chữ", "wholechar"),
-                    ("Đi lùi như Unikey", "unikeywalk"),
-                ],
+                pairs: crate::gui::BACKSPACE_TONE_MODES,
+                values: crate::gui::BACKSPACE_TONE_VALUES,
             },
             Row::Pick {
                 key: "nav_key_while_preedit",
                 text: "nav_key_while_preedit",
                 title: "Điều hướng khi còn từ",
-                options: &[
-                    ("Đi như bình thường", "forward"),
-                    ("Nuốt phím đầu", "swallow"),
-                    ("Gửi lại phím", "replay"),
-                ],
+                pairs: crate::gui::NAV_KEY_MODES,
+                values: crate::gui::NAV_KEY_VALUES,
             },
         ],
     },
@@ -295,7 +272,8 @@ pub(crate) fn build(
                     key,
                     text,
                     title,
-                    options,
+                    pairs,
+                    values,
                 } => {
                     let row = adw::ActionRow::new();
                     row.set_title(&t(&format!("rows.{text}.title"), title));
@@ -306,33 +284,29 @@ pub(crate) fn build(
                     lock(&row);
                     // No "inherit" entry: the menu shows the answer in force,
                     // and picking the global one again drops the override.
-                    let labels: Vec<&str> = options.iter().map(|(label, _)| *label).collect();
+                    let labels = crate::gui::labels(pairs);
                     let pick = gtk4::DropDown::from_strings(&labels);
                     pick.set_valign(gtk4::Align::Center);
-                    let in_force = (0..options.len())
-                        .find(|i| current.choice_is(key, options[*i].1))
-                        .or_else(|| {
-                            (0..options.len()).find(|i| globals.choice_is(key, options[*i].1))
-                        })
+                    let in_force = (0..values.len())
+                        .find(|i| current.choice_is(key, values[*i]))
+                        .or_else(|| (0..values.len()).find(|i| globals.choice_is(key, values[*i])))
                         .unwrap_or(0);
                     pick.set_selected(in_force as u32);
                     {
                         let ui = ui.clone();
                         let pattern = pattern.to_string();
-                        let options: Vec<(&str, &str)> = options.to_vec();
+                        let values: Vec<&str> = values.to_vec();
                         let key = *key;
                         let globals = globals.clone();
                         pick.connect_selected_notify(move |dd| {
-                            let Some((_, value)) = options.get(dd.selected() as usize) else {
+                            let Some(value) = values.get(dd.selected() as usize).copied() else {
                                 return;
                             };
-                            let value = *value;
-                            let global = options
+                            let global = values
                                 .iter()
-                                .enumerate()
                                 .rev()
-                                .find(|(_, (_, v))| globals.choice_is(key, v))
-                                .map(|(_, (_, v))| *v);
+                                .find(|v| globals.choice_is(key, v))
+                                .copied();
                             write(&ui, &pattern, |t| {
                                 t.set_choice(key, (global != Some(value)).then_some(value));
                             });
