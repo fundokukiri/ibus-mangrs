@@ -77,6 +77,18 @@ impl Engine {
 
         let mode = self.key_mode();
 
+        // Experimental retone of a committed word: a tone key typed after the
+        // caret was moved to a word's end repairs that word instead of
+        // starting a new one (see `retone`). Off = nothing runs here. A retone
+        // still waiting for its report belongs to the key that armed it, so
+        // any later key drops it and leaves the typed letter alone.
+        if self.retone_committed {
+            self.pending_retone = None;
+            if let Some(actions) = self.retone_at_caret(c, mode) {
+                return actions;
+            }
+        }
+
         // URL bypass, one way in: a real URL (`://` completed by this `/`,
         // or the word `www` ending at the previous `.`) opens a span that
         // keeps the whole address raw until a sentence boundary. No built-in

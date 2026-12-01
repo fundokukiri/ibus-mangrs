@@ -1053,6 +1053,7 @@ const REPORT_CONFIG_KEYS: &[&str] = &[
     "extended_onsets",
     "keep_composed_words",
     "keep_repeats_raw",
+    "retone_committed",
     "suggest_words",
     "dodge_inline_autocomplete",
     "autocomplete_fix",

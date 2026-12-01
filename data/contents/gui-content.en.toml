@@ -265,6 +265,9 @@ subtitle = "tùng + g → tùngg instead of tungfg"
 [rows.keep_repeats_raw]
 title = "Held keys repeat raw (Flow)"
 subtitle = "hold o → oooo… instead of stopping at ô"
+[rows.retone_committed]
+title = "Fix the mark of a typed word"
+subtitle = "caret in the word, then the tone key"
 
 [rows.suggest_words]
 title = "Word suggestions while typing"
@@ -780,6 +783,7 @@ auto_restore = "Foreign words such as english or hello return to the raw keys wh
 extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone lands right either way. Off by default."
 extended_onsets = "Lets f, j, w start a syllable and take a tone. Off by default so English words stay clean."
 keep_composed_words = "A finished word keeps a new letter appended instead of reverting to the raw keys. Off by default."
+retone_committed = "Put the caret in or right after a word already typed (an arrow key or a click), then the tone key fixes the whole word: chao + f gives chào, the same key again takes the mark off. Only the mark changes, never the letters. Needs an app that reports the text around the caret. Off by default."
 keep_repeats_raw = "For Flow: on, a held key streams raw like a plain keyboard. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first inside its own language only."
