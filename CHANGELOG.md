@@ -36,6 +36,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   both). The window is titled "Tùy chỉnh riêng cho <app>", carries a normal header bar with the
   close button, and Esc closes it too. Verified by unit and GUI tests only; not yet tried in a live
   app session.
+- A number typed in that per-app window is kept when the window is closed: it used to be lost if you
+  edited it last and closed straight away, because the popup writes on a short delay and the
+  standalone popup quits the moment it closes. The window now commits the box and writes before it
+  closes, so reopening shows the number you typed.
 - Turning every switch off in that window really does remove the app's numbers from
   `config.toml`: the save merges unknown keys into the file, so the emptied table used to be kept and
   the app stayed slow (a 5000 ms delay kept applying) even after the switch was off.
