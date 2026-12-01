@@ -448,6 +448,12 @@ fn the_add_button_opens_a_dialog() {
         find_widget_named(dialog.upcast_ref(), "add-value").is_some(),
         "and the value field"
     );
+    let content = find_widget_named(dialog.upcast_ref(), "add-fields").expect("the field column");
+    assert!(
+        content.width_request() >= 480,
+        "wide enough for the fields: {}",
+        content.width_request()
+    );
     assert!(!reveal.is_sensitive(), "its button waits for the dialog");
     dialog.close();
 }
