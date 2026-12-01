@@ -122,11 +122,12 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         &t("groups.emoji.raw.hint", "cuoi=😄\ntim=❤️\nok=👌"),
         &t("groups.emoji.raw.title", "Bảng emoji riêng"),
     );
-    let stack = view_stack(
-        pair_table::build(&ui.emoji_text.buffer(), true),
-        &scroll,
-        "groups.emoji.raw",
+    let table = pair_table::build(
+        &ui.emoji_text.buffer(),
+        true,
+        &t("groups.emoji.raw.title", "Bảng emoji riêng"),
     );
+    let stack = view_stack(table.upcast(), &scroll, "groups.emoji.raw");
     raw.add(&view_switcher(&stack));
     raw.add(&stack);
     raw.add(&error_line);

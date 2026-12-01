@@ -132,11 +132,12 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         ),
         &t("groups.macros.raw.title", "Nội dung gõ tắt"),
     );
-    let stack = view_stack(
-        pair_table::build(&ui.macros_text.buffer(), true),
-        &scroll,
-        "groups.macros.raw",
+    let table = pair_table::build(
+        &ui.macros_text.buffer(),
+        true,
+        &t("groups.macros.raw.title", "Nội dung gõ tắt"),
     );
+    let stack = view_stack(table.upcast(), &scroll, "groups.macros.raw");
     raw.add(&view_switcher(&stack));
     raw.add(&stack);
     raw.add(&error_line);

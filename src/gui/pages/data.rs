@@ -88,11 +88,12 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .description(t("groups.data.words.description", "Mỗi dòng một từ."))
         .build();
     words.set_header_suffix(Some(&header));
-    let stack = view_stack(
-        pair_table::build(&ui.dictionary_text.buffer(), false),
-        &scroll,
-        "groups.data.words",
+    let table = pair_table::build(
+        &ui.dictionary_text.buffer(),
+        false,
+        &t("groups.data.words.title", "Danh sách từ"),
     );
+    let stack = view_stack(table.upcast(), &scroll, "groups.data.words");
     words.add(&view_switcher(&stack));
     words.add(&stack);
     page.add(&words);
