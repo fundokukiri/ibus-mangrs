@@ -1156,6 +1156,17 @@ impl BambooWrapper {
     /// `đ` + 'd' → `dd`). The raw keys then diverge from the composed word
     /// on purpose — bamboo marks such words invalid, but auto-restore must
     /// not "fix" them back to the raw keys.
+    /// The last key undid a mark (either shape): the one-shot restore.
+    pub fn undid_mark(&self) -> bool {
+        self.undid_mark
+    }
+
+    /// The same flag, consumed: the engine's own undo-mark branch reads it too,
+    /// and a second Backspace must not restore the mark again.
+    pub fn take_undid_mark(&mut self) -> bool {
+        std::mem::take(&mut self.undid_mark)
+    }
+
     pub fn undo_in_word(&self) -> bool {
         self.undo_in_word
     }
