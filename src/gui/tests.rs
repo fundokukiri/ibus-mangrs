@@ -98,7 +98,7 @@ fn gtk_widget_scenarios() {
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
-    the_add_button_opens_a_dialog();
+    the_add_button_carries_its_form();
     adding_from_the_table_saves();
     a_duplicate_key_is_refused_out_loud();
     macros_editor_follows_the_switch();
@@ -416,72 +416,74 @@ fn emoji_editor_follows_the_switch() {
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
 }
 
-/// "Thêm" opens a dialog with the fields; the panel never grows a row of empty
-/// controls, and the dialog is where an already-taken key is reported.
-fn the_add_button_opens_a_dialog() {
+/// "Thêm" carries a popover with the fields, the way the panel and the rules
+/// page add an item; the panel itself never grows a row of empty controls.
+/// (Popping it up needs a real window, which this suite has no display for, so
+/// the test reads the tree instead of the pixels.)
+fn the_add_button_carries_its_form() {
     let ui = widgets();
     let page = crate::gui::pages::macros::build(&ui);
     let reveal = find_widget_named(page.upcast_ref(), "add-reveal")
-        .and_downcast::<gtk4::Button>()
+        .and_downcast::<gtk4::MenuButton>()
         .expect("the reveal button");
-    reveal.emit_clicked();
-    let dialog = add_dialog();
-    assert!(dialog.is_visible(), "it is on screen");
-    assert!(
-        find_widget_named(dialog.upcast_ref(), "add-key").is_some(),
-        "with the key field"
-    );
-    assert!(
-        find_widget_named(dialog.upcast_ref(), "add-value").is_some(),
-        "and the value field"
-    );
-    assert!(!reveal.is_visible(), "its button stepped aside");
-    dialog.close();
+    let popover = reveal.popover().expect("the add popover");
+    for name in ["add-key", "add-value", "add-error", "add-commit"] {
+        assert!(
+            find_widget_named(popover.upcast_ref(), name).is_some(),
+            "{name} is in the popover"
+        );
+    }
 }
 
-/// The dialog the panel opened, if any.
-fn add_dialog() -> adw::Dialog {
-    crate::gui::pages::key_value_editor::last_dialog().expect("the add dialog")
-}
-
-/// Fill the dialog and press its button.
-fn add_through_the_dialog(page: &gtk4::Widget, key: &str, value: &str) {
-    find_widget_named(page, "add-reveal")
-        .and_downcast::<gtk4::Button>()
-        .expect("the reveal button")
-        .emit_clicked();
-    let dialog = add_dialog();
+/// Fill the popover and press its button.
+fn add_through_the_popover(page: &gtk4::Widget, key: &str, value: &str) {
+    let reveal = find_widget_named(page, "add-reveal")
+        .and_downcast::<gtk4::MenuButton>()
+        .expect("the reveal button");
+    let popover = reveal.popover().expect("the add popover");
     for (name, text) in [("add-key", key), ("add-value", value)] {
-        let row = find_widget_named(dialog.upcast_ref(), name)
+        let row = find_widget_named(popover.upcast_ref(), name)
             .and_downcast::<gtk4::Editable>()
             .expect(name);
         gtk4::prelude::EditableExt::set_text(&row, text);
     }
-    find_widget_named(dialog.upcast_ref(), "add-commit")
+    find_widget_named(popover.upcast_ref(), "add-commit")
         .and_downcast::<gtk4::Button>()
         .expect("the add button")
         .emit_clicked();
 }
 
-/// A key that is already in the list is refused inside the dialog, which stays
+/// A key that is already in the list is refused inside the popover, which stays
 /// open with the typed text, instead of appending a row the engine ignores.
 fn a_duplicate_key_is_refused_out_loud() {
     let ui = widgets();
     ui.macros_text.buffer().set_text("tks = cảm ơn bạn");
     let page = crate::gui::pages::macros::build(&ui);
-    add_through_the_dialog(page.upcast_ref(), "TKS", "khác");
+    add_through_the_popover(page.upcast_ref(), "TKS", "khác");
     assert_eq!(
         text_of(&ui.macros_text),
         "tks = cảm ơn bạn",
         "the list is left alone"
     );
-    let dialog = add_dialog();
-    assert!(
-        find_widget_named(dialog.upcast_ref(), "add-error").is_some_and(|label| label.is_visible()),
-        "the dialog says the key is taken"
+    let popover = find_widget_named(page.upcast_ref(), "add-reveal")
+        .and_downcast::<gtk4::MenuButton>()
+        .expect("the reveal button")
+        .popover()
+        .expect("the add popover");
+    // The popover is never shown here (no display), so `is_visible` is false
+    // all the way down; the line it would show is what proves the refusal.
+    let label = find_widget_named(popover.upcast_ref(), "add-error")
+        .and_downcast::<gtk4::Label>()
+        .expect("the error line");
+    assert_eq!(label.text(), "Khoá này đã có rồi", "it says why");
+    let typed = find_widget_named(popover.upcast_ref(), "add-key")
+        .and_downcast::<gtk4::Editable>()
+        .expect("the key field");
+    assert_eq!(
+        gtk4::prelude::EditableExt::text(&typed),
+        "TKS",
+        "and the typed key is still there to be fixed"
     );
-    assert!(dialog.is_visible(), "and stays open so it can be fixed");
-    dialog.close();
 }
 
 /// A row added from the table must be written to the file: it never touches
@@ -496,7 +498,7 @@ fn adding_from_the_table_saves() {
     }
     let page = crate::gui::pages::macros::build(&ui);
     ui.macro_enabled.set_active(true);
-    add_through_the_dialog(page.upcast_ref(), "tks", "cảm ơn bạn");
+    add_through_the_popover(page.upcast_ref(), "tks", "cảm ơn bạn");
     assert_eq!(saves.get(), 1, "the page saved the new row");
     assert_eq!(
         text_of(&ui.macros_text).trim(),
