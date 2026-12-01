@@ -220,10 +220,6 @@ subtitle = "Đặt dấu tự do trong từ: hoangf → hoàng"
 title = "Khôi phục từ không phải tiếng Việt"
 subtitle = "Âm tiết lạ thì trả phím gốc"
 
-[rows.auto_restore]
-title = "Khôi phục từ nước ngoài"
-subtitle = "Từ ngoại lai trả về phím gốc"
-
 [rows.extended_finals]
 title = "Âm cuối mở rộng"
 subtitle = "g, k, h, nk thay ng, c, nh"
@@ -754,7 +750,6 @@ hotkey_charset = "Xoay bảng mã"
 hotkey_method = "Xoay kiểu gõ"
 hotkey_auto_capitalize = "Tự viết hoa"
 hotkey_abbrev = "Viết tắt"
-hotkey_auto_restore = "Khôi phục từ nước ngoài"
 hotkey_auto_correct = "Từ sai trả phím gốc"
 hotkey_bypass_url = "Không dấu sau URL"
 hotkey_dictionary = "Từ điển của tôi"
@@ -782,7 +777,6 @@ dodge_inline_autocomplete = "Khi trình duyệt hiện gợi ý trong ô địa 
 modern = "Đặt dấu theo chuẩn mới của Bộ GD-ĐT: hòa thay vì hoà."
 free = "Cho dấu đứng tự do trong từ, không buộc phải nằm ở nguyên âm gần nhất."
 auto_correct = 'Âm tiết lạ hay từ nước ngoài đều trả về đúng chuỗi phím đã bấm: gõ street thì ra street, gõ hello thì ra hello. Từ có trong "Từ điển của tôi" thì được giữ nguyên như đã soạn.'
-auto_restore = "Từ nước ngoài như english, hello tự trả về chuỗi phím gốc khi gõ xong."
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
 keep_composed_words = "Từ đã hoàn chỉnh thì phím mới nối vào từ chứ không kéo cả từ về chuỗi phím gốc. Mặc định tắt."

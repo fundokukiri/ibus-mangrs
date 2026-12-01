@@ -2927,13 +2927,11 @@ fn macro_in_off_mode() {
 
 #[test]
 fn auto_restore_returns_english_word() {
-    // With auto-correct off, a tone key on an English word bends it; the
-    // restore puts the raw keystrokes back.
+    // One switch ("Khôi phục từ không phải tiếng Việt") drives both bamboo's
+    // per-key revert and this word-end restore: with it on, an English word
+    // ends as the raw keystrokes.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     // Whatever bamboo produced mid-word, at the word end the raw keys
     // "windowf" must be what the application ends up with.
     assert_eq!(type_replay(&mut e, "windowf "), "windowf ");
@@ -2943,7 +2941,6 @@ fn auto_restore_returns_english_word() {
 fn auto_restore_keeps_vietnamese_words() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
-        auto_restore: true,
         ..Config::default()
     });
     assert_eq!(type_replay(&mut e, "vieejt "), "việt ");
@@ -2956,7 +2953,6 @@ fn a_valid_prefix_is_kept_in_every_display_mode() {
     // keeps it (its preedit fallback uses the prefix check).
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -3003,7 +2999,6 @@ fn undone_mark_is_not_restored_at_word_end() {
     // poisoned internal string instead of the visible one.
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -3013,7 +3008,6 @@ fn undone_mark_is_not_restored_at_word_end() {
             "{mode:?}"
         );
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -3027,13 +3021,10 @@ fn undone_mark_is_not_restored_at_word_end() {
 
 #[test]
 fn english_word_without_undo_is_still_restored() {
-    // The undo exemption must not disable auto-restore altogether: a
-    // plain invalid word still gets its raw keys back.
+    // The undo exemption must not disable the restore altogether: a plain
+    // invalid word still gets its raw keys back.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     assert_eq!(type_replay(&mut e, "windowf "), "windowf ");
 }
 
@@ -3319,7 +3310,6 @@ fn apply_config_mode_switch_commits_pending_preedit() {
 fn auto_restore_can_be_disabled() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
-        auto_restore: false,
         auto_correct: false,
         ..Config::default()
     });
@@ -4657,10 +4647,7 @@ fn preedit_shows_the_restored_raw_keys_for_a_non_vietnamese_word() {
     // restored to its raw keys must already show them (a click would
     // otherwise commit the composed form).
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     let actions = type_str(&mut e, "windowf");
     let last = actions
         .iter()

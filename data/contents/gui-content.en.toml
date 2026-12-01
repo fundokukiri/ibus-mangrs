@@ -218,10 +218,6 @@ subtitle = "Tone anywhere: hoangf → hoàng"
 title = "Restore non-Vietnamese words"
 subtitle = "Unknown syllables return raw keys"
 
-[rows.auto_restore]
-title = "Restore foreign words"
-subtitle = "Foreign words keep their raw keys"
-
 [rows.extended_finals]
 title = "Extended finals"
 subtitle = "g/k/h/nk stand for ng/c/nh"
@@ -752,7 +748,6 @@ hotkey_charset = "Cycle the charset"
 hotkey_method = "Cycle the typing method"
 hotkey_auto_capitalize = "Auto-capitalize"
 hotkey_abbrev = "Shorthand"
-hotkey_auto_restore = "Restore foreign words"
 hotkey_auto_correct = "Invalid words return raw keys"
 hotkey_bypass_url = "No tones after URLs"
 hotkey_dictionary = "My dictionary"
@@ -779,7 +774,6 @@ dodge_inline_autocomplete = "While a browser shows a suggestion in its address b
 modern = "New tone placement from the Ministry of Education: hòa instead of hoà."
 free = "Lets the tone sit anywhere in the word instead of always on the nearest vowel."
 auto_correct = 'A strange syllable and a foreign word both come back as the keys you pressed: street stays street, hello stays hello. A word in "Từ điển của tôi" keeps the composed form.'
-auto_restore = "Foreign words such as english or hello return to the raw keys when finished."
 extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone lands right either way. Off by default."
 extended_onsets = "Lets f, j, w start a syllable and take a tone. Off by default so English words stay clean."
 keep_composed_words = "A finished word keeps a new letter appended instead of reverting to the raw keys. Off by default."

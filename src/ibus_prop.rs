@@ -45,7 +45,6 @@ pub const KEY_DISPLAY: &str = "display";
 pub const KEY_MACROS: &str = "macro";
 pub const KEY_MACRO_EDITOR: &str = "macro_editor";
 pub const KEY_AUTO_CAPITALIZE: &str = "auto_capitalize";
-pub const KEY_AUTO_RESTORE: &str = "auto_restore";
 pub const KEY_AUTO_CORRECT: &str = "auto_correct";
 pub const KEY_BYPASS_URL: &str = "bypass_url";
 pub const KEY_DICTIONARY: &str = "dictionary";
@@ -234,16 +233,6 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         ),
         get: |c| c.abbreviations,
         set: |c, on| c.abbreviations = on,
-    },
-    QuickToggle {
-        key: KEY_AUTO_RESTORE,
-        label: ("Khôi phục từ nước ngoài", "Restore foreign words"),
-        tooltip: (
-            "Từ không phải tiếng Việt trả về chuỗi phím gốc",
-            "Foreign words return the raw keys",
-        ),
-        get: |c| c.auto_restore,
-        set: |c, on| c.auto_restore = on,
     },
     QuickToggle {
         key: KEY_AUTO_CORRECT,
@@ -804,7 +793,7 @@ mod tests {
         assert_eq!(props[5].sub.len(), Config::default().menu_modes.len());
         // The synthesized default folder is keyed by its label now.
         assert_eq!(props[6].key, "Cấu hình nhanh");
-        assert_eq!(props[6].sub.len(), 5);
+        assert_eq!(props[6].sub.len(), 4);
         assert_eq!(props[7].key, KEY_SHORTCUTS);
         assert_eq!(props[7].kind, TYPE_NORMAL);
     }
@@ -938,11 +927,8 @@ mod tests {
         assert_eq!(checked(&props[4].sub), vec!["method:viqr"]);
         assert_eq!(checked(&props[5].sub), vec!["display:preedit"]);
         assert_eq!(props[2].state, STATE_CHECKED);
-        // Quick group: macros, abbreviations and auto-restore on (defaults).
-        assert_eq!(
-            checked(&props[6].sub),
-            vec!["macro", "abbreviations", "auto_restore"]
-        );
+        // Quick group: macros and abbreviations on (defaults).
+        assert_eq!(checked(&props[6].sub), vec!["macro", "abbreviations"]);
     }
 
     #[test]
