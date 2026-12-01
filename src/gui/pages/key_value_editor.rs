@@ -130,13 +130,25 @@ pub(crate) fn section(
     dups.set_visible(!spec.single);
     dups.set_tooltip_text(Some(&t("table.dups_hint", "Chỉ hiện khoá bị lặp lại")));
     toolbar.append(&dups);
+    // The bar is out of the way until it is asked for: a row is added now and
+    // then, while the list is what the page is open for.
+    let reveal = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    reveal.set_widget_name("add-reveal");
+    reveal.add_css_class("flat");
+    reveal.set_icon_name("list-add-symbolic");
+    reveal.set_tooltip_text(Some(&t("editor.add_tooltip", "Thêm một mục mới")));
+    toolbar.append(&reveal);
     table_box.append(&toolbar);
 
     // The add bar: two fields and the button, with no label in between.
+    let add_holder = gtk4::Box::new(Orientation::Vertical, 0);
+    add_holder.set_margin_bottom(10);
     let add_bar = gtk4::Box::new(Orientation::Horizontal, 8);
     add_bar.add_css_class("card");
-    add_bar.set_margin_bottom(10);
-    add_bar.set_margin_top(2);
+    add_bar.set_margin_start(8);
+    add_bar.set_margin_end(8);
+    add_bar.set_margin_top(8);
+    add_bar.set_margin_bottom(8);
     let key_in = gtk4::Entry::new();
     key_in.set_placeholder_text(Some(&t("editor.new_key", "khoá")));
     key_in.set_hexpand(true);
@@ -151,7 +163,20 @@ pub(crate) fn section(
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
     add.add_css_class("suggested-action");
     add_bar.append(&add);
-    table_box.append(&add_bar);
+    add_holder.append(&add_bar);
+    add_holder.set_visible(false);
+    add_holder.set_widget_name("add-holder");
+    table_box.append(&add_holder);
+    {
+        let holder = add_holder.clone();
+        let focus = key_in.clone();
+        let hide = reveal.clone();
+        reveal.connect_clicked(move |_| {
+            holder.set_visible(true);
+            hide.set_visible(false);
+            focus.grab_focus();
+        });
+    }
 
     let list = gtk4::ListBox::new();
     list.add_css_class("boxed-list");

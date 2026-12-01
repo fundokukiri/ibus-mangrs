@@ -98,6 +98,7 @@ fn gtk_widget_scenarios() {
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
+    the_add_bar_waits_behind_its_button();
     adding_from_the_table_saves();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
@@ -414,6 +415,29 @@ fn emoji_editor_follows_the_switch() {
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
 }
 
+/// The add bar stays out of the way until "Thêm" is pressed, and the press
+/// hands the caret to the key field so a row can be typed straight away.
+fn the_add_bar_waits_behind_its_button() {
+    let ui = widgets();
+    let page = crate::gui::pages::macros::build(&ui);
+    let key = find_entry_with_placeholder(page.upcast_ref(), "khoá").expect("the key field");
+    let mut bar = key.parent().expect("the add bar");
+    while !bar.has_css_class("card") {
+        bar = bar.parent().expect("the card holding the add bar");
+    }
+    let holder = bar.parent().expect("the box that hides it");
+    assert!(!holder.is_visible(), "hidden until asked for");
+    let reveal = find_widget_named(page.upcast_ref(), "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the reveal button");
+    reveal.emit_clicked();
+    assert!(holder.is_visible(), "the bar is on screen after the press");
+    assert!(
+        !reveal.is_visible(),
+        "its button steps aside while it is open"
+    );
+}
+
 /// A row added from the table must be written to the file: it never touches
 /// the text view, so the text view's focus-leave save cannot fire for it (the
 /// row was lost when the window was closed and reopened).
@@ -430,6 +454,10 @@ fn adding_from_the_table_saves() {
     let key = find_entry_with_placeholder(page.upcast_ref(), "khoá").expect("the key field");
     let value =
         find_entry_with_placeholder(page.upcast_ref(), "nội dung").expect("the value field");
+    find_widget_named(page.upcast_ref(), "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the reveal button")
+        .emit_clicked();
     key.set_text("tks");
     value.set_text("cảm ơn bạn");
     press_button_named(page.upcast_ref(), "Thêm").expect("the add button");
@@ -443,6 +471,20 @@ fn adding_from_the_table_saves() {
         "tks = cảm ơn bạn",
         "and the row reached the buffer the save funnel writes"
     );
+}
+
+fn find_widget_named(w: &gtk4::Widget, name: &str) -> Option<gtk4::Widget> {
+    if w.widget_name() == name {
+        return Some(w.clone());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_widget_named(&c, name) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 fn find_entry_with_placeholder(w: &gtk4::Widget, needle: &str) -> Option<gtk4::Entry> {
