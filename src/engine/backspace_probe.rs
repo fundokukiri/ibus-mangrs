@@ -18,10 +18,11 @@ const WORDS: &[(&str, &str)] = &[
     ("ươ", "uow"),
 ];
 
-const TONES: [BackspaceToneConfig; 3] = [
+const TONES: [BackspaceToneConfig; 4] = [
     BackspaceToneConfig::ToneFirst,
     BackspaceToneConfig::WholeChar,
     BackspaceToneConfig::UnikeyWalk,
+    BackspaceToneConfig::WholeCharRestore,
 ];
 
 fn type_wrapper(w: &mut BambooWrapper, keys: &str) {
@@ -579,6 +580,7 @@ fn target_undone_mark_matches_the_inline_modes() {
         BackspaceToneConfig::ToneFirst,
         BackspaceToneConfig::WholeChar,
         BackspaceToneConfig::UnikeyWalk,
+        BackspaceToneConfig::WholeCharRestore,
     ] {
         let (inline, _) = screen_of(
             Mode::Preedit,
@@ -603,6 +605,7 @@ fn target_undone_mark_follows_the_delete_mode() {
         (BackspaceToneConfig::ToneFirst, "chào"),
         (BackspaceToneConfig::WholeChar, "chao"),
         (BackspaceToneConfig::UnikeyWalk, "chào"),
+        (BackspaceToneConfig::WholeCharRestore, "chào"),
     ] {
         let (_, cfg) = tone(Mode::Flow, t);
         let (screen, _) = screen_of(Mode::Flow, cfg, "chaoff\u{8}");

@@ -729,6 +729,11 @@ pub enum BackspaceToneConfig {
     /// walks back through every tone it passed (`hạ` `hã` `hả` `hà` `há` `ha`).
     #[serde(alias = "off")]
     UnikeyWalk,
+    /// WholeChar on the screen, except that a key which took the mark off
+    /// (`chào` + `f` -> `chaof`) is popped first, so the mark returns:
+    /// `chào`, then `chà`, then `ch`.
+    #[serde(rename = "wholechar_restore")]
+    WholeCharRestore,
 }
 
 /// How the address-bar fix in `dodge_inline_autocomplete` works, when it is
@@ -1352,6 +1357,20 @@ mod tests {
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
         assert!(c.enabled_hotkey.is_empty());
+    }
+
+    #[test]
+    fn backspace_tone_reads_every_choice() {
+        // The settings window writes these names; each must read back.
+        for (name, want) in [
+            ("tonefirst", BackspaceToneConfig::ToneFirst),
+            ("wholechar", BackspaceToneConfig::WholeChar),
+            ("unikeywalk", BackspaceToneConfig::UnikeyWalk),
+            ("wholechar_restore", BackspaceToneConfig::WholeCharRestore),
+        ] {
+            let c = Config::from_toml(&format!("backspace_tone = \"{name}\"\n"));
+            assert_eq!(c.backspace_tone, want, "{name}");
+        }
     }
 
     #[test]

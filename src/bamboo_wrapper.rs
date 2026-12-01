@@ -776,8 +776,10 @@ impl BambooWrapper {
         // A repair-rebuilt composition has no raw keys; the whole-char
         // delete still applies to it through the raw-key encoder.
         if self.raw.is_empty() {
-            if self.backspace_tone == BackspaceToneConfig::WholeChar
-                && self.composing
+            if matches!(
+                self.backspace_tone,
+                BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+            ) && self.composing
                 && !self.output().is_empty()
             {
                 let old = self.output();
@@ -805,6 +807,16 @@ impl BambooWrapper {
                 self.backspace_tone_first(&old)
             }
             BackspaceToneConfig::WholeChar => self.backspace_whole_char(&old),
+            // The last key took the mark off and the word shows no tone:
+            // pop that key, exactly as the unikey undo does, and the mark
+            // returns. The screen model takes over from the next Backspace
+            // (the restored word carries a tone, so this arm stops matching).
+            BackspaceToneConfig::WholeCharRestore
+                if self.undo_in_word && !has_tone_marker(&old) =>
+            {
+                None
+            }
+            BackspaceToneConfig::WholeCharRestore => self.backspace_whole_char(&old),
             // UnikeyWalk, and a ToneFirst word without a tone (the gate
             // above): the unikey undo.
             _ => None,
