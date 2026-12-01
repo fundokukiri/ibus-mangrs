@@ -416,8 +416,13 @@ fn emoji_editor_follows_the_switch() {
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
 }
 
-/// "Thêm" opens a dialog with the fields; the panel never grows a row of empty
-/// controls, and the dialog is where an already-taken key is reported.
+/// The dialog the panel opened, if any.
+fn add_dialog() -> adw::Dialog {
+    crate::gui::pages::key_value_editor::last_dialog().expect("the add dialog")
+}
+
+/// "Thêm" opens the same kind of alert the "Khôi phục mặc định?" button opens,
+/// so it is exactly as wide, with Huỷ/Thêm along its bottom.
 fn the_add_button_opens_a_dialog() {
     let ui = widgets();
     let page = crate::gui::pages::macros::build(&ui);
@@ -426,6 +431,14 @@ fn the_add_button_opens_a_dialog() {
         .expect("the reveal button");
     reveal.emit_clicked();
     let dialog = add_dialog();
+    let alert = dialog
+        .downcast_ref::<adw::AlertDialog>()
+        .expect("an alert, like the reset confirmation");
+    assert_eq!(
+        alert.heading().as_deref(),
+        Some("Thêm mục mới"),
+        "titled like a confirmation"
+    );
     assert!(dialog.is_visible(), "it is on screen");
     assert!(
         find_widget_named(dialog.upcast_ref(), "add-key").is_some(),
@@ -436,62 +449,17 @@ fn the_add_button_opens_a_dialog() {
         "and the value field"
     );
     assert!(!reveal.is_sensitive(), "its button waits for the dialog");
-    // No header bar means no close glyph: Huỷ at the bottom is the way out.
-    assert!(
-        find_header_bar(dialog.upcast_ref()).is_none(),
-        "no header bar, so no close button"
-    );
-    let cancel = find_widget_named(dialog.upcast_ref(), "add-cancel")
-        .and_downcast::<gtk4::Button>()
-        .expect("the cancel button");
-    let commit = find_widget_named(dialog.upcast_ref(), "add-commit")
-        .and_downcast::<gtk4::Button>()
-        .expect("the add button");
-    let row = cancel.parent().expect("the button row");
-    assert_eq!(row, commit.parent().expect("the button row"));
-    assert!(
-        row.next_sibling().is_none(),
-        "the pair is the last thing in the sheet"
-    );
-    assert!(
-        row.first_child().is_some_and(|first| first == cancel),
-        "Huỷ leads the row"
-    );
-    assert!(
-        cancel.hexpands() && commit.hexpands(),
-        "each takes half the width"
-    );
-    // Closing animates, and there is no display to run it, so only the door
-    // being unlocked is checkable here: Esc still works without a close glyph.
-    assert!(dialog.can_close(), "Esc closes the sheet");
+    dialog.close();
 }
 
-/// The dialog the panel opened, if any.
-fn add_dialog() -> adw::Dialog {
-    crate::gui::pages::key_value_editor::last_dialog().expect("the add dialog")
-}
-
-/// Any header bar inside `w` — the add sheet must have none.
-fn find_header_bar(w: &gtk4::Widget) -> Option<adw::HeaderBar> {
-    if let Some(bar) = w.downcast_ref::<adw::HeaderBar>() {
-        return Some(bar.clone());
-    }
-    let mut child = w.first_child();
-    while let Some(c) = child {
-        if let Some(found) = find_header_bar(&c) {
-            return Some(found);
-        }
-        child = c.next_sibling();
-    }
-    None
-}
-
-/// Fill the dialog and press its button.
+/// Fill the dialog and press Enter, the way its button does. (A detailed
+/// `response::apply` handler cannot be fired from a test: emitting the plain
+/// signal carries no detail.)
 fn add_through_the_dialog(page: &gtk4::Widget, key: &str, value: &str) {
-    find_widget_named(page, "add-reveal")
+    let reveal = find_widget_named(page, "add-reveal")
         .and_downcast::<gtk4::Button>()
-        .expect("the reveal button")
-        .emit_clicked();
+        .expect("the reveal button");
+    reveal.emit_clicked();
     let dialog = add_dialog();
     for (name, text) in [("add-key", key), ("add-value", value)] {
         let row = find_widget_named(dialog.upcast_ref(), name)
@@ -499,10 +467,8 @@ fn add_through_the_dialog(page: &gtk4::Widget, key: &str, value: &str) {
             .expect(name);
         gtk4::prelude::EditableExt::set_text(&row, text);
     }
-    find_widget_named(dialog.upcast_ref(), "add-commit")
-        .and_downcast::<gtk4::Button>()
-        .expect("the add button")
-        .emit_clicked();
+    let row = find_widget_named(dialog.upcast_ref(), "add-key").expect("the key field");
+    row.emit_by_name::<()>("apply", &[]);
 }
 
 /// A key that is already in the list is refused inside the dialog, which stays
@@ -518,11 +484,10 @@ fn a_duplicate_key_is_refused_out_loud() {
         "the list is left alone"
     );
     let dialog = add_dialog();
-    assert!(
-        find_widget_named(dialog.upcast_ref(), "add-error").is_some_and(|label| label.is_visible()),
-        "the dialog says the key is taken"
-    );
-    assert!(dialog.is_visible(), "and stays open so it can be fixed");
+    let label = find_widget_named(dialog.upcast_ref(), "add-error")
+        .and_downcast::<gtk4::Label>()
+        .expect("the complaint line");
+    assert_eq!(label.text(), "Khoá này đã có rồi", "it says why");
     dialog.close();
 }
 
