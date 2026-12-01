@@ -57,6 +57,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 - Turning every switch off in that window really does remove the app's numbers from
   `config.toml`: the save merges unknown keys into the file, so the emptied table used to be kept and
   the app stayed slow (a 5000 ms delay kept applying) even after the switch was off.
+- A per-app answer for a trial feature (Gõ tắt thắng từ, Giữ từ, Giữ phím lặp, Gợi ý từ) now applies
+  even while the Thử nghiệm switch is off: those rows looked settable but changed nothing, because the
+  closed gate overwrote the shared value and the app's own answer with it.
 
 ### Changed
 

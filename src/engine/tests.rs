@@ -1571,6 +1571,46 @@ fn a_matching_rule_supplies_the_switches_for_its_app() {
 }
 
 #[test]
+fn a_rule_can_turn_on_a_trial_feature_the_gate_leaves_off() {
+    // The gate keeps the shared value off; an app that says so itself is an
+    // explicit answer, so it applies either way — otherwise the per-app row
+    // would move and change nothing.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            macro_expand_valid_words: Some(true),
+            keep_repeats_raw: Some(true),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        experimental_features: false,
+        macro_expand_valid_words: false,
+        keep_repeats_raw: false,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert!(
+        e.macro_expand_valid_words,
+        "the app's own answer wins over the closed gate"
+    );
+
+    // Another app falls back to the gate: off.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert!(!e.macro_expand_valid_words);
+}
+
+#[test]
 fn a_single_key_burst_is_too_noisy_to_teach_the_adaptive_wait() {
     // One injected Backspace can be late for reasons that say nothing about
     // the machine; it must neither raise the wait nor count as calm.
