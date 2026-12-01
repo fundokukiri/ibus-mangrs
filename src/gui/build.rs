@@ -100,7 +100,10 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.free.subtitle", "Dấu ở đâu trong từ cũng được"),
     );
     let auto_correct = switch_row(
-        &t("rows.auto_correct.title", "Trả lại phím khi gõ sai"),
+        &t(
+            "rows.auto_correct.title",
+            "Khôi phục từ không phải tiếng Việt",
+        ),
         &t("rows.auto_correct.subtitle", "Âm tiết lạ thì trả phím gốc"),
     );
     let extended_finals = switch_row(
