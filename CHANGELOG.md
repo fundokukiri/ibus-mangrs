@@ -18,7 +18,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   reports the text around the caret; that leaves out canvas editors such as Google Docs (Chrome
   reports their whole document as a selection, or a lone `_`) and terminals, and the Microsoft layout
   and VNI-French presets keep plain typing.
-- "Trả lại phím khi gõ sai" and "Khôi phục từ nước ngoài" are one switch now: a stray syllable and
+- "Trả lại phím khi gõ sai" and "Khôi phục từ nước ngoài" are one switch now, named "Khôi phục từ
+  không phải tiếng Việt": a stray syllable and
   a foreign word both come back as the keys typed, and the settings window writes both saved values
   together so a file can never hold one on and the other off. A word added to "Từ điển của tôi" keeps
   its composed form.
