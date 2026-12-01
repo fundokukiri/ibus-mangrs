@@ -126,10 +126,6 @@ pub(crate) fn section(
     search.set_placeholder_text(Some(&t("editor.search", "Tìm dòng…")));
     search.set_hexpand(true);
     toolbar.append(&search);
-    let dups = gtk4::ToggleButton::with_label(&t("table.dups", "Trùng"));
-    dups.set_visible(!spec.single);
-    dups.set_tooltip_text(Some(&t("table.dups_hint", "Chỉ hiện khoá bị lặp lại")));
-    toolbar.append(&dups);
     // The bar is out of the way until it is asked for: a row is added now and
     // then, while the list is what the page is open for.
     let reveal = gtk4::Button::with_label(&t("editor.add", "Thêm"));
@@ -161,6 +157,7 @@ pub(crate) fn section(
         add_bar.append(&value_in);
     }
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    add.set_widget_name("add-commit");
     add.add_css_class("suggested-action");
     add_bar.append(&add);
     add_holder.append(&add_bar);
@@ -210,7 +207,7 @@ pub(crate) fn section(
 
     // --- E. one set of rows, rebuilt from the buffer -------------------------
     let suppress = Rc::new(std::cell::Cell::new(false));
-    let filter = Rc::new(RefCell::new((String::new(), false)));
+    let filter = Rc::new(RefCell::new(String::new()));
     let rebuild: Rc<dyn Fn()> = {
         let list = list.clone();
         let buffer = buffer.clone();
@@ -231,13 +228,10 @@ pub(crate) fn section(
             for entry in &all {
                 *seen.entry(entry.key.to_lowercase()).or_insert(0) += 1;
             }
-            let (query, only_dups) = filter.borrow().clone();
+            let query = filter.borrow().clone();
             let mut shown = 0;
             for entry in &all {
                 let duplicated = seen.get(&entry.key.to_lowercase()).copied().unwrap_or(0) > 1;
-                if only_dups && !duplicated {
-                    continue;
-                }
                 if !query.is_empty()
                     && !entry.key.to_lowercase().contains(&query)
                     && !entry.value.to_lowercase().contains(&query)
@@ -273,11 +267,25 @@ pub(crate) fn section(
         let value_in = value_in.clone();
         let key_focus = key_in.clone();
         let key_enter = key_in.clone();
+        let toasts = toasts.clone();
         let value_enter = value_in.clone();
         let single = spec.single;
         let commit = move || {
             let key = key_in.text().trim().to_string();
             if key.is_empty() {
+                key_in.grab_focus();
+                return;
+            }
+            // Two rows with one key never both reach the engine: say so here
+            // instead of appending a row the list will mark as unused.
+            if entries(&buffer)
+                .iter()
+                .any(|entry| entry.key.eq_ignore_ascii_case(&key))
+            {
+                let toast = adw::Toast::new(&t("editor.exists", "Khoá này đã có rồi"));
+                toast.set_timeout(2);
+                toasts.add_toast(toast);
+                key_in.add_css_class("error");
                 key_in.grab_focus();
                 return;
             }
@@ -318,15 +326,7 @@ pub(crate) fn section(
         let filter = filter.clone();
         let rebuild = rebuild.clone();
         search.connect_search_changed(move |entry| {
-            filter.borrow_mut().0 = entry.text().to_lowercase();
-            rebuild();
-        });
-    }
-    {
-        let filter = filter.clone();
-        let rebuild = rebuild.clone();
-        dups.connect_toggled(move |button| {
-            filter.borrow_mut().1 = button.is_active();
+            *filter.borrow_mut() = entry.text().to_lowercase();
             rebuild();
         });
     }

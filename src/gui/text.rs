@@ -161,6 +161,7 @@ mod tests {
             "editor.new_key",
             "editor.new_value",
             "editor.add",
+            "editor.exists",
             "editor.delete",
             "editor.count",
             "editor.empty_title",

@@ -39,7 +39,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   trigger, so added rows vanished when the window was closed. Switching the window to English no longer
   leaves these tables in Vietnamese: their text keys sat inside the wrong table, so every lookup fell
   back to the Vietnamese default. The add fields on those tables now stay hidden behind a "Thêm" button in
-  the toolbar and only appear when it is pressed, in a padded card of their own.
+  the toolbar and only appear when it is pressed, in a padded card of their own. The "Trùng" filter button
+  is gone: adding a key that is already in the list now shows a toast "Khoá này đã có rồi" and marks the
+  field instead of appending a row the engine ignores.
 
 - Each app rule's "Tùy chỉnh" window now holds more than timings, grouped and named exactly like the
   settings window it mirrors — Cách gõ, Dấu & Chính tả, Dấu & điều hướng, Nhịp gõ, plus Thử nghiệm
