@@ -1668,11 +1668,21 @@ impl Engine {
             self.tail.clear();
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
+        // The experimental gate governs the shared value only: a per-app
+        // override is the user's explicit answer for this one app, so it
+        // applies whether or not the gate is open.
         let experimental = effective.experimental_features;
+        let gated = |key: &str, value: bool| {
+            if self.rule_tuning.bool_of(key).is_some() {
+                value
+            } else {
+                experimental && value
+            }
+        };
         self.wrapper
-            .set_keep_composed_words(experimental && effective.keep_composed_words);
+            .set_keep_composed_words(gated("keep_composed_words", effective.keep_composed_words));
         self.wrapper
-            .set_keep_repeats_raw(experimental && effective.keep_repeats_raw);
+            .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_restore;
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
@@ -1680,11 +1690,22 @@ impl Engine {
         self.macro_enabled = effective.macro_enabled;
         self.capitalize_macro = effective.capitalize_macro;
         self.macro_in_off_mode = effective.macro_in_off_mode;
-        self.macro_expand_valid_words = experimental && effective.macro_expand_valid_words;
+        self.macro_expand_valid_words = gated(
+            "macro_expand_valid_words",
+            effective.macro_expand_valid_words,
+        );
         self.preedit_for_xim = effective.preedit_for_xim;
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
-        self.suggest_words = experimental && effective.suggest_words;
+        self.suggest_words = gated("suggest_words", effective.suggest_words);
+        self.suggest_learn = self.suggest_words;
+        if self.suggest_learn {
+            let keep = self.picks.take();
+            self.picks =
+                Some(keep.unwrap_or_else(|| crate::learn::UserPicks::load(&self.learn_dir)));
+        } else if let Some(mut picks) = self.picks.take() {
+            picks.flush();
+        }
         self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
         self.autocomplete_fix = effective.autocomplete_fix;
         // The personal dictionary follows the app too: opening the file is
