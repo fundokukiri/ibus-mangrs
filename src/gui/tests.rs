@@ -645,7 +645,7 @@ fn a_rule_row_offers_per_app_tuning() {
         .collect();
     assert_eq!(
         labels.first().map(String::as_str),
-        Some("Tùy chỉnh thông số…"),
+        Some("Tùy chỉnh"),
         "the tuning entry leads the menu: {labels:?}"
     );
 }
@@ -1873,13 +1873,13 @@ fn the_search_button_opens_the_entry() {
         entry.is_mapped(),
         "the entry is on screen, not just visible"
     );
-    entry.set_text("luật");
+    entry.set_text("ứng");
     pump(40);
     let content = split.content().expect("the content page");
     assert!(
         descendants::<gtk4::Label>(content.upcast_ref())
             .into_iter()
-            .any(|l| l.text().contains("Luật")),
+            .any(|l| l.text().contains("Ứng")),
         "typing in the entry lists matching rows over the page"
     );
     win.close();

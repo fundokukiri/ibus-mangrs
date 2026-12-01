@@ -109,7 +109,7 @@ fn build_inner(
         ),
         (
             "tune",
-            t("pages.tune", "Tinh chỉnh"),
+            t("pages.tune", "Tùy chỉnh gõ"),
             "applications-engineering-symbolic",
         ),
         (
@@ -125,7 +125,7 @@ fn build_inner(
         ),
         (
             "rules",
-            t("pages.rules", "Luật theo app"),
+            t("pages.rules", "Ứng dụng"),
             "focus-windows-symbolic",
         ),
         (

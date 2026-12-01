@@ -26,7 +26,7 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
-- Each app rule now offers "Tùy chỉnh thông số…" in its ⋮ menu: the same ten timings as the
+- Each app rule now offers "Tùy chỉnh" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the
   number win for that app only. The values live in `config.toml` as `[app_tuning."chrome"]` with
@@ -45,6 +45,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Changed
 
+- The "Tinh chỉnh" tab is now "Tùy chỉnh gõ" (EN "Typing tuning"), beside the per-app "Tùy chỉnh"
+  window it mirrors.
+- The "Luật theo app" tab is now simply "Ứng dụng": the page is where each app gets its input mode
+  and its own timings, so the shorter name says what it holds.
 - "Chờ sau dấu ·" is the one timing the per-app window does not offer: it belongs to a single
   address-bar style, so it stays a shared value in the "Nhịp gõ" table and cannot be overridden
   per app.
