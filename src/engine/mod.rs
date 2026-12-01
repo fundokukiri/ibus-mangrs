@@ -912,7 +912,7 @@ impl Engine {
         self.focus_bounce_ms = config.focus_bounce_ms;
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
-        self.echo_stale_enabled = experimental && config.echo_stale_enabled;
+        self.echo_stale_enabled = config.echo_stale_enabled;
         // No experimental gate: the switch sits on "Tùy chỉnh gõ" and reads
         // exactly as it is set.
         self.adaptive_enabled = config.adaptive_wait_enabled;
@@ -920,7 +920,7 @@ impl Engine {
             self.adaptive.clear();
         }
         self.echo_stale_ms = config.echo_stale_ms;
-        self.idle_commit_enabled = experimental && config.idle_commit_enabled;
+        self.idle_commit_enabled = config.idle_commit_enabled;
         self.idle_commit_ms = config.idle_commit_ms;
         // The per-key park delay: plain config, no gate bake-in.
         self.flow_per_key_delay_ms = config.flow_per_key_delay_ms;

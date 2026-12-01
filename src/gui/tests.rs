@@ -2296,8 +2296,15 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     ui.refresh(&off, &macros, &dictionary);
     assert!(!ui.macro_valid_words.is_sensitive());
     assert!(!ui.suggest_words.is_sensitive());
-    assert!(!ui.echo_stale_switch.is_sensitive());
-    assert_eq!(ui.echo_stale_spin.value(), 150.0);
+    // The two parked timings left the gate: off does not lock them and does
+    // not swap in a default (the reported "cannot toggle them" bug).
+    assert!(ui.echo_stale_switch.is_sensitive());
+    assert_eq!(ui.echo_stale_spin.value(), 250.0);
+    // Their own switch is the only thing that locks the number.
+    ui.echo_stale_switch.set_active(false);
+    assert!(!ui.echo_stale_spin.is_sensitive());
+    ui.echo_stale_switch.set_active(true);
+    assert!(ui.echo_stale_spin.is_sensitive());
 
     // A save with the gate off — the funnel reads the default-displaying
     // widgets — must not wipe the file's values.

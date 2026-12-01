@@ -431,7 +431,6 @@ struct Ui {
     marker_wait_spin: gtk4::SpinButton,
     /// The "Nhịp gõ" rows that sit behind the experimental gate, filled by
     /// `pages::nhip::build` so the gate can lock them.
-    nhip_gated: Rc<RefCell<Vec<gtk4::Widget>>>,
     echo_stale_switch: gtk4::Switch,
     echo_stale_spin: gtk4::SpinButton,
     idle_commit_switch: gtk4::Switch,
@@ -954,10 +953,6 @@ impl Ui {
             config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
             config.suggest_words = saved_experimental.suggest_words;
-            config.echo_stale_enabled = saved_experimental.echo_stale_enabled;
-            config.echo_stale_ms = saved_experimental.echo_stale_ms;
-            config.idle_commit_enabled = saved_experimental.idle_commit_enabled;
-            config.idle_commit_ms = saved_experimental.idle_commit_ms;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
         config
@@ -989,20 +984,6 @@ impl Ui {
         for row in rows {
             row.set_sensitive(on);
         }
-        // The four gated rows of the "Nhịp gõ" table live there, so the
-        // table hands back their widgets for the same pass.
-        for row in self.nhip_gated.borrow().iter() {
-            row.set_sensitive(on);
-        }
-        if on {
-            // The entry/spin twins follow their own switch again — a twin
-            // stays locked while its switch is off, always inside the gate.
-            let gate = self.experimental_features.is_active();
-            self.echo_stale_spin
-                .set_sensitive(gate && self.echo_stale_switch.is_active());
-            self.idle_commit_spin
-                .set_sensitive(gate && self.idle_commit_switch.is_active());
-        }
     }
 
     /// Display the shipped defaults on the experimental rows while the gate
@@ -1020,8 +1001,6 @@ impl Ui {
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
-        self.echo_stale_switch.set_active(d.echo_stale_enabled);
-        self.echo_stale_spin.set_value(d.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
         self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
         self.suppress_save.set(false);
@@ -1041,8 +1020,6 @@ impl Ui {
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.echo_stale_switch.set_active(c.echo_stale_enabled);
-        self.echo_stale_spin.set_value(c.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(c.idle_commit_enabled);
         self.idle_commit_spin.set_value(c.idle_commit_ms as f64);
         self.suppress_save.set(false);

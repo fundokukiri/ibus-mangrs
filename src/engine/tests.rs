@@ -2631,8 +2631,10 @@ fn experimental_gate_forces_every_feature_off() {
         "`việt` ",
         "no extra bypass"
     );
-    assert_eq!(e.echo_stale(), Duration::from_millis(150), "default window");
-    assert!(!e.macro_expand_valid_words && !e.idle_commit_enabled);
+    // The parked-echo wait is a plain setting since it left the gate: the
+    // closed gate does not touch it.
+    assert_eq!(e.echo_stale(), Duration::from_millis(400), "the saved wait");
+    assert!(!e.macro_expand_valid_words);
     // Gate open: the same switches apply again.
     let mut e = engine(
         Mode::Surrounding,

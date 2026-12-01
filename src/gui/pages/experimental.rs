@@ -86,30 +86,5 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         );
     }
 
-    // The switch-gates-value pairs keep their lock behavior: off locks the
-    // input, the typed value stays saved for when the switch returns.
-    for (switch, value) in [
-        (
-            &ui.echo_stale_switch,
-            ui.echo_stale_spin.upcast_ref::<gtk4::Widget>(),
-        ),
-        (
-            &ui.idle_commit_switch,
-            ui.idle_commit_spin.upcast_ref::<gtk4::Widget>(),
-        ),
-    ] {
-        let ui = Rc::clone(ui);
-        let value = value.clone();
-        switch.connect_active_notify(move |sw| {
-            // The master gate locks the whole tab: a switch flip must not
-            // unlock its twin while the gate is off.
-            value.set_sensitive(sw.is_active() && ui.experimental_features.is_active());
-        });
-    }
-    for spin in [&ui.echo_stale_spin, &ui.idle_commit_spin] {
-        let ui = Rc::clone(ui);
-        spin.connect_value_notify(move |_| ui.fire_save());
-    }
-
     page
 }
