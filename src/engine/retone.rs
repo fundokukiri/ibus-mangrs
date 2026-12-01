@@ -74,6 +74,13 @@ impl Engine {
         let armed_cursor = self.retone_armed_cursor.take();
         let click = std::mem::take(&mut self.retone_armed_click);
         armed_at?;
+        if !click && self.surrounding.is_none() {
+            // A terminal emulator sends no `SetSurroundingText` at all — its
+            // capability word omits the bit (measured: `ctx caps=0b1001` in
+            // Alacritty) — so an arrow move leaves nothing to repair.
+            debug_log::log("buf retone skipped why=no_report ok=0");
+            return None;
+        }
         // An arrow key's report describes the caret it moved to, so the move
         // must be real (a click where the caret already sat is the user about
         // to type something else) and a word we could repair must be there. A
