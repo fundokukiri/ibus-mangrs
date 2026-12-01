@@ -757,7 +757,11 @@ impl BambooWrapper {
             // moves onto the new key (`cậu` + `j` -> `câuj`, `ấm` + `a` ->
             // `áma`): the rule above strips every mark, so it missed them.
             // Same letters as before the key, one mark fewer, key appended.
-            if !self.undid_mark && new_output.ends_with(c) {
+            // Only the one-shot Backspace restore reads this: `undo_in_word`
+            // exempts a word from the raw-key restore, and ordinary typing
+            // drops marks constantly (`dếp` + `e` shows `dépe`).
+            self.undid_mark = false;
+            if new_output.ends_with(c) {
                 let text: Vec<char> = new_output
                     .chars()
                     .take(new_output.chars().count().saturating_sub(1))
@@ -771,7 +775,6 @@ impl BambooWrapper {
                     && old_chars.iter().zip(&text).any(|(o, n)| o != n)
                 {
                     debug_log::log("buf mark=undone shape=letters");
-                    self.undo_in_word = true;
                     self.undid_mark = true;
                 }
             }

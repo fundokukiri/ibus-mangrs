@@ -3020,6 +3020,23 @@ fn undone_mark_is_not_restored_at_word_end() {
 }
 
 #[test]
+fn an_english_word_that_dropped_a_mark_is_still_restored() {
+    // The owner's `deepseek`: bamboo drops the circumflex mid-word (`dếp` +
+    // `e` shows `dépe`), and the word-end restore must not read that as the
+    // user undoing a mark — it only exempts words whose tone key was undone.
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..Config::default()
+        });
+        e.set_client(Some("gtk4-im:test".into()));
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        assert_eq!(type_replay(&mut e, "deepseek "), "deepseek ", "{mode:?}");
+    }
+}
+
+#[test]
 fn english_word_without_undo_is_still_restored() {
     // The undo exemption must not disable the restore altogether: a plain
     // invalid word still gets its raw keys back.
