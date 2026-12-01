@@ -252,8 +252,13 @@ pub(super) fn widgets() -> Rc<Ui> {
     // them, and the live example of each on the subtitle. A format the old
     // free-text rows saved that matches no preset is appended by
     // `select_format` instead of being rewritten.
-    let time_format = gtk4::DropDown::from_strings(TIME_FORMAT_LABELS);
-    let date_format = gtk4::DropDown::from_strings(DATE_FORMAT_LABELS);
+    let dropdown = |presets: &[&str]| {
+        let labels = format_labels(presets);
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE)
+    };
+    let time_format = dropdown(TIME_FORMATS);
+    let date_format = dropdown(DATE_FORMATS);
     let formats_row = action_row(&t("rows.formats.title", "Định dạng giờ & ngày"), "");
     let dot = gtk4::Label::new(Some("·"));
     dot.add_css_class("dim-label");

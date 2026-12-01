@@ -2532,10 +2532,20 @@ fn format_combos_keep_presets_and_unknowns() {
             .map(|o| o.string().to_string())
             .unwrap_or_default()
     };
-    assert_eq!(item(&ui.time_format, 0), "14:30");
-    assert_eq!(item(&ui.time_format, 2), "14h30");
-    assert_eq!(item(&ui.date_format, 0), "05/03/2026");
-    assert_eq!(item(&ui.date_format, 3), "2026-03-05");
+    // Built from the clock, so compare shapes: a time carries the two-minute
+    // digits, a date its separators, and neither shows a strftime code.
+    assert!(item(&ui.time_format, 0).contains(':'), "a time example");
+    assert!(
+        item(&ui.time_format, 2).contains('h'),
+        "the Vietnamese shape"
+    );
+    let date = item(&ui.date_format, 0);
+    assert_eq!(date.split('/').count(), 3, "a date example: {date}");
+    assert!(date.ends_with(&chrono::Local::now().format("%Y").to_string()));
+    assert!(
+        !item(&ui.time_format, 0).contains('%'),
+        "no strftime codes in the list"
+    );
 
     // One row holds both dropdowns and one live line: time then date.
     let page = crate::gui::pages::macros::build(&ui);
