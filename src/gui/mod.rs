@@ -209,18 +209,17 @@ pub(crate) fn mode_at(choices: &[ModeConfig], i: u32) -> ModeConfig {
 /// its own item by `select_format` instead of being rewritten.
 const TIME_FORMATS: &[&str] = &["%H:%M", "%H:%M:%S", "%Hh%M", "%I:%M %p"];
 const DATE_FORMATS: &[&str] = &["%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y-%m-%d", "%d/%m/%y"];
-/// What the two dropdowns show: the presets written as one concrete example,
-/// so nobody has to read strftime codes. The saved value stays the pattern —
-/// the index is the only link between the two lists, so they must stay short
-/// and in the same order.
-const TIME_FORMAT_LABELS: &[&str] = &["14:30", "14:30:05", "14h30", "2:30 PM"];
-const DATE_FORMAT_LABELS: &[&str] = &[
-    "05/03/2026",
-    "05-03-2026",
-    "05.03.2026",
-    "2026-03-05",
-    "05/03/26",
-];
+/// What the two dropdowns show: each preset rendered at the moment the list
+/// is built, so the menu reads today's date and the current time instead of
+/// strftime codes. The saved value stays the pattern — the index is the only
+/// link between the two, so both lists keep the same order.
+pub(crate) fn format_labels(presets: &[&str]) -> Vec<String> {
+    let now = chrono::Local::now();
+    presets
+        .iter()
+        .map(|pattern| now.format(pattern).to_string())
+        .collect()
+}
 /// The interface languages, in combo order. The labels are proper names —
 /// they stay the same in every language.
 const LANGUAGES: &[&str] = &["Tiếng Việt", "English"];
@@ -553,8 +552,9 @@ fn on_off_index<T: PartialEq>(value: &T, disabled: T, nonstart: T) -> u32 {
 /// Select `value` in a format combo: the matching preset's index, or — for
 /// a format stored by the old free-text rows — a temporary extra item
 /// appended to the end, so no stored format is rewritten on save.
-fn select_format(row: &gtk4::DropDown, presets: &[&str], labels: &[&str], value: &str) {
-    let list = StringList::new(labels);
+fn select_format(row: &gtk4::DropDown, presets: &[&str], value: &str) {
+    let labels = format_labels(presets);
+    let list = StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>());
     let index = match presets.iter().position(|p| *p == value) {
         Some(i) => i as u32,
         None => {
@@ -714,18 +714,8 @@ impl Ui {
         ));
         self.preferred_backend
             .set_selected(preferred_backend_index(config.preferred_backend));
-        select_format(
-            &self.time_format,
-            TIME_FORMATS,
-            TIME_FORMAT_LABELS,
-            &config.time_format,
-        );
-        select_format(
-            &self.date_format,
-            DATE_FORMATS,
-            DATE_FORMAT_LABELS,
-            &config.date_format,
-        );
+        select_format(&self.time_format, TIME_FORMATS, &config.time_format);
+        select_format(&self.date_format, DATE_FORMATS, &config.date_format);
         self.language
             .set_selected(u32::from(config.language == "en"));
         self.emoji_enabled.set_active(config.emoji_enabled);
