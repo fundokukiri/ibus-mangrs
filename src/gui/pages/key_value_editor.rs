@@ -173,6 +173,10 @@ pub(crate) fn section(
     dlg_group.add(&key_in);
     dlg_group.add(&value_in);
     let dlg_column = gtk4::Box::new(Orientation::Vertical, 8);
+    // Roughly a fifth wider than the alert lays itself out: the extra child is
+    // what the dialog is allowed to grow around.
+    dlg_column.set_widget_name("add-fields");
+    dlg_column.set_width_request(480);
     dlg_column.append(&dlg_group);
     dlg_column.append(&error);
     let add_dialog = adw::AlertDialog::builder()
