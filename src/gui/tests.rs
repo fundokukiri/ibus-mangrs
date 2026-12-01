@@ -600,14 +600,25 @@ fn the_per_app_tuning_window_can_be_closed() {
         Some("Tùy chỉnh riêng cho Kate"),
         "the title names the app"
     );
+    // The window mirrors the drawn design one group at a time, in its order.
     let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
         .into_iter()
-        .filter_map(|g| g.title().to_string().into())
+        .map(|g| g.title().to_string())
         .collect();
-    assert!(
-        titles.iter().any(|t| t == "Kiểu gõ & thói quen") && titles.iter().any(|t| t == "Nhịp gõ"),
-        "both groups are on screen: {titles:?}"
-    );
+    let expected = [
+        "Hồ sơ nhanh",
+        "Kiểu gõ",
+        "Khôi phục & ngoại lệ",
+        "Câu & viết hoa",
+        "Gõ tắt & emoji",
+        "Chèn phím & hiển thị",
+        "Nhịp gõ",
+    ];
+    let shown: Vec<&String> = titles
+        .iter()
+        .filter(|t| expected.contains(&t.as_str()))
+        .collect();
+    assert_eq!(shown, expected.iter().collect::<Vec<_>>(), "{titles:?}");
     let header = descendants::<adw::HeaderBar>(window.upcast_ref())
         .into_iter()
         .next()

@@ -29,8 +29,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
-- Each app rule's "Tùy chỉnh" window now holds more than timings: a "Kiểu gõ & thói quen" group lets
-  one app differ in 24 typing switches and 6 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá dấu,
+- Each app rule's "Tùy chỉnh" window now holds more than timings, laid out in the same groups as the
+  drawn design: Kiểu gõ, Khôi phục & ngoại lệ, Câu & viết hoa, Gõ tắt & emoji, Chèn phím & hiển thị,
+  then Nhịp gõ. One app can differ in 24 typing switches and 6 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá dấu,
   điều hướng khi còn từ, kiểu sửa ô địa chỉ). Each switch shows the answer in force; flipping it
   writes an override for that app only and marks the row "khác chung", the ↺ button drops the
   override again, and going back to the global answer leaves no key behind. So a code editor can turn
