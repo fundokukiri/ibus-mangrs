@@ -1518,6 +1518,59 @@ fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
 }
 
 #[test]
+fn a_matching_rule_supplies_the_switches_for_its_app() {
+    // Behaviour, not just pacing: the rule that names an app decides its
+    // typing switches too, and they arrive at focus.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            auto_capitalize: Some(false),
+            macro_enabled: Some(false),
+            hide_underline: Some(true),
+            modern_tone_style: Some(false),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        auto_capitalize: true,
+        macro_enabled: true,
+        hide_underline: false,
+        modern_tone_style: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert!(!e.auto_capitalize, "the rule turns it off for this app");
+    assert!(!e.macro_enabled);
+    assert!(e.hide_underline);
+    // The parser's own settings follow the rule as well: the traditional
+    // placement puts the mark on the second vowel.
+    assert_eq!(
+        type_replay(&mut e, "hoaf "),
+        "hoà ",
+        "the rule's tone style reaches the parser"
+    );
+
+    // Another app keeps the global values.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert!(e.auto_capitalize && e.macro_enabled && !e.hide_underline);
+    assert_eq!(
+        type_replay(&mut e, "hoaf "),
+        "hòa ",
+        "back to the global style"
+    );
+}
+
+#[test]
 fn a_single_key_burst_is_too_noisy_to_teach_the_adaptive_wait() {
     // One injected Backspace can be late for reasons that say nothing about
     // the machine; it must neither raise the wait nor count as calm.
