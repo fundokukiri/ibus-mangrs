@@ -604,6 +604,16 @@ impl FakeClient {
                     self.buf.drain(start..self.caret);
                     self.caret = start;
                 }
+                // The experimental retone's caret walk: Right presses move the
+                // caret, and a line end in the buffer stops it like the app.
+                Action::ForwardRight(n) => {
+                    for _ in 0..*n {
+                        if self.caret >= self.buf.len() || self.buf[self.caret] == '\n' {
+                            break;
+                        }
+                        self.caret += 1;
+                    }
+                }
                 // The per-key batch's parked commit: delivered as text.
                 Action::CommitNow(t) => {
                     self.buf

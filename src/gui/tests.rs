@@ -1388,7 +1388,7 @@ fn refresh_round_trips_every_widget() {
         extended_onsets: true,
         keep_composed_words: true,
         keep_repeats_raw: true,
-        retone_committed: true,
+        retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,
         dodge_inline_autocomplete: true,
@@ -2836,7 +2836,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
         suggest_words: true,
         keep_composed_words: true,
         keep_repeats_raw: true,
-        retone_committed: true,
+        retone_committed: RetoneMode::Mark,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
         ..Config::default()
@@ -2845,7 +2845,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let on = Config::load();
     ui.refresh(&on, &macros, &dictionary);
     assert!(ui.suggest_words.is_active());
-    assert!(ui.retone_committed.is_active());
+    assert_eq!(ui.retone_committed.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
     // swap, so one save here used to wipe the file.
@@ -2860,8 +2860,9 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
         "off must not wipe keep_composed"
     );
     assert!(closed.keep_repeats_raw, "off must not wipe keep_repeats");
-    assert!(
+    assert_eq!(
         closed.retone_committed,
+        RetoneMode::Mark,
         "off must not wipe retone_committed"
     );
     assert_eq!(closed.echo_stale_ms, 250, "off must not wipe the ms");
@@ -2874,7 +2875,11 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
     assert!(reopened.suggest_words && reopened.keep_composed_words && reopened.keep_repeats_raw);
-    assert!(reopened.retone_committed, "reopen restores the retone row");
+    assert_eq!(
+        reopened.retone_committed,
+        RetoneMode::Mark,
+        "reopen restores the retone row"
+    );
     assert_eq!(reopened.echo_stale_ms, 250);
     Config::default().save().expect("reset sandbox config");
 }
@@ -3411,17 +3416,18 @@ fn the_empty_log_pane_keeps_polling_for_new_lines() {
     win.close();
 }
 
-/// The committed-word retone switch sits on the experimental page and lands
-/// its key in the config through the same funnel as the other switches.
+/// The committed-word retone row sits on the experimental page, offers three
+/// choices, and lands its key in the config through the same funnel as the
+/// other combos.
 fn the_retone_switch_saves_its_key() {
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
-    assert!(!ui.retone_committed.is_active(), "the feature ships off");
+    assert_eq!(ui.retone_committed.selected(), 0, "the feature ships off");
     // `read()` reports the file's experimental fields while the gate is off.
     ui.experimental_features.set_active(true);
-    ui.retone_committed.set_active(true);
-    assert!(
-        ui.read().retone_committed,
-        "read() must see the toggled switch"
-    );
+    ui.retone_committed.set_selected(1);
+    assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
+    ui.retone_committed.set_selected(2);
+    assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
+    assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }

@@ -145,6 +145,10 @@ pub enum Action {
     /// (mode resolution guarantees it); the server falls back to the
     /// protocol delete if the device died mid-session.
     InjectBackspaces(u32),
+    /// Walk the caret `n` characters right through IBus `ForwardKeyEvent` —
+    /// the experimental retone's "caret to end of line", which only the
+    /// protocol can move (nothing else can set a caret position).
+    ForwardRight(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
@@ -341,7 +345,7 @@ pub struct Engine {
     /// Experimental `retone_committed`: a tone key repairs the committed word
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
-    retone_committed: bool,
+    retone: crate::config::RetoneMode,
     /// The caret move waiting for a tone key: when it happened, and the caret
     /// the engine believed then. Both only written while the feature is on.
     retone_armed_at: Option<Instant>,
@@ -699,7 +703,7 @@ impl Engine {
             x11_delete_without_report: false,
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
-            retone_committed: false,
+            retone: crate::config::RetoneMode::Off,
             retone_armed_at: None,
             retone_armed_cursor: None,
             retone_armed_click: false,
@@ -928,7 +932,11 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
-        self.retone_committed = experimental && config.retone_committed;
+        self.retone = if experimental {
+            config.retone_committed
+        } else {
+            crate::config::RetoneMode::Off
+        };
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -1733,7 +1741,10 @@ impl Engine {
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
         self.suggest_words = gated("suggest_words", effective.suggest_words);
-        self.retone_committed = gated("retone_committed", effective.retone_committed);
+        self.retone = effective.retone_committed;
+        if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
+            self.retone = crate::config::RetoneMode::Off;
+        }
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();
@@ -2358,7 +2369,7 @@ impl Engine {
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).
         self.pending_retone = None;
-        if self.retone_committed {
+        if self.retone.is_on() {
             self.retone_armed_at = None;
             self.retone_armed_cursor = None;
             self.retone_armed_click = false;

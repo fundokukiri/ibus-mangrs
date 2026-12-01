@@ -212,12 +212,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             "giữ o → oooo… thay vì dừng ở ô",
         ),
     );
-    let retone_committed = switch_row(
+    let retone_committed = combo_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
         &t(
             "rows.retone_committed.subtitle",
             "đặt con trỏ cuối từ rồi gõ dấu: chao + f → chào",
         ),
+        &labels(RETONE_MODES),
     );
     let forward_repeat = switch_row(
         &t(
@@ -669,7 +670,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         retone_committed,
         "tips.retone_committed",
-        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
     );
     tip!(
         suggest_words,

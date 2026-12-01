@@ -82,7 +82,7 @@ impl Engine {
         // starting a new one (see `retone`). Off = nothing runs here. A retone
         // still waiting for its report belongs to the key that armed it, so
         // any later key drops it and leaves the typed letter alone.
-        if self.retone_committed {
+        if self.retone.is_on() {
             self.pending_retone = None;
             if let Some(actions) = self.retone_at_caret(c, mode) {
                 return actions;
