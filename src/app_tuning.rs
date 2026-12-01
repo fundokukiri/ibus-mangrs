@@ -1,7 +1,8 @@
-//! Per-application timing overrides, stored inside `config.toml` as
+//! Per-application overrides, stored inside `config.toml` as
 //! `[app_tuning."<rule pattern>"]` with only the values that differ from the
 //! global ones. Resolution follows the rule list, so the app that wins the
-//! mode also wins the timings.
+//! mode also wins the settings. The table name and shape stay the same as the
+//! timing-only version: the new keys are simply more of the same block.
 
 use std::collections::BTreeMap;
 
@@ -9,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{app_rule_matches, AppRule};
 
-/// One app's timing overrides. `None` means "use the global value": a cleared
-/// switch drops the key, so an app's block only holds what it really changes.
+/// One app's overrides. `None` means "use the global value": a cleared switch
+/// drops the key, so an app's block only holds what it really changes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -33,11 +34,244 @@ pub struct Tuning {
     pub echo_stale_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_commit_ms: Option<u64>,
+    // --- switches: typing behaviour for this app only ---
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modern_tone_style: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub free_tone_marking: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_correct: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extended_onsets: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extended_finals: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_restore: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bypass_url: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_composed_words: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_repeats_raw: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dodge_inline_autocomplete: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_capitalize: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub double_space_period: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub em_dash: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macro_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capitalize_macro: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macro_in_off_mode: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macro_expand_valid_words: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emoji_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dictionary_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abbreviations: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hide_underline: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forward_repeat_delete: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preedit_for_xim: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggest_words: Option<bool>,
+    // --- choices ---
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<crate::config::MethodConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charset: Option<crate::config::CharsetConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bracket: Option<crate::config::BracketConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backspace_tone: Option<crate::config::BackspaceToneConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unicode_channel: Option<crate::config::UnicodeChannel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_backend: Option<crate::config::PreferredBackendConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocomplete_fix: Option<crate::config::AutocompleteFix>,
 }
 
 impl Tuning {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Overlay these overrides onto a global config: only the keys this app
+    /// sets are touched, so everything else keeps the shared value. The
+    /// engine calls this once per rule change, never in the key path.
+    pub fn apply_to(&self, c: &mut crate::config::Config) {
+        macro_rules! flags {
+            ($($f:ident),* $(,)?) => {$(if let Some(v) = self.$f { c.$f = v; })*};
+        }
+        flags!(
+            modern_tone_style,
+            free_tone_marking,
+            auto_correct,
+            extended_onsets,
+            extended_finals,
+            auto_restore,
+            bypass_url,
+            keep_composed_words,
+            keep_repeats_raw,
+            dodge_inline_autocomplete,
+            auto_capitalize,
+            double_space_period,
+            em_dash,
+            macro_enabled,
+            capitalize_macro,
+            macro_in_off_mode,
+            macro_expand_valid_words,
+            emoji_enabled,
+            dictionary_enabled,
+            abbreviations,
+            hide_underline,
+            forward_repeat_delete,
+            preedit_for_xim,
+            suggest_words,
+        );
+        if let Some(v) = self.method {
+            c.method = v;
+        }
+        if let Some(v) = self.charset {
+            c.charset = v;
+        }
+        if let Some(v) = self.bracket {
+            c.bracket = v;
+        }
+        if let Some(v) = self.backspace_tone {
+            c.backspace_tone = v;
+        }
+        if let Some(v) = self.unicode_channel {
+            c.unicode_channel = v;
+        }
+        if let Some(v) = self.preferred_backend {
+            c.preferred_backend = v;
+        }
+        if let Some(v) = self.autocomplete_fix {
+            c.autocomplete_fix = v;
+        }
+    }
+
+    /// A switch by its config key — the name the GUI catalogue carries, so the
+    /// dialog and the file cannot disagree about a spelling.
+    pub fn set_bool(&mut self, key: &str, value: Option<bool>) -> bool {
+        let slot = match key {
+            "modern_tone_style" => &mut self.modern_tone_style,
+            "free_tone_marking" => &mut self.free_tone_marking,
+            "auto_correct" => &mut self.auto_correct,
+            "extended_onsets" => &mut self.extended_onsets,
+            "extended_finals" => &mut self.extended_finals,
+            "auto_restore" => &mut self.auto_restore,
+            "bypass_url" => &mut self.bypass_url,
+            "keep_composed_words" => &mut self.keep_composed_words,
+            "keep_repeats_raw" => &mut self.keep_repeats_raw,
+            "dodge_inline_autocomplete" => &mut self.dodge_inline_autocomplete,
+            "auto_capitalize" => &mut self.auto_capitalize,
+            "double_space_period" => &mut self.double_space_period,
+            "em_dash" => &mut self.em_dash,
+            "macro_enabled" => &mut self.macro_enabled,
+            "capitalize_macro" => &mut self.capitalize_macro,
+            "macro_in_off_mode" => &mut self.macro_in_off_mode,
+            "macro_expand_valid_words" => &mut self.macro_expand_valid_words,
+            "emoji_enabled" => &mut self.emoji_enabled,
+            "dictionary_enabled" => &mut self.dictionary_enabled,
+            "abbreviations" => &mut self.abbreviations,
+            "hide_underline" => &mut self.hide_underline,
+            "forward_repeat_delete" => &mut self.forward_repeat_delete,
+            "preedit_for_xim" => &mut self.preedit_for_xim,
+            "suggest_words" => &mut self.suggest_words,
+            _ => return false,
+        };
+        *slot = value;
+        true
+    }
+
+    /// Whether this app overrides `key` with `value` — the dropdowns'
+    /// selected-item test, without a second table of enum names.
+    pub fn choice_is(&self, key: &str, value: &str) -> bool {
+        macro_rules! is {
+            ($f:expr) => {
+                match ($f, from_value(value)) {
+                    (Some(have), Some(want)) => have == want,
+                    _ => false,
+                }
+            };
+        }
+        match key {
+            "method" => is!(self.method),
+            "charset" => is!(self.charset),
+            "bracket" => is!(self.bracket),
+            "backspace_tone" => is!(self.backspace_tone),
+            "unicode_channel" => is!(self.unicode_channel),
+            "preferred_backend" => is!(self.preferred_backend),
+            "autocomplete_fix" => is!(self.autocomplete_fix),
+            _ => false,
+        }
+    }
+
+    /// A switch by its config key: `None` = follow the global value.
+    pub fn bool_of(&self, key: &str) -> Option<bool> {
+        macro_rules! get {
+            ($($f:ident),* $(,)?) => {
+                match key {
+                    $(stringify!($f) => self.$f,)*
+                    _ => return None,
+                }
+            };
+        }
+        get!(
+            modern_tone_style,
+            free_tone_marking,
+            auto_correct,
+            extended_onsets,
+            extended_finals,
+            auto_restore,
+            bypass_url,
+            keep_composed_words,
+            keep_repeats_raw,
+            dodge_inline_autocomplete,
+            auto_capitalize,
+            double_space_period,
+            em_dash,
+            macro_enabled,
+            capitalize_macro,
+            macro_in_off_mode,
+            macro_expand_valid_words,
+            emoji_enabled,
+            dictionary_enabled,
+            abbreviations,
+            hide_underline,
+            forward_repeat_delete,
+            preedit_for_xim,
+            suggest_words,
+        )
+    }
+
+    /// A choice by its config key. The value travels as the string
+    /// `config.toml` uses, so the GUI and the file read the same spelling.
+    pub fn set_choice(&mut self, key: &str, value: Option<&str>) -> bool {
+        match key {
+            "method" => self.method = value.and_then(from_value),
+            "charset" => self.charset = value.and_then(from_value),
+            "bracket" => self.bracket = value.and_then(from_value),
+            "backspace_tone" => self.backspace_tone = value.and_then(from_value),
+            "unicode_channel" => self.unicode_channel = value.and_then(from_value),
+            "preferred_backend" => self.preferred_backend = value.and_then(from_value),
+            "autocomplete_fix" => {
+                self.autocomplete_fix = value.and_then(from_value);
+            }
+            _ => return false,
+        }
+        true
     }
 }
 
@@ -77,6 +311,18 @@ impl Tuning {
             _ => None,
         }
     }
+}
+
+/// Parse one choice from the spelling `config.toml` uses, so the GUI dropdown
+/// and the file agree without a second table of names.
+fn from_value<T: serde::de::DeserializeOwned>(value: &str) -> Option<T> {
+    #[derive(serde::Deserialize)]
+    struct One<T> {
+        v: T,
+    }
+    toml::from_str::<One<T>>(&format!("v = {value:?}"))
+        .ok()
+        .map(|one| one.v)
 }
 
 /// Keyed by a rule's pattern — the same string `app_rule_matches` compares.

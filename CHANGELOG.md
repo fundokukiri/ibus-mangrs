@@ -29,6 +29,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   value. With debug logging on, every change writes one `adapt` line, and the Debug tab shows the
   newest one as "Chờ thêm khi máy chậm".
 
+- Each app rule's "Tùy chỉnh" window now holds more than timings: a "Kiểu gõ & thói quen" group
+  lets one app differ in 22 typing switches and 4 choices (kiểu gõ, bảng mã, phím `[ ]`, cách xoá
+  dấu), each with three answers — "Theo chung", "Bật", "Tắt" — so a code editor can turn off gõ tắt
+  and tự viết hoa while every other app keeps them. Three quick bundles ("Văn bản", "Code /
+  Terminal", "Chat") set a whole group with one click, and "Bỏ hết riêng" clears the app's block. The
+  engine reads the result per focused app; nothing new is written for an app you leave alone.
 - Each app rule now offers "Tùy chỉnh" in its ⋮ menu: the same ten timings as the
   "Tinh chỉnh" tab, but applied to that app alone, so a slow Chrome and a fast terminal no longer
   have to share one pacing. A switch left off means "use the shared value"; turning it on makes the
