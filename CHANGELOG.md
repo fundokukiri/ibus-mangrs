@@ -23,6 +23,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   a foreign word both come back as the keys typed, and the settings window writes both saved values
   together so a file can never hold one on and the other off. A word added to "Từ điển của tôi" keeps
   its composed form.
+- Fixed: an English word whose mark bamboo dropped mid-word came out Vietnamese ("deepseek" gave
+  "dépeek", "deep" then "see" gave "dêp sê"): the Backspace mark-restore added in this release marked
+  the word as "the user undid a mark", which exempts it from the raw-key restore. Only a tone key undone
+  on its own exempts a word again.
 - A fourth choice for "Xóa dấu bằng Backspace": "Xóa cả chữ, hoàn dấu". It deletes a visible
   character per Backspace like "Xóa cả dấu và chữ", except right after a key took a mark off: then one
   Backspace brings the mark back, and the following ones delete a character at a time. That covers a
