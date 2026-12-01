@@ -7494,3 +7494,28 @@ fn retone_works_in_the_forward_backspace_mode() {
         vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
     );
 }
+#[test]
+fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
+    // `push` minus one key is `pus`, which bamboo recomposes to `pú` — what
+    // Preedit, Surrounding and ForwardBackspace show. Flow lets the user's own
+    // Backspace delete the `h` and lands the recomposition behind it.
+    let mut e = per_key_engine(Mode::Flow);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let actions = e.backspace().unwrap_or_default();
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
+    assert_eq!(e.tail, "pus");
+    assert_eq!(
+        e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
+        Some("pú"),
+        "the recomposition must land after the key's release"
+    );
+    // A word whose recomposition IS one character shorter needs no rewrite.
+    for keys in ["vieetj", "tooi", "chao"] {
+        let mut e = per_key_engine(Mode::Flow);
+        let _ = type_str(&mut e, keys);
+        let _ = flush_per_key(&mut e);
+        let _ = e.backspace();
+        assert!(e.deferred_fix.is_none(), "{keys}");
+    }
+}
