@@ -13,6 +13,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   display modes, and the digit keys still pick them). Click that row, or move to it with the arrows
   and press Enter, and the app's timing window opens by itself — the settings window does not open
   with it.
+- The emoji picker's shortcut is now `Ctrl+`` ` (grave) instead of `Ctrl+~`: the old default needed
+  Shift on a US layout. The settings window and the debug dump show the new binding, and a config
+  file still carrying the shipped `Ctrl+~` is moved over on the next start — a binding you picked
+  yourself is left alone.
 - Trial feature "Chế độ thích ứng" (Thử nghiệm tab, off by default): when an injected
   Backspace comes back late — a busy machine or a slow app — the wait before the word is delivered
   grows on its own in 5 ms steps up to 30 ms, and shrinks back after a run of calm typing. The number you set
