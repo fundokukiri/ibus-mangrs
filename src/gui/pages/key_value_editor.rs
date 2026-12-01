@@ -107,7 +107,17 @@ pub(crate) fn section(
     column.append(&stack);
 
     // --- C. the table -------------------------------------------------------
+    // One card around the controls and the rows: without it the toolbar, the
+    // add bar and the list read as three loose pieces on an empty page.
+    let table_frame = gtk4::Box::new(Orientation::Vertical, 0);
+    table_frame.add_css_class("card");
+    table_frame.set_margin_top(2);
     let table_box = gtk4::Box::new(Orientation::Vertical, 0);
+    table_box.set_margin_top(12);
+    table_box.set_margin_bottom(12);
+    table_box.set_margin_start(12);
+    table_box.set_margin_end(12);
+    table_frame.append(&table_box);
     let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
     toolbar.set_margin_bottom(10);
     let search = gtk4::SearchEntry::new();
@@ -153,13 +163,17 @@ pub(crate) fn section(
     empty.add_css_class("compact");
     empty.set_visible(false);
     table_box.append(&empty);
-    stack.add_titled(&table_box, Some("table"), &t("editor.table", "Bảng"));
+    stack.add_titled(&table_frame, Some("table"), &t("editor.table", "Bảng"));
 
     // --- D. the text view ---------------------------------------------------
     let text_box = gtk4::Box::new(Orientation::Vertical, 0);
+    // The same bounded card the page had before: tall enough to read, capped so
+    // a long list never pushes the rest of the page off screen.
     let card = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
-        .min_content_height(260)
+        .min_content_height(240)
+        .max_content_height(420)
+        .propagate_natural_height(true)
         .child(view)
         .build();
     card.add_css_class("card");
