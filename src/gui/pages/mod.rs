@@ -14,6 +14,7 @@ pub(super) mod debug_tools;
 pub(super) mod emoji;
 pub(super) mod experimental;
 pub(super) mod hotkeys;
+pub(super) mod import_dialog;
 pub(super) mod macros;
 pub(super) mod nhip;
 pub(super) mod other;
