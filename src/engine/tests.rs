@@ -5126,6 +5126,48 @@ fn backspace_whole_char_deletes_the_marked_letter() {
     assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "h");
 }
 
+/// The wrapper's output after typing `keys` and four Backspaces, under
+/// `tone` — the exact screen sequence the wrapper decides.
+fn backspace_steps(tone: BackspaceToneConfig, keys: &str) -> Vec<String> {
+    let mut w = crate::bamboo_wrapper::BambooWrapper::new(
+        crate::bamboo_wrapper::Method::Telex,
+        bamboo_core::Config::default(),
+    );
+    for c in keys.chars() {
+        w.process_char(c);
+    }
+    w.set_backspace_tone(tone);
+    let mut out = vec![w.output()];
+    for _ in 0..4 {
+        let _ = w.backspace();
+        out.push(w.output());
+    }
+    out
+}
+
+#[test]
+fn backspace_whole_char_restore_brings_the_mark_back_first() {
+    // The owner's chain: `chào` + `f` leaves `chaof` on screen; one Backspace
+    // pops that key so the mark returns, then each Backspace deletes a visible
+    // character (`chà`, `ch`, `c`).
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
+        ["chaof", "chào", "chà", "ch", "c"]
+    );
+}
+
+#[test]
+fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
+    // A word that never lost its mark deletes exactly like WholeChar: one
+    // visible character per Backspace.
+    let restore = backspace_steps(BackspaceToneConfig::WholeCharRestore, "vieetj");
+    assert_eq!(restore, ["việt", "việ", "vi", "v", ""]);
+    assert_eq!(
+        restore,
+        backspace_steps(BackspaceToneConfig::WholeChar, "vieetj")
+    );
+}
+
 #[test]
 fn backspace_unikey_walk_undoes_the_last_raw_key() {
     // The UnikeyWalk option: the raw keys pop one by one and the cycled
