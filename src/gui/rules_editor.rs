@@ -280,7 +280,7 @@ impl Ui {
                 });
             });
         }
-        let tune_btn = list_button(&t("rows.rule_menu.tune", "Tùy chỉnh thông số…"));
+        let tune_btn = list_button(&t("rows.rule_menu.tune", "Tùy chỉnh"));
         {
             let ui = self.clone();
             let pop = pop.clone();
