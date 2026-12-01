@@ -78,6 +78,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
             ),
         },
         Some(&ui.macro_enabled),
+        {
+            let ui = ui.clone();
+            Rc::new(move || ui.fire_save())
+        },
     );
     raw.add(&editor);
     page.add(&raw);

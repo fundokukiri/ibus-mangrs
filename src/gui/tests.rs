@@ -98,6 +98,7 @@ fn gtk_widget_scenarios() {
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
+    adding_from_the_table_saves();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
     toggling_off_releases_the_editor_caret();
@@ -411,6 +412,73 @@ fn emoji_editor_follows_the_switch() {
         gtk4::glib::MainContext::default().iteration(false);
     }
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
+}
+
+/// A row added from the table must be written to the file: it never touches
+/// the text view, so the text view's focus-leave save cannot fire for it (the
+/// row was lost when the window was closed and reopened).
+fn adding_from_the_table_saves() {
+    let ui = widgets();
+    let saves = Rc::new(std::cell::Cell::new(0));
+    {
+        let saves = saves.clone();
+        *ui.save_cb.borrow_mut() = Some(Rc::new(move || saves.set(saves.get() + 1)));
+    }
+    let page = crate::gui::pages::macros::build(&ui);
+    ui.macro_enabled.set_active(true);
+    // The add bar is keyed by its placeholder; fill it and press "Thêm".
+    let key = find_entry_with_placeholder(page.upcast_ref(), "khoá").expect("the key field");
+    let value =
+        find_entry_with_placeholder(page.upcast_ref(), "nội dung").expect("the value field");
+    key.set_text("tks");
+    value.set_text("cảm ơn bạn");
+    press_button_named(page.upcast_ref(), "Thêm").expect("the add button");
+    assert!(
+        gtk4::prelude::EditableExt::text(&key).is_empty(),
+        "the field is cleared after adding"
+    );
+    assert_eq!(saves.get(), 1, "the page saved the new row");
+    assert_eq!(
+        text_of(&ui.macros_text).trim(),
+        "tks = cảm ơn bạn",
+        "and the row reached the buffer the save funnel writes"
+    );
+}
+
+fn find_entry_with_placeholder(w: &gtk4::Widget, needle: &str) -> Option<gtk4::Entry> {
+    if let Some(entry) = w.downcast_ref::<gtk4::Entry>() {
+        if entry
+            .placeholder_text()
+            .is_some_and(|text| text.contains(needle))
+        {
+            return Some(entry.clone());
+        }
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_entry_with_placeholder(&c, needle) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
+fn press_button_named(w: &gtk4::Widget, label: &str) -> Option<gtk4::Button> {
+    if let Some(button) = w.downcast_ref::<gtk4::Button>() {
+        if button.label().is_some_and(|text| text == label) {
+            button.emit_clicked();
+            return Some(button.clone());
+        }
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = press_button_named(&c, label) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
 }
 
 /// The Văn bản side of the editor must really be on screen: the card the page

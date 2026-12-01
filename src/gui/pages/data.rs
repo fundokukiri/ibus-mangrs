@@ -39,6 +39,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
             ),
         },
         Some(&ui.dictionary_enabled),
+        {
+            let ui = ui.clone();
+            Rc::new(move || ui.fire_save())
+        },
     );
     words.add(&editor);
     page.add(&words);
