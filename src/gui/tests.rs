@@ -124,6 +124,7 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     every_switch_triggers_save();
     the_retone_switch_saves_its_key();
+    the_auto_correct_switch_writes_both_keys();
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
@@ -2618,12 +2619,11 @@ fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 22] = [
+    let rows: [&adw::SwitchRow; 21] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
         &ui.auto_correct,
-        &ui.auto_restore,
         &ui.abbrev,
         &ui.bypass_url,
         &ui.em_dash,
@@ -3414,6 +3414,19 @@ fn the_empty_log_pane_keeps_polling_for_new_lines() {
         "the first line after an empty pane reaches it: {text:?}"
     );
     win.close();
+}
+
+/// "Trả lại phím khi gõ sai" is the only switch for both keys: the window
+/// writes `auto_correct` and its fallback `auto_restore` together, so a file
+/// can never end up with one on and the other off.
+fn the_auto_correct_switch_writes_both_keys() {
+    let ui = widgets();
+    ui.auto_correct.set_active(false);
+    let off = ui.read();
+    assert!(!off.auto_correct && !off.auto_restore, "off turns both off");
+    ui.auto_correct.set_active(true);
+    let on = ui.read();
+    assert!(on.auto_correct && on.auto_restore, "on turns both on");
 }
 
 /// The committed-word retone row sits on the experimental page, offers three

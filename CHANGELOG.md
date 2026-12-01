@@ -18,6 +18,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   reports the text around the caret; that leaves out canvas editors such as Google Docs (Chrome
   reports their whole document as a selection, or a lone `_`) and terminals, and the Microsoft layout
   and VNI-French presets keep plain typing.
+- "Trả lại phím khi gõ sai" and "Khôi phục từ nước ngoài" are one switch now: a stray syllable and
+  a foreign word both come back as the keys typed, and the settings window writes both saved values
+  together so a file can never hold one on and the other off. A word added to "Từ điển của tôi" keeps
+  its composed form.
 - A fourth choice for "Xóa dấu bằng Backspace": "Xóa cả chữ, hoàn dấu". It deletes a visible
   character per Backspace like "Xóa cả dấu và chữ", except right after a key took a mark off: then one
   Backspace brings the mark back, and the following ones delete a character at a time. That covers a

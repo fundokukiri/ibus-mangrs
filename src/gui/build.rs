@@ -103,10 +103,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.auto_correct.title", "Trả lại phím khi gõ sai"),
         &t("rows.auto_correct.subtitle", "Âm tiết lạ thì trả phím gốc"),
     );
-    let auto_restore = switch_row(
-        &t("rows.auto_restore.title", "Khôi phục từ nước ngoài"),
-        &t("rows.auto_restore.subtitle", "Từ ngoại lai trả về phím gốc"),
-    );
     let extended_finals = switch_row(
         &t("rows.extended_finals.title", "Âm cuối mở rộng"),
         &t(
@@ -538,12 +534,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         auto_correct,
         "tips.auto_correct",
-        "Âm tiết không có trong từ điển sẽ trả về đúng chuỗi phím đã bấm."
-    );
-    tip!(
-        auto_restore,
-        "tips.auto_restore",
-        "Từ nước ngoài như english, hello tự trả về chuỗi phím gốc khi gõ xong."
+        "Âm tiết lạ hay từ nước ngoài đều trả về đúng chuỗi phím đã bấm: gõ street thì ra street, gõ hello thì ra hello. Từ có trong \"Từ điển của tôi\" thì được giữ nguyên như đã soạn."
     );
     tip!(
         extended_finals,
@@ -739,7 +730,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         modern,
         free,
         auto_correct,
-        auto_restore,
         extended_finals,
         extended_onsets,
         abbrev,

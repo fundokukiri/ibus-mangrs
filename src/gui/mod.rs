@@ -326,7 +326,6 @@ struct Ui {
     modern: adw::SwitchRow,
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
-    auto_restore: adw::SwitchRow,
     extended_finals: adw::SwitchRow,
     extended_onsets: adw::SwitchRow,
     abbrev: adw::SwitchRow,
@@ -727,7 +726,6 @@ impl Ui {
         self.modern.set_active(config.modern_tone_style);
         self.free.set_active(config.free_tone_marking);
         self.auto_correct.set_active(config.auto_correct);
-        self.auto_restore.set_active(config.auto_restore);
         self.extended_finals.set_active(config.extended_finals);
         self.extended_onsets.set_active(config.extended_onsets);
         self.abbrev.set_active(config.abbreviations);
@@ -914,8 +912,10 @@ impl Ui {
         config.preedit_for_xim = self.preedit_xim.is_active();
         config.modern_tone_style = self.modern.is_active();
         config.free_tone_marking = self.free.is_active();
+        // One row drives both keys: `auto_restore` is the fallback for a file
+        // where `auto_correct` is off, and the window keeps them together.
         config.auto_correct = self.auto_correct.is_active();
-        config.auto_restore = self.auto_restore.is_active();
+        config.auto_restore = config.auto_correct;
         config.extended_finals = self.extended_finals.is_active();
         config.extended_onsets = self.extended_onsets.is_active();
         config.abbreviations = self.abbrev.is_active();
