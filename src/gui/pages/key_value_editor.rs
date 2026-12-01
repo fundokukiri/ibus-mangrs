@@ -152,26 +152,27 @@ pub(crate) fn section(
     error.add_css_class("caption");
     error.set_xalign(0.0);
     error.set_visible(false);
-    // The two buttons sit on one row under the fields, Huỷ on the left and
-    // Thêm on the right, the way the app's other confirmation pairs read.
+    // The two buttons close the popup from its bottom edge, split into equal
+    // halves: Huỷ on the left, Thêm on the right.
     let cancel = gtk4::Button::with_label(&t("editor.cancel", "Huỷ"));
     cancel.set_widget_name("add-cancel");
     cancel.add_css_class("flat");
+    cancel.set_hexpand(true);
     let add = gtk4::Button::with_label(&t("editor.add", "Thêm"));
     add.set_widget_name("add-commit");
     add.add_css_class("suggested-action");
-    let gap = gtk4::Box::new(Orientation::Vertical, 0);
-    gap.set_hexpand(true);
+    add.set_hexpand(true);
     let footer = gtk4::Box::new(Orientation::Horizontal, 8);
+    footer.set_homogeneous(true);
+    footer.set_margin_top(4);
     footer.append(&cancel);
-    footer.append(&gap);
     footer.append(&add);
     let form = gtk4::Box::new(Orientation::Vertical, 8);
     form.set_margin_top(12);
     form.set_margin_bottom(12);
     form.set_margin_start(12);
     form.set_margin_end(12);
-    form.set_width_request(320);
+    form.set_width_request(340);
     form.append(&key_in);
     form.append(&value_in);
     form.append(&error);
