@@ -39,7 +39,8 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   trigger, so added rows vanished when the window was closed. Switching the window to English no longer
   leaves these tables in Vietnamese: their text keys sat inside the wrong table, so every lookup fell
   back to the Vietnamese default. The add fields on those tables now stay hidden behind a "Thêm" button in
-  the toolbar and only appear when it is pressed, in a padded card of their own. The "Trùng" filter button
+  the toolbar and only appear when it is pressed, in a padded card of their own. Pressing the "+" button on those tables now opens a small dialog with the two fields — key and value,
+  a "Huỷ" and a "Thêm" button — instead of unfolding controls inside the page. The "Trùng" filter button
   is gone: adding a key that is already in the list now shows a toast "Khoá này đã có rồi" and marks the
   field instead of appending a row the engine ignores.
 
