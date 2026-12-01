@@ -858,7 +858,8 @@ impl Engine {
         // feature is forced off here, no matter what its own switch says —
         // the switches and values stay saved for when the gate reopens.
         let experimental = config.experimental_features;
-        self.auto_restore = config.auto_restore;
+        // One key now: the restore switch the window shows.
+        self.auto_restore = config.auto_correct;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -1726,7 +1727,7 @@ impl Engine {
             .set_keep_composed_words(gated("keep_composed_words", effective.keep_composed_words));
         self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
-        self.auto_restore = effective.auto_restore;
+        self.auto_restore = effective.auto_correct;
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
         self.double_space_period = effective.double_space_period;

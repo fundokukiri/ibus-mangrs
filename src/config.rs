@@ -90,8 +90,6 @@ pub struct Config {
     /// How Backspace treats a tone-marked word — default: the tone goes
     /// first. Never applies to the uinput modes.
     pub backspace_tone: BackspaceToneConfig,
-    /// Restore English (non-Vietnamese) words to the raw keystrokes typed.
-    pub auto_restore: bool,
     /// Keep raw typing inside a real URL (`://` scheme or `www.` — the
     /// whole address until a sentence boundary) — no Vietnamese marks, no
     /// macros. No built-in character starts a bypass: prose punctuation
@@ -399,7 +397,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "method",
     "auto_capitalize",
     "abbreviations",
-    "auto_restore",
     "auto_correct",
     "bypass_url",
     "dictionary",
@@ -996,7 +993,7 @@ pub fn recent_clients() -> Vec<String> {
 /// Keys of the quick toggles the panel popup shows by default — the menu the
 /// engine shipped before the list became user-editable.
 fn default_quick_menu() -> Vec<String> {
-    ["macro", "auto_capitalize", "abbreviations", "auto_restore"]
+    ["macro", "auto_capitalize", "abbreviations"]
         .into_iter()
         .map(str::to_string)
         .collect()
@@ -1035,7 +1032,6 @@ impl Default for Config {
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
             backspace_tone: BackspaceToneConfig::WholeChar,
-            auto_restore: true,
             bypass_url: true,
             w2u: W2uConfig::Disabled,
             bracket: BracketConfig::Disabled,
@@ -1352,7 +1348,7 @@ mod tests {
         // default (requested for install defaults).
         assert_eq!(c.mode, ModeConfig::Preedit);
         assert_eq!(c.charset, CharsetConfig::Unicode);
-        assert!(c.auto_restore);
+        assert!(c.auto_correct);
         assert!(c.macro_enabled);
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
@@ -1623,7 +1619,6 @@ mode = "forwardselect"
                 "macro".to_string(),
                 "auto_capitalize".to_string(),
                 "abbreviations".to_string(),
-                "auto_restore".to_string(),
             ]
         );
         let c: Config = toml::from_str("quick_menu = [\"bypass_url\", \"em_dash\"]").unwrap();
@@ -1634,7 +1629,7 @@ mode = "forwardselect"
         // A file without the key still parses (the engine must not drop
         // settings it does not recognise on the next save).
         let c: Config = toml::from_str("mode = \"preedit\"\n").unwrap();
-        assert_eq!(c.quick_menu.len(), 4);
+        assert_eq!(c.quick_menu.len(), 3);
     }
 
     #[test]
@@ -1804,10 +1799,9 @@ children = ["preedit", "flow"]
 
     #[test]
     fn one_bad_value_does_not_discard_the_rest() {
-        let c =
-            Config::from_toml("w2u = \"everywhre\"\nmode = \"preedit\"\nauto_restore = false\n");
+        let c = Config::from_toml("w2u = \"everywhre\"\nmode = \"preedit\"\nbypass_url = false\n");
         assert_eq!(c.mode, ModeConfig::Preedit, "the good keys must survive");
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
         assert_eq!(c.w2u, W2uConfig::Disabled, "the bad key falls back");
         assert!(c.enabled, "missing keys take defaults");
     }
@@ -1837,7 +1831,7 @@ children = ["preedit", "flow"]
     #[test]
     fn unknown_preferred_backend_value_is_dropped_and_the_rest_kept() {
         let c = Config::from_toml(
-            "preferred_backend = \"typo\"\nmode = \"preedit\"\nauto_restore = false\n",
+            "preferred_backend = \"typo\"\nmode = \"preedit\"\nbypass_url = false\n",
         );
         assert_eq!(
             c.preferred_backend,
@@ -1845,7 +1839,7 @@ children = ["preedit", "flow"]
             "the bad key falls back"
         );
         assert_eq!(c.mode, ModeConfig::Preedit, "the good keys must survive");
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
     }
 
     #[test]
@@ -2104,6 +2098,17 @@ children = ["preedit", "flow"]
     }
 
     #[test]
+    fn the_retired_auto_restore_key_is_ignored() {
+        // The two restore switches are one key now: a file still carrying
+        // `auto_restore` loads (serde ignores unknown keys) and does not
+        // override the surviving switch.
+        let c: Config = toml::from_str("auto_restore = false").unwrap();
+        assert!(c.auto_correct, "the retired key says nothing");
+        let c: Config = toml::from_str("auto_restore = false\nauto_correct = false").unwrap();
+        assert!(!c.auto_correct);
+    }
+
+    #[test]
     fn the_retired_learn_switch_is_ignored_not_fatal() {
         // Learning now follows the word-suggestion switch; an old config
         // still carrying the key must load instead of erroring out.
@@ -2224,9 +2229,9 @@ children = ["preedit", "flow"]
     fn old_mode_value_falls_back_to_default() {
         // Assembled at runtime so no rename sweep rewrites the old literal.
         let old = format!("smo{}oth", "o");
-        let c = Config::from_toml(&format!("mode = \"{old}\"\nauto_restore = false\n"));
+        let c = Config::from_toml(&format!("mode = \"{old}\"\nbypass_url = false\n"));
         assert_eq!(c.mode, ModeConfig::Preedit);
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
     }
 
     #[test]

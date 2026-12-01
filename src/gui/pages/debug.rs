@@ -1059,7 +1059,6 @@ const REPORT_CONFIG_KEYS: &[&str] = &[
     "autocomplete_fix",
     "preferred_backend",
     "backspace_tone",
-    "auto_restore",
     "bypass_url",
     "w2u",
     "bracket",
