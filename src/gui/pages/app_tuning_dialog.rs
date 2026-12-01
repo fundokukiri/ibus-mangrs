@@ -339,15 +339,14 @@ pub(crate) fn build(
     ));
     for group in GROUPS {
         let card = adw::PreferencesGroup::builder()
-            .title(t(
-                &format!("app_tuning.group.{}.title", group.title),
-                group.title,
-            ))
-            .description(t(
-                &format!("app_tuning.group.{}.description", group.title),
-                group.description,
-            ))
+            .title(t(&format!("{}.title", group.key), group.title))
             .build();
+        if !group.description.is_empty() {
+            card.set_description(Some(&t(
+                &format!("{}.description", group.key),
+                group.description,
+            )));
+        }
         for spec in group.rows {
             match spec {
                 Row::Pick {
@@ -424,7 +423,6 @@ pub(crate) fn build(
                         let pattern = pattern.to_string();
                         let key = *key;
                         let badge = badge.clone();
-                        let globals = globals.clone();
                         switch.connect_active_notify(move |sw| {
                             let on = sw.is_active();
                             let value = (on != global).then_some(on);
