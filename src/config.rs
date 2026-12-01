@@ -1002,7 +1002,7 @@ impl Default for Config {
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),
             app_rule_hotkey: "Shift+~".into(),
-            emoji_hotkey: "Ctrl+~".into(),
+            emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
             hide_underline: false,
             backspace_interval_ms: 5,
@@ -1079,6 +1079,7 @@ impl Config {
         };
         let mut config = Self::from_toml(&text);
         config.upgrade_menu_modes();
+        config.upgrade_emoji_hotkey();
         config
     }
 
@@ -1092,6 +1093,15 @@ impl Config {
             && OLD.iter().zip(&self.menu_modes).all(|(a, b)| a == b)
         {
             self.menu_modes = default_menu_modes();
+        }
+    }
+
+    /// The emoji picker shipped bound to `Ctrl+~`; the grave key beside it is
+    /// what people actually press, so a file still carrying the shipped value
+    /// moves over. Any other binding is the user's own and stays untouched.
+    fn upgrade_emoji_hotkey(&mut self) {
+        if self.emoji_hotkey == "Ctrl+~" {
+            self.emoji_hotkey = "Ctrl+`".to_string();
         }
     }
 
@@ -1577,6 +1587,25 @@ mode = "forwardselect"
             trimmed.menu_modes,
             vec!["off".to_string(), "preedit".into()]
         );
+    }
+
+    #[test]
+    fn the_emoji_hotkey_defaults_to_the_grave_key() {
+        assert_eq!(Config::default().emoji_hotkey, "Ctrl+`");
+        // The shipped `Ctrl+~` (Shift needed on a US layout) moves over; a
+        // binding the user chose stays.
+        let mut old = Config {
+            emoji_hotkey: "Ctrl+~".into(),
+            ..Config::default()
+        };
+        old.upgrade_emoji_hotkey();
+        assert_eq!(old.emoji_hotkey, "Ctrl+`");
+        let mut own = Config {
+            emoji_hotkey: "Control+Alt+e".into(),
+            ..Config::default()
+        };
+        own.upgrade_emoji_hotkey();
+        assert_eq!(own.emoji_hotkey, "Control+Alt+e");
     }
 
     #[test]
