@@ -913,7 +913,9 @@ impl Engine {
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
         self.echo_stale_enabled = experimental && config.echo_stale_enabled;
-        self.adaptive_enabled = experimental && config.adaptive_wait_enabled;
+        // No experimental gate: the switch sits on "Tùy chỉnh gõ" and reads
+        // exactly as it is set.
+        self.adaptive_enabled = config.adaptive_wait_enabled;
         if !self.adaptive_enabled {
             self.adaptive.clear();
         }

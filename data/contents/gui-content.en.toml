@@ -548,7 +548,11 @@ description = "For direct X11 apps and XIM apps (Java/JetBrains)."
 title = "Tones &amp; shorthand"
 
 [groups.experimental.tuning]
-title = "Tuning"
+title = "Key insertion"
+
+[groups.tune.adaptive]
+title = "Adaptive mode"
+description = "A slow machine or an app that echoes keys late gets a slightly longer wait, up to 30 ms. The numbers in the table stay the floor."
 
 [groups.other.backup]
 title = "Backup &amp; restore"

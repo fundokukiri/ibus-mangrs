@@ -550,7 +550,11 @@ description = "Cho app X11 trực tiếp và app XIM (Java/JetBrains)."
 title = "Dấu &amp; gõ tắt"
 
 [groups.experimental.tuning]
-title = "Tinh chỉnh"
+title = "Cách chèn phím"
+
+[groups.tune.adaptive]
+title = "Chế độ thích ứng"
+description = "Máy chậm hoặc app dội phím về muộn thì tự chờ thêm, tối đa 30 ms. Số trong bảng vẫn là mức tối thiểu."
 
 [groups.other.backup]
 title = "Sao lưu &amp; khôi phục"

@@ -960,12 +960,11 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 6] = [
+        let rows: [&gtk4::Widget; 5] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.suggest_words.upcast_ref(),
-            self.adaptive_wait.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
@@ -1002,7 +1001,6 @@ impl Ui {
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
-        self.adaptive_wait.set_active(d.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(d.echo_stale_enabled);
         self.echo_stale_spin.set_value(d.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
@@ -1024,7 +1022,6 @@ impl Ui {
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.adaptive_wait.set_active(c.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(c.echo_stale_enabled);
         self.echo_stale_spin.set_value(c.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(c.idle_commit_enabled);
