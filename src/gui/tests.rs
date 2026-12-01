@@ -89,6 +89,7 @@ fn gtk_widget_scenarios() {
     closing_the_tuning_popup_saves_the_number();
     the_behaviour_rows_write_and_drop_overrides();
     the_address_bar_row_maps_both_keys();
+    the_trial_rows_follow_the_trial_gate();
     the_marker_pause_follows_the_address_bar_style();
     the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
@@ -730,7 +731,7 @@ fn closing_the_tuning_popup_saves_the_number() {
 fn the_behaviour_rows_write_and_drop_overrides() {
     let ui = widgets();
     let saved = crate::config::Config {
-        macro_enabled: true,
+        auto_capitalize: true,
         ..crate::config::Config::default()
     };
     let macros = crate::gui::Macros::load();
@@ -741,8 +742,8 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let row = choices
         .iter()
-        .find(|r| r.key == "macro_enabled")
-        .expect("the shorthand switch");
+        .find(|r| r.key == "auto_capitalize")
+        .expect("the capitalising switch");
     let switch = row.switch.clone().expect("a switch row");
 
     assert!(switch.is_active(), "the switch shows the global answer");
@@ -751,7 +752,7 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         ui.read()
             .app_tuning
             .get("kate")
-            .and_then(|t| t.macro_enabled),
+            .and_then(|t| t.auto_capitalize),
         Some(false),
         "an app can turn off what the global setting turns on"
     );
@@ -787,6 +788,49 @@ fn the_behaviour_rows_write_and_drop_overrides() {
     // An empty source clears the target rather than writing an empty table.
     crate::gui::pages::app_tuning_dialog::copy_block(&ui, "nothing", "chrome");
     assert!(!ui.read().app_tuning.contains_key("chrome"));
+}
+
+/// The trial rows in the per-app window are read-only while the trial switch
+/// is off: a row must not pretend to change what cannot apply.
+fn the_trial_rows_follow_the_trial_gate() {
+    let ui = widgets();
+    let macros = crate::gui::Macros::load();
+    let dictionary = crate::gui::Dictionary::load();
+
+    crate::config::Config {
+        experimental_features: false,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("gate off on disk");
+    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    let (_dialog, _rows, choices) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let trial = choices
+        .iter()
+        .find(|r| r.key == "suggest_words")
+        .expect("a trial row");
+    let switch = trial.switch.clone().expect("a switch");
+    assert!(!switch.is_sensitive(), "the trial switch is locked");
+    assert!(!switch.is_active(), "and shows the shipped answer");
+
+    crate::config::Config {
+        experimental_features: true,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("gate on");
+    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    let (_dialog, _rows, choices) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let trial = choices
+        .iter()
+        .find(|r| r.key == "suggest_words")
+        .expect("a trial row");
+    assert!(
+        trial.switch.clone().expect("a switch").is_sensitive(),
+        "gate on makes it editable again"
+    );
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded

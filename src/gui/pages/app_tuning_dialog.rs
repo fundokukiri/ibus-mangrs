@@ -7,27 +7,30 @@ use super::*;
 use crate::gui::pages::nhip::catalogue;
 
 /// One row of the window: a switch, or a choice with its own options written
-/// the way `config.toml` spells them.
+/// the way `config.toml` spells them. `text` is the settings window's own row
+/// key, so every title and subtitle reads exactly as it does there.
 pub(crate) enum Row {
     Bool {
         key: &'static str,
+        text: &'static str,
         title: &'static str,
     },
     Pick {
         key: &'static str,
+        text: &'static str,
         title: &'static str,
         options: &'static [(&'static str, &'static str)],
     },
 }
 
-/// A group of rows. The window mirrors the drawn design one group at a time —
-/// same names, same order — so a screenshot and the design can be compared
-/// row by row.
+/// A group of rows, named and ordered like the settings window's own groups.
+/// No description: the per-app window is a list to scan, not a page to read.
 pub(crate) struct Group {
     /// The settings window's own group key, so the two never drift apart.
     pub key: &'static str,
     pub title: &'static str,
-    pub description: &'static str,
+    /// Behind the trial gate: uneditable while it is off.
+    pub experimental: bool,
     pub rows: &'static [Row],
 }
 
@@ -35,10 +38,11 @@ pub(crate) const GROUPS: &[Group] = &[
     Group {
         key: "groups.typing.style",
         title: "Cách gõ",
-        description: "",
+        experimental: false,
         rows: &[
             Row::Pick {
                 key: "method",
+                text: "method",
                 title: "Kiểu gõ",
                 options: &[
                     ("Telex", "telex"),
@@ -54,6 +58,7 @@ pub(crate) const GROUPS: &[Group] = &[
             },
             Row::Pick {
                 key: "charset",
+                text: "charset",
                 title: "Bảng mã",
                 options: &[
                     ("Unicode", "unicode"),
@@ -69,56 +74,28 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        key: "groups.typing.display",
-        title: "Hiển thị",
-        description: "",
-        rows: &[Row::Bool {
-            key: "hide_underline",
-            title: "Ẩn gạch chân",
-        }],
-    },
-    Group {
-        key: "groups.tone.tones",
-        title: "Dấu thanh",
-        description: "Kiểu đặt dấu trên nguyên âm",
-        rows: &[
-            Row::Bool {
-                key: "modern_tone_style",
-                title: "Đặt dấu kiểu mới",
-            },
-            Row::Bool {
-                key: "free_tone_marking",
-                title: "Đặt dấu tự do",
-            },
-        ],
-    },
-    Group {
         key: "groups.tone.spelling",
         title: "Chính tả",
-        description: "Sửa lỗi và khôi phục từ",
+        experimental: false,
         rows: &[
             Row::Bool {
-                key: "auto_correct",
-                title: "Trả lại phím khi gõ sai",
-            },
-            Row::Bool {
                 key: "extended_finals",
+                text: "extended_finals",
                 title: "Âm cuối mở rộng",
             },
             Row::Bool {
                 key: "extended_onsets",
+                text: "extended_onsets",
                 title: "Âm đầu mở rộng",
             },
             Row::Bool {
-                key: "auto_restore",
-                title: "Khôi phục từ nước ngoài",
-            },
-            Row::Bool {
                 key: "bypass_url",
+                text: "bypass_url",
                 title: "Không gõ dấu sau URL",
             },
             Row::Bool {
                 key: "abbreviations",
+                text: "abbrev",
                 title: "Giữ đ trong từ viết tắt",
             },
         ],
@@ -126,14 +103,16 @@ pub(crate) const GROUPS: &[Group] = &[
     Group {
         key: "groups.tone.auto",
         title: "Tự động",
-        description: "Viết hoa và dấu câu tự động",
+        experimental: false,
         rows: &[
             Row::Bool {
                 key: "auto_capitalize",
+                text: "auto_capitalize",
                 title: "Tự viết hoa đầu câu",
             },
             Row::Bool {
                 key: "double_space_period",
+                text: "double_space",
                 title: "Hai dấu cách thành dấu chấm",
             },
         ],
@@ -141,10 +120,11 @@ pub(crate) const GROUPS: &[Group] = &[
     Group {
         key: "groups.tone.special",
         title: "Ký tự đặc biệt",
-        description: "Chuyển đổi phím tắt ký tự",
+        experimental: false,
         rows: &[
             Row::Pick {
                 key: "bracket",
+                text: "bracket",
                 title: "[ ] thành ơ ư",
                 options: &[
                     ("Tắt", "disabled"),
@@ -154,45 +134,19 @@ pub(crate) const GROUPS: &[Group] = &[
             },
             Row::Bool {
                 key: "em_dash",
+                text: "em_dash",
                 title: "Gạch ngang dài",
             },
         ],
     },
     Group {
-        key: "groups.macros.settings",
-        title: "Gõ tắt",
-        description: "Mở rộng cụm tắt thành câu đầy đủ",
-        rows: &[
-            Row::Bool {
-                key: "macro_enabled",
-                title: "Bật gõ tắt",
-            },
-            Row::Bool {
-                key: "capitalize_macro",
-                title: "Viết hoa cụm mở rộng",
-            },
-            Row::Bool {
-                key: "macro_in_off_mode",
-                title: "Gõ tắt khi tắt tiếng Việt",
-            },
-        ],
-    },
-    Group {
-        key: "groups.data.dictionary",
-        title: "Từ điển của tôi",
-        description: "Từ trong từ điển không bị khôi phục về chuỗi phím.",
-        rows: &[Row::Bool {
-            key: "dictionary_enabled",
-            title: "Dùng từ điển cá nhân",
-        }],
-    },
-    Group {
         key: "groups.tune.marks",
         title: "Dấu & điều hướng",
-        description: "",
+        experimental: false,
         rows: &[
             Row::Pick {
                 key: "backspace_tone",
+                text: "backspace_tone",
                 title: "Xóa dấu bằng Backspace",
                 options: &[
                     ("Dấu trước", "tonefirst"),
@@ -200,12 +154,9 @@ pub(crate) const GROUPS: &[Group] = &[
                     ("Đi lùi như Unikey", "unikeywalk"),
                 ],
             },
-            Row::Bool {
-                key: "dodge_inline_autocomplete",
-                title: "Sửa lỗi gõ trong ô địa chỉ",
-            },
             Row::Pick {
                 key: "nav_key_while_preedit",
+                text: "nav_key_while_preedit",
                 title: "Điều hướng khi còn từ",
                 options: &[
                     ("Đi như bình thường", "forward"),
@@ -216,42 +167,28 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        key: "groups.tune.held",
-        title: "Giữ phím Backspace",
-        description: "",
-        rows: &[Row::Bool {
-            key: "forward_repeat_delete",
-            title: "Giữ phím Backspace",
-        }],
-    },
-    Group {
-        key: "groups.tune.xim",
-        title: "Tương thích X11/XIM",
-        description: "",
-        rows: &[Row::Bool {
-            key: "preedit_for_xim",
-            title: "Cửa sổ preedit riêng cho XIM",
-        }],
-    },
-    Group {
         key: "groups.experimental.typing",
         title: "Dấu & gõ tắt",
-        description: "",
+        experimental: true,
         rows: &[
             Row::Bool {
                 key: "macro_expand_valid_words",
+                text: "macro_valid_words",
                 title: "Gõ tắt thắng từ tiếng Việt",
             },
             Row::Bool {
                 key: "keep_composed_words",
+                text: "keep_composed_words",
                 title: "Giữ từ khi gõ thêm phím lạ",
             },
             Row::Bool {
                 key: "keep_repeats_raw",
+                text: "keep_repeats_raw",
                 title: "Giữ phím lặp nguyên bản (Flow)",
             },
             Row::Bool {
                 key: "suggest_words",
+                text: "suggest_words",
                 title: "Gợi ý từ khi gõ",
             },
         ],
@@ -334,32 +271,39 @@ pub(crate) fn build(
 
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
-    let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(
-        &crate::config::Config::load(),
-    ));
+    let saved = crate::config::Config::load();
+    let experimental = saved.experimental_features;
+    let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(&saved));
     for group in GROUPS {
         let card = adw::PreferencesGroup::builder()
             .title(t(&format!("{}.title", group.key), group.title))
             .build();
-        if !group.description.is_empty() {
-            card.set_description(Some(&t(
-                &format!("{}.description", group.key),
-                group.description,
-            )));
-        }
+        // A trial group is read-only while the trial switch is off: the row
+        // must not pretend to change something that cannot apply.
+        let editable = !group.experimental || experimental;
+
+        let lock = |row: &adw::ActionRow| {
+            if !editable {
+                row.set_sensitive(false);
+                let text = t("app_tuning.needs_trial", "Cần bật Thử nghiệm để dùng");
+                row.set_subtitle(text.as_str());
+            }
+        };
         for spec in group.rows {
             match spec {
                 Row::Pick {
                     key,
+                    text,
                     title,
                     options,
                 } => {
                     let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("rows.{key}.title"), title));
-                    let row_subtitle = t(&format!("rows.{key}.subtitle"), "");
+                    row.set_title(&t(&format!("rows.{text}.title"), title));
+                    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
                     }
+                    lock(&row);
                     // No "inherit" entry: the menu shows the answer in force,
                     // and picking the global one again drops the override.
                     let labels: Vec<&str> = options.iter().map(|(label, _)| *label).collect();
@@ -402,16 +346,17 @@ pub(crate) fn build(
                         switch: None,
                     });
                 }
-                Row::Bool { key, title } => {
+                Row::Bool { key, text, title } => {
                     let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("rows.{key}.title"), title));
-                    let row_subtitle = t(&format!("rows.{key}.subtitle"), "");
+                    row.set_title(&t(&format!("rows.{text}.title"), title));
+                    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
                     }
+                    lock(&row);
                     let set = current.bool_of(key);
                     let global = globals.bool_of(key).unwrap_or(false);
-                    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "khác chung")));
+                    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
                     badge.add_css_class("accent");
                     badge.add_css_class("caption");
                     badge.set_visible(set.is_some());
