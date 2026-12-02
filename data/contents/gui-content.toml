@@ -31,10 +31,10 @@ editor.add = "Thêm"
 editor.delete = "Xoá"
 editor.count = "{n} mục"
 editor.empty_title = "Chưa có mục nào"
-editor.no_match = "Không có dòng khớp. Thử từ khóa khác."
+editor.no_match = "Không có dòng khớp. Thử từ khoá khác."
 editor.empty.dictionary = "Thêm từ để bộ gõ không sửa chúng."
-editor.empty.emoji = "Thêm khóa và emoji, ví dụ vui → 😄."
-editor.empty.macros = "Thêm khóa và cụm từ, ví dụ tks → cảm ơn bạn."
+editor.empty.emoji = "Thêm khoá và emoji, ví dụ vui → 😄."
+editor.empty.macros = "Thêm khoá và cụm từ, ví dụ tks → cảm ơn bạn."
 table.dups = "Trùng"
 table.dups_hint = "Chỉ hiện khoá bị lặp lại"
 table.dup = "Trùng"
@@ -114,7 +114,7 @@ unassigned = "Chưa gán"
 a11y_unassigned = "chưa gán"
 capture_waiting = "Đang chờ phím…"
 capture_body = "Nhấn tổ hợp phím mới. Esc để huỷ, Backspace để xoá."
-capture_add_body = "Chọn chức năng rồi nhấn tổ hợp phím. Esc để hủy."
+capture_add_body = "Chọn chức năng rồi nhấn tổ hợp phím. Esc để huỷ."
 capture_bad_key = "Phím này không dùng được, thử phím khác"
 conflict_used = "Đã dùng cho: {f}"
 cancel = "Huỷ"
@@ -206,7 +206,7 @@ description = "Viết hoa và dấu câu tự động"
 
 [groups.tone.special]
 title = "Ký tự đặc biệt"
-description = "Chuyển đổi phím tắt ký tự"
+description = "Gõ tắt ra ký tự đặc biệt"
 
 [rows.modern]
 title = "Đặt dấu kiểu mới"
@@ -262,7 +262,7 @@ subtitle = "tùng + g → tùngg, không nuốt chữ"
 
 [rows.flow_atomic_rewrite]
 title = "Đổi dấu không nháy (Flow)"
-subtitle = "Không nháy khi đổi dấu"
+subtitle = "Chữ hiện đúng ngay, không xoá dở"
 
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp như bàn phím thường"
@@ -277,7 +277,7 @@ subtitle = "Dải gợi ý cạnh con trỏ"
 
 [rows.dodge_fix]
 title = "Sửa lỗi gõ trong ô địa chỉ"
-subtitle = "Sửa chữ lỗi trong ô địa chỉ"
+subtitle = "Trước ra oỏ, giờ ra ỏ"
 off = "Tắt"
 raw = "Xoá thẳng"
 marker = "Chèn dấu ·"
@@ -308,7 +308,7 @@ subtitle = "Chờ lâu hơn khi máy chậm"
 
 [rows.idle_commit]
 title = "Tự chốt từ khi ngừng gõ (ms)"
-subtitle = "Ngừng gõ thì tự chốt từ"
+subtitle = "Như vừa bấm dấu cách"
 
 [rows.experimental_features]
 title = "Tính năng thử nghiệm"
@@ -327,7 +327,7 @@ description = "Mở rộng cụm tắt thành câu đầy đủ"
 title = "Nội dung gõ tắt"
 view_table = "Bảng"
 view_raw = "Văn bản"
-description = "Mỗi dòng một cặp khóa=nội dung. Dùng <tt>$TIME</tt> và <tt>$DATE</tt> để chèn giờ và ngày."
+description = "Mỗi dòng một cặp khoá=nội dung. Dùng <tt>$TIME</tt> và <tt>$DATE</tt> để chèn giờ và ngày."
 hint = "vn=Việt Nam\ntphcm=Thành phố Hồ Chí Minh\ngio=$TIME"
 count = "{n} mục"
 error_one = "Dòng {n} thiếu dấu ="
@@ -345,7 +345,7 @@ subtitle = "Tiếng Việt hoặc tiếng Anh"
 
 [rows.backspace_tone]
 title = "Xoá dấu bằng Backspace"
-subtitle = "Cách xoá dấu khi Backspace"
+subtitle = "Xoá dấu trước hay xoá cả chữ"
 
 [rows.nav_key_while_preedit]
 title = "Phím mũi tên khi đang gõ từ"
@@ -563,7 +563,7 @@ description = "Thời gian chờ của từng chế độ, tính bằng mili gi�
 
 [rows.echo_apply_grace]
 title = "Chờ sau phím xoá"
-subtitle = "Quá ngắn thì chữ hiện trước dấu"
+subtitle = "Quá ngắn thì chữ nhảy trước dấu"
 
 [rows.key_delete_grace]
 title = "Chờ sau phím xoá thật"
@@ -706,7 +706,7 @@ tiers_both = ": nội dung đang gõ + từng phím"
 
 [rows.x11_delete]
 title = "Xoá đuôi từ ở ứng dụng X11"
-subtitle = "Cách xoá từ ở ứng dụng X11"
+subtitle = "Cho ứng dụng không báo vùng chữ"
 
 [rows.preedit_xim]
 title = "Preedit cho ứng dụng XIM"
@@ -780,48 +780,48 @@ hide_underline = "Ẩn gạch chân ở những app vẽ gạch chân bị lỗi
 dodge_inline_autocomplete = "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành `oỏ`. Mặc định bật (kiểu Xoá thẳng)."
 modern = "Đặt dấu theo chuẩn mới của Bộ GD-ĐT: hòa thay vì hoà."
 free = "Cho dấu đứng tự do trong từ, không buộc phải nằm ở nguyên âm gần nhất."
-auto_correct = 'Âm tiết lạ hay từ nước ngoài đều trả về đúng chuỗi phím đã bấm: gõ street thì ra street, gõ hello thì ra hello. Từ có trong "Từ điển của tôi" thì được giữ nguyên như đã soạn.'
+auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello. Từ có trong "Từ điển của tôi" thì giữ nguyên như đã soạn.'
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
-keep_composed_words = "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc (tungfg). Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
+keep_composed_words = "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc. Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
 retone_committed = "Đặt con trỏ trong hoặc sau một từ đã gõ (phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu cả từ: chao + f → chào. Chọn về cuối dòng để con trỏ tới cuối dòng sau khi sửa. Chỉ đổi dấu, không đổi chữ. Cần app báo chữ quanh con trỏ."
-flow_atomic_rewrite = "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
+flow_atomic_rewrite = "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần, nên ứng dụng hiện đúng từ ngay và không thấy chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
 suggest_learn = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Từ đã học chỉ được ưu tiên trong đúng nhóm ngôn ngữ của nó."
 preferred_backend = "Chọn cách chèn phím được ưu tiên. Để tự động là tốt nhất, chỉ đổi khi cần thử nghiệm."
-abbrev = "Giữ đ trong từ viết tắt, ví dụ ddc, ddk không bị đổi thành đ."
-bypass_url = "Liên kết thật như https:// và www. gõ nguyên cả chuỗi, dấu câu sau đó vẫn gõ tiếng Việt bình thường."
+abbrev = "Giữ đ trong từ viết tắt: ddc ra đc, ddk ra đk thay vì về chuỗi gốc."
+bypass_url = "Gõ https:// hoặc www. thì cả chuỗi giữ nguyên, dấu câu sau đó vẫn gõ tiếng Việt bình thường."
 w2u = "Gõ w ra ư: w thành ư, wa thành ưa. Tiện cho bàn phím không có ư."
 bracket = "Gõ [ và ] ra ơ và ư tuỳ vị trí trong từ."
 em_dash = "Hai gạch ngang liền nhau thành một gạch dài."
 auto_capitalize = "Tự viết hoa chữ đầu câu sau dấu chấm, dấu chấm than, dấu hỏi hoặc Enter."
-double_space = "Nhấn hai dấu cách liền nhau thành dấu chấm và khoảng cách."
+double_space = "Hai dấu cách liền nhau ra dấu chấm và khoảng cách."
 macro_enabled = "Bật gõ tắt: gõ xong khoá thì nội dung tắt được thay vào."
 capitalize_macro = "Khoá viết hoa thì nội dung cũng viết hoa theo."
 macro_in_off_mode = "Gõ tắt vẫn chạy khi tiếng Việt đang tắt."
 emoji_enabled = "Gõ :smile: ra emoji. Tên không khớp thì giữ nguyên chữ đã gõ."
 dictionary_enabled = "Từ trong từ điển cá nhân không bị trả về chuỗi phím gốc."
 debug_log = "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Khi bật sẽ hỏi có ghi nội dung đang gõ và từng phím hay không. Log tự cắt mỗi 5 MB."
-x11_delete = "Cách xoá từ ở app X11: xoá đuôi từ như ibus-bamboo, hoặc chỉ xoá theo báo cáo của app."
-forward_repeat = "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
-preedit_xim = "Dùng cửa sổ gạch chân riêng cho app XIM như Java và JetBrains, vốn không nhận gạch chân của IBus."
+x11_delete = "Cách xoá từ ở ứng dụng X11: xoá đuôi từ, hoặc chỉ xoá theo báo cáo của chính ứng dụng."
+forward_repeat = "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ do compositor chuyển tiếp (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
+preedit_xim = "Dùng cửa sổ gạch chân riêng cho ứng dụng XIM như Java, JetBrains vì chúng không nhận gạch chân của IBus."
 backspace_interval = "Nhịp gửi Backspace. Giảm nếu xoá chậm, tăng nếu app xử lý không kịp."
 post_delay = "Chờ một chút sau khi viết lại cả từ, dành cho app xử lý phím chậm."
 export = "Lưu cấu hình, gõ tắt và từ điển ra một file JSON để mang sang máy khác."
 import = "Đọc file JSON đã xuất và ghi đè cấu hình, gõ tắt, từ điển hiện tại."
 desktop_icon = "Ẩn hay hiện dòng MăngRS trong lưới ứng dụng GNOME. Cần vài giây để GNOME nhận."
-focus_extension = "Extension báo tên cửa sổ đang focus cho engine, để luật theo app chạy được với app Wayland như Chrome, Firefox."
+focus_extension = "Extension báo tên cửa sổ đang focus cho engine, để luật theo ứng dụng chạy được với ứng dụng Wayland như Chrome, Firefox."
 extension_logout = "Đăng xuất rồi đăng nhập lại để GNOME tải extension mới."
 reset_defaults = "Ghi đè config.toml bằng giá trị mặc định, kể cả menu panel, luật theo app và phím tắt. Gõ tắt và từ điển vẫn giữ."
 experimental_features = "Công tắc chính của tab Thử nghiệm. Tắt thì mọi hàng bên dưới bị khoá và bộ gõ chạy theo mặc định, giá trị đã chỉnh vẫn được lưu."
 macro_valid_words = "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản gõ. Bật thì gõ tắt thắng; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại."
-echo_stale = "Chờ các phím Backspace ảo quay về trước khi đổ chữ đã commit, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
-idle_commit = "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự commit như bấm dấu cách. Số ms là ngưỡng nghỉ tay."
-flow_per_key = "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ đổ chữ vào app, thấp thì dấu hiện sớm hơn."
+echo_stale = "Chờ các phím Backspace ảo quay về trước khi hiện chữ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
+idle_commit = "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự chốt từ như vừa bấm dấu cách. Số ms là ngưỡng nghỉ tay."
+flow_per_key = "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
 flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ dấu mới thì từ vẫn biến hoá tiếp thay vì rơi về chữ thường."
 flow_backspace_restore = "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi sửa màn hình, mặc định 5."
-nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên vẫn chạy ngay như ibus-bamboo. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ commit từ."
+nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên chạy ngay. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ chốt từ."
 hotkey_app_rule = "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt."
 show_toasts = "Bong bóng nhỏ khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại."
 learn_clear = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Xoá xong bộ gõ học lại từ đầu."
@@ -866,7 +866,7 @@ session = "Session"
 mode = "Chế độ gõ toàn cục"
 insert = "Cách chèn"
 extension = "Extension"
-extension_hint = "Extension chưa chạy nên tên ứng dụng app tự báo có thể sai. Bật nó ở tab Cài đặt nâng cao."
+extension_hint = "Extension chưa chạy nên tên ứng dụng tự báo có thể sai. Bật nó ở tab Cài đặt nâng cao."
 config = "Cấu hình"
 log = "Nhật ký"
 
@@ -906,7 +906,7 @@ scope = "các chế độ bấm phím ảo: Flow, Surrounding, ForwardBackspace"
 effect = "Tăng: app kịp xử lý nhưng gõ thấy trễ; giảm: mượt hơn, dễ dính chữ khi app chậm."
 
 [nhip.echo_apply_grace_ms]
-purpose = "Commit chờ phím xoá áp xong; quá ngắn thì chữ hiện trước dấu, quá dài thì gõ bị trễ."
+purpose = "Chờ lệnh xoá chạy xong rồi mới hiện chữ; quá ngắn thì chữ nhảy trước dấu, quá dài thì gõ bị trễ."
 scope = "Surrounding, Flow, ForwardBackspace"
 effect = "Tăng: chữ chắc chắn hiện sau khi xoá xong nhưng gõ trễ; giảm: mượt hơn, có thể hiện chữ trước dấu."
 
@@ -923,7 +923,7 @@ effect = "Tăng: dấu hiện chậm mà chắc; giảm: dấu hiện ngay, dễ
 [nhip.flow_backspace_restore_delay_ms]
 purpose = "Chờ phím Backspace của bạn đi khỏi rồi mới vá lại dấu."
 scope = "chỉ Flow"
-effect = "Tăng: chắc phím Backspace đã xong nên hoàn dấu đúng hơn; giảm: sớm quá thì phím Backspace xoá mất."
+effect = "Tăng: chắc phím Backspace đã xong nên hoàn dấu đúng hơn; giảm: sớm quá thì Backspace xoá mất dấu vừa hoàn."
 
 [nhip.focus_bounce_ms]
 purpose = "Mất focus trong khoảng này thì coi là nháy, giữ nguyên từ đang gõ."
