@@ -746,7 +746,14 @@ impl Engine {
     /// route: the switch is off, the client has no protocol delete, or it has
     /// been seen dropping one.
     fn atomic_rewrite_to(&mut self, base: &str, want: &str) -> Option<Vec<Action>> {
-        if !self.flow_atomic_rewrite || !self.protocol_delete_ok() || self.key_delete_only() {
+        // A real report is required, not only the permission to send a delete:
+        // without one the server turns the delete into injected key presses,
+        // which is the two-channel route this switch exists to avoid.
+        if !self.flow_atomic_rewrite
+            || !self.protocol_delete_ok()
+            || !self.surrounding_data_ok()
+            || self.key_delete_only()
+        {
             return None;
         }
         let base_chars = base.chars().count();
@@ -759,7 +766,7 @@ impl Engine {
         let insert: String = want.chars().skip(common).collect();
         // An append needs no delete, and the per-key route already appends
         // without a visible intermediate state.
-        if d == 0 || base_chars < want.chars().count() && insert.starts_with("") && d == 0 {
+        if d == 0 {
             return None;
         }
         let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());

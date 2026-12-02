@@ -7777,3 +7777,29 @@ fn the_atomic_switch_off_keeps_todays_flow_action_lists() {
     assert_eq!(actions, vec![Action::Forward], "the key is forwarded");
     assert_eq!(e.tail, "pus");
 }
+
+#[test]
+fn the_atomic_route_needs_a_real_report() {
+    // The X11 opt-in lets a protocol delete out without a report; the server
+    // would turn that delete into injected key presses, which is the route the
+    // switch exists to avoid. No report means the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            x11_delete_without_report: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_client(Some("x11:some-app".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let _ = type_str(&mut e, "tie");
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no report, so no protocol route: {actions:?}"
+    );
+}
