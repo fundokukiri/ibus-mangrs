@@ -1350,6 +1350,7 @@ impl Engine {
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
                 let (_, text) = self.per_key_park.take().unwrap();
+                debug_log::log_text(&format!("buf flush=per_key text={:?}", text));
                 self.in_flight_batch = Some((Instant::now(), text.clone()));
                 Some(Action::CommitNow(text))
             }
@@ -3065,6 +3066,7 @@ impl Engine {
         // the main loop woke for exactly this deadline (ms_until_tick).
         for text in self.take_due_commits() {
             debug_log::log(&format!("buf flush=timed len={}", text.chars().count()));
+            debug_log::log_text(&format!("buf flush=timed text={:?}", text));
             actions.push(Action::Commit(text));
         }
         if let Some(action) = self.take_due_per_key_commit() {

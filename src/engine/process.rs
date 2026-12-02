@@ -878,6 +878,14 @@ impl Engine {
             self.per_key_park = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
+            // What the next delivery will write, and what it was counted
+            // from: a rewrite whose base came from a report that predates our
+            // last commit duplicates the word (the owner's `cácác`), and this
+            // line is the only place that says which base won.
+            debug_log::log_text(&format!(
+                "buf park base={:?} insert={:?} on_screen={} in_air={} d={d}",
+                h, insert, base_is_on_screen as u8, in_air as u8
+            ));
             match &mut self.per_key_park {
                 Some((dl, text)) => {
                     text.clear();
