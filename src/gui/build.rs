@@ -325,29 +325,6 @@ pub(super) fn widgets() -> Rc<Ui> {
     custom_box.add_css_class("boxed-list");
     custom_box.set_selection_mode(gtk4::SelectionMode::None);
     let hotkey_overlay = adw::ToastOverlay::new();
-    let dictionary_enabled = switch_row(
-        &t("rows.dictionary_enabled.title", "Dùng từ điển cá nhân"),
-        &t(
-            "rows.dictionary_enabled.subtitle",
-            "~/.config/ibus-mangrs/dictionary.txt",
-        ),
-    );
-    // The subtitle is a file path: monospace caption reads as a path, not
-    // prose. The label is internal, so the classes go on via the helper;
-    // the old "(?)" marker's text became this row's tooltip.
-    if let Some(subtitle) = row_subtitle(&dictionary_enabled) {
-        subtitle.add_css_class("monospace");
-        subtitle.add_css_class("caption");
-        subtitle.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
-    }
-    dictionary_enabled.set_tooltip_text(Some(&t(
-        "tips.dictionary_enabled",
-        "Từ trong từ điển cá nhân không bị trả về chuỗi phím gốc.",
-    )));
-    let dictionary_text = text_view("");
-    // Fixed height so the list cannot stretch (or collapse) the page; the
-    // page's own scroll takes over beyond it.
-    dictionary_text.set_height_request(160);
     // App Rules editor widgets. The rows live in `rules_box`, rebuilt by
     // `fill_rules`; the rest are the fixed helpers around them.
     let rules_box = gtk4::ListBox::new();
@@ -780,8 +757,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         custom: Rc::new(RefCell::new(Vec::new())),
         custom_box,
         hotkey_overlay,
-        dictionary_enabled,
-        dictionary_text,
         rules_box,
         rule_choices: Rc::new(RefCell::new(Vec::new())),
         rule_patterns: Rc::new(RefCell::new(Vec::new())),
@@ -795,7 +770,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         save_cb,
         suppress_save,
         saved_macros: RefCell::new(None),
-        saved_dictionary: RefCell::new(None),
         saved_emoji: RefCell::new(None),
         self_saved_mtime: Cell::new(None),
         sidebar_select: RefCell::new(None),

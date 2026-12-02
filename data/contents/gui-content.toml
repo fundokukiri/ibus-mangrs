@@ -32,7 +32,6 @@ editor.delete = "Xoá"
 editor.count = "{n} mục"
 editor.empty_title = "Chưa có mục nào"
 editor.no_match = "Không có dòng khớp. Thử từ khoá khác."
-editor.empty.dictionary = "Thêm từ để bộ gõ không sửa chúng."
 editor.empty.emoji = "Thêm khoá và emoji, ví dụ vui → 😄."
 editor.empty.macros = "Thêm khoá và cụm từ, ví dụ tks → cảm ơn bạn."
 table.dups = "Trùng"
@@ -48,7 +47,6 @@ typing = "Chung"
 tone = "Dấu & chính tả"
 macros = "Gõ tắt"
 emoji = "Emoji"
-data = "Từ điển"
 rules = "Ứng dụng"
 panel = "Menu trên panel"
 hotkeys = "Phím tắt"
@@ -407,27 +405,6 @@ tooltip = "Nội dung mở rộng ($TIME, $DATE)"
 [rows.macro_delete]
 tooltip = "Xoá cặp này"
 
-# --- page Từ điển -----------------------------------------------------------
-
-[groups.data.dictionary]
-title = "Từ điển của tôi"
-description = "Từ trong từ điển không bị khôi phục về chuỗi phím."
-
-[groups.data.words]
-title = "Danh sách từ"
-view_table = "Bảng"
-view_raw = "Văn bản"
-description = "Mỗi dòng một từ."
-count = "{n} từ"
-open_button = "Mở tệp"
-open_tooltip = "Mở tệp từ điển trong trình soạn thảo"
-hint = "github\nlinux\nrust"
-
-hint_line = "Mỗi dòng một từ."
-[rows.dictionary_enabled]
-title = "Dùng từ điển cá nhân"
-subtitle = "~/.config/ibus-mangrs/dictionary.txt"
-
 # --- page Luật --------------------------------------------------------------
 
 [groups.rules.add]
@@ -617,7 +594,7 @@ description = "Máy chậm hoặc app dội phím về muộn thì tự chờ th
 
 [groups.other.backup]
 title = "Sao lưu &amp; khôi phục"
-description = "Một tệp JSON chứa cấu hình, gõ tắt và từ điển."
+description = "Một tệp JSON chứa cấu hình và gõ tắt."
 
 [rows.export]
 title = "Xuất cấu hình ra JSON"
@@ -666,7 +643,7 @@ extension_logout_apply = "Đăng xuất"
 json_filter = "Tệp JSON"
 reset_heading = "Khôi phục mặc định?"
 reset_apply = "Khôi phục"
-reset_body = "Cấu hình sẽ về mặc định. Gõ tắt và từ điển được giữ nguyên."
+reset_body = "Cấu hình sẽ về mặc định. Gõ tắt được giữ nguyên."
 debug_heading = "Bật chế độ gỡ lỗi?"
 debug_body = "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Hai mục tuỳ chọn ghi cả nội dung riêng tư, xem lại log trước khi đính kèm vào issue."
 debug_text_check = "Log nội dung"
@@ -756,7 +733,6 @@ hotkey_auto_capitalize = "Tự viết hoa"
 hotkey_abbrev = "Viết tắt"
 hotkey_auto_correct = "Từ sai trả phím gốc"
 hotkey_bypass_url = "Không dấu sau URL"
-hotkey_dictionary = "Từ điển của tôi"
 hotkey_double_space = "2 dấu cách = chấm"
 hotkey_em_dash = "Gạch ngang dài"
 hotkey_macro_editor = "Mở trang Gõ tắt"
@@ -780,7 +756,7 @@ hide_underline = "Ẩn gạch chân ở những app vẽ gạch chân bị lỗi
 dodge_inline_autocomplete = "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành `oỏ`. Mặc định bật (kiểu Xoá thẳng)."
 modern = "Đặt dấu theo chuẩn mới của Bộ GD-ĐT: hòa thay vì hoà."
 free = "Cho dấu đứng tự do trong từ, không buộc phải nằm ở nguyên âm gần nhất."
-auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello. Từ có trong "Từ điển của tôi" thì giữ nguyên như đã soạn.'
+auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello.'
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
 keep_composed_words = "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc. Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
@@ -801,19 +777,18 @@ macro_enabled = "Bật gõ tắt: gõ xong khoá thì nội dung tắt được 
 capitalize_macro = "Khoá viết hoa thì nội dung cũng viết hoa theo."
 macro_in_off_mode = "Gõ tắt vẫn chạy khi tiếng Việt đang tắt."
 emoji_enabled = "Gõ :smile: ra emoji. Tên không khớp thì giữ nguyên chữ đã gõ."
-dictionary_enabled = "Từ trong từ điển cá nhân không bị trả về chuỗi phím gốc."
 debug_log = "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Khi bật sẽ hỏi có ghi nội dung đang gõ và từng phím hay không. Log tự cắt mỗi 5 MB."
 x11_delete = "Cách xoá từ ở ứng dụng X11: xoá đuôi từ, hoặc chỉ xoá theo báo cáo của chính ứng dụng."
 forward_repeat = "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ do compositor chuyển tiếp (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
 preedit_xim = "Dùng cửa sổ gạch chân riêng cho ứng dụng XIM như Java, JetBrains vì chúng không nhận gạch chân của IBus."
 backspace_interval = "Nhịp gửi Backspace. Giảm nếu xoá chậm, tăng nếu app xử lý không kịp."
 post_delay = "Chờ một chút sau khi viết lại cả từ, dành cho app xử lý phím chậm."
-export = "Lưu cấu hình, gõ tắt và từ điển ra một file JSON để mang sang máy khác."
-import = "Đọc file JSON đã xuất và ghi đè cấu hình, gõ tắt, từ điển hiện tại."
+export = "Lưu cấu hình và gõ tắt ra một file JSON để mang sang máy khác."
+import = "Đọc file JSON đã xuất và ghi đè cấu hình, gõ tắt hiện tại."
 desktop_icon = "Ẩn hay hiện dòng MăngRS trong lưới ứng dụng GNOME. Cần vài giây để GNOME nhận."
 focus_extension = "Extension báo tên cửa sổ đang focus cho engine, để luật theo ứng dụng chạy được với ứng dụng Wayland như Chrome, Firefox."
 extension_logout = "Đăng xuất rồi đăng nhập lại để GNOME tải extension mới."
-reset_defaults = "Ghi đè config.toml bằng giá trị mặc định, kể cả menu panel, luật theo app và phím tắt. Gõ tắt và từ điển vẫn giữ."
+reset_defaults = "Ghi đè config.toml bằng giá trị mặc định, kể cả menu panel, luật theo app và phím tắt. Gõ tắt vẫn giữ."
 experimental_features = "Công tắc chính của tab Thử nghiệm. Tắt thì mọi hàng bên dưới bị khoá và bộ gõ chạy theo mặc định, giá trị đã chỉnh vẫn được lưu."
 macro_valid_words = "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản gõ. Bật thì gõ tắt thắng; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại."
 echo_stale = "Chờ các phím Backspace ảo quay về trước khi hiện chữ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."

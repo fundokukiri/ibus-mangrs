@@ -1,8 +1,8 @@
 //! GTK4 + libadwaita settings window, opened from the popup ("Cấu hình") or
 //! with `-gui`.
 //!
-//! Every control writes straight to `config.toml` (and `macros.toml` /
-//! `dictionary.txt`); the engine watches the config file mtime, so changes
+//! Every control writes straight to `config.toml` (and `macros.toml`); the
+//! engine watches the config file mtime, so changes
 //! apply within a second without restarting ibus-daemon.
 //!
 //! Layout: GNOME Settings style — a navigation sidebar on the left, one
@@ -19,7 +19,7 @@ use crate::config::{
     AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config, MenuNode,
     MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode, W2uConfig,
 };
-use crate::macros::{Dictionary, Macros};
+use crate::macros::Macros;
 use gtk4::prelude::*;
 // The crate ships as `libadwaita`; every GNOME project calls it `adw`.
 use adw::prelude::*;
@@ -283,7 +283,6 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("abbreviations", "actions.hotkey_abbrev"),
     ("auto_correct", "actions.hotkey_auto_correct"),
     ("bypass_url", "actions.hotkey_bypass_url"),
-    ("dictionary", "actions.hotkey_dictionary"),
     ("double_space", "actions.hotkey_double_space"),
     ("em_dash", "actions.hotkey_em_dash"),
     ("macro_editor", "actions.hotkey_macro_editor"),
@@ -384,11 +383,9 @@ struct Ui {
     /// clones share the widgets, so reading them reads what the user sees.
     /// The rows live in a plain ListBox — a PreferencesGroup's first_child
     /// is its internal header, so a remove-everything loop would never end.
-    /// The macro table as raw `khóa=nội dung` lines, dictionary-style —
-    /// the only editor for it (a row list would duplicate it).
+    /// The macro table as raw `khóa=nội dung` lines — the only editor for
+    /// it (a row list would duplicate it).
     macros_text: TextView,
-    dictionary_enabled: adw::SwitchRow,
-    dictionary_text: TextView,
     /// App Rules editor: one boxed-list row per rule. The rows hold the
     /// live values — GObject clones share the object — so reading them
     /// reads what the user sees. A plain ListBox, not a PreferencesGroup:
@@ -420,15 +417,13 @@ struct Ui {
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
     save_cb: SharedSave,
-    /// The entries last written to macros.toml, dictionary.txt and
-    /// emoji.toml. A settings change usually touches one of them; rewriting
-    /// the personal dictionary on every knob step costs ~8 ms at 20k words
-    /// and is what made the window feel sticky.
+    /// The entries last written to macros.toml and emoji.toml. A settings
+    /// change usually touches one of them; rewriting a list on every knob
+    /// step is what made the window feel sticky.
     // The raw editor text at the last write: parsing a list only to find it
-    // unchanged cost 7 ms with a 20k-word dictionary on every debounced save,
-    // and a switch or a knob must not pay for the three lists it never touched.
+    // unchanged cost real time on every debounced save, and a switch or a
+    // knob must not pay for the lists it never touched.
     saved_macros: RefCell<Option<String>>,
-    saved_dictionary: RefCell<Option<String>>,
     saved_emoji: RefCell<Option<String>>,
     /// The config.toml mtime this window itself wrote (the last `save_all`):
     /// the live-reload poll skips it — reloading our own save would churn
@@ -688,7 +683,7 @@ impl Ui {
     /// save would write back over the imported file. Takes `&Rc<Self>`
     /// because the rule rows it rebuilds capture the handle in their
     /// reorder/delete handlers.
-    fn refresh(self: &Rc<Self>, config: &Config, macros: &Macros, dictionary: &Dictionary) {
+    fn refresh(self: &Rc<Self>, config: &Config, macros: &Macros) {
         // Normalize the menu design first: an absent or empty design edits
         // the shipped shape. The round-trip assert at the end compares
         // `read()` — which always produces a design — against this copy.
@@ -781,8 +776,6 @@ impl Ui {
         self.emoji_enabled.set_active(config.emoji_enabled);
         *self.emoji_hotkey_value.borrow_mut() = config.emoji_hotkey.clone();
         self.emoji_hotkey_display.render(&config.emoji_hotkey);
-        self.dictionary_enabled
-            .set_active(config.dictionary_enabled);
         self.debug_log_loading.set(true);
         self.debug_log.set_active(config.debug_log);
         self.debug_log_loading.set(false);
@@ -843,10 +836,6 @@ impl Ui {
                 .map(|(k, v)| format!("{k}={v}"))
                 .collect::<Vec<_>>()
                 .join("\n"),
-        );
-        set_text(
-            &self.dictionary_text,
-            &dictionary.words().collect::<Vec<_>>().join("\n"),
         );
         set_text(
             &self.emoji_text,
@@ -982,7 +971,6 @@ impl Ui {
         .into();
         config.emoji_enabled = self.emoji_enabled.is_active();
         config.emoji_hotkey = self.emoji_hotkey_value.borrow().clone();
-        config.dictionary_enabled = self.dictionary_enabled.is_active();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
         config.post_delay_ms = self.post_delay.value() as u64;
         config.adaptive_wait_enabled = self.adaptive_wait.is_active();
@@ -1141,21 +1129,13 @@ impl Ui {
         );
 
         // Each list is compared with what was last written: a knob on the
-        // typing page must not rewrite the personal dictionary.
+        // typing page must not rewrite the macro table.
         let macros_raw = text_of(&self.macros_text);
         if self.saved_macros.borrow().as_deref() != Some(macros_raw.as_str()) {
             let mut macros = Macros::load();
             macros.set_entries(parse_macros(&macros_raw).into_iter());
             macros.save()?;
             *self.saved_macros.borrow_mut() = Some(macros_raw);
-        }
-
-        let dictionary_raw = text_of(&self.dictionary_text);
-        if self.saved_dictionary.borrow().as_deref() != Some(dictionary_raw.as_str()) {
-            let mut dict = Dictionary::load();
-            dict.set_words(parse_dictionary(&dictionary_raw).into_iter());
-            dict.save()?;
-            *self.saved_dictionary.borrow_mut() = Some(dictionary_raw);
         }
 
         let emoji_raw = text_of(&self.emoji_text);
@@ -1177,15 +1157,14 @@ impl Ui {
         self.suppress_save.set(true);
         let config = Config::load();
         let macros = Macros::load();
-        let dictionary = Dictionary::load();
-        self.refresh(&config, &macros, &dictionary);
+        self.refresh(&config, &macros);
         self.suppress_save.set(false);
     }
 }
 
 /// Whether the widgets' parsed list differs from what was last written to
-/// its file: a settings change usually touches one list, and rewriting the
-/// personal dictionary on every knob step is what made the window sticky.
+/// its file: a settings change usually touches one list, and rewriting a
+/// list on every knob step is what made the window sticky.
 /// The macros as the raw table shows them: one `khóa=nội dung` line per pair;
 /// an empty key or value drops the pair (the old text list skipped such lines
 /// too). The emoji table reads with the same rule.
@@ -1194,16 +1173,6 @@ fn parse_macros(raw: &str) -> Vec<(String, String)> {
         .filter_map(|line| line.split_once('='))
         .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
         .filter(|(k, v)| !k.is_empty() && !v.is_empty())
-        .collect()
-}
-
-/// The personal dictionary as the raw editor shows it: one word per line,
-/// `#` comments and blank lines dropped.
-fn parse_dictionary(raw: &str) -> Vec<String> {
-    raw.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_string)
         .collect()
 }
 
@@ -1629,7 +1598,6 @@ fn export_json(path: Option<PathBuf>) -> Result<(), String> {
             .entries()
             .map(|(k, v)| (k.into(), v.into()))
             .collect(),
-        Dictionary::load().words().map(str::to_string).collect(),
         crate::emoji::UserEmoji::load()
             .entries()
             .map(|(k, v)| (k.into(), v.into()))
@@ -1649,9 +1617,6 @@ fn import_json(path: Option<PathBuf>, ui: &Rc<Ui>) -> Result<(), String> {
     let mut macros = Macros::load();
     macros.set_entries(backup.macros.into_iter());
     macros.save().map_err(|e| e.to_string())?;
-    let mut dict = Dictionary::load();
-    dict.set_words(backup.dictionary.into_iter());
-    dict.save().map_err(|e| e.to_string())?;
     // Version 1 files carry no emoji section: restoring one must leave the
     // user's `emoji.toml` alone instead of wiping it with an empty table.
     if backup.version >= 2 {
@@ -1666,7 +1631,7 @@ fn import_json(path: Option<PathBuf>, ui: &Rc<Ui>) -> Result<(), String> {
     // values still held by the not-yet-refreshed widgets.
     let config = Config::load();
     ui.suppress_save.set(true);
-    ui.refresh(&config, &macros, &dict);
+    ui.refresh(&config, &macros);
     ui.suppress_save.set(false);
     Ok(())
 }

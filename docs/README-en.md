@@ -160,7 +160,6 @@ udev reads every file in the directory, so the old rule stays effective. Details
 ~/.config/ibus-mangrs/config.toml     # all settings, hot-reloaded within ~1 s
 ~/.config/ibus-mangrs/macros.toml     # one key=expansion per line, $TIME / $DATE
 ~/.config/ibus-mangrs/emoji.toml      # name = "glyph" pairs
-~/.config/ibus-mangrs/dictionary.txt  # words never auto-restored
 ~/.cache/ibus-mangrs/debug.log        # the debug log (while debug mode is on), rotates at 5 MB
 ```
 

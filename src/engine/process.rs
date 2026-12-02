@@ -581,8 +581,8 @@ impl Engine {
     /// keys and is not a Vietnamese syllable, so the raw keys go back. The
     /// check is the prefix one — what ibus-bamboo uses while typing — so a
     /// still-extendable state like `đuo` stays composed instead of flickering
-    /// back to `dduo`. A word with an undone mark (`tê` + 'e' → `tee`), or one
-    /// in the dictionary, is never restored. Shared by the preedit display and
+    /// back to `dduo`. A word with an undone mark (`tê` + 'e' → `tee`) is
+    /// never restored. Shared by the preedit display and
     /// the word end so the client commits the same string a word break would.
     /// With `extended_onsets` off (the default) no f/j/w word composes a
     /// valid prefix, so English words restore through the generic path; with
@@ -595,11 +595,7 @@ impl Engine {
         if valid_prefix {
             return false;
         }
-        let dict_hit = self
-            .dictionary
-            .as_ref()
-            .is_some_and(|d| d.contains(&word.to_lowercase()));
-        !dict_hit && !self.wrapper.undo_in_word()
+        !self.wrapper.undo_in_word()
     }
 
     /// The uinput mode (Flow): the application keeps the raw keystroke;
@@ -1242,11 +1238,7 @@ impl Engine {
         // Vietnamese syllable (English typing). The raw keys already sit in
         // the application — keep them instead of rewriting the word into a
         // syllable the user never meant (same gate as the inline modes).
-        let dict_hit = self
-            .dictionary
-            .as_ref()
-            .is_some_and(|d| d.contains(&word.to_lowercase()));
-        if self.auto_restore && !valid && !dict_hit && !self.wrapper.undo_in_word() {
+        if self.auto_restore && !valid && !self.wrapper.undo_in_word() {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
