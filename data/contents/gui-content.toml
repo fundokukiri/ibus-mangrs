@@ -113,14 +113,14 @@ json_filter = "Tệp JSON"
 unassigned = "Chưa gán"
 a11y_unassigned = "chưa gán"
 capture_waiting = "Đang chờ phím…"
-capture_body = "Nhấn tổ hợp phím mới. Esc để hủy, Backspace để xóa."
+capture_body = "Nhấn tổ hợp phím mới. Esc để huỷ, Backspace để xoá."
 capture_add_body = "Chọn chức năng rồi nhấn tổ hợp phím. Esc để hủy."
 capture_bad_key = "Phím này không dùng được, thử phím khác"
 conflict_used = "Đã dùng cho: {f}"
 cancel = "Huỷ"
 delete = "Xoá"
 tune = "Tùy chỉnh"
-deleted_toast = "Đã xóa"
+deleted_toast = "Đã xoá"
 undo = "Hoàn tác"
 save_alert_heading = "Không lưu được cấu hình"
 export_dialog = "Xuất cấu hình"
@@ -160,7 +160,7 @@ subtitle = "{n} chế độ, xoay vòng"
 
 [rows.enabled]
 title = "Bật tiếng Việt"
-subtitle = "Tắt là mọi phím đi thẳng vào app"
+subtitle = "Tắt là mọi phím đi thẳng vào ứng dụng"
 
 [rows.method]
 title = "Kiểu gõ"
@@ -183,12 +183,12 @@ title = "Phím tắt bật/tắt tiếng Việt"
 subtitle = "Gán tổ hợp để bật hoặc tắt"
 
 [rows.hotkey_app_rule]
-title = "Phím tắt chọn luật theo app"
+title = "Phím tắt chọn luật theo ứng dụng"
 subtitle = "Mở menu chế độ tại con trỏ"
 
 [rows.hide_underline]
 title = "Ẩn gạch chân"
-subtitle = "Chữ đang gõ không có gạch chân (tùy app)"
+subtitle = "Chữ đang gõ không gạch chân"
 
 # --- page Dấu & tự động -----------------------------------------------------
 
@@ -214,7 +214,7 @@ subtitle = "hòa (chuẩn mới) thay vì hoà (chuẩn cũ)"
 
 [rows.free]
 title = "Đặt dấu tự do"
-subtitle = "Đặt dấu tự do trong từ: hoangf → hoàng"
+subtitle = "hoangf → hoàng, dấu đứng đâu cũng được"
 
 [rows.auto_correct]
 title = "Khôi phục từ không phải tiếng Việt"
@@ -238,7 +238,7 @@ subtitle = "URL giữ nguyên tới dấu cách"
 
 [rows.w2u]
 title = "W thành ư"
-subtitle = "w = ư, wa = ưa"
+subtitle = "wa → ưa, wo → ơ"
 
 [rows.bracket]
 title = "[ ] thành ơ ư"
@@ -258,18 +258,18 @@ subtitle = "Thay cho gõ dấu chấm tay"
 
 [rows.keep_composed_words]
 title = "Giữ từ khi gõ thêm phím"
-subtitle = "tùng + g → tùngg, không về tungfg"
+subtitle = "tùng + g → tùngg, không nuốt chữ"
 
 [rows.flow_atomic_rewrite]
 title = "Đổi dấu không nháy (Flow)"
-subtitle = "gửi một lượt, không thấy chữ bị xoá dở"
+subtitle = "Không nháy khi đổi dấu"
 
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp như bàn phím thường"
 subtitle = "giữ o → oooo, không ghép thành ô"
 [rows.retone_committed]
 title = "Sửa dấu từ đã gõ"
-subtitle = "gõ dấu để sửa dấu từ đã gõ"
+subtitle = "Đưa con trỏ vào từ, gõ dấu mới"
 
 [rows.suggest_words]
 title = "Gợi ý từ khi gõ"
@@ -277,7 +277,7 @@ subtitle = "Dải gợi ý cạnh con trỏ"
 
 [rows.dodge_fix]
 title = "Sửa lỗi gõ trong ô địa chỉ"
-subtitle = "Trước ra oỏ, giờ ra ỏ"
+subtitle = "Sửa chữ lỗi trong ô địa chỉ"
 off = "Tắt"
 raw = "Xoá thẳng"
 marker = "Chèn dấu ·"
@@ -292,23 +292,23 @@ button = "Xoá"
 
 [rows.adaptive_wait]
 title = "Chế độ thích ứng"
-subtitle = "Dội về muộn thì chờ thêm, tối đa 30 ms"
+subtitle = "Máy chậm thì tự chờ thêm"
 
 [rows.preferred_backend]
 title = "Cách chèn phím"
-subtitle = "Ưu tiên cách chèn phím"
+subtitle = "Tự động là tốt nhất"
 
 [rows.macro_valid_words]
 title = "Gõ tắt thắng từ tiếng Việt"
-subtitle = "Khoá trùng từ thật vẫn mở"
+subtitle = "cam → mở gõ tắt, không ra từ"
 
 [rows.echo_stale]
 title = "Chờ phím ảo quay về (ms)"
-subtitle = "Quá hạn thì đổ chữ luôn"
+subtitle = "Chờ lâu hơn khi máy chậm"
 
 [rows.idle_commit]
 title = "Tự chốt từ khi ngừng gõ (ms)"
-subtitle = "Như bấm dấu cách"
+subtitle = "Ngừng gõ thì tự chốt từ"
 
 [rows.experimental_features]
 title = "Tính năng thử nghiệm"
@@ -341,15 +341,15 @@ title = "Định dạng giờ & ngày"
 
 [rows.language]
 title = "Ngôn ngữ"
-subtitle = "Ngôn ngữ cửa sổ cài đặt"
+subtitle = "Tiếng Việt hoặc tiếng Anh"
 
 [rows.backspace_tone]
 title = "Xoá dấu bằng Backspace"
 subtitle = "Cách xoá dấu khi Backspace"
 
 [rows.nav_key_while_preedit]
-title = "Điều hướng khi còn từ"
-subtitle = "Phím mũi tên khi còn từ gõ dở"
+title = "Phím mũi tên khi đang gõ từ"
+subtitle = "Chạm phím mũi tên thì chốt từ"
 
 [rows.flow_per_key_delay]
 title = "Flow: hiện dấu"
@@ -365,11 +365,11 @@ subtitle = "Mặc định: {n}"
 
 [rows.macro_enabled]
 title = "Bật gõ tắt"
-subtitle = "Khóa mở rộng thành cụm khi hết từ"
+subtitle = "Khoá mở rộng thành cụm khi hết từ"
 
 [rows.capitalize_macro]
 title = "Viết hoa gõ tắt"
-subtitle = "Khóa viết hoa → nội dung viết hoa theo"
+subtitle = "Khoá viết hoa → nội dung viết hoa theo"
 
 [rows.macro_in_off_mode]
 title = "Gõ tắt khi tắt tiếng Việt"
@@ -377,11 +377,11 @@ subtitle = "Vẫn mở rộng khi tiếng Việt đang tắt"
 
 [rows.emoji_enabled]
 title = "Gõ tắt emoji"
-subtitle = "Gõ :tên: thành emoji"
+subtitle = "cuoi: → 😄"
 
 [rows.hotkey_emoji]
 title = "Phím tắt mở bảng emoji"
-subtitle = "Mở menu emoji tại con trỏ"
+subtitle = "Gán tổ hợp để mở bảng"
 
 [groups.emoji.shortcut]
 subtitle = "Gán ở trang Phím tắt"
@@ -399,7 +399,7 @@ error_many = "{k} dòng thiếu dấu =, bắt đầu từ dòng {n}"
 hint_line = "Mỗi dòng một mục, dạng khoá = nội dung."
 open_tooltip = "Mở emoji.toml"
 [rows.macro_key]
-tooltip = "Khóa gõ tắt (gõ xong sẽ mở rộng)"
+tooltip = "Khoá gõ tắt (gõ xong sẽ mở rộng)"
 
 [rows.macro_value]
 tooltip = "Nội dung mở rộng ($TIME, $DATE)"
@@ -440,7 +440,7 @@ description = "Luật đầu tiên thắng; none = app không báo tên."
 tooltip = "Chỉ app dùng GTK IM module mới báo tên riêng; app Wayland hiện là gnome-shell, app X11/khác là none. Cài extension MăngRS Focus (data/extension) để nhận tên app Wayland-native."
 
 [rows.rule_name]
-title = "Tên app"
+title = "Tên ứng dụng"
 placeholder = "vd: firefox, org.gnome.Console"
 tooltip = "Tên app: khớp một phần, không phân biệt hoa/thường (vd firefox, sublime)"
 
@@ -494,7 +494,7 @@ table.duplicate = "trùng khoá — dòng dưới thắng"
 add_button = "Thêm luật"
 add_toast = "Đã thêm luật cho {app}"
 copy_toast = "Đã sao chép {app}"
-deleted_toast = "Đã xóa luật"
+deleted_toast = "Đã xoá luật"
 empty = "Chưa có luật nào"
 mode_hidden = "(đang ẩn)"
 pseudo_wayland = "gnome-shell (app Wayland)"
@@ -510,7 +510,7 @@ description = "Tùy chỉnh menu popup trên panel IBus."
 add_button = "Thêm mục"
 add_tooltip = "Thêm mục vào cuối menu"
 added_toast = "Đã thêm mục"
-deleted_toast = "Đã xóa"
+deleted_toast = "Đã xoá"
 empty = "Trống"
 add_here = "Thêm"
 row_menu_tooltip = "Thao tác với mục này"
@@ -554,7 +554,7 @@ kind_entry = "Mục chọn"
 title = "Dấu &amp; điều hướng"
 
 [groups.tune.pacing]
-title = "Nhịp gõ &amp; độ trễ uinput"
+title = "Nhịp gõ &amp; phím ảo"
 description = "Chỉ áp dụng cho Flow, đơn vị ms."
 
 [groups.tune.nhip]
@@ -567,7 +567,7 @@ subtitle = "Quá ngắn thì chữ hiện trước dấu"
 
 [rows.key_delete_grace]
 title = "Chờ sau phím xoá thật"
-subtitle = "Cho app không báo chữ đang gõ"
+subtitle = "Cho ứng dụng không báo chữ đang gõ"
 
 [rows.focus_bounce]
 title = "Hoãn reset khi mất focus"
@@ -599,7 +599,7 @@ description = "Cửa sổ do compositor chuyển tiếp (terminal, Firefox) bỏ
 
 [rows.forward_repeat]
 title = "Gửi phím lặp khi giữ Backspace"
-subtitle = "Cho cửa sổ qua relay"
+subtitle = "Cho terminal và Firefox"
 
 [groups.tune.xim]
 title = "Tương thích X11/XIM"
@@ -705,11 +705,11 @@ tiers_keys = ": từng phím"
 tiers_both = ": nội dung đang gõ + từng phím"
 
 [rows.x11_delete]
-title = "Xoá đuôi từ ở app X11"
-subtitle = "Cách xoá từ ở app X11"
+title = "Xoá đuôi từ ở ứng dụng X11"
+subtitle = "Cách xoá từ ở ứng dụng X11"
 
 [rows.preedit_xim]
-title = "Preedit cho app XIM"
+title = "Preedit cho ứng dụng XIM"
 subtitle = "Cửa sổ preedit riêng cho XIM"
 
 [rows.pacing]
@@ -722,7 +722,7 @@ subtitle = "Giảm nếu xoá chậm"
 
 [rows.post_delay]
 title = "Chờ viết lại từ"
-subtitle = "Cho app xử lý phím chậm"
+subtitle = "Cho ứng dụng xử lý phím chậm"
 
 # --- page Giới thiệu --------------------------------------------------------
 
@@ -774,7 +774,7 @@ debug_try = "Gõ vào ô này để xem bộ gõ có nhận phím không: dòng 
 hotkey_emoji = "Mở menu emoji tại con trỏ. Gán tổ hợp ở trang Phím tắt."
 enabled = "Bật hoặc tắt cả bộ gõ. Khi tắt, phím đi thẳng vào app như chưa cài."
 method = "Kiểu gõ quyết định cách ra chữ có dấu, ví dụ Telex gõ ss ra á, VNI gõ a1 ra á."
-mode = "Cách đưa chữ vào app. Gạch chân hiện chữ ngay trong app, cần app hỗ trợ. Surrounding sửa đuôi từ dựa vào báo cáo của chính app. Flow chèn từng phím, cần backend chèn phím. Forward Backspace chạy được ở mọi app. OFF tắt tiếng Việt."
+mode = "Gạch chân hiện chữ ngay trong ứng dụng, cần ứng dụng hỗ trợ. Surrounding sửa đuôi từ dựa vào báo cáo của chính ứng dụng. Flow chèn từng phím. Forward Backspace chạy được ở mọi ứng dụng. OFF tắt tiếng Việt."
 charset = "Bảng mã chữ. Unicode dùng cho mọi việc thường ngày, VNI và TCVN3 chỉ để đọc file cũ."
 hide_underline = "Ẩn gạch chân ở những app vẽ gạch chân bị lỗi, ví dụ vài game và terminal."
 dodge_inline_autocomplete = "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành `oỏ`. Mặc định bật (kiểu Xoá thẳng)."

@@ -212,7 +212,7 @@ subtitle = "hòa (new standard), not hoà (old)"
 
 [rows.free]
 title = "Free tone placement"
-subtitle = "Tone anywhere: hoangf → hoàng"
+subtitle = "hoangf → hoàng, the mark goes anywhere"
 
 [rows.auto_correct]
 title = "Restore non-Vietnamese words"
@@ -236,7 +236,7 @@ subtitle = "URLs stay raw up to a space"
 
 [rows.w2u]
 title = "W to ư"
-subtitle = "w = ư, wa = ưa"
+subtitle = "wa → ưa, wo → ơ"
 
 [rows.bracket]
 title = "[ ] to ơ ư"
@@ -256,18 +256,18 @@ subtitle = "Saves typing the period"
 
 [rows.keep_composed_words]
 title = "Keep the word, add the letter"
-subtitle = "tùng + g → tùngg, not tungfg"
+subtitle = "tùng + g → tùngg, nothing swallowed"
 
 [rows.flow_atomic_rewrite]
 title = "No flicker on a mark (Flow)"
-subtitle = "one dispatch, nothing deleted in view"
+subtitle = "No flicker while the mark changes"
 
 [rows.keep_repeats_raw]
 title = "Held keys repeat like a keyboard"
 subtitle = "hold o → oooo, not ô"
 [rows.retone_committed]
 title = "Fix the mark of a typed word"
-subtitle = "the tone key fixes a typed word's mark"
+subtitle = "Caret in a word, press a tone key"
 
 [rows.suggest_words]
 title = "Word suggestions while typing"
@@ -275,7 +275,7 @@ subtitle = "A suggestion strip by the caret"
 
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
-subtitle = "Used to type oỏ, now ỏ"
+subtitle = "Fixes mangled text in the address bar"
 off = "Off"
 raw = "Delete directly"
 marker = "Insert the · marker"
@@ -290,23 +290,23 @@ button = "Clear"
 
 [rows.adaptive_wait]
 title = "Adaptive mode"
-subtitle = "Late echoes add a little wait, max 30 ms"
+subtitle = "A slow machine adds a little wait"
 
 [rows.preferred_backend]
 title = "Key injection"
-subtitle = "Preferred way to inject keys"
+subtitle = "Automatic is the best default"
 
 [rows.macro_valid_words]
 title = "Shorthand beats real words"
-subtitle = "A shortcut on a real word expands"
+subtitle = "cam expands, it does not type the word"
 
 [rows.echo_stale]
 title = "Wait for virtual keys (ms)"
-subtitle = "Past the limit the text lands"
+subtitle = "Waits longer on a slow machine"
 
 [rows.idle_commit]
 title = "Commit on pause (ms)"
-subtitle = "As if Space was pressed"
+subtitle = "A pause ends the word"
 
 [rows.experimental_features]
 title = "Experimental features"
@@ -339,15 +339,15 @@ title = "Time & date format"
 
 [rows.language]
 title = "Language"
-subtitle = "Settings window language"
+subtitle = "Vietnamese or English"
 
 [rows.backspace_tone]
 title = "Delete tones with Backspace"
 subtitle = "How Backspace eats a tone"
 
 [rows.nav_key_while_preedit]
-title = "Navigation while a word is open"
-subtitle = "Arrow keys while a word is open"
+title = "Arrow keys while typing a word"
+subtitle = "An arrow key commits the word"
 
 [rows.flow_per_key_delay]
 title = "Flow: show the mark"
@@ -375,11 +375,11 @@ subtitle = "Also expands while Vietnamese is off"
 
 [rows.emoji_enabled]
 title = "Emoji shorthand"
-subtitle = "Typing :name: becomes an emoji"
+subtitle = "cuoi: → 😄"
 
 [rows.hotkey_emoji]
 title = "Emoji picker shortcut"
-subtitle = "Opens the emoji menu at the caret"
+subtitle = "Assign a combo to open it"
 
 [groups.emoji.shortcut]
 subtitle = "Assign it on the Shortcuts page"
@@ -552,7 +552,7 @@ kind_entry = "Entry"
 title = "Marks & navigation"
 
 [groups.tune.pacing]
-title = "Key pace & uinput delay"
+title = "Key pace & virtual keys"
 description = "Flow only, in milliseconds."
 
 [groups.tune.nhip]
@@ -597,7 +597,7 @@ description = "A window the compositor relays (a terminal, Firefox) drops the re
 
 [rows.forward_repeat]
 title = "Send the repeat of a held Backspace"
-subtitle = "For a relayed window"
+subtitle = "For terminals and Firefox"
 
 [groups.tune.xim]
 title = "X11/XIM compatibility"
@@ -771,7 +771,7 @@ debug_try = "Typing here shows whether the IME sees your keys: a new line on the
 hotkey_emoji = "Opens the emoji menu at the caret. Assign the combo on the Shortcuts page."
 enabled = "Turns the whole IME on or off. Off sends keys straight to the app as if MăngRS were not installed."
 method = "The typing method decides how accented letters are built, e.g. Telex types ss for á and VNI types a1 for á."
-mode = "How text reaches the app. Underline shows the word in the app and needs preedit support. Surrounding repairs the word tail through the app's own text reports. Flow injects every key, so it needs an injection backend. Forward Backspace works in every app. OFF turns Vietnamese typing off."
+mode = "Underline shows the word in the app and needs preedit support. Surrounding repairs the word tail from the app's own text reports. Flow injects every key. Forward Backspace works in every app. OFF turns Vietnamese typing off."
 charset = "The character table. Unicode covers everyday use, VNI and TCVN3 are only for reading old files."
 hide_underline = "Hides the underline in apps that draw it wrong, such as some games and terminals."
 dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. On by default (Xoá thẳng style)."
