@@ -28,7 +28,7 @@ editor.key_title = "Khoá"
 editor.value_title = "Nội dung"
 editor.exists = "Khoá này đã có rồi"
 editor.add = "Thêm"
-editor.delete = "Xóa"
+editor.delete = "Xoá"
 editor.count = "{n} mục"
 editor.empty_title = "Chưa có mục nào"
 editor.no_match = "Không có dòng khớp. Thử từ khóa khác."
@@ -45,12 +45,12 @@ name = "MăngRS"
 [pages]
 debugging = "Gỡ lỗi"
 typing = "Chung"
-tone = "Dấu & Chính tả"
+tone = "Dấu & chính tả"
 macros = "Gõ tắt"
 emoji = "Emoji"
 data = "Từ điển"
 rules = "Ứng dụng"
-panel = "Menu panel"
+panel = "Menu trên panel"
 hotkeys = "Phím tắt"
 other = "Cài đặt nâng cao"
 about = "Giới thiệu"
@@ -64,7 +64,7 @@ none = "Không có kết quả"
 page_kind = "Trang"
 
 [misc]
-status_stale = "bản cài mới hơn, khởi động lại IBus"
+status_stale = "Có bản mới, cần khởi động lại IBus"
 debug_copy_path = "Sao chép đường dẫn"
 section_try = "Thử gõ"
 debug_open_folder = "Mở thư mục"
@@ -76,7 +76,7 @@ debug_pause = "Tạm dừng cuộn"
 debug_log_missing = "Không có đường dẫn log"
 debug_log_absent = "chưa ghi"
 debug_kind = "Loại dòng"
-debug_try_placeholder = "Gõ thử ở đây, log bên trái chạy theo"
+debug_try_placeholder = "Gõ thử ở đây để xem log bên trái"
 section_system = "Hệ thống"
 section_insert = "Cách chèn"
 section_files = "Tệp"
@@ -87,7 +87,7 @@ status_unknown = "Chưa rõ engine"
 status_running = "Engine đang chạy"
 status_stopped = "Engine không chạy"
 status_stopped_hint = "IBus chỉ khởi động engine khi có phím"
-metric_avg = "Trễ TB"
+metric_avg = "Trễ trung bình"
 metric_max = "Tối đa"
 metric_log = "Log"
 debug_hide_text = "Ẩn nội dung gõ và macro khi sao chép"
@@ -117,8 +117,8 @@ capture_body = "Nhấn tổ hợp phím mới. Esc để hủy, Backspace để 
 capture_add_body = "Chọn chức năng rồi nhấn tổ hợp phím. Esc để hủy."
 capture_bad_key = "Phím này không dùng được, thử phím khác"
 conflict_used = "Đã dùng cho: {f}"
-cancel = "Hủy"
-delete = "Xóa"
+cancel = "Huỷ"
+delete = "Xoá"
 tune = "Tùy chỉnh"
 deleted_toast = "Đã xóa"
 undo = "Hoàn tác"
@@ -172,15 +172,15 @@ subtitle = "Cách đưa chữ vào ứng dụng"
 
 [rows.charset]
 title = "Bảng mã"
-subtitle = "Unicode và 10 bảng mã cũ"
+subtitle = "Unicode hằng ngày, 10 bảng mã cũ"
 
 [rows.hotkey_mode]
 title = "Phím tắt đổi chế độ gõ"
-subtitle = "Đổi chế độ gõ bằng phím"
+subtitle = "Gán tổ hợp để xoay vòng chế độ"
 
 [rows.hotkey_enabled]
 title = "Phím tắt bật/tắt tiếng Việt"
-subtitle = "Bật tắt tiếng Việt bằng phím"
+subtitle = "Gán tổ hợp để bật hoặc tắt"
 
 [rows.hotkey_app_rule]
 title = "Phím tắt chọn luật theo app"
@@ -230,7 +230,7 @@ subtitle = "f, j, w làm âm đầu"
 
 [rows.abbrev]
 title = "Giữ đ trong từ viết tắt"
-subtitle = "ddc, ddk không thành đ"
+subtitle = "ddc, ddk vẫn ra đc, đk"
 
 [rows.bypass_url]
 title = "Không gõ dấu sau URL"
@@ -283,7 +283,7 @@ raw = "Xoá thẳng"
 marker = "Chèn dấu ·"
 [rows.suggest_learn]
 title = "Học từ khi chọn gợi ý"
-subtitle = "Ưu tiên từ anh đã chọn"
+subtitle = "Ưu tiên từ bạn đã chọn"
 
 [rows.learn_clear]
 title = "Xoá dữ liệu đã học"
@@ -344,12 +344,12 @@ title = "Ngôn ngữ"
 subtitle = "Ngôn ngữ cửa sổ cài đặt"
 
 [rows.backspace_tone]
-title = "Xóa dấu bằng Backspace"
+title = "Xoá dấu bằng Backspace"
 subtitle = "Cách xoá dấu khi Backspace"
 
 [rows.nav_key_while_preedit]
 title = "Điều hướng khi còn từ"
-subtitle = "Phím mũi tên đầu tiên khi còn từ gõ dở"
+subtitle = "Phím mũi tên khi còn từ gõ dở"
 
 [rows.flow_per_key_delay]
 title = "Flow: hiện dấu"
@@ -464,22 +464,22 @@ tooltip = "Kéo để đổi thứ tự luật"
 tooltip = "Thao tác với luật này"
 up = "Lên"
 down = "Xuống"
-delete = "Xóa"
+delete = "Xoá"
 
 [app_tuning]
 title = "Tùy chỉnh riêng cho {app}"
-import.window = "Lấy bộ cài từ app khác"
-import.into = "Áp dụng vào {app}"
-import.title = "Lấy bộ cài từ app khác"
-import.subtitle = "Chép giá trị riêng của app khác vào app này"
-import.button = "Chọn app nguồn…"
+import.window = "Lấy thiết lập từ ứng dụng khác"
+import.into = "Áp dụng cho {app}"
+import.title = "Lấy thiết lập từ ứng dụng khác"
+import.subtitle = "Chép thiết lập riêng của ứng dụng khác vào ứng dụng này"
+import.button = "Chọn ứng dụng nguồn…"
 import.search = "Tìm app hoặc luật…"
-import.group = "{n} luật cùng một app"
-import.none = "Chưa chọn app nguồn"
-import.picked = "Sẽ lấy bộ cài của {app}"
+import.group = "{n} luật cho cùng ứng dụng"
+import.none = "Chưa chọn ứng dụng nguồn"
+import.picked = "Sẽ lấy thiết lập của {app}"
 import.apply = "Áp dụng"
 import.cancel = "Huỷ"
-import.done = "Đã lấy bộ cài của {app}"
+import.done = "Đã lấy thiết lập của {app}"
 
 table.search = "Tìm dòng…"
 table.all = "Tất cả"
@@ -517,13 +517,13 @@ row_menu_tooltip = "Thao tác với mục này"
 move_up = "Lên"
 move_down = "Xuống"
 move_out = "Đưa ra khỏi thư mục"
-item_delete = "Xóa"
+item_delete = "Xoá"
 reset_heading = "Đặt lại menu?"
 reset_body = "Mọi thay đổi thiết kế hiện tại sẽ mất."
 reset_tooltip = "Đặt lại menu về thiết kế mặc định"
 rename_heading = "Đổi tên thư mục"
 rename_body = "Nhập tên mới cho thư mục đang chọn"
-rename_cancel = "Hủy"
+rename_cancel = "Huỷ"
 rename_apply = "Đổi tên"
 
 # Picker labels (menu tổng để chọn loại mục cần thêm)
@@ -559,7 +559,7 @@ description = "Chỉ áp dụng cho Flow, đơn vị ms."
 
 [groups.tune.nhip]
 title = "Nhịp gõ"
-description = "Thời gian chờ của cả bốn chế độ, tính bằng mili giây. P: gạch chân · S: Surrounding · F: Flow · FB: ForwardBackspace."
+description = "Thời gian chờ của từng chế độ, tính bằng mili giây."
 
 [rows.echo_apply_grace]
 title = "Chờ sau phím xoá"
@@ -670,7 +670,7 @@ reset_body = "Cấu hình sẽ về mặc định. Gõ tắt và từ điển đ
 debug_heading = "Bật chế độ gỡ lỗi?"
 debug_body = "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Hai mục tuỳ chọn ghi cả nội dung riêng tư, xem lại log trước khi đính kèm vào issue."
 debug_text_check = "Log nội dung"
-debug_keys_check = "Keyloger"
+debug_keys_check = "Ghi log từng phím"
 debug_apply = "Bật gỡ lỗi"
 
 [groups.other.advanced]
@@ -763,7 +763,7 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở Cài đặt"
 
 [tips]
-adaptive_wait = "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
+adaptive_wait = "Khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tùy chỉnh gõ vẫn là mức tối thiểu."
 debug_buffer = "Chữ đang có trong ô thử, lấy ngay từ ô chứ không phải từ bộ gõ."
 debug_log_pause = "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại."
 debug_hide = "Bật: báo cáo thay chữ đã gõ bằng ***, macro chỉ còn số lượng. Tắt: báo cáo mang cả hai."
@@ -820,7 +820,7 @@ echo_stale = "Chờ các phím Backspace ảo quay về trước khi đổ chữ
 idle_commit = "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự commit như bấm dấu cách. Số ms là ngưỡng nghỉ tay."
 flow_per_key = "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ đổ chữ vào app, thấp thì dấu hiện sớm hơn."
 flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ dấu mới thì từ vẫn biến hoá tiếp thay vì rơi về chữ thường."
-flow_backspace_restore = "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi sửa màn hình, mặc định 150."
+flow_backspace_restore = "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi sửa màn hình, mặc định 5."
 nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên vẫn chạy ngay như ibus-bamboo. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ commit từ."
 hotkey_app_rule = "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt."
 show_toasts = "Bong bóng nhỏ khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại."
