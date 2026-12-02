@@ -51,10 +51,9 @@ fn build_inner(
 ) -> (adw::ApplicationWindow, Rc<Ui>, Option<gtk4::Window>) {
     let config = Config::load();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     let ui = widgets();
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
 
     // --- pages: grouped-card settings style (section header + cards) ---
 
@@ -75,9 +74,6 @@ fn build_inner(
 
     // ===== Page 3b: Emoji — shortcode typing and the user's own table.
     let emoji_page = pages::emoji::build(&ui);
-
-    // ===== Page 4: Từ điển — the personal dictionary (text area).
-    let data_page = pages::data::build(&ui);
 
     // ===== Page 5: Luật — chip, quick-add, list editor, preview.
     let rules_page = pages::rules::build(&ui);
@@ -105,7 +101,7 @@ fn build_inner(
     // Content: one page per section, crossfading. Stack names are stable —
     // the engine opens pages with `--page=<name>`.
     // (stack name, sidebar label, symbolic icon from the icon theme)
-    let pages: [(&str, String, &str); 13] = [
+    let pages: [(&str, String, &str); 12] = [
         (
             "typing",
             t("pages.typing", "Chung"),
@@ -127,11 +123,6 @@ fn build_inner(
             "edit-find-replace-symbolic",
         ),
         ("emoji", t("pages.emoji", "Emoji"), "face-smile-symbolic"),
-        (
-            "data",
-            t("pages.data", "Từ điển"),
-            "accessories-dictionary-symbolic",
-        ),
         (
             "rules",
             t("pages.rules", "Ứng dụng"),
@@ -168,17 +159,16 @@ fn build_inner(
             "help-about-symbolic",
         ),
     ];
-    let pages_refs: [(&str, &str, &str); 13] = std::array::from_fn(|i| {
+    let pages_refs: [(&str, &str, &str); 12] = std::array::from_fn(|i| {
         let (name, title, icon) = &pages[i];
         (*name, title.as_str(), *icon)
     });
-    let page_boxes: [&gtk4::Widget; 13] = [
+    let page_boxes: [&gtk4::Widget; 12] = [
         typing_page.upcast_ref(),
         tone_page.upcast_ref(),
         tune_page.upcast_ref(),
         macro_page.upcast_ref(),
         emoji_page.upcast_ref(),
-        data_page.upcast_ref(),
         rules_page.upcast_ref(),
         panel_page.upcast_ref(),
         hotkeys_page.upcast_ref(),
@@ -770,7 +760,7 @@ fn build_inner(
         // The technical page's own name, for completeness.
         Some("tune") => "tune",
         Some("hotkeys") | Some("shortcuts") => "hotkeys",
-        Some("dictionary") | Some("backup") => "data",
+        Some("backup") => "other",
         // The old "apps" page was the app rules page.
         Some("apps") => "rules",
         Some("menupanel") => "panel",
@@ -801,9 +791,8 @@ fn build_inner(
     {
         let write = Rc::clone(&write_now);
         // One save per burst: a spin button reports every step and a typed
-        // range reports every digit, so saving inline stalled the main loop
-        // on the personal dictionary's rewrite. The engine polls the file,
-        // so the coalesced write loses nothing.
+        // range reports every digit, so saving inline stalled the main loop.
+        // The engine polls the file, so the coalesced write loses nothing.
         let pending = Rc::new(Cell::new(false));
         // A save still waiting on the debounce must not die with the window:
         // the last knob turn before a close is the user's.
@@ -928,12 +917,11 @@ fn build_inner(
         }
         // Text views save when focus leaves the window's text area. The
         // raw macro editor additionally rebuilds the row list from its
-        // lines (the dictionary text saves straight through the funnel).
+        // lines.
         {
             let s = save.clone();
             let controller = gtk4::EventControllerFocus::new();
             controller.connect_leave(move |_| s());
-            ui.dictionary_text.add_controller(controller);
         }
         {
             let s = save.clone();
@@ -1060,7 +1048,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     let s = Rc::clone(&save);
     ui.dodge_fix.connect_selected_notify(move |_| s());
     on_change!(ui.emoji_enabled);
-    on_change!(ui.dictionary_enabled);
     on_change!(ui.hide_underline);
     on_change!(ui.x11_delete);
     on_change!(ui.preedit_xim);

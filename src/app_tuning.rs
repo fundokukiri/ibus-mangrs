@@ -70,8 +70,6 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emoji_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dictionary_enabled: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abbreviations: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_underline: Option<bool>,
@@ -125,7 +123,6 @@ impl Tuning {
             macro_in_off_mode,
             macro_expand_valid_words,
             emoji_enabled,
-            dictionary_enabled,
             abbreviations,
             hide_underline,
             forward_repeat_delete,
@@ -170,7 +167,6 @@ impl Tuning {
             "macro_in_off_mode" => &mut self.macro_in_off_mode,
             "macro_expand_valid_words" => &mut self.macro_expand_valid_words,
             "emoji_enabled" => &mut self.emoji_enabled,
-            "dictionary_enabled" => &mut self.dictionary_enabled,
             "abbreviations" => &mut self.abbreviations,
             "hide_underline" => &mut self.hide_underline,
             "forward_repeat_delete" => &mut self.forward_repeat_delete,
@@ -224,7 +220,6 @@ impl Tuning {
             macro_in_off_mode: Some(c.macro_in_off_mode),
             macro_expand_valid_words: Some(c.macro_expand_valid_words),
             emoji_enabled: Some(c.emoji_enabled),
-            dictionary_enabled: Some(c.dictionary_enabled),
             abbreviations: Some(c.abbreviations),
             hide_underline: Some(c.hide_underline),
             forward_repeat_delete: Some(c.forward_repeat_delete),
@@ -263,7 +258,6 @@ impl Tuning {
             macro_in_off_mode,
             macro_expand_valid_words,
             emoji_enabled,
-            dictionary_enabled,
             abbreviations,
             hide_underline,
             forward_repeat_delete,

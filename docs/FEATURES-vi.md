@@ -81,7 +81,6 @@ dở — preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa
 - **Gõ tắt** (`macros.toml`): mỗi dòng `key=nội dung`, hỗ trợ `$TIME` / `$DATE` và viết hoa
   thông minh. Từ khoá trùng từ tiếng Việt thật chỉ nở khi bật *Gõ tắt nở cả trên từ hợp lệ*
   (trang *Thử nghiệm*).
-- **Từ điển cá nhân** (`dictionary.txt`): mỗi dòng một từ, không bao giờ bị tự buông về phím gốc.
 
 ## Emoji
 

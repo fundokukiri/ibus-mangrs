@@ -316,9 +316,7 @@ impl SuggestTable {
     }
 
     /// All rows as owned `(word, freq)` pairs in table order — the builtin
-    /// half of the runtime table the engine merges the user dictionary
-    /// into (`from_rows` re-sorts and dedups the union). Called only by
-    /// the mtime-gated dictionary reload, never from the key path.
+    /// half of a table (`from_rows` re-sorts and dedups the union).
     #[cfg(test)]
     pub fn rows(&self) -> Vec<(String, u32)> {
         self.rows.iter().map(|r| (r.word.clone(), r.freq)).collect()

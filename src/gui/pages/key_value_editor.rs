@@ -25,7 +25,7 @@ pub(crate) fn last_dialog() -> Option<adw::Dialog> {
 /// `key = value` pair, and the words the text view shows when empty.
 pub(crate) struct Spec {
     pub title: String,
-    /// One column: a word list (the dictionary). Off: two columns.
+    /// One column: a plain list. Off: two columns.
     pub single: bool,
     /// Shown inside the empty text view.
     pub placeholder: &'static str,

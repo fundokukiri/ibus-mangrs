@@ -314,27 +314,27 @@ fn combo_popups_do_not_select_on_hover() {
 /// focus is released. The text itself stays.
 fn toggling_off_releases_the_editor_caret() {
     let ui = widgets();
-    let page = crate::gui::pages::data::build(&ui);
+    let page = crate::gui::pages::macros::build(&ui);
     let win = gtk4::Window::new();
     win.set_child(Some(page.upcast_ref::<gtk4::Widget>()));
     win.present();
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
-    ui.dictionary_text.grab_focus();
+    ui.macros_text.grab_focus();
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
     let scroll = find_card_scroll(page.upcast_ref()).expect("the editor card");
     // The editor must be live to take focus at all (switch on first).
-    ui.dictionary_enabled.set_active(true);
+    ui.macro_enabled.set_active(true);
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
     // grab_focus is unreliable in a test window the display never
     // activates; the focus-widget property is the same state the gate
     // releases.
-    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&ui.dictionary_text));
+    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&ui.macros_text));
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -348,7 +348,7 @@ fn toggling_off_releases_the_editor_caret() {
         focused.is_some_and(|f| f.is_ancestor(&scroll)),
         "the caret starts inside the editor"
     );
-    ui.dictionary_enabled.set_active(false);
+    ui.macro_enabled.set_active(false);
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -358,7 +358,7 @@ fn toggling_off_releases_the_editor_caret() {
         "no caret may stay in the disabled editor"
     );
     // The text survives the round trip.
-    ui.dictionary_enabled.set_active(true);
+    ui.macro_enabled.set_active(true);
     for _ in 0..5 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -384,7 +384,7 @@ fn find_card_scroll(w: &gtk4::Widget) -> Option<gtk4::ScrolledWindow> {
 }
 
 /// With "Bật gõ tắt" off, the macro editor visibly disables with the
-/// switch (the dictionary editor's behavior) — but never stops saving.
+/// switch (the shared editor's behavior) — but never stops saving.
 fn macros_editor_follows_the_switch() {
     let ui = widgets();
     let page = crate::gui::pages::macros::build(&ui);
@@ -888,9 +888,8 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         ..crate::config::Config::default()
     };
     let macros = crate::gui::Macros::load();
-    let dictionary = crate::gui::Dictionary::load();
     saved.save().expect("seed config");
-    ui.refresh(&saved, &macros, &dictionary);
+    ui.refresh(&saved, &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let row = choices
@@ -948,7 +947,6 @@ fn the_behaviour_rows_write_and_drop_overrides() {
 fn the_trial_rows_follow_the_trial_gate() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
-    let dictionary = crate::gui::Dictionary::load();
 
     crate::config::Config {
         experimental_features: false,
@@ -956,7 +954,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     }
     .save()
     .expect("gate off on disk");
-    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
@@ -973,7 +971,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     }
     .save()
     .expect("gate on");
-    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
@@ -1031,11 +1029,7 @@ fn the_reset_puts_the_rows_back_in_front_of_the_user() {
     };
     config.app_tuning.insert("kate".to_string(), block);
     config.save_fresh().expect("globals on disk");
-    ui.refresh(
-        &crate::config::Config::load(),
-        &crate::gui::Macros::load(),
-        &crate::gui::Dictionary::load(),
-    );
+    ui.refresh(&crate::config::Config::load(), &crate::gui::Macros::load());
 
     let (_window, rows, choices, resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
@@ -1097,11 +1091,7 @@ fn the_import_window_offers_sources_and_lands_the_block() {
         );
     }
     config.save_fresh().expect("rules on disk");
-    ui.refresh(
-        &crate::config::Config::load(),
-        &crate::gui::Macros::load(),
-        &crate::gui::Dictionary::load(),
-    );
+    ui.refresh(&crate::config::Config::load(), &crate::gui::Macros::load());
 
     // "code" has no block, and the target itself is never a source.
     let sources = crate::gui::pages::import_dialog::plan(&ui, "org.gnome.Terminal");
@@ -1226,8 +1216,7 @@ fn debug_mode_switch_keeps_the_dialog_choice() {
     use crate::gui::content::{debug_choice, wire_debug_mode};
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert!(!ui.debug_log.is_active(), "off by default");
     assert_eq!(*ui.debug_tiers.borrow(), (false, false));
     *ui.save_cb.borrow_mut() = Some(Rc::new({
@@ -1264,7 +1253,7 @@ fn debug_mode_switch_keeps_the_dialog_choice() {
 
     // Reopening the window shows the switch off with the tiers still known;
     // turning it on re-applies them without asking again in this harness.
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert_eq!(*ui.debug_tiers.borrow(), (true, true));
     ui.debug_log.set_active(true);
     let back_on = Config::load();
@@ -1368,8 +1357,6 @@ fn refresh_round_trips_every_widget() {
     let ui = widgets();
     let mut macros = Macros::load();
     macros.set_entries([("gs".to_string(), "giờ sáng".to_string())].into_iter());
-    let mut dictionary = Dictionary::load();
-    dictionary.set_words(["asl".to_string(), "tr".to_string()].into_iter());
 
     // `read()` starts from the file, and two fields pass through it
     // untouched now: `quick_menu` (its checkbox list was replaced by the
@@ -1411,7 +1398,6 @@ fn refresh_round_trips_every_widget() {
         time_format: "%H".into(),
         date_format: "%Y".into(),
         language: "vi".into(),
-        dictionary_enabled: false,
         abbreviations: false,
         cycle_mode_hotkey: "Control+Alt+v".into(),
         enabled_hotkey: "Control+Alt+space".into(),
@@ -1480,7 +1466,7 @@ fn refresh_round_trips_every_widget() {
             },
         ]),
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
 
     // The mode combo must render the config's mode under the right label:
     // labels are looked up by mode value now, so a hidden mode leaves no
@@ -1539,10 +1525,6 @@ fn refresh_round_trips_every_widget() {
         super::parse_macros(&super::text_of(&ui.macros_text)),
         vec![("gs".to_string(), "giờ sáng".to_string())]
     );
-    // A set: the order it hands the text view back in is not the input order.
-    let mut words = super::parse_dictionary(&super::text_of(&ui.dictionary_text));
-    words.sort();
-    assert_eq!(words, vec!["asl".to_string(), "tr".to_string()]);
 }
 
 /// The live-reload path pushes fresh file contents through the same change
@@ -1566,7 +1548,6 @@ fn external_reload_refreshes_without_saving() {
 fn nhip_table_edits_and_resets_every_timing() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -1582,7 +1563,6 @@ fn nhip_table_edits_and_resets_every_timing() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.echo_apply_grace_spin.value(),
@@ -2028,8 +2008,7 @@ fn mode_dropdowns_list_every_mode() {
     let ui = widgets();
     let config = Config::default();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(*ui.mode_choices.borrow(), ModeConfig::ALL.to_vec());
     assert_eq!(ui.mode_choices.borrow().len(), 5);
     assert_eq!(
@@ -2620,7 +2599,7 @@ fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 21] = [
+    let rows: [&adw::SwitchRow; 20] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
@@ -2637,7 +2616,6 @@ fn every_switch_triggers_save() {
         &ui.macro_in_off_mode,
         &ui.macro_valid_words,
         &ui.emoji_enabled,
-        &ui.dictionary_enabled,
         &ui.forward_repeat,
         &ui.hide_underline,
         // `debug_log` has its own confirmation dialog and is covered by
@@ -2697,7 +2675,6 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     // page registers them with the gate, exactly like the real window.
     let _tune = pages::tune::build(&ui);
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2715,7 +2692,7 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.macro_valid_words.is_sensitive());
     assert!(ui.suggest_words.is_sensitive());
     // The merged row locks as one unit with the gate.
@@ -2728,7 +2705,7 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     off.experimental_features = false;
     off.save().expect("seed off");
     let off = Config::load();
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert!(!ui.macro_valid_words.is_sensitive());
     assert!(!ui.suggest_words.is_sensitive());
     // The two parked timings left the gate: off does not lock them and does
@@ -2785,10 +2762,10 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
             .collect()
     };
     let base = Config::default();
-    let (macros, dictionary) = (Macros::load(), Dictionary::load());
+    let macros = Macros::load();
 
     // Gate closed: the fixed list only.
-    ui.refresh(&base, &macros, &dictionary);
+    ui.refresh(&base, &macros);
     let closed = actions(&ui);
     assert_eq!(closed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len());
     assert!(!closed.contains(&"suggest_words"));
@@ -2796,7 +2773,7 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     // Gate open, every experimental switch off: still nothing to offer.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
-    ui.refresh(&gate_only, &macros, &dictionary);
+    ui.refresh(&gate_only, &macros);
     assert_eq!(
         actions(&ui).len(),
         crate::config::CUSTOM_HOTKEY_ACTIONS.len()
@@ -2806,7 +2783,7 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     let mut two = gate_only.clone();
     two.suggest_words = true;
     two.keep_repeats_raw = true;
-    ui.refresh(&two, &macros, &dictionary);
+    ui.refresh(&two, &macros);
     let listed = actions(&ui);
     assert_eq!(listed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len() + 2);
     assert_eq!(
@@ -2827,7 +2804,6 @@ fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
     // carry is easy to miss, and a missed one silently writes the default).
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     let _page = pages::experimental::build(&ui);
     let saved = Config {
         experimental_features: true,
@@ -2835,7 +2811,7 @@ fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
         ..Config::default()
     };
     saved.save().expect("seed config");
-    ui.refresh(&Config::load(), &macros, &dictionary);
+    ui.refresh(&Config::load(), &macros);
     assert!(ui.flow_atomic_rewrite.is_sensitive());
     assert!(
         ui.flow_atomic_rewrite.is_active(),
@@ -2846,7 +2822,7 @@ fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
     let mut off = Config::load();
     off.experimental_features = false;
     off.save().expect("seed off");
-    ui.refresh(&Config::load(), &macros, &dictionary);
+    ui.refresh(&Config::load(), &macros);
     assert!(!ui.flow_atomic_rewrite.is_sensitive());
     // Leave the sandbox on the shipped defaults: a later scenario refreshes
     // with a default Config and `read()` starts from the file.
@@ -2860,7 +2836,6 @@ fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
 fn experimental_gate_toggle_keeps_the_saved_values() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2879,7 +2854,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.suggest_words.is_active());
     assert_eq!(ui.retone_committed.selected(), 1);
 
@@ -2927,7 +2902,6 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
 fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2943,7 +2917,7 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.preferred_backend.is_sensitive());
     assert_eq!(ui.preferred_backend.selected(), 4, "libei loads at index 4");
 
@@ -2965,7 +2939,7 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     off.experimental_features = false;
     off.save().expect("seed off");
     let off = Config::load();
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert!(!ui.preferred_backend.is_sensitive());
     assert_eq!(ui.preferred_backend.selected(), 0, "auto on display");
     ui.fire_save();
@@ -3000,14 +2974,13 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
 fn format_combos_keep_presets_and_unknowns() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     let config = Config {
         time_format: TIME_FORMATS[1].into(),
         date_format: DATE_FORMATS[2].into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.time_format.selected(), 1, "preset selects its index");
     assert_eq!(ui.date_format.selected(), 2);
     assert_eq!(ui.read().time_format, TIME_FORMATS[1]);
@@ -3060,7 +3033,7 @@ fn format_combos_keep_presets_and_unknowns() {
     let mut unknown = config.clone();
     unknown.time_format = "%Hh%M-%S".into();
     unknown.date_format = "%Y-%m".into();
-    ui.refresh(&unknown, &macros, &dictionary);
+    ui.refresh(&unknown, &macros);
     assert_eq!(ui.read().time_format, "%Hh%M-%S", "unknown stays saved");
     assert_eq!(ui.read().date_format, "%Y-%m");
     assert!(
@@ -3071,7 +3044,7 @@ fn format_combos_keep_presets_and_unknowns() {
     // The appended items are temporary: a second refresh rebuilds the list
     // from the presets, so the unknown never stacks twice.
     let items = ui.time_format.model().map(|m| m.n_items());
-    ui.refresh(&unknown, &macros, &dictionary);
+    ui.refresh(&unknown, &macros);
     assert_eq!(
         ui.time_format.model().map(|m| m.n_items()),
         items,
@@ -3084,16 +3057,15 @@ fn format_combos_keep_presets_and_unknowns() {
 fn language_row_round_trips() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     let config = Config {
         language: "en".into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.language.selected(), 1, "English selects index 1");
     assert_eq!(ui.read().language, "en");
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert_eq!(
         ui.language.selected(),
         0,
@@ -3106,7 +3078,7 @@ fn language_row_round_trips() {
         language: "fr".into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.language.selected(), 0, "an unknown value selects vi");
     assert_eq!(ui.read().language, "vi", "an unknown value behaves as vi");
 }
@@ -3116,7 +3088,6 @@ fn language_row_round_trips() {
 fn nav_key_row_round_trips() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     ui.refresh(
         &Config {
@@ -3124,7 +3095,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3132,7 +3102,7 @@ fn nav_key_row_round_trips() {
         "swallow selects index 1"
     );
     assert_eq!(ui.read().nav_key_while_preedit, "swallow");
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
         0,
@@ -3145,7 +3115,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3160,7 +3129,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3295,8 +3263,7 @@ fn language_handler_rebuilds_both_ways() {
 fn save_round_skips_unchanged_files_and_stamps_self_writes() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -3329,13 +3296,12 @@ fn save_round_skips_unchanged_files_and_stamps_self_writes() {
     assert!(ui.self_saved_mtime.get().is_some());
 }
 
-/// The mtimes of the four settings files, in config/macros/dictionary/emoji
-/// order; a missing file stamps as None.
+/// The mtimes of the three settings files, in config/macros/emoji order; a
+/// missing file stamps as None.
 fn file_stamps() -> Vec<Option<std::time::SystemTime>> {
     [
         crate::config::Config::path(),
         crate::macros::Macros::path(),
-        crate::macros::Dictionary::path(),
         crate::emoji::UserEmoji::path(),
     ]
     .into_iter()
@@ -3373,18 +3339,7 @@ fn poll_reloads_skips_self_writes() {
 #[test]
 fn a_save_only_rewrites_the_list_that_changed() {
     // The window compares the raw editor text with what it last wrote, so a
-    // knob change never re-parses (let alone rewrites) the personal dictionary
-    // (~7 ms to parse at 20k words).
-    let last = "học\nsinh\n";
-    assert_eq!(parse_dictionary(last).len(), 2);
-    assert_eq!(
-        parse_dictionary("học\n# cũ\n\nsinh\n"),
-        parse_dictionary(last)
-    );
-    assert_ne!(
-        parse_dictionary("học\nsinh\nviên\n"),
-        parse_dictionary(last)
-    );
+    // knob change never re-parses (let alone rewrites) a list nobody touched.
     assert_eq!(
         parse_macros("gs = giờ sáng\n= hỏng\nxx =\n"),
         vec![("gs".to_string(), "giờ sáng".to_string())]

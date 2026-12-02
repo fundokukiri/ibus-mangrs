@@ -47,7 +47,7 @@ the character count, so the whole word is rewritten with a correct delete count.
 - Free tone marking (`hoangf` → `hoàng`) — a mark placed on the "wrong" key still applies.
 - Auto-correction of invalid syllables (they revert to raw keys; a still-open syllable like
   `đuo` keeps composing).
-- Auto-restore of foreign words (`windowf` stays raw) — your custom dictionary is never restored.
+- Auto-restore of foreign words (`windowf` stays raw).
 - Raw-key bypass for URLs/emails/paths (`example.tieeng` stays `example.tieeng`); only a real
   URL (`https://…`, `www.`, `word://`) arms the bypass, query and fragment included. Extra
   keep-raw characters on the _Experimental_ page.
@@ -78,12 +78,11 @@ until the word ends; the pacing field sits on the Tuning tab (default 20 ms). A 
 focus change never loses the half-typed word — the preedit commits what it shows, including a
 shorthand fix like `ddc` → `đc`.
 
-## Macros and dictionary
+## Macros
 
 - **Macros** (`macros.toml`): one `key=expansion` per line, with `$TIME` / `$DATE` expansion
   and smart capitalization. A shorthand keyed like a real Vietnamese word only expands with
   _Gõ tắt nở cả trên từ hợp lệ_ (Experimental page).
-- **Custom dictionary** (`dictionary.txt`): one word per line, never auto-restored.
 
 ## Emoji
 

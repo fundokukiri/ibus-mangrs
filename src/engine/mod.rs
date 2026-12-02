@@ -29,7 +29,7 @@ use crate::bamboo_wrapper::{encode, BambooWrapper, Charset, Method, Outcome};
 use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config};
 use crate::debug_log::{self, brief};
 use crate::emoji::UserEmoji;
-use crate::macros::{Dictionary, Macros};
+use crate::macros::Macros;
 
 mod adaptive;
 mod helpers;
@@ -334,12 +334,10 @@ pub struct Engine {
     time_format: String,
     date_format: String,
     macros: Macros,
-    dictionary: Option<Dictionary>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
     macros_mtime: Option<SystemTime>,
-    dictionary_mtime: Option<SystemTime>,
     /// Preedit shown without the underline attribute.
     hide_underline: bool,
     /// Opt-in: protocol deletes to direct clients that advertise
@@ -540,7 +538,7 @@ pub struct Engine {
     prev_committed_word: Option<String>,
     /// The `suggest_words` switch, mirrored like the other settings — the
     /// one strip switch: the model's compounds, single words and next-word
-    /// lists all serve under it, the dictionary being out of the strip.
+    /// lists all serve under it.
     suggest_words: bool,
     /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
     /// the experimental features.
@@ -700,9 +698,7 @@ impl Engine {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
-            dictionary: None,
             macros_mtime: None,
-            dictionary_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
             preedit_for_xim: false,
@@ -801,7 +797,7 @@ impl Engine {
     }
 
     /// Apply the on-disk config: input method, tone style, free marking,
-    /// display features, macros, dictionary and per-app rules. Returns the
+    /// display features, macros and per-app rules. Returns the
     /// actions needed to keep a visible composition alive: the rebuild and
     /// mode switch below swap the bamboo engine underneath it, so a pending
     /// word must be committed first or it silently disappears (config
@@ -883,16 +879,6 @@ impl Engine {
             self.macros = Macros::load();
             self.macros_mtime = macros_time;
         }
-        if config.dictionary_enabled {
-            let t = file_time(Dictionary::path().as_deref());
-            if self.dictionary.is_none() || t != self.dictionary_mtime {
-                self.dictionary_mtime = t;
-                self.dictionary = Some(Dictionary::load());
-            }
-        } else {
-            self.dictionary = None;
-            self.dictionary_mtime = None;
-        };
         // The model opens once per config apply — a fresh open here is the
         // model's reload path (the file changes only at install) — and feeds
         // the strip's compounds and n-grams; `None` keeps it legacy-only.
@@ -1733,18 +1719,6 @@ impl Engine {
         }
         self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
         self.autocomplete_fix = effective.autocomplete_fix;
-        // The personal dictionary follows the app too: opening the file is
-        // gated by its mtime, so this costs a stat per focus change.
-        if effective.dictionary_enabled {
-            let time = file_time(Dictionary::path().as_deref());
-            if self.dictionary.is_none() || time != self.dictionary_mtime {
-                self.dictionary_mtime = time;
-                self.dictionary = Some(Dictionary::load());
-            }
-        } else {
-            self.dictionary = None;
-            self.dictionary_mtime = None;
-        }
         self.hide_underline = effective.hide_underline;
         self.forward_repeat_delete = effective.forward_repeat_delete;
         self.bypass_url = effective.bypass_url;
@@ -2496,9 +2470,7 @@ impl Engine {
     }
 
     /// The state-A candidate list for the in-flight word — the MODEL only,
-    /// the dictionary having left the suggestion business entirely (its
-    /// future home is spell-check): no table completions, no corrections,
-    /// on any path. Page 1 has a fixed shape, so the digits `1`-`5` always
+    /// no table completions and no corrections on any path. Page 1 has a fixed shape, so the digits `1`-`5` always
     /// mean the same thing:
     ///
     /// * slots 1-3 — single words: the model's VN syllables for the toneless
@@ -2782,7 +2754,7 @@ impl Engine {
         // The landed-word surface (nothing in flight) is the state-B
         // next-word list; from the FIRST typed letter on, the list is the
         // context+prefix fusion of state A. The old below-two-chars silence
-        // was the dictionary's full-table scan guard — the model's bounded
+        // was the old full-table scan guard — the model's bounded
         // range scan has no such degenerate case, and a frozen context list
         // that ignores the letter being typed reads as a hung strip.
         let word = self.current_word();
