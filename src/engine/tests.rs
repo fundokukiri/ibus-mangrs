@@ -7663,3 +7663,77 @@ fn a_client_without_a_report_keeps_the_flow_per_key_route() {
         "no report, no protocol delete: {actions:?}"
     );
 }
+
+#[test]
+fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "chaoff");
+    let _ = e.set_surrounding("chaof".to_string(), 5);
+    let actions = e.backspace().expect("the key belongs to us");
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert!(e.deferred_fix.is_none(), "no deferred correction");
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "{actions:?}"
+    );
+    assert_eq!(e.tail, "chào");
+}
+
+#[test]
+fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
+    // A plain delete whose recomposition changes an earlier letter (`push`
+    // minus `h` is `pú`) stays on the per-key route this round: it must still
+    // land `pú` and ask for no more characters than the screen holds.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let _ = e.set_surrounding("push".to_string(), 4);
+    let _ = e.backspace();
+    e.backspace_down = false;
+    if let Some((d, _)) = e.deferred_fix.as_mut() {
+        *d = Instant::now() - Duration::from_millis(1);
+    }
+    let actions = e.tick();
+    assert!(
+        actions
+            .iter()
+            .all(|a| !matches!(a, Action::DeleteBefore(n) if *n > 4)),
+        "no out-of-range delete: {actions:?}"
+    );
+    assert_eq!(e.tail, "pú");
+    // Switch off: the key is forwarded and the correction is deferred.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "chaoff");
+    let _ = e.set_surrounding("chaof".to_string(), 5);
+    let actions = e.backspace().unwrap_or_default();
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
+    assert!(e.deferred_fix.is_some(), "the per-key route still defers");
+}

@@ -876,6 +876,21 @@ impl Engine {
                     // Only the restore model consumes the flag itself.
                     self.wrapper.take_undid_mark();
                 }
+                // Experimental: the key belongs to the engine, so the word is
+                // rewritten in one dispatch and never shows the half-deleted
+                // form (see `atomic_rewrite_to`).
+                let want = encode(self.charset, &self.wrapper.output());
+                let base = self.tail.clone();
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &want) {
+                    self.undo_key_at = None;
+                    if restore_by_flag
+                        && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+                    {
+                        self.wrapper.take_undid_mark();
+                    }
+                    debug_log::log("del mode=per_key fix=atomic");
+                    return atomic;
+                }
                 self.undo_key_at = None;
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
