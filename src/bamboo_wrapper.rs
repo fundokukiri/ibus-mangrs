@@ -1385,6 +1385,30 @@ fn base_letter(c: char) -> char {
     }
 }
 
+/// The tone a marked vowel carries, as its combining mark (`'\0'` for none).
+/// The counterpart of [`strip_tone_char`]: the pair lets two spellings that
+/// differ only in where the tone sits compare equal.
+pub(crate) fn tone_mark(c: char) -> char {
+    match c {
+        'á' | 'ắ' | 'ấ' | 'é' | 'ế' | 'í' | 'ó' | 'ố' | 'ớ' | 'ú' | 'ứ' | 'ý' => {
+            '\u{301}'
+        }
+        'à' | 'ằ' | 'ầ' | 'è' | 'ề' | 'ì' | 'ò' | 'ồ' | 'ờ' | 'ù' | 'ừ' | 'ỳ' => {
+            '\u{300}'
+        }
+        'ả' | 'ẳ' | 'ẩ' | 'ẻ' | 'ể' | 'ỉ' | 'ỏ' | 'ổ' | 'ở' | 'ủ' | 'ử' | 'ỷ' => {
+            '\u{309}'
+        }
+        'ã' | 'ẵ' | 'ẫ' | 'ẽ' | 'ễ' | 'ĩ' | 'õ' | 'ỗ' | 'ỡ' | 'ũ' | 'ữ' | 'ỹ' => {
+            '\u{303}'
+        }
+        'ạ' | 'ặ' | 'ậ' | 'ẹ' | 'ệ' | 'ị' | 'ọ' | 'ộ' | 'ợ' | 'ụ' | 'ự' | 'ỵ' => {
+            '\u{323}'
+        }
+        _ => '\0',
+    }
+}
+
 /// Whether the character carries a Vietnamese mark (`ô`, `ạ`, `đ`, …).
 fn is_marked(c: char) -> bool {
     base_letter(c) != c.to_lowercase().next().unwrap_or(c) || c == 'đ' || c == 'Đ'
