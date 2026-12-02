@@ -418,9 +418,19 @@ fn main() {
         None => fail("không mở được /dev/uinput (kiểm tra quyền: ls -l /dev/uinput)"),
     };
     println!(
-        "{} chuỗi x {} mức tốc độ; gõ vào app đang focus, không đổi mode",
+        "{} chuỗi, {} phím, {} mức tốc độ; gõ vào app đang focus, không đổi mode",
         options.texts.len(),
+        keys,
         options.speeds.len()
+    );
+    println!(
+        "tốc độ đã đặt: {}",
+        options
+            .speeds
+            .iter()
+            .map(|speed| format!("{speed}ms/phím"))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     if options.delay > 0 {
         print!("gõ sau");

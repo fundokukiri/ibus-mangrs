@@ -16,9 +16,14 @@ cargo build --release
 
 ## Chạy
 
+Có hai file mẫu:
+
+- `text.txt` — **một dòng duy nhất**, viết liền, không dấu, không xuống hàng (255 phím)
+- `cases.txt` — 17 chuỗi rời, có ca Backspace/Enter
+
 ```sh
-# gõ toàn bộ cases.txt với 60ms mỗi phím
-./target/release/typing-test --file cases.txt --speed 60
+# gõ liền một mạch text.txt với 60ms mỗi phím
+./target/release/typing-test --file text.txt --speed 60
 
 # gõ lại cùng nội dung ở ba tốc độ, mỗi mốc có nhãn [[60]] trong chữ
 ./target/release/typing-test --file cases.txt --speeds 120,60,30
@@ -56,6 +61,8 @@ Nội dung là **phím bạn bấm**, không phải chữ có dấu: muốn ra `
 Tool in mỗi chuỗi trước khi gõ:
 
 ```
+1 chuỗi, 255 phím, 1 mức tốc độ; gõ vào app đang focus, không đổi mode
+tốc độ đã đặt: 60ms/phím
 gõ sau 5 4 3 2 1 -> chuyển sang app của bạn
   [[120]]  60ms chuỗi1 xin chaof
   60ms chuỗi2 tieengs vieetj
