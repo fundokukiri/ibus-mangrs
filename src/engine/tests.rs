@@ -8133,3 +8133,56 @@ fn a_lagging_app_never_gets_duplicated_text() {
         }
     }
 }
+
+#[test]
+#[ignore = "tái hiện: tick flush cụm và rewrite trong cùng một dispatch; bản sửa đang chờ duyệt"]
+fn an_atomic_rewrite_never_counts_deletes_from_an_unlanded_flush() {
+    // Owner's log 12:30:31, `flow_atomic_rewrite` on: typing `các` left
+    // `ácác` — the `c` was lost. The tick flushed the parked `c`, the rewrite
+    // that followed in the same dispatch counted its deletes from the screen
+    // that flush would produce (`cac`), and the application still held `ca`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let mut buf: Vec<char> = "xin chào ".chars().collect();
+    let mut late: Vec<Action> = Vec::new();
+    let apply = |buf: &mut Vec<char>, actions: Vec<Action>| {
+        for action in actions {
+            match action {
+                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(n as usize))
+                }
+                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
+    };
+    for c in ['c', 'a', 'c', 's', ' '] {
+        // The application applies the previous dispatch now, and reports what
+        // it shows: one dispatch behind, exactly as the log has it.
+        apply(&mut buf, std::mem::take(&mut late));
+        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        // The server ticks before it processes the key.
+        let flushed = flush_per_key(&mut e);
+        let pressed = e.process_char(c);
+        eprintln!(
+            "{c:?}: flush={flushed:?} press={pressed:?} app={:?}",
+            buf.iter().collect::<String>()
+        );
+        late.extend(flushed);
+        late.extend(pressed);
+    }
+    apply(&mut buf, std::mem::take(&mut late));
+    assert_eq!(
+        buf.iter().collect::<String>(),
+        "xin chào các ",
+        "the word survives a rewrite that races its own flush"
+    );
+}
