@@ -316,6 +316,9 @@ pub struct Engine {
     // --- settings, mirrors of the config file ---
     app_rules: Vec<AppRule>,
     auto_restore: bool,
+    /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
+    /// delete in one dispatch (see `atomic_rewrite_to`).
+    flow_atomic_rewrite: bool,
     em_dash: bool,
     auto_capitalize: bool,
     double_space_period: bool,
@@ -686,6 +689,7 @@ impl Engine {
             extension_answered: false,
             app_rules: Vec::new(),
             auto_restore: true,
+            flow_atomic_rewrite: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
@@ -860,6 +864,7 @@ impl Engine {
         let experimental = config.experimental_features;
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
+        self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -1728,6 +1733,7 @@ impl Engine {
         self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_correct;
+        self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
         self.double_space_period = effective.double_space_period;

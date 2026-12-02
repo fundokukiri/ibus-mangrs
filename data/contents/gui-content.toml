@@ -260,6 +260,10 @@ subtitle = "Thay cho gõ dấu chấm tay"
 title = "Giữ từ khi gõ thêm phím lạ"
 subtitle = "tùng + g → tùngg thay vì tungfg"
 
+[rows.flow_atomic_rewrite]
+title = "Flow: vá trong một khung"
+subtitle = "một khung hình, không xoá lộ liễu"
+
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp nguyên bản (Flow)"
 subtitle = "giữ o → oooo… thay vì dừng ở ô"
@@ -781,6 +785,7 @@ extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng d
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
 keep_composed_words = "Từ đã hoàn chỉnh thì phím mới nối vào từ chứ không kéo cả từ về chuỗi phím gốc. Mặc định tắt."
 retone_committed = "Đặt con trỏ trong hoặc sau một từ đã gõ (phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu cả từ: chao + f → chào. Chọn về cuối dòng để con trỏ tới cuối dòng sau khi sửa. Chỉ đổi dấu, không đổi chữ. Cần app báo chữ quanh con trỏ."
+flow_atomic_rewrite = "Ở Flow, mỗi lần thêm, đổi hay hoàn dấu được gửi trong một lượt nên ứng dụng vẽ một khung hình duy nhất, không thấy từ bị xoá dở. Chỉ áp dụng cho ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
 keep_repeats_raw = "Dành cho Flow: bật để giữ phím lặp lại nguyên bản như bàn phím thường. Mặc định tắt."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
 suggest_learn = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Từ đã học chỉ được ưu tiên trong đúng nhóm ngôn ngữ của nó."
