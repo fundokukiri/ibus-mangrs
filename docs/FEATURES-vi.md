@@ -125,7 +125,7 @@ cho chúng phải cài kèm GNOME Shell extension (`../data/extension/README.md`
 ## Phím tắt
 
 Cả bốn khe phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo app,
-bảng emoji) mặc định chưa gán phím — đặt trên trang *Phím tắt*. Ngoài ra **14 chức năng** gán
+bảng emoji) mặc định chưa gán phím — đặt trên trang *Phím tắt*. Ngoài ra **13 chức năng** gán
 phím được: đổi kiểu gõ, xoay bảng mã, mở cài đặt ở trang cụ thể, và các công tắc chữ
 (`--`, hai dấu cách, tự viết hoa...). `Super+Space` là phím đổi nguồn nhập của GNOME, không
 phải phím tắt của MăngRS.

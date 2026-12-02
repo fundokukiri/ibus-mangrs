@@ -28,7 +28,7 @@ interface.
 
 ## `contents/emoji.toml`
 
-The embedded emoji shortcode table (about 1940 entries with Vietnamese and
+The embedded emoji shortcode table (1860 entries with Vietnamese and
 English keywords), compiled into the binary with `include_str!`. Generated
 once by a one-off local script from the CLDR annotations (vi + en) — do not
 edit by hand; regenerate instead (`tools/gen_emoji.py`). Users add or
