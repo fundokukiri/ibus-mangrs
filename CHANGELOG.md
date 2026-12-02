@@ -18,7 +18,9 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
   dụng chưa nhận, nên xoá quá một ký tự. Giờ số ký tự xoá lấy theo báo cáo của chính ứng dụng, nên
   mọi từ đều đúng dù cụm phím đã gửi hay chưa.
 
-### Fixed
+- Flow bật nút thử nghiệm `flow_atomic_rewrite` có thể ăn chữ rồi lặp chữ: gõ `các` ra `xin chào ácác`.
+  Lượt gõ vừa gửi một cụm ký tự lại gửi luôn lệnh xoá, mà lệnh xoá đi đường khác và tới ứng dụng trước
+  cụm ký tự kia; giờ lượt nào vừa gửi cụm ký tự thì lượt đó không gửi lệnh xoá, từ đó gõ lại bình thường.
 
 - Cùng một từ, cùng phím, nhưng ra hai chữ khác nhau tuỳ nhịp gõ: gõ `cauj` lúc ra `cạu` lúc ra `cậu`,
   `tieengsj` lúc ra `tiệng` lúc ra `tiếng`. Gõ đôi phím dấu rồi gõ dấu cách còn có thể đè chữ mới lên
