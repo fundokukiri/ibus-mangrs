@@ -5874,6 +5874,126 @@ fn keep_repeats_raw_slow_double_stays_raw() {
     assert_eq!(buf, "too ");
 }
 
+/// The scripts that broke in the field, typed fast: a tone key, a doubled
+/// tone key, an undone mark, English words, an English final consonant, a
+/// word end that doubles a key. The slow second press keeps its own test,
+/// which walks the same four modes.
+/// Every inline mode must leave the same text for the same keys.
+const RISKY_SCRIPTS: &[(&str, &[(u64, char)])] = &[
+    (
+        "chao+f",
+        &[(2, 'c'), (2, 'h'), (2, 'a'), (2, 'o'), (2, 'f'), (2, ' ')],
+    ),
+    (
+        "pussh",
+        &[(2, 'p'), (2, 'u'), (2, 's'), (2, 's'), (2, 'h'), (2, ' ')],
+    ),
+    ("caua", &[(2, 'c'), (2, 'a'), (2, 'u'), (2, 'a'), (2, ' ')]),
+    (
+        "hieenen",
+        &[
+            (2, 'h'),
+            (2, 'i'),
+            (2, 'e'),
+            (2, 'e'),
+            (2, 'n'),
+            (2, 'e'),
+            (2, 'n'),
+            (2, ' '),
+        ],
+    ),
+    (
+        "sort soft",
+        &[
+            (2, 's'),
+            (2, 'o'),
+            (2, 'r'),
+            (2, 't'),
+            (2, ' '),
+            (2, 's'),
+            (2, 'o'),
+            (2, 'f'),
+            (2, 't'),
+            (2, ' '),
+        ],
+    ),
+    ("undone mark", &[(2, 't'), (2, 'o'), (2, 'o'), (2, ' ')]),
+    (
+        "word end double key",
+        &[(2, 'c'), (2, 'a'), (2, 'c'), (2, 's'), (2, 's'), (2, ' ')],
+    ),
+];
+
+const INLINE_MODES: [Mode; 4] = [
+    Mode::Preedit,
+    Mode::Surrounding,
+    Mode::Flow,
+    Mode::ForwardBackspace,
+];
+
+#[test]
+fn every_inline_mode_leaves_the_same_text() {
+    // The golden table's cross-mode invariant runs with no timing at all;
+    // this one keeps the delays, which is where the repeat detector and the
+    // word-end restore live. The slow second press of a tone key lives in
+    // `keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold`, which is
+    // where the tone-key rule is pinned.
+    for (name, script) in RISKY_SCRIPTS {
+        let mut texts: Vec<(Mode, String)> = Vec::new();
+        for mode in INLINE_MODES {
+            let mut e = engine(mode, Config::default());
+            let (buf, preedit) = type_timed(&mut e, script);
+            texts.push((mode, format!("{buf}{preedit}")));
+        }
+        let (first_mode, first) = &texts[0];
+        for (mode, text) in &texts[1..] {
+            assert_eq!(
+                text, first,
+                "{name}: {mode:?} differs from {first_mode:?} ({text:?} vs {first:?})"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_held_key_streams_the_same_text_in_every_mode() {
+    // A real hold: one press, the compositor's repeat delay, then the repeat
+    // cadence. The keep feature keeps it raw; without the guard the rewrite
+    // fires and kills the repeat — either way every mode must agree.
+    for held in ['o', 's'] {
+        let mut script = vec![(0u64, 'b'), (0, held)];
+        for i in 0..3 {
+            script.push((if i == 0 { 410 } else { 33 }, held));
+        }
+        script.push((0, ' '));
+        let mut texts: Vec<(Mode, String)> = Vec::new();
+        for mode in INLINE_MODES {
+            let mut e = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_repeats_raw: true,
+                    ..Config::default()
+                },
+            );
+            let (buf, preedit) = type_timed(&mut e, &script);
+            texts.push((mode, format!("{buf}{preedit}")));
+        }
+        let (first_mode, first) = &texts[0];
+        for (mode, text) in &texts[1..] {
+            assert_eq!(
+                text, first,
+                "hold {held}: {mode:?} differs from {first_mode:?} ({text:?} vs {first:?})"
+            );
+        }
+        assert_eq!(
+            first.chars().filter(|c| *c == held).count(),
+            4,
+            "hold {held}: every repeated key must reach the screen ({first:?})"
+        );
+    }
+}
+
 #[test]
 fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
     // The owner's live table: `xín`, then `s` half a second later, came out
