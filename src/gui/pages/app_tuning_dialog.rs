@@ -144,12 +144,12 @@ pub(crate) const GROUPS: &[Group] = &[
             Row::Bool {
                 key: "keep_composed_words",
                 text: "keep_composed_words",
-                title: "Giữ từ khi gõ thêm phím lạ",
+                title: "Giữ từ khi gõ thêm phím",
             },
             Row::Bool {
                 key: "keep_repeats_raw",
                 text: "keep_repeats_raw",
-                title: "Giữ phím lặp nguyên bản (Flow)",
+                title: "Giữ phím lặp như bàn phím thường",
             },
             Row::Bool {
                 key: "suggest_words",

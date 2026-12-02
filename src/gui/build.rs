@@ -192,30 +192,30 @@ pub(super) fn widgets() -> Rc<Ui> {
         ),
     );
     let keep_composed_words = switch_row(
-        &t(
-            "rows.keep_composed_words.title",
-            "Giữ từ khi gõ thêm phím lạ",
-        ),
+        &t("rows.keep_composed_words.title", "Giữ từ khi gõ thêm phím"),
         &t(
             "rows.keep_composed_words.subtitle",
-            "tùng + g → tùngg thay vì tungfg",
+            "tùng + g → tùngg, không về tungfg",
         ),
     );
     let keep_repeats_raw = switch_row(
         &t(
             "rows.keep_repeats_raw.title",
-            "Giữ phím lặp nguyên bản (Flow)",
+            "Giữ phím lặp như bàn phím thường",
         ),
         &t(
             "rows.keep_repeats_raw.subtitle",
-            "giữ o → oooo… thay vì dừng ở ô",
+            "giữ o → oooo, không ghép thành ô",
         ),
     );
     let flow_atomic_rewrite = switch_row(
-        &t("rows.flow_atomic_rewrite.title", "Flow: vá trong một khung"),
+        &t(
+            "rows.flow_atomic_rewrite.title",
+            "Đổi dấu không nháy (Flow)",
+        ),
         &t(
             "rows.flow_atomic_rewrite.subtitle",
-            "một khung hình, không xoá lộ liễu",
+            "gửi một lượt, không thấy chữ bị xoá dở",
         ),
     );
     let retone_committed = combo_row(
@@ -661,17 +661,17 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         keep_composed_words,
         "tips.keep_composed_words",
-        "Từ đã hoàn chỉnh thì phím mới nối vào từ chứ không kéo cả từ về chuỗi phím gốc. Mặc định tắt."
+        "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc (tungfg). Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
     );
     tip!(
         keep_repeats_raw,
         "tips.keep_repeats_raw",
-        "Dành cho Flow: bật để giữ phím lặp lại nguyên bản như bàn phím thường. Mặc định tắt."
+        "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
     );
     tip!(
         flow_atomic_rewrite,
         "tips.flow_atomic_rewrite",
-        "Ở Flow, mỗi lần thêm, đổi hay hoàn dấu được gửi trong một lượt nên ứng dụng vẽ một khung hình duy nhất, không thấy từ bị xoá dở. Chỉ áp dụng cho ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+        "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
     );
     tip!(
         retone_committed,

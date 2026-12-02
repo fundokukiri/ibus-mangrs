@@ -361,7 +361,7 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
     },
     QuickToggle {
         key: "keep_repeats_raw",
-        label: ("Giữ phím lặp nguyên bản", "Keep raw key repeats"),
+        label: ("Giữ phím lặp như bàn phím", "Keep raw key repeats"),
         tooltip: ("Phím lặp lại như bàn phím thường", "Repeats stay raw"),
         get: |c| c.keep_repeats_raw,
         set: |c, on| c.keep_repeats_raw = on,

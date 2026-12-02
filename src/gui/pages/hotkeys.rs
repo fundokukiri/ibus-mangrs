@@ -221,13 +221,13 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
         (
             "keep_composed_words",
             "rows.keep_composed_words.title",
-            "Giữ từ khi gõ thêm phím lạ",
+            "Giữ từ khi gõ thêm phím",
             ui.keep_composed_words.is_active(),
         ),
         (
             "keep_repeats_raw",
             "rows.keep_repeats_raw.title",
-            "Giữ phím lặp nguyên bản (Flow)",
+            "Giữ phím lặp như bàn phím thường",
             ui.keep_repeats_raw.is_active(),
         ),
         (

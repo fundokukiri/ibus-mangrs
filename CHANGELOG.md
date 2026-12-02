@@ -7,6 +7,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Changed
+
+- Ba công tắc thử nghiệm đổi tên cho dễ hiểu, chỉ đổi chữ hiển thị (khoá cấu hình và hành vi giữ nguyên):
+  "Flow: vá trong một khung" thành "Đổi dấu không nháy (Flow)", "Giữ từ khi gõ thêm phím lạ" thành
+  "Giữ từ khi gõ thêm phím", "Giữ phím lặp nguyên bản (Flow)" thành "Giữ phím lặp như bàn phím thường".
+  Tooltip viết lại theo cái người dùng thấy: gửi một lượt nên không thấy chữ bị xoá dở, tùng + g ra
+  tùngg, giữ o ra oooo. Nhãn trong menu IBus của công tắc giữ phím lặp cũng đổi theo.
+
 ### Fixed
 
 - Tính năng thử nghiệm `keep_composed_words` ("Giữ từ khi gõ thêm phím lạ") biến từ tiếng Anh thành chữ

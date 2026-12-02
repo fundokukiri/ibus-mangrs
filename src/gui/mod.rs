@@ -344,7 +344,7 @@ struct Ui {
     macro_valid_words: adw::SwitchRow,
     keep_composed_words: adw::SwitchRow,
     keep_repeats_raw: adw::SwitchRow,
-    /// Experimental "Flow: vá trong một khung": a rewrite goes out as one
+    /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
     /// protocol delete plus one commit.
     flow_atomic_rewrite: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
