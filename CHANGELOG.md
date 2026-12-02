@@ -9,6 +9,12 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Flow: cuối từ mà phải xoá chữ đã hiện (ví dụ gõ đôi phím dấu rồi gõ dấu cách) có thể chèn chữ mới
+  đè lên chữ cũ, ra `câujaaujj` thay vì `caaujj`. Nguyên nhân: các lần xoá bằng phím được bơm trong
+  lúc phím vừa gõ còn đang giữ nên bị tầng nhập bỏ. Giờ cụm cuối từ chờ phím nhả rồi mới bơm.
+
+### Fixed
+
 - With the experimental "Flow: vá trong một khung" switch on, a word typed in a Chrome page could come
   out with a letter doubled or left over (`các cậu` became `các cauậu`): the browser reports its own
   widget instead of the page, so the protocol delete never reached the text while the replacement was

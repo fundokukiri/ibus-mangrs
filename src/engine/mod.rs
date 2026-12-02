@@ -407,6 +407,13 @@ pub struct Engine {
     /// the tracked region must read, once the main loop wakes. See
     /// `DEFERRED_FIX_MS` for why it cannot be emitted with the key.
     deferred_fix: Option<(Instant, String)>,
+    /// The word-end batch waiting for the terminator key to come up: injected
+    /// deletes never reach the application while the key is still down (the
+    /// owner's `caaujj` + space committed `aaujj` on top of `câuj`), so the
+    /// batch holds until the release or the overdue fallback.
+    deferred_release: Option<(Instant, String)>,
+    /// A key is currently down: the release event clears it.
+    key_down: bool,
     /// The user's Backspace is physically down. Injected Backspaces sent while
     /// it is (the deferred fix included) never reach the application, so the
     /// fix waits for the release — the server reports it.
@@ -772,6 +779,8 @@ impl Engine {
             idle_commit_ms: 700,
             flow_per_key_delay_ms: crate::config::Config::default().flow_per_key_delay_ms,
             flow_backspace_restore_delay_ms: Self::DEFERRED_FIX_MS,
+            deferred_release: None,
+            key_down: false,
             landed_region: String::new(),
             region_plain: false,
             deferred_fix: None,
@@ -2067,6 +2076,17 @@ impl Engine {
     /// once this happened, so the deferred screen correction waits for it.
     pub fn note_backspace_released(&mut self) {
         self.backspace_down = false;
+        self.key_down = false;
+    }
+
+    /// Any key went up: the word-end batch may inject its deletes now.
+    pub fn note_key_released(&mut self) {
+        self.key_down = false;
+    }
+
+    /// Any key went down: injected deletes wait for its release.
+    pub fn note_key_pressed(&mut self) {
+        self.key_down = true;
     }
 
     /// The Backspace was forwarded: the application's buffer lost its last
@@ -3091,6 +3111,17 @@ impl Engine {
         // log: no echo, only the parked commit landed). A release the engine
         // never sees (focus loss) must not leave the fix hanging, so a long
         // overdue fire is allowed.
+        // The word-end batch held for the terminator's release: injected
+        // deletes sent while the key is down are dropped by the input stack.
+        if let Some((deadline, want)) = self.deferred_release.clone() {
+            let overdue =
+                Instant::now() >= deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
+            if !self.key_down || overdue {
+                self.deferred_release = None;
+                debug_log::log("buf flush=release");
+                actions.extend(self.per_key_coalesce(want));
+            }
+        }
         if let Some((deadline, want)) = self.deferred_fix.clone() {
             let overdue =
                 Instant::now() >= deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
@@ -3190,6 +3221,17 @@ impl Engine {
                     .as_millis()
                     .max(1) as u64,
             );
+        }
+        if let Some((deadline, _)) = &self.deferred_release {
+            // A held key blocks the batch; the release wakes the loop.
+            if !self.key_down {
+                deadlines.push(
+                    deadline
+                        .saturating_duration_since(Instant::now())
+                        .as_millis()
+                        .max(1) as u64,
+                );
+            }
         }
         if let Some((deadline, _)) = &self.deferred_fix {
             // While the Backspace is still down the fix cannot land; the
