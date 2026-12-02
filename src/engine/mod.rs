@@ -1875,6 +1875,34 @@ impl Engine {
         self.report_tracks_tail
     }
 
+    /// The client's own report is the truth about the screen. When it shows
+    /// less of our word than we assume, a delete count taken from the
+    /// assumption eats characters the client has not applied yet: the
+    /// owner's `caua` lost the word's `c` to exactly that gap, because the
+    /// just-flushed `u` sat in the same dispatch as the rewrite.
+    pub(super) fn reported_base(&self, assumed: &str) -> Option<String> {
+        let (text, cursor) = self.surrounding.as_ref()?;
+        let end = text
+            .char_indices()
+            .nth(*cursor as usize)
+            .map_or(text.len(), |(byte, _)| byte);
+        let actual: Vec<char> = text[..end].chars().collect();
+        let tail: Vec<char> = self.tail.chars().collect();
+        let max = tail.len().min(actual.len());
+        // Longest suffix of the reported text that our word starts with: a
+        // report ending somewhere else (`...xabc`) says nothing about us.
+        for n in (1..=max).rev() {
+            let suffix = &actual[actual.len() - n..];
+            if tail.starts_with(suffix) {
+                let seen: String = suffix.iter().collect();
+                // Only a shorter report may shrink the base; a longer one
+                // counts a commit we have not sent yet.
+                return (seen.chars().count() < assumed.chars().count()).then_some(seen);
+            }
+        }
+        None
+    }
+
     pub(super) fn key_delete_only(&self) -> bool {
         self.client_cannot_delete_surrounding() && !self.report_tracks_tail
     }

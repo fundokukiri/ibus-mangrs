@@ -7868,3 +7868,46 @@ fn the_atomic_route_never_touches_a_chrome_page() {
         "no protocol delete in a Chrome page: {actions:?}"
     );
 }
+
+#[test]
+fn the_delete_count_follows_the_client_not_our_flushed_commit() {
+    // Owner's live loss (Flow, atomic switch on): typing `caua` for "câu"
+    // produced "các âu" — the word's `c` vanished. The engine flushed the
+    // parked `u` as a commit and took the rewrite in the same dispatch, so it
+    // counted two deletes from a screen that already held the `u`, while the
+    // client still showed `ca`: the deletes ate `ca` instead of `au`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "ca");
+    e.set_surrounding("ca".to_string(), 2);
+    let _ = e.process_char('u');
+    let flushed = flush_per_key(&mut e);
+    assert!(
+        flushed.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the parked `u` goes out on its own: {flushed:?}"
+    );
+    let actions = e.process_char('a');
+    let mut buf: Vec<char> = "ca".chars().collect();
+    for action in &actions {
+        match action {
+            Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                buf.truncate(buf.len().saturating_sub(*n as usize))
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        buf.iter().collect::<String>(),
+        "câu",
+        "the client keeps its `c`: {actions:?}"
+    );
+}
