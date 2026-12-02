@@ -8438,3 +8438,80 @@ fn an_atomic_rewrite_never_counts_deletes_from_an_unlanded_flush() {
         "the per-key route takes the rewrite: {actions:?}"
     );
 }
+
+/// The owner's Facebook session (`Xinn chào cácác bạn nhé`): the tone
+/// rewrite's injected deletes were dropped while its commit landed, the
+/// client's report still showed the unmarked word `cac`, and the space's
+/// coalesce matched only the word's last letter — the base became `c`, the
+/// insert `ác `, and the tail the screen already had was typed a second time.
+#[test]
+fn a_lagging_report_never_replays_the_word() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_surrounding(String::new(), 0);
+    let mut app = String::new();
+    for c in "cac".chars() {
+        let actions = e.process_char(c);
+        for a in &actions {
+            match a {
+                Action::Commit(t) | Action::CommitNow(t) => app.push_str(t),
+                Action::Forward => app.push(c),
+                _ => {}
+            }
+        }
+        e.set_surrounding(app.clone(), app.chars().count() as u32);
+    }
+    assert_eq!(app, "cac");
+    // The tone key rewrites the word; the client drops the injected deletes
+    // but applies the commit, and its report has not caught up.
+    let actions = e.process_char('s');
+    for a in &actions {
+        if let Action::Commit(t) | Action::CommitNow(t) = a {
+            app.push_str(t);
+        }
+    }
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::DeleteBefore(_) | Action::InjectBackspaces(_))),
+        "the rewrite asks for deletes: {actions:?}"
+    );
+    assert_eq!(app, "cacác", "the deletes were dropped, the commit landed");
+    e.set_surrounding("cac".into(), 3); // lagging report
+    std::thread::sleep(Duration::from_millis(600)); // past the in-flight window
+    let actions = e.process_char(' ');
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::Commit(t) | Action::CommitNow(t) if t.chars().count() > 1
+        )),
+        "the space must not re-type the word's tail: {actions:?}"
+    );
+}
+
+/// A report that shows less of our word than we believe, while one of our own
+/// flushes is recent, is the client describing the screen from before that
+/// flush — never the base for a rewrite.
+#[test]
+fn a_report_behind_our_flush_is_no_base() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    assert!(
+        !e.report_trails_our_flush(1, 4),
+        "no flush, nothing to trail"
+    );
+    e.in_flight_batch = Some((Instant::now(), "ác".into()));
+    assert!(
+        e.report_trails_our_flush(1, 4),
+        "the report shows one letter where we believe four"
+    );
+    assert!(
+        !e.report_trails_our_flush(4, 4),
+        "a report that caught up is the truth"
+    );
+    e.in_flight_batch = Some((Instant::now() - Duration::from_millis(4_000), "ác".into()));
+    assert!(
+        !e.report_trails_our_flush(1, 4),
+        "too old to prove anything: the client's own edit must win"
+    );
+}

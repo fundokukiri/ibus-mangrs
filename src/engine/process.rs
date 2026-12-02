@@ -839,9 +839,16 @@ impl Engine {
         // A report exactly one batch short means that batch is still in the
         // air: a protocol delete counted from it would reach the client before
         // our own commit does, and can lose that commit outright.
-        let in_air = seen
-            .as_ref()
-            .is_some_and(|reported| self.batch_still_in_flight(reported, &assumed));
+        let in_air = seen.as_ref().is_some_and(|reported| {
+            self.batch_still_in_flight(reported, &assumed)
+                // A report that shows less of our word than we believe, while
+                // one of our own flushes is recent, was written before that
+                // flush landed: the client is behind us, not ahead.
+                || self.report_trails_our_flush(
+                    reported.chars().count(),
+                    assumed.chars().count(),
+                )
+        });
         let base_is_on_screen = !in_air;
         let h = match seen {
             Some(reported) if !in_air => reported,
