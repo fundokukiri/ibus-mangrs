@@ -138,6 +138,12 @@ lỗi do tốc độ hay do mode.
 - **Dưới ~20ms là không tin được**: đo được là tầng bơm phím làm rơi ký tự ngẫu
   nhiên (nhãn `[[12]]` tới app thành `[[1]]`). Ở tốc độ đó chữ mất không phải
   lỗi engine.
+- **Dưới ~40ms thì từ có sửa dấu có thể mất dấu** (Flow): sửa dấu phải xoá vài
+  ký tự bằng phím bơm, mà một vòng bơm đo được 30-33ms trên máy này
+  (`adapt extra=30 ms=33 why=roundtrip burst=3` trong debug log). Gõ ở 35ms thì
+  phím sau tới trước khi cụm xoá đi hết: `tieengs` ra `tiêng`, `dduwowngf` ra
+  `đương`, trong khi 150ms ra đúng. Từ **không** cần xoá (`tôi`, `cơm`, `chào`)
+  vẫn đúng ở 35ms. Muốn kết quả đáng tin cho mọi từ: dùng >= 60ms.
 - **Shift chưa tới được app** trên desktop này: `Xin` ra `xin`, `>>` mất. Nhãn
   của tool vì thế dùng phím thường (`[[60]]`), và nên viết thường trong file.
 - Tool không kiểm tra mode đang bật: nếu app của bạn có **app rule** ghim mode
