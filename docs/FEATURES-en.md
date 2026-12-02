@@ -128,7 +128,7 @@ them by name needs the companion GNOME Shell extension
 ## Shortcuts
 
 All four built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, emoji
-picker) ship unassigned — set them on the _Shortcuts_ page. Beyond them, **14 functions** are
+picker) ship unassigned — set them on the _Shortcuts_ page. Beyond them, **13 functions** are
 assignable: input method switching, charset cycling, opening the settings window on a chosen
 page, and the text switches (`--`, double space, auto-capitalize, ...). `Super+Space` is
 GNOME's input-source switcher, not a MăngRS shortcut.
