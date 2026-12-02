@@ -7924,3 +7924,145 @@ fn a_doubled_key_word_ends_the_same_whatever_the_batch_did() {
         assert_eq!(flushed, want, "{keys}: flushed batch");
     }
 }
+#[test]
+fn the_delete_count_follows_the_client_not_our_flushed_commit() {
+    // Owner's log: typing "hiện" in Flow left "hện" on screen. The engine
+    // flushed the parked character and took the rewrite in the same dispatch,
+    // so it counted two deletes from a screen that already held that
+    // character, while the client still showed the shorter text: the deletes
+    // ate `ie` instead of `e`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "hi");
+    e.set_surrounding("hi".to_string(), 2);
+    let _ = e.process_char('e');
+    let flushed = flush_per_key(&mut e);
+    assert!(
+        flushed.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the parked character goes out on its own: {flushed:?}"
+    );
+    // The client has not applied it: `hie` is what it shows.
+    let actions = e.process_char('e');
+    let mut buf: Vec<char> = "hi".chars().collect();
+    for action in &actions {
+        match action {
+            Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                buf.truncate(buf.len().saturating_sub(*n as usize))
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+            _ => {}
+        }
+    }
+    assert!(
+        "hiê".starts_with(&buf.iter().collect::<String>()),
+        "the client keeps what it had: {actions:?}"
+    );
+}
+
+/// Gõ `keys`, flush cụm phím đúng một lần ngay sau ký tự thứ `at`. Chữ mà
+/// lần flush đó gửi đi chỉ tới app SAU phím kế tiếp — đúng nhịp thật, và đúng
+/// chỗ engine tưởng app đã có ký tự vừa gửi.
+fn flow_flush_at(keys: &str, at: usize) -> String {
+    let mut e = per_key_engine(Mode::Flow);
+    let mut buf: Vec<char> = Vec::new();
+    let mut late: Vec<Action> = Vec::new();
+    fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+        for a in actions {
+            match a {
+                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize))
+                }
+                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
+    }
+    for (i, c) in keys.chars().enumerate() {
+        if i > 0 && !late.is_empty() {
+            apply(&mut buf, &late);
+            late.clear();
+            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        }
+        let actions = e.process_char(c);
+        apply(&mut buf, &actions);
+        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        if i == at {
+            late = flush_per_key(&mut e);
+        }
+    }
+    let actions = e.process_char(' ');
+    apply(&mut buf, &actions);
+    apply(&mut buf, &late);
+    let actions = flush_per_key(&mut e);
+    apply(&mut buf, &actions);
+    buf.iter().collect()
+}
+
+#[test]
+fn every_flushed_word_lands_the_same_text_as_an_unflushed_one() {
+    // The owner's point: "hiện" was one case, other words may break the same
+    // way. Each word is typed clean, then again with the batch flushed after
+    // every possible key — all runs must give the same string.
+    let words = [
+        "hieenj",
+        "tieengs",
+        "vieetj",
+        "tooi",
+        "yeue",
+        "cowm",
+        "cacs",
+        "cauj",
+        "khoong",
+        "dduwowngf",
+        "phoos",
+        "ngoif",
+        "chaof",
+        "ngoaif",
+        "nguoif",
+        "hieeur",
+        "khuyur",
+        "quas",
+        "quyeenr",
+        "giaais",
+        "gif",
+        "ddaay",
+        "ddoongf",
+        "yeeru",
+        "anh",
+        "emf",
+        "hoaf",
+        "hoafng",
+        "huowng",
+        "tuowir",
+        "mawtj",
+        "phis",
+        "sachs",
+        "thuyeenf",
+        "nghieemj",
+        "chuyeenj",
+        "hieenj",
+        "hieentj",
+        "hieensj",
+        "ddepj",
+        "xinhs",
+    ];
+    let mut bad = Vec::new();
+    for keys in words {
+        let (clean, _) = flow_two_ways(keys);
+        for at in 0..keys.chars().count().saturating_sub(1) {
+            let flushed = flow_flush_at(keys, at);
+            if clean != flushed {
+                bad.push((keys, at, clean.clone(), flushed));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} chỗ lệch: {bad:#?}", bad.len());
+}
