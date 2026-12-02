@@ -9,6 +9,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Flow có thể ăn mất một chữ khi đổi dấu: gõ `hieenj` ra `hện` thay vì `hiện`. Ngay sau khi engine gửi
+  ký tự vừa gõ, lần xoá kế tiếp tính theo màn hình engine *tự cho là* đã có ký tự đó, trong khi ứng
+  dụng chưa nhận, nên xoá quá một ký tự. Giờ số ký tự xoá lấy theo báo cáo của chính ứng dụng, nên
+  mọi từ đều đúng dù cụm phím đã gửi hay chưa.
+
+### Fixed
+
 - Cùng một từ, cùng phím, nhưng ra hai chữ khác nhau tuỳ nhịp gõ: gõ `cauj` lúc ra `cạu` lúc ra `cậu`,
   `tieengsj` lúc ra `tiệng` lúc ra `tiếng`. Gõ đôi phím dấu rồi gõ dấu cách còn có thể đè chữ mới lên
   chữ cũ (`câujaaujj`). Giờ từ có phím đôi giữ nguyên dạng đã bỏ dấu (`caaujj` → `câuj`, như
