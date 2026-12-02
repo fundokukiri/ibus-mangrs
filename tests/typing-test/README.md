@@ -1,0 +1,77 @@
+# typing-test — gõ tự động để test mode
+
+Tool làm đúng một việc: đọc các chuỗi phím từ file text rồi **bấm phím thay bạn**
+vào app đang focus, với tốc độ bạn chọn.
+
+Nó **không** đổi mode, **không** sửa `config.toml`, **không** đọc lại chữ. Mode
+bạn tự chọn trong cửa sổ cài đặt MăngRS (hoặc menu IBus); chữ đã gõ chỉ được
+ghi thêm, không bị xoá.
+
+## Build
+
+```sh
+cd tests/typing-test
+cargo build --release
+```
+
+## Chạy
+
+```sh
+# gõ toàn bộ cases.txt với 60ms mỗi phím
+./target/release/typing-test --file cases.txt --speed 60
+
+# gõ lại cùng nội dung ở ba tốc độ, mỗi mốc có nhãn [[60]] trong chữ
+./target/release/typing-test --file cases.txt --speeds 120,60,30
+
+# một câu tự nhập
+./target/release/typing-test --text "xin chaof" --speed 40
+
+# xem kế hoạch, không gõ gì
+./target/release/typing-test --dry-run --file cases.txt --speeds 120,60,30
+```
+
+Sau khi bấm chạy: tool đếm ngược 5 giây (`--delay 0` để bỏ), bạn click sang app
+muốn test, rồi tool gõ. Trong lúc gõ đừng chuyển cửa sổ — phím đi theo focus.
+
+## Tham số
+
+| Tham số | Ý nghĩa |
+| --- | --- |
+| `--file <đường dẫn>` | mỗi dòng một chuỗi phím, dòng `#` là chú thích |
+| `--text "<phím>"` | một chuỗi phím, dùng được nhiều lần |
+| `--speed <ms>` | trễ giữa hai phím (mặc định 60) |
+| `--speeds a,b,c` | nhiều mức; gõ lại toàn bộ nội dung ở từng mức |
+| `--delay <giây>` | đếm ngược trước khi gõ (mặc định 5) |
+| `--newline` | mỗi chuỗi một dòng (mặc định nối liền bằng dấu cách) |
+| `--dry-run` | in kế hoạch rồi thoát |
+
+Trong file và `--text`: `\n` = Enter, `\b` = Backspace, `\t` = Tab,
+`\\` = dấu gạch chéo ngược.
+
+Nội dung là **phím bạn bấm**, không phải chữ có dấu: muốn ra `chào` thì viết
+`chaof`. Ký tự có dấu sẵn trong file sẽ bị bỏ qua (bàn phím thật không gõ được).
+
+## Đọc kết quả
+
+Tool in mỗi chuỗi trước khi gõ:
+
+```
+gõ sau 5 4 3 2 1 -> chuyển sang app của bạn
+  [[120]]  60ms chuỗi1 xin chaof
+  60ms chuỗi2 tieengs vieetj
+```
+
+Bạn nhìn chữ trong app và tự so: chuỗi nào ra sai (mất chữ, thừa chữ, dấu sai
+chỗ) là lỗi của mode đang bật ở tốc độ đó. Chạy lại ở tốc độ chậm hơn để biết
+lỗi do tốc độ hay do mode.
+
+## Giới hạn đã biết
+
+- **Dưới ~20ms là không tin được**: đo được là tầng bơm phím làm rơi ký tự ngẫu
+  nhiên (nhãn `[[12]]` tới app thành `[[1]]`). Ở tốc độ đó chữ mất không phải
+  lỗi engine.
+- **Shift chưa tới được app** trên desktop này: `Xin` ra `xin`, `>>` mất. Nhãn
+  của tool vì thế dùng phím thường (`[[60]]`), và nên viết thường trong file.
+- Tool không kiểm tra mode đang bật: nếu app của bạn có **app rule** ghim mode
+  (xem cửa sổ cài đặt), mode bạn chọn cho app đó có thể bị rule đè.
+- Cần quyền đọc/ghi `/dev/uinput` (`ls -l /dev/uinput`).
