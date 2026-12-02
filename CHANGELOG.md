@@ -9,6 +9,11 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Tính năng thử nghiệm `keep_composed_words` ("Giữ từ khi gõ thêm phím lạ") biến từ tiếng Anh thành chữ
+  Việt sai: gõ `sort` ra `sỏt`, `soft` ra `sòt`, `cart` ra `cảt`. Giờ phụ âm cuối hợp lệ của tiếng Việt
+  (`c`, `m`, `n`, `p`, `t`) đứng sau nguyên âm thì từ được trả về đúng như đã gõ, còn các ca tính năng
+  sinh ra để giữ (`tùng` + `g` → `tùngg`, `í` + `q` → `íq`) giữ nguyên. Tắt tính năng thì hành vi không đổi.
+
 - Flow lặp chữ khi ứng dụng hiển thị chậm hơn nhịp gõ: gõ `hieenj` ra `hiêên`, `giaais` ra `giaaiss`.
   Engine gửi lại đúng đoạn vừa gửi vì báo cáo màn hình của ứng dụng còn cũ hơn cụm phím đang trên
   đường tới nó; giờ cụm vừa gửi được coi là đang bay nên không bị gửi lại.

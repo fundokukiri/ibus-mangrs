@@ -451,15 +451,23 @@ impl BambooWrapper {
         // syllable cannot extend (`tùng` + `g`) reverts the composition to
         // the raw keys (`tungfg`); keep the word and land the key literally
         // (`tùngg`) instead. Tone keys keep their undo/replace semantics and
-        // the horn `w` keeps the revert — both transform vowels, and a kept
-        // word is exempt from the word-end auto-restore, so this opt-in
-        // costs English words like `soft` their revert (`sòt` stays). The
-        // revert signature is strict: output == raw AND output != prev + c —
-        // the second clause keeps plain passthrough (`tun` + `g` -> `tung`,
+        // the horn `w` keeps the revert — both transform vowels. The revert
+        // signature is strict: output == raw AND output != prev + c — the
+        // second clause keeps plain passthrough (`tun` + `g` -> `tung`,
         // output always == raw) out of the guard, or its keep would poison
         // the word into the literal bypass and mute later tone keys.
+        // A final consonant after a vowel (`sỏ` + `t`) is left to the revert:
+        // English words like `sort`, `soft`, `cart` end in a Vietnamese final,
+        // and keeping them landed an invalid `sỏt` over what the user typed.
+        let final_after_vowel = matches!(c.to_ascii_lowercase(), 'c' | 'm' | 'n' | 'p' | 't')
+            && prev
+                .chars()
+                .last()
+                .map(base_letter)
+                .is_some_and(is_vowel_letter);
         if !self.abbrev_fixed
             && self.keep_composed_words
+            && !final_after_vowel
             && prev_valid_word
             && c.is_alphabetic()
             && !tone_keys(self.method).contains(&c.to_ascii_lowercase())

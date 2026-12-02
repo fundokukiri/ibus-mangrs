@@ -5641,6 +5641,31 @@ fn keep_composed_words_keeps_a_refused_letter() {
 }
 
 #[test]
+fn keep_composed_words_lets_a_final_consonant_revert_english_words() {
+    // `sort`: `sor` composes to the valid `sỏ`, then `t` — a final consonant
+    // Vietnamese accepts — reverted, and the keep guard held an invalid `sỏt`
+    // over the word the user typed. A final after a vowel now reverts; the
+    // keeps this switch exists for (`tùngg`, `íq`, `sâlt`) stay.
+    let config = || Config {
+        experimental_features: true,
+        keep_composed_words: true,
+        ..Config::default()
+    };
+    for mode in [Mode::Preedit, Mode::Surrounding] {
+        for (keys, want) in [("sort ", "sort "), ("soft ", "soft "), ("cart ", "cart ")] {
+            let mut e = engine(mode, config());
+            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+        }
+        let mut e = engine(mode, config());
+        assert_eq!(type_replay(&mut e, "tungfg "), "tùngg ", "{mode:?}");
+        let mut e = engine(mode, config());
+        assert_eq!(type_replay(&mut e, "isq "), "íq ", "{mode:?}");
+        let mut e = engine(mode, config());
+        assert_eq!(type_replay(&mut e, "saalt "), "sâlt ", "{mode:?}");
+    }
+}
+
+#[test]
 fn keep_composed_words_survives_backspace_and_the_word_end() {
     // Backspace after a keep pops the stray key and the mark returns
     // (`tùngg` + BS -> `tùng`), and the kept word is exempt from the
