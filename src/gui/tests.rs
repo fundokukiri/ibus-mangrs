@@ -103,6 +103,8 @@ fn gtk_widget_scenarios() {
     editing_a_row_saves_the_new_value();
     escape_cancels_an_edit();
     the_delete_button_still_removes_the_row();
+    clicking_outside_closes_the_row_editor();
+    the_add_button_carries_its_label();
     table_css_parses();
     close_test_windows();
     the_add_button_opens_a_dialog();
@@ -770,6 +772,99 @@ fn the_delete_button_still_removes_the_row() {
             .iter()
             .all(|e| !gtk4::prelude::WidgetExt::is_visible(e)),
         "deleting did not leave an editor open"
+    );
+}
+
+/// The capture-phase click filter on the editor's column: the one that ends
+/// an edit when the pointer goes somewhere else.
+fn outside_click_filter(page: &gtk4::Widget) -> gtk4::GestureClick {
+    fn walk(w: &gtk4::Widget) -> Option<gtk4::GestureClick> {
+        let model = w.observe_controllers();
+        for i in 0..model.n_items() {
+            if let Some(g) = model.item(i).and_downcast::<gtk4::GestureClick>() {
+                if g.propagation_phase() == gtk4::PropagationPhase::Capture {
+                    return Some(g);
+                }
+            }
+        }
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            if let Some(found) = walk(&c) {
+                return Some(found);
+            }
+            child = c.next_sibling();
+        }
+        None
+    }
+    walk(page).expect("the column carries the outside-click filter")
+}
+
+/// A click that lands anywhere but the row being edited closes it again: the
+/// card's empty space never takes focus, so a focus-out handler alone left the
+/// fields sitting open for ever.
+fn clicking_outside_closes_the_row_editor() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let value = descendants::<gtk4::Label>(rows[0].upcast_ref())
+        .into_iter()
+        .find(|l| l.text() == "Việt Nam")
+        .expect("the value cell");
+    click_cell(value.upcast_ref());
+    assert_eq!(
+        row_entries(&rows[0])
+            .into_iter()
+            .filter(gtk4::prelude::WidgetExt::is_visible)
+            .count(),
+        2,
+        "the row is being edited"
+    );
+    let column = rows[0]
+        .parent()
+        .and_then(|w| w.parent())
+        .and_then(|w| w.parent())
+        .and_then(|w| w.parent())
+        .and_then(|w| w.parent())
+        .expect("the editor column");
+    eprintln!(
+        "DBG column={} has-gesture={}",
+        column.type_().name(),
+        controller::<gtk4::GestureClick>(&column).is_some()
+    );
+    let gesture =
+        controller::<gtk4::GestureClick>(&column).unwrap_or_else(|| outside_click_filter(&page));
+    gesture.emit_by_name::<()>("pressed", &[&1i32, &2f64, &2f64]);
+    assert_eq!(
+        row_entries(&rows[0])
+            .into_iter()
+            .filter(gtk4::prelude::WidgetExt::is_visible)
+            .count(),
+        0,
+        "a click elsewhere closed the editor"
+    );
+    assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam\ndc = được");
+}
+
+/// The add button is a labelled pill, not a bare plus sign on the toolbar.
+fn the_add_button_carries_its_label() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let button = find_widget_named(&page, "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the add button");
+    assert!(button.has_css_class("add-entry"), "it is the pill style");
+    let label = descendants::<gtk4::Label>(button.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the button shows its word");
+    assert_eq!(label.text(), "Thêm");
+    assert!(
+        !descendants::<gtk4::Image>(button.upcast_ref()).is_empty(),
+        "and keeps its icon"
     );
 }
 
@@ -3762,6 +3857,42 @@ fn shot_the_tables() {
         .find(|l| l.has_css_class("table-rows"))
         .expect("the table list");
     let target = list.parent().expect("its column").upcast::<gtk4::Widget>();
+    if std::env::var("MANGRS_SHOT_DIALOG").is_ok() {
+        // The add popup: open it the way the reveal button does, then shoot it.
+        let reveal = find_widget_named(win.upcast_ref(), "add-reveal")
+            .and_downcast::<gtk4::Button>()
+            .expect("the add button");
+        reveal.emit_clicked();
+        for _ in 0..120 {
+            while ctx.pending() {
+                ctx.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        let dialog = crate::gui::pages::key_value_editor::last_dialog().expect("the dialog");
+        let dlg_widget = dialog.upcast_ref::<gtk4::Widget>();
+        let paintable = gtk4::WidgetPaintable::new(Some(dlg_widget));
+        let snapshot = gtk4::Snapshot::new();
+        let (dw, dh) = (dlg_widget.width() as f64, dlg_widget.height() as f64);
+        #[allow(deprecated)]
+        let bg = dlg_widget
+            .style_context()
+            .lookup_color("window_bg_color")
+            .unwrap_or(gtk4::gdk::RGBA::new(0.15, 0.15, 0.15, 1.0));
+        snapshot.append_color(
+            &bg,
+            &gtk4::graphene::Rect::new(0.0, 0.0, dw as f32, dh as f32),
+        );
+        paintable.snapshot(&snapshot, dw, dh);
+        let node = snapshot.to_node().expect("a dialog node");
+        let renderer = win.native().and_then(|n| n.renderer()).expect("a renderer");
+        let texture = renderer.render_texture(&node, None);
+        let out = std::env::var("MANGRS_SHOT").unwrap_or("/tmp/shot-dialog.png".into());
+        texture.save_to_png(&out).expect("png");
+        eprintln!("wrote {out} ({dw}x{dh})");
+        win.close();
+        return;
+    }
     let paintable = gtk4::WidgetPaintable::new(Some(&target));
     let snapshot = gtk4::Snapshot::new();
     let (w, h) = (target.width() as f64, target.height() as f64);
