@@ -375,7 +375,7 @@ subtitle = "Also expands while Vietnamese is off"
 
 [rows.emoji_enabled]
 title = "Emoji shorthand"
-subtitle = "cuoi: → 😄"
+subtitle = ":cuoi: → 😄"
 
 [rows.hotkey_emoji]
 title = "Emoji picker shortcut"
