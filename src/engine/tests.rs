@@ -7679,7 +7679,7 @@ fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
     e.set_uinput_available(true);
     // A real client reports after every change: mirror the engine's own tail,
     // so the word starts on the atomic route.
-    let mut feed = |e: &mut Engine, c: char| {
+    let feed = |e: &mut Engine, c: char| {
         let _ = e.process_char(c);
         let seen = e.tail.clone();
         let _ = e.set_surrounding(seen.clone(), seen.chars().count() as u32);
