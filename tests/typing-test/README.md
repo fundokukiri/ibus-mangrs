@@ -7,14 +7,25 @@ Nó **không** đổi mode, **không** sửa `config.toml`, **không** đọc l�
 bạn tự chọn trong cửa sổ cài đặt MăngRS (hoặc menu IBus); chữ đã gõ chỉ được
 ghi thêm, không bị xoá.
 
-## Build
+## Cách dùng nhanh nhất
 
 ```sh
 cd tests/typing-test
-cargo build --release
+./run.sh            # gõ text.txt, 60ms mỗi phím
+./run.sh 120        # 120ms mỗi phím
+./run.sh 120,60,20   # gõ lại ở 3 tốc độ
 ```
 
-## Chạy
+Chỉ cần vậy. Binary `typing-test` (473 KB) đã có sẵn trong thư mục; nếu xoá thì
+`./run.sh` tự build lại. Thư mục `target/` không cần giữ.
+
+Chọn mode trong cửa sổ cài đặt MăngRS trước, rồi bấm Enter ở đây và click sang
+app muốn test: tool đếm ngược 5 giây rồi gõ.
+
+## Chạy trực tiếp binary
+
+```sh
+./typing-test --file text.txt --speed 60
 
 Có hai file mẫu:
 
@@ -23,7 +34,7 @@ Có hai file mẫu:
 
 ```sh
 # gõ liền một mạch text.txt với 60ms mỗi phím
-./target/release/typing-test --file text.txt --speed 60
+./typing-test --file text.txt --speed 60
 
 # gõ lại cùng nội dung ở ba tốc độ, mỗi mốc có nhãn [[60]] trong chữ
 ./target/release/typing-test --file cases.txt --speeds 120,60,30
