@@ -5,15 +5,19 @@ The project versions independently of `bamboo-core`; each release gets a tag `ib
 Every released version is kept; a bump summarises the version it replaces and leaves the older ones untouched.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
-## [Unreleased]
+## [v1.3.1] - 02/12/2026
+
+"Sửa dấu từ đã gõ" arrives as an experimental row in "Thử nghiệm": put the caret inside or after a word
+already on screen and type a tone key to repair that word's mark in place, the same key again to take it
+off, and an optional third choice that walks the caret to the end of the line afterwards. The two
+restore switches merged into one, "Khôi phục từ không phải tiếng Việt"; "Xóa dấu bằng Backspace" gained a
+fourth choice, "Xóa cả chữ, hoàn dấu"; every app rule can now carry its own copy of the whole "Tùy chỉnh
+gõ" table; "Gõ tắt", "Bảng emoji riêng" and "Từ điển của tôi" were rebuilt as one shared editor; the
+browser address-bar repair ships on; and Flow's Backspace now restores a removed mark and recomposes the
+words the other modes recompose.
 
 ### Added
 
-- Fixed: in Flow, with "Xóa cả chữ, hoàn dấu" chosen, a Backspace after a removed mark sometimes lost
-  the mark for good (`cậu` gave `câu`, `đồng` gave `đông`): Flow's own rewrite forgets which key undid
-  the mark, so the restore never ran. Preedit, Surrounding and ForwardBackspace were unaffected.
-- Fixed: in Flow a Backspace kept the letters it deleted while the other modes recomposed them: `push`
-  plus Backspace now gives `pú` in Flow too, as Preedit, Surrounding and ForwardBackspace do.
 - "Sửa dấu từ đã gõ", an experimental row in "Thử nghiệm" with three choices: "Tắt", "Sửa dấu", and
   "Sửa dấu + về cuối dòng". Put the caret inside or right after a word already typed — with an arrow
   key or a click — and type the tone key to fix the whole word instead of starting a new one (`chao` +
@@ -132,6 +136,12 @@ switch itself stays clickable, so the feature can still be turned back on.
 
 ### Fixed
 
+- In Flow, with "Xóa cả chữ, hoàn dấu" chosen, a Backspace after a removed mark sometimes lost
+  the mark for good (`cậu` gave `câu`, `đồng` gave `đông`): Flow's own rewrite forgets which key undid
+  the mark, so the restore never ran. Preedit, Surrounding and ForwardBackspace were unaffected.
+- In Flow a Backspace kept the letters it deleted while the other modes recomposed them: `push`
+  plus Backspace now gives `pú` in Flow too, as Preedit, Surrounding and ForwardBackspace do.
+
 - With the "Dấu chấm (·)" address-bar fix, the dot now clears the browser's inline suggestion before the letters are removed, and the removal then
   uses real key presses instead of the protocol delete: Chrome used to drop the suggestion together with one of the typed letters. "Xoá thẳng" and
   devices outside the browser family keep the old behaviour, and with the address-bar fix off nothing changes.
@@ -160,88 +170,13 @@ switch itself stays clickable, so the feature can still be turned back on.
 
 ## [v1.2.9] - 28/11/2026
 
-Surrounding mode now types Vietnamese in Google Docs on Chrome and in a Wayland terminal that the
-compositor relays as its own context: the finished word waits 15 ms for the key press in a field
-whose report does not describe it, the terminal gets the forwarded transport instead of raw letters
-(`chaof`), and Backspace in a document reaches the document itself, one character per press. The
-"Tinh chỉnh" tab lists every value the typing modes read in one table, "Nhịp gõ", with each shipped
-default beside its value, a tooltip naming the `config.toml` key, a filter, and a reset for a row or
-for the whole table; four values that were fixed in the code are adjustable now. The "Gỡ lỗi" log
-keeps following new lines after a long session, and a held Backspace keeps deleting in a window the
-compositor relays (switch at the end of "Tinh chỉnh", on by default).
-
-### Fixed
-
-- Surrounding mode types Vietnamese in a terminal again: on GNOME the compositor relays the terminal
-  as its own context, refuses the engine's synthetic keys there, and the terminal sends no text
-  report either, so every mark key fell back to forwarding its raw letter (`chaof`). A client with
-  neither a report nor a working key transport gets the forwarded-backspace transport now.
-- In Google Docs, pressing Backspace after a word did nothing until the fourth or fifth press: the
-  engine deleted with its own keys, which that editor never applies while our model shrank with every
-  press, so the word stayed on screen. The key now reaches the document itself and every press deletes
-  one character, as in any other app.
-- The log in the "Gỡ lỗi" tab stops updating once it has filled its 5000-line window: the pane
-  decided what to draw by comparing line counts, and a full window drops as many lines as it gains,
-  so it drew nothing more until the window was reopened. It follows the newest lines by their own
-  position now.
-- Surrounding mode types correctly in Google Docs on Chrome: the browser reported only its tab-search
-  box, so the mode's delete never reached the document and every word stacked
-  (`Xin chaoào cacác caâuậ nheé`). Such a field is now deleted with real Backspace presses, the
-  transport the X11 session has always used there; a field whose report does describe the committed
-  word (the address bar) keeps the protocol delete. In that field the finished word waits 15 ms for
-  the key press instead of the 60 ms a word end waits, so typing keeps up.
-
-### Added
-
-- ForwardBackspace mode deletes through the protocol in an app that reports its text, instead of
-  pressing Backspace keys: on Ubuntu 26.04 an app whose input method discards those keys kept the
-  raw word and lost the mark (GNOME Text Editor typed `tieêngs` for `tiếng`). Terminal and XIM
-  windows, which report nothing, keep the keys, as do browsers and Electron apps, which drop the
-  protocol delete.
-
-### Changed
-
-- The "Tinh chỉnh" tab lists every value the typing modes read in one table: thirteen rows over the
-  four modes, the shipped default beside each value, a reset for the row and one for the whole table,
-  and a filter that narrows the table to the timings or to the deleting behaviour. Each row's tooltip
-  names the `config.toml` key it edits and what that key does. Four values were fixed in the code
-  before and are adjustable now: the wait after a delete (60 ms), the same wait where the delete is a
-  real key press (15 ms, Google Docs), the hold when a window flickers out of focus (100 ms) and the
-  pause after the `·` marker (10 ms). The rows behind "Tính năng thử nghiệm" sit in the same table and
-  grey out while that switch is off. "Sửa lỗi gõ trong ô địa chỉ" is one dropdown now — "Tắt", "Xoá
-  thẳng", "Chèn dấu ·" — instead of a switch plus a second dropdown; switching it off keeps the
-  previously picked style. The table's filter and its "Khôi phục mặc định" button sit in the group
-  header, right of the title. Each row's tooltip names the `config.toml` key, says what it does, which
-  modes it reaches, and what raising or lowering the number does in practice — in the window's own
-  language, English included. Each row's description starts with the modes it reaches — `[P,S,F,FB]`,
-  Preedit, Surrounding, Flow and ForwardBackspace, only the ones that apply — so the reach of a value
-  is visible without opening the tooltip. Scrolling the mouse wheel over a value no longer changes it, and
-  "Khôi phục mặc định" asks for confirmation before it rewrites all ten values.
-- On X11 sessions XTest is tried before the kernel device, so typing works on a stock account without
-  the `input` group; the kernel device stays as the fallback.
-- On Hyprland and sway a rewritten word is typed through the compositor's own virtual keyboard
-  instead of travelling as separate commit text after pressed keys, so the deletes and the word can
-  no longer get out of order and typing there stops depending on the uinput permission. Not yet
-  verified on those sessions.
-- The debug tab is laid out again: a status card on top (engine state, PID, uptime, the average and
-  worst delay with a small sparkline), the log as one card with a search field, a segmented kind
-  filter and its own "Tạm dừng" switch, and a right column of three cards (typing test, four rows of
-  facts, the two files). Two switches paused the log before — one paused the scrolling, one stopped
-  the writing; there is one switch now and it stops the writing. The switches and the two buttons
-  sit in an action bar across the bottom, and an empty or paused log says so instead of showing a
-  blank card. Long log lines wrap instead of being cut mid-word at the pane's edge.
-- On the experimental tab "Sửa lỗi gõ trong ô địa chỉ" is two rows now, like every other choice:
-  the switch, and under it a "Cách sửa lỗi" dropdown drawn the way the window's other dropdowns are.
-  Its switch also lines up with the ones above and below instead of sitting 46 px to their left.
-- The trial row "Sửa lỗi gõ trong ô địa chỉ" now carries a mode dropdown on its left: `Hiện tại`
-  keeps the shipped repair, `Dấu chấm (·)` types a dot before deleting so a browser drops its
-  suggestion first. Only address-bar incidents are affected.
-- On a Wayland compositor that offers only the desktop portal, the engine can borrow the
-  compositor's input through it, so typing works there without the `input` group; the permission
-  prompt appears the first time. Not yet verified on such a session.
-- An app already seen swallowing the protocol delete is remembered for the session, so walking back
-  into it does not wreck another word; a click, which resets the input context, forgets what was
-  learned.
+Surrounding mode learned to type Vietnamese in Google Docs on Chrome and in a Wayland terminal the
+compositor relays as its own context (the finished word waits 15 ms for the key press, the terminal gets
+the forwarded transport, and Backspace in a document deletes one character per press). "Tinh chỉnh"
+listed every value the typing modes read in one table, "Nhịp gõ", with shipped defaults, per-row
+tooltips, a filter and resets, and four values that were fixed in the code became adjustable. The
+"Gỡ lỗi" log kept following new lines after a long session, and a held Backspace kept deleting in a
+relayed window.
 
 ## [v1.2.8] - 26/11/2026
 
