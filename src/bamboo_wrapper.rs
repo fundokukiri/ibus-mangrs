@@ -367,8 +367,17 @@ impl BambooWrapper {
         // past the threshold is a fresh hold; while latched, the ~30 ms
         // repeat cadence keeps it raw; a same-char gap under the
         // threshold without a latch is a deliberate double press.
+        // A tone key that can still act is a mark, not a letter to repeat:
+        // a second `s` on "xín" undoes the mark, and latching it as a hold
+        // restored the whole word to raw keys (`xinss`). Same arming rule
+        // as `strip_tone_keys`: a tone key only acts after a vowel.
+        let armed_tone = tone_keys(self.method).contains(&c)
+            && self
+                .output()
+                .chars()
+                .any(|w| is_vowel_letter(base_letter(w)));
         let mut repeat_raw = false;
-        if timed && self.keep_repeats_raw && c.is_alphabetic() {
+        if timed && self.keep_repeats_raw && c.is_alphabetic() && !armed_tone {
             let now = Instant::now();
             let latched = match &self.repeat_watch {
                 Some(w) if w.char == c => {
