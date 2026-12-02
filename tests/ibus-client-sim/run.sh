@@ -1,0 +1,67 @@
+#!/bin/sh
+# Run the headless client against a private ibus-daemon: nothing touches the
+# owner's session bus, config or keyboard. Usage:
+#   ./run.sh --text "hieenj " --speed 60 --lag 30
+#   MANGRS_SIM_MODE=preedit MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+bin="$here/target/release/ibus-client-sim"
+[ -x "$bin" ] || bin="$here/target/debug/ibus-client-sim"
+[ -x "$bin" ] || { echo "build it first: cargo build --release" >&2; exit 2; }
+engine="${MANGRS_SIM_ENGINE:-$here/../../target/release/ibus-engine-mangrs}"
+[ -x "$engine" ] || engine=/usr/lib/ibus-mangrs/ibus-engine-mangrs
+[ -x "$engine" ] || { echo "no engine binary: build it or install it" >&2; exit 2; }
+
+tmp=$(mktemp -d)
+if [ -n "${MANGRS_SIM_KEEP:-}" ]; then
+    echo "kept: $tmp" >&2
+    trap - EXIT
+else
+    trap 'rm -rf "$tmp"' EXIT
+fi
+mkdir -p "$tmp/config/ibus-mangrs"
+cat >"$tmp/config/ibus-mangrs/config.toml" <<EOF
+mode = "${MANGRS_SIM_MODE:-flow}"
+experimental_features = false
+flow_atomic_rewrite = ${MANGRS_SIM_ATOMIC:-false}
+auto_correct = true
+auto_restore = true
+debug_log = ${MANGRS_SIM_LOG:-false}
+debug_log_keys = ${MANGRS_SIM_LOG:-false}
+EOF
+
+# No WAYLAND_DISPLAY and no DISPLAY inside: the engine then has no key
+# injection, so it can never press a real key on the owner's desktop.
+exec dbus-run-session -- sh -c '
+  cfg="$1"
+  export XDG_CONFIG_HOME="$cfg"
+  export XDG_CACHE_HOME="$cfg/cache"
+  engine="$2"
+  wrap="$3"
+  shift 3
+  # The engine must never reach the real keyboard device: the tests would
+  # otherwise press Backspace into whatever window the owner has focused.
+  env -u WAYLAND_DISPLAY -u DISPLAY IBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" \
+    "$wrap" "$engine" >"$cfg/engine.log" 2>&1 &
+  pid=$!
+  i=0
+  while [ $i -lt 40 ]; do
+    dbus-send --session --print-reply --dest=org.freedesktop.DBus / \
+      org.freedesktop.DBus.GetNameOwner string:org.freedesktop.IBus.mangrs >/dev/null 2>&1 && break
+    i=$((i + 1))
+    sleep 0.25
+  done
+  if ! dbus-send --session --print-reply --dest=org.freedesktop.DBus / \
+      org.freedesktop.DBus.GetNameOwner string:org.freedesktop.IBus.mangrs >/dev/null 2>&1; then
+    echo "engine did not register; its output:" >&2
+    cat "$cfg/engine.log" >&2
+    kill "$pid" 2>/dev/null
+    exit 3
+  fi
+  [ -n "${MANGRS_SIM_MONITOR:-}" ] && { dbus-monitor --session >"$cfg/monitor.txt" 2>&1 & }
+  env -u WAYLAND_DISPLAY -u DISPLAY "$@"
+  status=$?
+  kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  exit $status
+' sh "$tmp/config" "$engine" "$here/no-uinput.sh" "$bin" "$@"
