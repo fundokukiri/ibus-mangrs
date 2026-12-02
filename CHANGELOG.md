@@ -9,11 +9,6 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
-- Gõ trong Flow thỉnh thoảng mất một ký tự: mỗi lần engine tự bấm phím để hiện dấu, ứng dụng
-  báo mất focus ngay sau đó; engine coi là người dùng chuyển cửa sổ nên hoãn rồi huỷ, và ký tự
-  đang chờ bị bỏ. Log thật cho thấy 84/84 lần báo mất focus đều đến đúng 0 ms sau cú bấm của
-  engine. Giờ báo mất focus đến ngay sau cú bấm của engine được bỏ qua, cụm gõ tiếp tục bình
-  thường.
 - With the experimental "Flow: vá trong một khung" switch on, a word typed in a Chrome page could come
   out with a letter doubled or left over (`các cậu` became `các cauậu`): the browser reports its own
   widget instead of the page, so the protocol delete never reached the text while the replacement was
