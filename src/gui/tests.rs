@@ -99,13 +99,13 @@ fn gtk_widget_scenarios() {
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
     the_table_draws_a_key_and_a_value_column();
-    clicking_a_row_opens_its_editor();
+    every_cell_is_a_field();
     editing_a_row_saves_the_new_value();
+    editing_the_key_rewrites_the_left_side();
     escape_cancels_an_edit();
+    leaving_a_cell_saves_it();
     the_delete_button_still_removes_the_row();
-    clicking_outside_closes_the_row_editor();
     the_add_button_carries_its_label();
-    clicking_the_key_column_opens_its_row();
     table_css_parses();
     close_test_windows();
     the_add_button_opens_a_dialog();
@@ -557,6 +557,12 @@ fn row_entries(row: &gtk4::ListBoxRow) -> Vec<gtk4::Entry> {
     descendants::<gtk4::Entry>(row.upcast_ref())
 }
 
+/// The first controller of one type a widget carries, for driving it by hand.
+fn controller<C: gtk4::prelude::IsA<gtk4::glib::Object>>(w: &gtk4::Widget) -> Option<C> {
+    let model = w.observe_controllers();
+    (0..model.n_items()).find_map(|i| model.item(i).and_downcast::<C>())
+}
+
 fn labels_with_text(w: &gtk4::Widget, text: &str) -> usize {
     descendants::<gtk4::Label>(w)
         .into_iter()
@@ -564,18 +570,7 @@ fn labels_with_text(w: &gtk4::Widget, text: &str) -> usize {
         .count()
 }
 
-/// Click a row's cell the way a user does: the label's own click gesture.
-fn controller<C: gtk4::prelude::IsA<gtk4::glib::Object>>(w: &gtk4::Widget) -> Option<C> {
-    let model = w.observe_controllers();
-    (0..model.n_items()).find_map(|i| model.item(i).and_downcast::<C>())
-}
-
-fn click_cell(w: &gtk4::Widget) {
-    let gesture: gtk4::GestureClick = controller(w).expect("the cell has a click gesture");
-    gesture.emit_by_name::<()>("released", &[&1i32, &0f64, &0f64]);
-}
-
-/// A row reads as two cells now: the key in monospace and the value beside it,
+/// A row reads as two cells: the key in monospace and the value beside it,
 /// with the column names above the list. The old shape put the value in the
 /// row title with the key squeezed in front of it.
 fn the_table_draws_a_key_and_a_value_column() {
@@ -600,28 +595,18 @@ fn the_table_draws_a_key_and_a_value_column() {
         .into_iter()
         .find(|b| b.has_css_class("key-cell"))
         .expect("the row has a cell for its key column");
-    let chip = descendants::<gtk4::Box>(cell.upcast_ref())
-        .into_iter()
-        .find(|b| b.has_css_class("key-chip"))
-        .expect("the row has a chip for its key");
-    let key = descendants::<gtk4::Label>(chip.upcast_ref())
-        .into_iter()
-        .next()
-        .expect("the chip holds the key");
-    assert_eq!(key.text(), "vn");
+    let entries = row_entries(&first);
+    assert_eq!(entries.len(), 2, "a key field and a value field");
+    assert_eq!(entries[0].text(), "vn");
+    assert_eq!(entries[1].text(), "Việt Nam");
     assert!(
-        gtk4::prelude::WidgetExt::is_visible(&chip),
-        "the key column is on screen"
+        entries[0].has_css_class("key-input"),
+        "the key field carries the chip's own look"
     );
-    let value = descendants::<gtk4::Label>(first.upcast_ref())
-        .into_iter()
-        .find(|l| l.text() == "Việt Nam")
-        .expect("the row has a value cell");
     assert!(
         first.downcast_ref::<adw::ActionRow>().is_none(),
         "the row is no longer an ActionRow with the value as its title"
     );
-    assert_eq!(value.text(), "Việt Nam");
     // The captions must sit over their columns, or the table reads as two
     // unrelated lists stacked on top of each other.
     let caption_key = descendants::<gtk4::Label>(&page)
@@ -632,11 +617,12 @@ fn the_table_draws_a_key_and_a_value_column() {
         .into_iter()
         .find(|l| l.text() == "Nội dung".to_uppercase())
         .expect("the value caption");
-    for (caption, cell, what) in [
-        (&caption_key, cell.upcast_ref::<gtk4::Widget>(), "key"),
-        (&caption_value, value.upcast_ref::<gtk4::Widget>(), "value"),
+    for (caption, field, what) in [
+        (&caption_key, &entries[0], "key"),
+        (&caption_value, &entries[1], "value"),
     ] {
-        let to_caption = cell
+        let to_caption = field
+            .upcast_ref::<gtk4::Widget>()
             .compute_point(caption, &gtk4::graphene::Point::new(0.0, 0.0))
             .expect("both are on screen");
         assert!(
@@ -645,37 +631,31 @@ fn the_table_draws_a_key_and_a_value_column() {
             to_caption.x()
         );
     }
+    assert!(
+        gtk4::prelude::WidgetExt::is_visible(&cell),
+        "the key column is on screen"
+    );
 }
 
-/// Clicking a row turns it into two prefilled fields.
-fn clicking_a_row_opens_its_editor() {
+/// Every cell is a field the whole time: nothing swaps in on a click, so no
+/// text moves under the pointer and the caret cannot land in the wrong cell.
+fn every_cell_is_a_field() {
     let ui = widgets();
-    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
     let page = crate::gui::pages::macros::build(&ui);
     let page: gtk4::Widget = page.upcast();
-    let rows = table_rows(&page);
-    assert_eq!(rows.len(), 1);
-    let value = descendants::<gtk4::Label>(rows[0].upcast_ref())
-        .into_iter()
-        .find(|l| l.text() == "Việt Nam")
-        .expect("the value cell");
-    assert!(
-        row_entries(&rows[0])
-            .iter()
-            .all(|e| !gtk4::prelude::WidgetExt::is_visible(e)),
-        "the fields start out of sight"
-    );
-    click_cell(value.upcast_ref());
-    let entries: Vec<gtk4::Entry> = row_entries(&rows[0])
-        .into_iter()
-        .filter(gtk4::prelude::WidgetExt::is_visible)
-        .collect();
-    assert_eq!(entries.len(), 2, "the key and the value both open");
-    assert_eq!(entries[0].text(), "vn");
-    assert_eq!(entries[1].text(), "Việt Nam");
+    for row in table_rows(&page) {
+        let entries = row_entries(&row);
+        assert_eq!(entries.len(), 2, "a key field and a value field");
+        assert!(
+            entries.iter().all(gtk4::prelude::WidgetExt::is_visible),
+            "both are on screen without being opened"
+        );
+        assert!(!row.is_activatable(), "the row itself is not the button");
+    }
 }
 
-/// Enter in the row's own field rewrites that line and saves it.
+/// Enter in a cell writes that line and saves it.
 fn editing_a_row_saves_the_new_value() {
     let ui = widgets();
     let saves = Rc::new(std::cell::Cell::new(0));
@@ -687,14 +667,8 @@ fn editing_a_row_saves_the_new_value() {
     let page = crate::gui::pages::macros::build(&ui);
     let page: gtk4::Widget = page.upcast();
     let rows = table_rows(&page);
-    let value = descendants::<gtk4::Label>(rows[0].upcast_ref())
-        .into_iter()
-        .find(|l| l.text() == "Việt Nam")
-        .expect("the value cell");
-    click_cell(value.upcast_ref());
     let value_in = row_entries(&rows[0])
         .into_iter()
-        .filter(gtk4::prelude::WidgetExt::is_visible)
         .nth(1)
         .expect("the value field");
     value_in.set_text("Việt Nam (đã sửa)");
@@ -706,10 +680,30 @@ fn editing_a_row_saves_the_new_value() {
     );
     assert_eq!(saves.get(), 1, "and the page saved it");
     let rows = table_rows(&page);
-    let shown = descendants::<gtk4::Label>(rows[0].upcast_ref())
+    let shown = row_entries(&rows[0])
         .into_iter()
-        .any(|l| l.text() == "Việt Nam (đã sửa)");
+        .any(|e| e.text() == "Việt Nam (đã sửa)");
     assert!(shown, "the table redrew with the new value");
+}
+
+/// Clicking a key cell and typing edits the key, not the value.
+fn editing_the_key_rewrites_the_left_side() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let key_in = row_entries(&rows[0])
+        .into_iter()
+        .next()
+        .expect("the key field");
+    key_in.set_text("vietnam");
+    key_in.emit_by_name::<()>("activate", &[]);
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "vietnam = Việt Nam",
+        "only the key side changed"
+    );
 }
 
 /// Esc puts the row back and leaves the buffer alone.
@@ -719,16 +713,10 @@ fn escape_cancels_an_edit() {
     let page = crate::gui::pages::macros::build(&ui);
     let page: gtk4::Widget = page.upcast();
     let rows = table_rows(&page);
-    let value = descendants::<gtk4::Label>(rows[0].upcast_ref())
-        .into_iter()
-        .find(|l| l.text() == "Việt Nam")
-        .expect("the value cell");
-    click_cell(value.upcast_ref());
-    let value_in = row_entries(&rows[0])
-        .into_iter()
-        .filter(gtk4::prelude::WidgetExt::is_visible)
-        .nth(1)
-        .expect("the value field");
+    let entries = row_entries(&rows[0]);
+    let value_in = entries[1].clone();
+    let key_in = entries[0].clone();
+    key_in.set_text("xx");
     value_in.set_text("sai rồi");
     let keys: gtk4::EventControllerKey =
         controller(value_in.upcast_ref()).expect("the field listens for Escape");
@@ -741,15 +729,36 @@ fn escape_cancels_an_edit() {
         ],
     );
     assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam", "nothing changed");
-    assert!(
-        row_entries(&rows[0])
-            .iter()
-            .all(|e| !gtk4::prelude::WidgetExt::is_visible(e)),
-        "the row is back to its two cells"
-    );
+    assert_eq!(key_in.text(), "vn", "the key came back");
+    assert_eq!(value_in.text(), "Việt Nam", "and so did the value");
 }
 
-/// The delete button still deletes, and it must not open the editor.
+/// Leaving a cell saves it, so a click on another row or another page is a
+/// save and not a silent discard.
+fn leaving_a_cell_saves_it() {
+    let ui = widgets();
+    let saves = Rc::new(std::cell::Cell::new(0));
+    {
+        let saves = saves.clone();
+        *ui.save_cb.borrow_mut() = Some(Rc::new(move || saves.set(saves.get() + 1)));
+    }
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let value_in = row_entries(&rows[0])
+        .into_iter()
+        .nth(1)
+        .expect("the value field");
+    value_in.set_text("Việt Nam!");
+    let focus: gtk4::EventControllerFocus =
+        controller(value_in.upcast_ref()).expect("the field commits on focus-out");
+    focus.emit_by_name::<()>("leave", &[]);
+    assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam!", "saved on leave");
+    assert_eq!(saves.get(), 1);
+}
+
+/// The delete button still deletes.
 fn the_delete_button_still_removes_the_row() {
     let ui = widgets();
     ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
@@ -768,105 +777,6 @@ fn the_delete_button_still_removes_the_row() {
         "the first row is gone"
     );
     assert_eq!(table_rows(&page).len(), 1);
-    assert!(
-        row_entries(&table_rows(&page)[0])
-            .iter()
-            .all(|e| !gtk4::prelude::WidgetExt::is_visible(e)),
-        "deleting did not leave an editor open"
-    );
-}
-
-/// The capture-phase click filter on the editor's column: the one that ends
-/// an edit when the pointer goes somewhere else.
-fn outside_click_filter(page: &gtk4::Widget) -> gtk4::GestureClick {
-    fn walk(w: &gtk4::Widget) -> Option<gtk4::GestureClick> {
-        let model = w.observe_controllers();
-        for i in 0..model.n_items() {
-            if let Some(g) = model.item(i).and_downcast::<gtk4::GestureClick>() {
-                if g.propagation_phase() == gtk4::PropagationPhase::Capture {
-                    return Some(g);
-                }
-            }
-        }
-        let mut child = w.first_child();
-        while let Some(c) = child {
-            if let Some(found) = walk(&c) {
-                return Some(found);
-            }
-            child = c.next_sibling();
-        }
-        None
-    }
-    walk(page).expect("the column carries the outside-click filter")
-}
-
-/// A click that lands anywhere but the row being edited closes it again: the
-/// card's empty space never takes focus, so a focus-out handler alone left the
-/// fields sitting open for ever.
-fn clicking_outside_closes_the_row_editor() {
-    let ui = widgets();
-    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
-    let page = crate::gui::pages::macros::build(&ui);
-    let page: gtk4::Widget = page.upcast();
-    let rows = table_rows(&page);
-    let value = descendants::<gtk4::Label>(rows[0].upcast_ref())
-        .into_iter()
-        .find(|l| l.text() == "Việt Nam")
-        .expect("the value cell");
-    click_cell(value.upcast_ref());
-    assert_eq!(
-        row_entries(&rows[0])
-            .into_iter()
-            .filter(gtk4::prelude::WidgetExt::is_visible)
-            .count(),
-        2,
-        "the row is being edited"
-    );
-    let column = rows[0]
-        .parent()
-        .and_then(|w| w.parent())
-        .and_then(|w| w.parent())
-        .and_then(|w| w.parent())
-        .and_then(|w| w.parent())
-        .expect("the editor column");
-    let gesture =
-        controller::<gtk4::GestureClick>(&column).unwrap_or_else(|| outside_click_filter(&page));
-    gesture.emit_by_name::<()>("pressed", &[&1i32, &2f64, &2f64]);
-    assert_eq!(
-        row_entries(&rows[0])
-            .into_iter()
-            .filter(gtk4::prelude::WidgetExt::is_visible)
-            .count(),
-        0,
-        "a click elsewhere closed the editor"
-    );
-    assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam\ndc = được");
-}
-
-/// The whole key column is a hit target, not only the lettering: a click on
-/// the cell's padding opens the row too.
-fn clicking_the_key_column_opens_its_row() {
-    let ui = widgets();
-    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
-    let page = crate::gui::pages::macros::build(&ui);
-    let page: gtk4::Widget = page.upcast();
-    let rows = table_rows(&page);
-    let cell = descendants::<gtk4::Box>(rows[0].upcast_ref())
-        .into_iter()
-        .find(|b| b.has_css_class("key-cell"))
-        .expect("the key cell");
-    click_cell(cell.upcast_ref());
-    let entries = row_entries(&rows[0]);
-    assert_eq!(
-        entries
-            .iter()
-            .filter(|e| gtk4::prelude::WidgetExt::is_visible(*e))
-            .count(),
-        2,
-        "the row is being edited"
-    );
-    assert_eq!(entries[0].text(), "vn", "the key field holds the key");
-    assert_eq!(entries[1].text(), "Việt Nam");
 }
 
 /// The add button is a labelled pill, not a bare plus sign on the toolbar.

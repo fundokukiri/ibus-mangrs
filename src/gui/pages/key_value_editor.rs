@@ -32,8 +32,13 @@ pub(crate) const TABLE_CSS: &str = "
 .table-rows > row:hover { background-color: alpha(currentColor, 0.08); }
 .table-rows > row:last-child { border-bottom: none; }
 .key-cell { min-width: 104px; }
-.key-chip { border-radius: 6px; padding: 0 7px; min-height: 24px; background-color: alpha(currentColor, 0.07); border: 1px solid alpha(currentColor, 0.14); }
-.key-chip label { font-family: monospace; font-size: 0.92em; font-weight: 600; }
+.key-input, .value-input {
+  border-radius: 6px; padding: 1px 7px; min-height: 24px;
+  background-color: transparent; border: 1px solid transparent; box-shadow: none;
+}
+.key-input { font-family: monospace; font-size: 0.92em; font-weight: 600; background-color: alpha(currentColor, 0.08); border-color: alpha(currentColor, 0.20); }
+.value-input:hover { background-color: alpha(currentColor, 0.06); }
+.key-input:focus, .value-input:focus { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
 .dup-badge { border-radius: 6px; padding: 0 7px; min-height: 22px; background-color: alpha(currentColor, 0.10); }
 .dup-badge label { font-size: 0.82em; font-weight: 700; color: @warning_color; }
 .add-entry { border-radius: 999px; padding: 3px 12px; background-color: alpha(currentColor, 0.09); }
@@ -71,31 +76,8 @@ fn caption(single: bool) -> gtk4::Box {
     bar
 }
 
-/// Which field the caret belongs in when a row opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Focus {
-    Key,
-    Value,
-}
-
-/// The key cell asks for the key field, the value cell for the value field;
-/// a single-field table has no key field to give it to.
-fn editor_focus(want_key: bool, single: bool) -> Focus {
-    if want_key && !single {
-        Focus::Key
-    } else {
-        Focus::Value
-    }
-}
-
 /// How many characters the key column shows before it ellipsizes.
 const KEY_COLUMN: i32 = 12;
-
-/// The commit a row would run on Enter, kept in a slot so the outside-click
-/// filter on the editor's column can end that same edit.
-type CommitSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
-/// The row being edited and the commit that closes it.
-type EditorRef = Rc<RefCell<Option<(gtk4::Widget, CommitSlot)>>>;
 
 /// What the caller supplies: the section title, whether a row is one word or a
 /// `key = value` pair, and the words the text view shows when empty.
@@ -209,10 +191,6 @@ pub(crate) fn section(
     table_box.set_margin_start(12);
     table_box.set_margin_end(12);
     table_frame.append(&table_box);
-    // The row being edited, if any: a click anywhere else in this editor ends
-    // it, because a click on the card's empty space never moves focus and the
-    // fields would otherwise sit open forever.
-    let editing: EditorRef = Rc::new(RefCell::new(None));
     let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
     toolbar.set_margin_bottom(10);
     let search = gtk4::SearchEntry::new();
@@ -357,7 +335,6 @@ pub(crate) fn section(
         let single = spec.single;
         let empty_hint = spec.empty_hint.clone();
         let caption_bar = caption_bar.clone();
-        let editing = editing.clone();
         let save = save.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
@@ -381,7 +358,7 @@ pub(crate) fn section(
                     continue;
                 }
                 shown += 1;
-                add_row(&list, entry, duplicated, &buffer, single, &save, &editing);
+                add_row(&list, entry, duplicated, &buffer, single, &save);
             }
             // An empty card looks broken: say what to do instead.
             let nothing = all.is_empty();
@@ -576,47 +553,17 @@ pub(crate) fn section(
             .sync_create()
             .build();
     }
-    {
-        let editing = editing.clone();
-        let column_for_pick = column.clone();
-        let click = gtk4::GestureClick::new();
-        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
-        click.set_propagation_phase(gtk4::PropagationPhase::Capture);
-        click.connect_pressed(move |_, _, x, y| {
-            let Some((row, commit)) = editing.borrow().clone() else {
-                return;
-            };
-            // A click inside the row being edited is the user aiming at its
-            // own fields; anything else ends that edit first.
-            let inside = column_for_pick
-                .pick(x, y, gtk4::PickFlags::DEFAULT)
-                .is_some_and(|picked| {
-                    let mut at = Some(picked);
-                    while let Some(w) = at {
-                        if w == row {
-                            return true;
-                        }
-                        at = w.parent();
-                    }
-                    false
-                });
-            if !inside {
-                let commit = commit.borrow().clone();
-                if let Some(commit) = commit {
-                    commit();
-                }
-            }
-        });
-        column.add_controller(click);
-    }
     toasts.set_child(Some(&column));
     toasts.upcast()
 }
 
 /// One row of the table: the key in monospace at a fixed column, the value
-/// beside it, a "Trùng" mark and the delete button. Clicking either cell turns
-/// the row into its own editor — the buffer is the storage, so a save is one
-/// line rewritten and the page's own save funnel writes the file.
+/// beside it, a "Trùng" mark and the delete button.
+///
+/// Both cells are entries the whole time. They used to be labels that swapped
+/// into entries on a click, which moved the text under the pointer and put the
+/// caret in the value field however the row was opened; a cell that is always a
+/// field has nothing to swap and the caret goes where it was clicked.
 fn add_row(
     list: &gtk4::ListBox,
     entry: &Entry,
@@ -624,7 +571,6 @@ fn add_row(
     buffer: &gtk4::TextBuffer,
     single: bool,
     save: &Rc<dyn Fn()>,
-    editing: &EditorRef,
 ) {
     let row = gtk4::ListBoxRow::new();
     row.set_activatable(false);
@@ -635,49 +581,32 @@ fn add_row(
     body.set_margin_top(4);
     body.set_margin_bottom(4);
 
-    let key_label = gtk4::Label::new(Some(&entry.key));
-    key_label.set_xalign(0.0);
-    key_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    // The chip hugs its text; the column keeps its width through the cell
-    // around it, so short keys do not leave a half-empty box.
-    key_label.set_max_width_chars(KEY_COLUMN + 2);
-    key_label.set_width_chars(-1);
-    // The key reads as an identifier only when it looks like one: a chip in a
-    // column of its own, not grey text drifting in front of the value.
-    let chip = gtk4::Box::new(Orientation::Vertical, 0);
-    chip.add_css_class("key-chip");
-    chip.set_valign(gtk4::Align::Center);
-    chip.append(&key_label);
-    chip.set_halign(gtk4::Align::Start);
+    let key_in = gtk4::Entry::new();
+    key_in.set_widget_name("key-entry");
+    key_in.add_css_class("key-input");
+    key_in.set_text(&entry.key);
+    key_in.set_width_chars(KEY_COLUMN);
+    key_in.set_max_width_chars(KEY_COLUMN);
+    key_in.set_valign(gtk4::Align::Center);
+    key_in.set_tooltip_text(Some(&t("editor.key_title", "Khoá")));
+    // The key keeps its column, so a long key ellipsizes instead of pushing
+    // the value around.
     let cell = gtk4::Box::new(Orientation::Horizontal, 0);
     cell.add_css_class("key-cell");
     cell.set_valign(gtk4::Align::Center);
-    cell.append(&chip);
+    cell.append(&key_in);
     if single {
         cell.set_visible(false);
     } else {
         body.append(&cell);
     }
-    let value_label = gtk4::Label::new(Some(&entry.value));
-    value_label.set_xalign(0.0);
-    value_label.set_hexpand(true);
-    value_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    value_label.set_lines(1);
-    body.append(&value_label);
-
-    let key_in = gtk4::Entry::new();
-    key_in.set_text(&entry.key);
-    key_in.set_width_chars(KEY_COLUMN);
-    key_in.set_visible(false);
     let value_in = gtk4::Entry::new();
+    value_in.set_widget_name("value-entry");
+    value_in.add_css_class("value-input");
     value_in.set_text(&entry.value);
     value_in.set_hexpand(true);
-    value_in.set_visible(false);
-    body.append(&key_in);
+    value_in.set_valign(gtk4::Align::Center);
     body.append(&value_in);
-    if single {
-        key_in.set_visible(false);
-    }
 
     if duplicated {
         let badge = gtk4::Box::new(Orientation::Vertical, 0);
@@ -714,100 +643,33 @@ fn add_row(
     row.set_child(Some(&body));
     list.append(&row);
 
-    // --- the same row, as an editor -------------------------------------
-    let open = Rc::new(std::cell::Cell::new(false));
-    let commit_slot: CommitSlot = Rc::new(RefCell::new(None));
-    let single_field = single;
-    // `true` means the click landed on the key column, so the caret belongs in
-    // the key field; the key cell used to focus the value field every time.
-    let begin: Rc<dyn Fn(bool)> = {
-        let open = open.clone();
-        let editing = editing.clone();
-        let commit_slot = commit_slot.clone();
-        let row_for_slot = row.clone();
-        let chip = chip.clone();
-        let value_label = value_label.clone();
-        let key_in = key_in.clone();
-        let value_in = value_in.clone();
-        Rc::new(move |want_key: bool| {
-            if open.replace(true) {
-                return;
-            }
-            *editing.borrow_mut() = Some((row_for_slot.clone().upcast(), commit_slot.clone()));
-            chip.set_visible(false);
-            value_label.set_visible(false);
-            if !single_field {
-                key_in.set_visible(true);
-            }
-            value_in.set_visible(true);
-            let focus = match editor_focus(want_key, single_field) {
-                Focus::Key => key_in.upcast_ref::<gtk4::Widget>(),
-                Focus::Value => value_in.upcast_ref::<gtk4::Widget>(),
-            };
-            focus.grab_focus();
-            if let Some(entry) = focus.downcast_ref::<gtk4::Entry>() {
-                entry.select_region(0, -1);
-            }
-        })
-    };
-    // Back to two cells. Separate from the `open` guard because a commit has
-    // already cleared the flag by the time it needs to put the row back.
-    let restore: Rc<dyn Fn()> = {
-        let editing = editing.clone();
-        let chip = chip.clone();
-        let value_label = value_label.clone();
-        let key_in = key_in.clone();
-        let value_in = value_in.clone();
-        let key = entry.key.clone();
-        let value = entry.value.clone();
-        Rc::new(move || {
-            editing.borrow_mut().take();
-            key_in.set_text(&key);
-            value_in.set_text(&value);
-            key_in.set_visible(false);
-            value_in.set_visible(false);
-            chip.set_visible(!single_field);
-            value_label.set_visible(true);
-        })
-    };
-    let cancel: Rc<dyn Fn()> = {
-        let open = open.clone();
-        let restore = restore.clone();
-        Rc::new(move || {
-            if !open.replace(false) {
-                return;
-            }
-            restore();
-        })
-    };
-    let commits = {
-        let open = open.clone();
-        let restore = restore.clone();
+    // --- the row writes itself back --------------------------------------
+    let key0 = entry.key.clone();
+    let value0 = entry.value.clone();
+    let line = entry.line;
+    let commit: Rc<dyn Fn()> = {
         let buffer = buffer.clone();
         let save = save.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
-        let line = entry.line;
-        let key0 = entry.key.clone();
-        let value0 = entry.value.clone();
+        let key0 = key0.clone();
+        let value0 = value0.clone();
         Rc::new(move || {
-            if !open.replace(false) {
-                return;
-            }
             let key = key_in.text().to_string();
             let value = value_in.text().to_string();
-            restore();
             // A row the table can no longer read would vanish on the next
             // rebuild, so an emptied cell keeps the old line instead.
-            let ok = if single_field {
+            let ok = if single {
                 !value.trim().is_empty()
             } else {
                 !key.trim().is_empty() && !value.trim().is_empty()
             };
             if !ok || (key == key0 && value == value0) {
+                key_in.set_text(&key0);
+                value_in.set_text(&value0);
                 return;
             }
-            let text = if single_field {
+            let text = if single {
                 value
             } else {
                 format!("{} = {}", key.trim(), value)
@@ -829,57 +691,36 @@ fn add_row(
             }
         })
     };
-    // The outside-click filter reads this slot: the row hands it the commit it
-    // would run on Enter, so a click anywhere else ends the edit the same way.
-    *commit_slot.borrow_mut() = Some(commits.clone());
-    {
-        let run = begin.clone();
-        let click = gtk4::GestureClick::new();
-        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
-        click.connect_released(move |_, _, _, _| run(true));
-        cell.add_controller(click);
-        let run = begin.clone();
-        let click = gtk4::GestureClick::new();
-        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
-        click.connect_released(move |_, _, _, _| run(false));
-        value_label.add_controller(click);
-    }
-    for (field, is_key) in [(&key_in, true), (&value_in, false)] {
-        let commit = commits.clone();
-        field.connect_activate(move |_| commit());
-        let cancel = cancel.clone();
-        let keys = gtk4::EventControllerKey::new();
-        keys.connect_key_pressed(move |_, key, _, _| match key {
-            gtk4::gdk::Key::Escape => {
-                cancel();
-                gtk4::glib::Propagation::Stop
-            }
-            _ => gtk4::glib::Propagation::Proceed,
-        });
-        field.add_controller(keys);
-        if !is_key || !single {
-            let commit = commits.clone();
+    // Every cell is a field, so the only question left is when to write:
+    // Enter or leaving the field (a click on another row, another page, or the
+    // save button). Escape puts the row's own text back.
+    let wire = {
+        let commit = commit.clone();
+        let key0 = key0.clone();
+        let value0 = value0.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        move |field: &gtk4::Entry| {
+            let run = commit.clone();
+            field.connect_activate(move |_| run());
+            let (key0, value0) = (key0.clone(), value0.clone());
+            let (key_in, value_in) = (key_in.clone(), value_in.clone());
+            let keys = gtk4::EventControllerKey::new();
+            keys.connect_key_pressed(move |_, key, _, _| match key {
+                gtk4::gdk::Key::Escape => {
+                    key_in.set_text(&key0);
+                    value_in.set_text(&value0);
+                    gtk4::glib::Propagation::Stop
+                }
+                _ => gtk4::glib::Propagation::Proceed,
+            });
+            field.add_controller(keys);
+            let run = commit.clone();
             let focus = gtk4::EventControllerFocus::new();
-            focus.connect_leave(move |_| commit());
+            focus.connect_leave(move |_| run());
             field.add_controller(focus);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{editor_focus, Focus};
-
-    /// The caret follows the cell that was clicked: the key column opens the
-    /// row with the key field focused, not with the caret down in the value.
-    #[test]
-    fn the_clicked_cell_owns_the_caret() {
-        assert_eq!(editor_focus(true, false), Focus::Key);
-        assert_eq!(editor_focus(false, false), Focus::Value);
-        assert_eq!(
-            editor_focus(true, true),
-            Focus::Value,
-            "a single-field table has no key field"
-        );
-    }
+    };
+    wire(&key_in);
+    wire(&value_in);
 }
