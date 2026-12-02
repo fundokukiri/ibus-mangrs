@@ -35,6 +35,9 @@ command -v dbus-run-session >/dev/null 2>&1 || {
     exit 2
 }
 
+# A switch is a TOML boolean: accept the 0/1 form the READMEs also show.
+bool() { case "$1" in 1|true|yes|on) echo true ;; *) echo false ;; esac; }
+
 tmp=$(mktemp -d)
 if [ -n "${MANGRS_SIM_KEEP:-}" ]; then
     echo "kept: $tmp" >&2
@@ -42,16 +45,16 @@ if [ -n "${MANGRS_SIM_KEEP:-}" ]; then
 else
     trap 'rm -rf "$tmp"' EXIT
 fi
-mkdir -p "$tmp/config/ibus-mangrs"
+mkdir -p "$tmp/config/ibus-mangrs" "$tmp/cache"
 cat >"$tmp/config/ibus-mangrs/config.toml" <<EOF
 mode = "${MANGRS_SIM_MODE:-flow}"
 experimental_features = false
-flow_atomic_rewrite = ${MANGRS_SIM_ATOMIC:-false}
+flow_atomic_rewrite = $(bool "${MANGRS_SIM_ATOMIC:-false}")
 auto_correct = true
 auto_restore = true
-debug_log = ${MANGRS_SIM_LOG:-false}
-debug_log_keys = ${MANGRS_SIM_LOG:-false}
-debug_log_text = ${MANGRS_SIM_LOG:-false}
+debug_log = $(bool "${MANGRS_SIM_LOG:-false}")
+debug_log_keys = $(bool "${MANGRS_SIM_LOG:-false}")
+debug_log_text = $(bool "${MANGRS_SIM_LOG:-false}")
 EOF
 
 # No WAYLAND_DISPLAY and no DISPLAY inside: the engine then has no key
