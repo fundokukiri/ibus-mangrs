@@ -26,7 +26,7 @@ kênh trên đã cho một tiến trình thường của tài khoản.
 
 | Hành động | Cơ chế | Giới hạn |
 | --- | --- | --- |
-| Bơm sự kiện phím | một trong các backend chọn theo phiên — `/dev/uinput` (thiết bị kernel), XTest (X11), giao thức virtual-keyboard của wlroots (Hyprland/wlroots), hoặc libei — qua API trực tiếp của mutter (GNOME) hay qua `org.freedesktop.portal.RemoteDesktop` ở compositor chỉ mở portal — xem `ARCHITECTURE.md` phần "Injection transports" | mọi backend bị engine khống chế cùng một whitelist: **chỉ Backspace và Delete** — chữ luôn đi qua IBus, không bao giờ qua bơm phím. Trên `/dev/uinput` kernel tự thực thi giới hạn (chỉ đăng ký các keycode đó); trên các backend giao thức, bộ phương thức của trait là lớp thực thi |
+| Bơm sự kiện phím | một trong các backend chọn theo phiên — `/dev/uinput` (thiết bị kernel), XTest (X11), giao thức virtual-keyboard của wlroots (Hyprland/wlroots), hoặc libei — qua API trực tiếp của mutter (GNOME) hay qua `org.freedesktop.portal.RemoteDesktop` ở compositor chỉ mở portal — xem `docs/internal/ARCHITECTURE.md` phần "Injection transports" | mọi backend bị engine khống chế cùng một whitelist: **chỉ Backspace và Delete** — chữ luôn đi qua IBus, không bao giờ qua bơm phím. Trên `/dev/uinput` kernel tự thực thi giới hạn (chỉ đăng ký các keycode đó); trên các backend giao thức, bộ phương thức của trait là lớp thực thi |
 | Đưa chữ vào văn bản | IBus `CommitText` tới input context đang focus | chỉ client đang focus |
 | Ghi file | `~/.config/ibus-mangrs/`, `~/.cache/ibus-mangrs/`, các file xuất từ cửa sổ cài đặt | không đụng `/usr`, `/etc`, hay home của người khác |
 

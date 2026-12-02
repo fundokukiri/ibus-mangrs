@@ -213,8 +213,8 @@ Worth knowing before you send:
 - [FEATURES-en.md](FEATURES-en.md) — the full feature list, the five display modes, per-feature usage.
 - [README.md](../README.md) — the Vietnamese readme (the repo's primary readme).
 - [SECURITY-en.md](SECURITY-en.md) — the trust boundary, residual risks, verification and revocation.
-- [ARCHITECTURE.md](../ARCHITECTURE.md) — engine architecture (for code changes).
-- [CHANGELOG.md](../CHANGELOG.md) — changes per release.
+- [ARCHITECTURE.md](internal/ARCHITECTURE.md) — engine architecture (for code changes).
+- [CHANGELOG.md](internal/CHANGELOG.md) — changes per release.
 
 ## Credits
 
