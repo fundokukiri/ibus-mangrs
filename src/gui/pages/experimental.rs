@@ -58,10 +58,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     typing.add(&ui.keep_composed_words);
     typing.add(&ui.keep_repeats_raw);
     typing.add(&ui.suggest_words);
+    typing.add(&ui.retone_committed);
     page.add(&typing);
 
     let tuning = adw::PreferencesGroup::builder()
-        .title(t("groups.experimental.tuning.title", "Tinh chỉnh"))
+        .title(t("groups.experimental.tuning.title", "Cách chèn phím"))
         .build();
     tuning.add(&ui.preferred_backend);
     page.add(&tuning);
@@ -71,6 +72,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     decorate_experimental(&ui.macro_valid_words);
     decorate_experimental(&ui.keep_composed_words);
     decorate_experimental(&ui.keep_repeats_raw);
+    decorate_experimental(&ui.retone_committed);
     decorate_experimental(&ui.suggest_words);
     decorate_experimental(&ui.preferred_backend);
     // The amber trough cannot be expressed with built-in classes; load the
@@ -84,31 +86,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
             &provider,
             gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
-    }
-
-    // The switch-gates-value pairs keep their lock behavior: off locks the
-    // input, the typed value stays saved for when the switch returns.
-    for (switch, value) in [
-        (
-            &ui.echo_stale_switch,
-            ui.echo_stale_spin.upcast_ref::<gtk4::Widget>(),
-        ),
-        (
-            &ui.idle_commit_switch,
-            ui.idle_commit_spin.upcast_ref::<gtk4::Widget>(),
-        ),
-    ] {
-        let ui = Rc::clone(ui);
-        let value = value.clone();
-        switch.connect_active_notify(move |sw| {
-            // The master gate locks the whole tab: a switch flip must not
-            // unlock its twin while the gate is off.
-            value.set_sensitive(sw.is_active() && ui.experimental_features.is_active());
-        });
-    }
-    for spin in [&ui.echo_stale_spin, &ui.idle_commit_spin] {
-        let ui = Rc::clone(ui);
-        spin.connect_value_notify(move |_| ui.fire_save());
     }
 
     page

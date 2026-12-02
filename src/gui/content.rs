@@ -18,6 +18,15 @@ const SAVE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(300)
 thread_local! {
     static PENDING_REBUILD: RefCell<Option<gtk4::glib::SourceId>> =
         const { RefCell::new(None) };
+    /// The per-app popup this process opened, if any. A dialog-only process
+    /// holds no settings window, so a second launch (the user opening the
+    /// settings window) must know a popup is on screen instead of quitting.
+    static POPUP: RefCell<Option<gtk4::Window>> = const { RefCell::new(None) };
+}
+
+/// True while this process shows the per-app popup.
+pub(super) fn popup_is_open() -> bool {
+    POPUP.with(|popup| popup.borrow().as_ref().is_some_and(|w| w.is_visible()))
 }
 
 /// Build the whole settings window (pages, shell, wiring) and present it.
@@ -25,6 +34,21 @@ thread_local! {
 /// GTK's own `app.windows()` proved unreliable to depend on.
 #[allow(deprecated)]
 pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::ApplicationWindow {
+    build_inner(app, initial_page, true).0
+}
+
+/// Only the per-app timing window, never the settings window: a hotkey asked
+/// for one app and nothing else may appear. `None` when no request was
+/// waiting (nothing to show, nothing to keep the process alive).
+pub(super) fn build_dialog_only(app: &adw::Application) -> Option<gtk4::Window> {
+    build_inner(app, Some("rules"), false).2
+}
+
+fn build_inner(
+    app: &adw::Application,
+    initial_page: Option<&str>,
+    present: bool,
+) -> (adw::ApplicationWindow, Rc<Ui>, Option<gtk4::Window>) {
     let config = Config::load();
     let macros = Macros::load();
     let dictionary = Dictionary::load();
@@ -93,6 +117,11 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             "accessories-character-map-symbolic",
         ),
         (
+            "tune",
+            t("pages.tune", "Tùy chỉnh gõ"),
+            "applications-engineering-symbolic",
+        ),
+        (
             "macros",
             t("pages.macros", "Gõ tắt"),
             "edit-find-replace-symbolic",
@@ -105,7 +134,7 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
         ),
         (
             "rules",
-            t("pages.rules", "Luật theo app"),
+            t("pages.rules", "Ứng dụng"),
             "focus-windows-symbolic",
         ),
         (
@@ -134,11 +163,6 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             "utilities-terminal-symbolic",
         ),
         (
-            "tune",
-            t("pages.tune", "Tinh chỉnh"),
-            "applications-engineering-symbolic",
-        ),
-        (
             "about",
             t("pages.about", "Giới thiệu"),
             "help-about-symbolic",
@@ -151,6 +175,7 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
     let page_boxes: [&gtk4::Widget; 13] = [
         typing_page.upcast_ref(),
         tone_page.upcast_ref(),
+        tune_page.upcast_ref(),
         macro_page.upcast_ref(),
         emoji_page.upcast_ref(),
         data_page.upcast_ref(),
@@ -160,7 +185,6 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
         experimental_page.upcast_ref(),
         other_page.upcast_ref(),
         debug_page.upcast_ref(),
-        tune_page.upcast_ref(),
         about_page.upcast_ref(),
     ];
     let stack = gtk4::Stack::new();
@@ -260,9 +284,9 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             .unwrap_or("")
     };
     let groups: [&[&str]; 3] = [
-        &["typing", "tone", "macros", "emoji", "data"],
+        &["typing", "tone", "tune", "macros", "emoji", "data"],
         &["rules", "panel", "hotkeys"],
-        &["experimental", "tune", "other"],
+        &["experimental", "other"],
     ];
     for (gi, group) in groups.iter().copied().enumerate() {
         if gi > 0 {
@@ -945,6 +969,12 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
             if !watch_window.is_visible() {
                 return gtk4::glib::ControlFlow::Break;
             }
+            // A hotkey asked for one app's timing window while this window was
+            // already open: the request file is the only channel, since a
+            // second launch hands its arguments to nobody.
+            if let Some(pattern) = crate::config::take_app_tuning_request() {
+                open_app_tuning(&watch_ui, watch_window.upcast_ref(), &pattern);
+            }
             let m = config_mtime();
             if m != watch_mtime.get() {
                 watch_mtime.set(m);
@@ -959,7 +989,29 @@ pub(super) fn build(app: &adw::Application, initial_page: Option<&str>) -> adw::
     }
 
     descriptions_into_tooltips(&window);
-    window.present();
+    if present {
+        window.present();
+    }
+    // The hotkey's request may have been waiting for this window to exist.
+    let dialog = crate::config::take_app_tuning_request()
+        .map(|pattern| open_app_tuning(&ui, window.upcast_ref(), &pattern));
+    (window, ui, dialog)
+}
+
+/// Open the per-app timing window for `pattern` over `parent`.
+fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) -> gtk4::Window {
+    let readable = crate::appname::display_name(pattern);
+    let window = crate::gui::pages::app_tuning_dialog::open(ui, parent, pattern, &readable).0;
+    POPUP.with(|popup| *popup.borrow_mut() = Some(window.clone()));
+    let closed = window.clone();
+    window.connect_close_request(move |_| {
+        POPUP.with(|popup| {
+            if popup.borrow().as_ref() == Some(&closed) {
+                *popup.borrow_mut() = None;
+            }
+        });
+        gtk4::glib::Propagation::Proceed
+    });
     window
 }
 
@@ -980,13 +1032,13 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.modern);
     on_change!(ui.free);
     on_change!(ui.auto_correct);
-    on_change!(ui.auto_restore);
     on_change!(ui.extended_finals);
     on_change!(ui.extended_onsets);
     on_change!(ui.abbrev);
     on_change!(ui.bypass_url);
     on_change!(ui.em_dash);
     on_change!(ui.auto_capitalize);
+    on_change!(ui.adaptive_wait);
     on_change!(ui.echo_stale_switch);
     on_change!(ui.idle_commit_switch);
     on_change!(ui.experimental_features);
@@ -998,6 +1050,10 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.macro_valid_words);
     on_change!(ui.keep_composed_words);
     on_change!(ui.keep_repeats_raw);
+    {
+        let s = save.clone();
+        ui.retone_committed.connect_selected_notify(move |_| s());
+    }
     on_change!(ui.suggest_words);
     on_change!(ui.forward_repeat);
     let s = Rc::clone(&save);

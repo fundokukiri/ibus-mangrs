@@ -1,5 +1,17 @@
 use super::*;
 
+/// True on GTK's virtual broadway display, where a presented window goes
+/// nowhere the user can see. `MANGRS_GUI_TESTS=1` allows a deliberate run on
+/// a real desktop; `=0` and an empty value count as off, so setting it to
+/// "off" cannot open windows.
+fn virtual_display() -> bool {
+    let allowed =
+        std::env::var("MANGRS_GUI_TESTS").is_ok_and(|value| !value.is_empty() && value != "0");
+    allowed
+        || gtk4::gdk::Display::default()
+            .is_some_and(|d| d.backend() == gtk4::gdk::Backend::Broadway)
+}
+
 #[test]
 fn restart_script_respawns_the_xim_bridge_on_wayland() {
     // The Wayland restart must bring ibus-x11 back: nothing else respawns
@@ -27,8 +39,8 @@ fn restart_script_respawns_the_xim_bridge_on_wayland() {
 /// tests flake with "Attempted to initialize GTK from two different
 /// threads" depending on the scheduler. One test runs every widget
 /// scenario sequentially on the one thread that initialized GTK; each
-/// scenario keeps its own assertions. Needs a display; skips where GTK
-/// cannot start.
+/// scenario keeps its own assertions. Needs a display, and fails rather
+/// than skips without one (see `virtual_display`).
 #[test]
 fn gtk_widget_scenarios() {
     // Serialized against the text.rs language tests: both sides read the
@@ -36,9 +48,21 @@ fn gtk_widget_scenarios() {
     let _g = crate::gui::text::LANG_TEST_LOCK
         .lock()
         .unwrap_or_else(|p| p.into_inner());
+    // No silent skip: a suite that quietly tested nothing would still look
+    // like a green gate, so a missing display is a failure that names the
+    // supported way to run it.
     if gtk4::init().is_err() {
-        eprintln!("gui: SKIP (no display)");
-        return;
+        panic!("gui: GTK could not start — run ./scripts/gui-test.sh");
+    }
+    // These scenarios present real windows, and the owner asked for none
+    // flashing over the desktop they work on: a compositor that is not the
+    // virtual broadway display means a misconfigured run, which fails loudly
+    // here instead of quietly drawing on someone's screen.
+    if !virtual_display() {
+        panic!(
+            "gui: refusing to open windows on the real desktop — run \
+             ./scripts/gui-test.sh, or set MANGRS_GUI_TESTS=1 to allow it"
+        );
     }
     // Sandbox the config dir for the whole scenario run: the rebuild
     // scenario drives the REAL row handler, whose save funnel writes the
@@ -55,10 +79,28 @@ fn gtk_widget_scenarios() {
     nhip_rows_name_their_config_key();
     nhip_header_carries_the_filter_and_the_reset();
     nhip_rows_name_their_modes();
-    the_marker_pause_follows_the_address_bar_style();
+    the_switch_rows_fade_with_their_switch();
+    the_timing_catalogue_matches_the_table();
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
-    macro_page_helpers_count_and_preview();
+    a_rule_row_offers_per_app_tuning();
+    the_tuning_dialog_writes_and_clears_an_app_block();
+    the_per_app_tuning_window_can_be_closed();
+    closing_the_tuning_popup_saves_the_number();
+    the_behaviour_rows_write_and_drop_overrides();
+    the_address_bar_row_maps_both_keys();
+    the_trial_rows_follow_the_trial_gate();
+    the_choice_rows_carry_the_settings_windows_own_items();
+    the_reset_puts_the_rows_back_in_front_of_the_user();
+    the_import_window_offers_sources_and_lands_the_block();
+    the_marker_pause_follows_the_address_bar_style();
+    the_adaptive_switch_sits_on_the_tuning_page();
+    a_picker_request_opens_the_app_tuning_window();
+    macro_page_preview_follows_chrono();
+    the_text_view_sits_in_its_card();
+    the_add_button_opens_a_dialog();
+    adding_from_the_table_saves();
+    a_duplicate_key_is_refused_out_loud();
     macros_editor_follows_the_switch();
     emoji_editor_follows_the_switch();
     toggling_off_releases_the_editor_caret();
@@ -81,6 +123,8 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     close_test_windows();
     every_switch_triggers_save();
+    the_retone_switch_saves_its_key();
+    the_restore_switch_saves_its_key();
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
@@ -129,10 +173,10 @@ fn labels_follow_the_language() {
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
     assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xóa dấu trước");
-    assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân (preedit)");
+    assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
     assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Tone first");
-    assert_eq!(mode_label(ModeConfig::Preedit), "Underline (preedit)");
+    assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.
     set_language("vi");
@@ -374,13 +418,177 @@ fn emoji_editor_follows_the_switch() {
     assert!(!scroll.is_sensitive(), "editor dead with the switch off");
 }
 
-/// The raw-table helpers: the preview rejects invalid strftime patterns
-/// (chrono's own verdict, the same call the engine's expand makes), and
-/// the line stats follow the parsers' drop rule — only a non-blank line
-/// without '=' counts as an error line.
-fn macro_page_helpers_count_and_preview() {
+/// The dialog the panel opened, if any.
+fn add_dialog() -> adw::Dialog {
+    crate::gui::pages::key_value_editor::last_dialog().expect("the add dialog")
+}
+
+/// "Thêm" opens the same kind of alert the "Khôi phục mặc định?" button opens,
+/// so it is exactly as wide, with Huỷ/Thêm along its bottom.
+fn the_add_button_opens_a_dialog() {
+    let ui = widgets();
+    let page = crate::gui::pages::macros::build(&ui);
+    let reveal = find_widget_named(page.upcast_ref(), "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the reveal button");
+    reveal.emit_clicked();
+    let dialog = add_dialog();
+    let alert = dialog
+        .downcast_ref::<adw::AlertDialog>()
+        .expect("an alert, like the reset confirmation");
+    assert_eq!(
+        alert.heading().as_deref(),
+        Some("Thêm mục mới"),
+        "titled like a confirmation"
+    );
+    assert!(dialog.is_visible(), "it is on screen");
+    assert!(
+        find_widget_named(dialog.upcast_ref(), "add-key").is_some(),
+        "with the key field"
+    );
+    assert!(
+        find_widget_named(dialog.upcast_ref(), "add-value").is_some(),
+        "and the value field"
+    );
+    let content = find_widget_named(dialog.upcast_ref(), "add-fields").expect("the field column");
+    assert!(
+        content.width_request() >= 440,
+        "wide enough for the fields: {}",
+        content.width_request()
+    );
+    assert!(!reveal.is_sensitive(), "its button waits for the dialog");
+    dialog.close();
+}
+
+/// Fill the dialog and press Enter, the way its button does. (A detailed
+/// `response::apply` handler cannot be fired from a test: emitting the plain
+/// signal carries no detail.)
+fn add_through_the_dialog(page: &gtk4::Widget, key: &str, value: &str) {
+    let reveal = find_widget_named(page, "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the reveal button");
+    reveal.emit_clicked();
+    let dialog = add_dialog();
+    for (name, text) in [("add-key", key), ("add-value", value)] {
+        let row = find_widget_named(dialog.upcast_ref(), name)
+            .and_downcast::<gtk4::Editable>()
+            .expect(name);
+        gtk4::prelude::EditableExt::set_text(&row, text);
+    }
+    let row = find_widget_named(dialog.upcast_ref(), "add-key").expect("the key field");
+    row.emit_by_name::<()>("apply", &[]);
+}
+
+/// A key that is already in the list is refused inside the dialog, which stays
+/// open with the typed text, instead of appending a row the engine ignores.
+fn a_duplicate_key_is_refused_out_loud() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("tks = cảm ơn bạn");
+    let page = crate::gui::pages::macros::build(&ui);
+    add_through_the_dialog(page.upcast_ref(), "TKS", "khác");
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "tks = cảm ơn bạn",
+        "the list is left alone"
+    );
+    let dialog = add_dialog();
+    let label = find_widget_named(dialog.upcast_ref(), "add-error")
+        .and_downcast::<gtk4::Label>()
+        .expect("the complaint line");
+    assert_eq!(label.text(), "Khoá này đã có rồi", "it says why");
+    dialog.close();
+}
+
+/// A row added from the table must be written to the file: it never touches
+/// the text view, so the text view's focus-leave save cannot fire for it (the
+/// row was lost when the window was closed and reopened).
+fn adding_from_the_table_saves() {
+    let ui = widgets();
+    let saves = Rc::new(std::cell::Cell::new(0));
+    {
+        let saves = saves.clone();
+        *ui.save_cb.borrow_mut() = Some(Rc::new(move || saves.set(saves.get() + 1)));
+    }
+    let page = crate::gui::pages::macros::build(&ui);
+    ui.macro_enabled.set_active(true);
+    add_through_the_dialog(page.upcast_ref(), "tks", "cảm ơn bạn");
+    assert_eq!(saves.get(), 1, "the page saved the new row");
+    assert_eq!(
+        text_of(&ui.macros_text).trim(),
+        "tks = cảm ơn bạn",
+        "and the row reached the buffer the save funnel writes"
+    );
+}
+
+fn find_widget_named(w: &gtk4::Widget, name: &str) -> Option<gtk4::Widget> {
+    if w.widget_name() == name {
+        return Some(w.clone());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_widget_named(&c, name) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
+/// The Văn bản side of the editor must really be on screen: the card the page
+/// had before (class `card` + `raw-editor`, 240..420 high) holding the page's
+/// own view, so the mode switch lands on a frame and not on a blank strip.
+fn the_text_view_sits_in_its_card() {
+    let ui = widgets();
+    let page = crate::gui::pages::macros::build(&ui);
+    let view: gtk4::Widget = ui.macros_text.clone().upcast();
+    let card = find_scroll_holding(page.upcast_ref(), &view).expect("the text card");
+    assert!(card.has_css_class("card"), "it is the card frame");
+    assert!(
+        card.has_css_class("raw-editor"),
+        "and the old editor card at that"
+    );
+    assert!(
+        card.min_content_height() >= 240,
+        "with the bounded height the page always had"
+    );
+}
+
+/// The first scrolled card whose subtree holds `view`.
+fn find_scroll_holding(w: &gtk4::Widget, view: &gtk4::Widget) -> Option<gtk4::ScrolledWindow> {
+    if let Some(scroll) = w.downcast_ref::<gtk4::ScrolledWindow>() {
+        // The page's own scroller holds everything too, so only the card counts.
+        if scroll.has_css_class("card") && holds(scroll.upcast_ref(), view) {
+            return Some(scroll.clone());
+        }
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_scroll_holding(&c, view) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
+fn holds(w: &gtk4::Widget, view: &gtk4::Widget) -> bool {
+    if w == view {
+        return true;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if holds(&c, view) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
+}
+
+/// The format preview rejects invalid strftime patterns (chrono's own verdict,
+/// the same call the engine's expand makes) and renders a valid one.
+fn macro_page_preview_follows_chrono() {
     use crate::gui::pages::macros::preview;
-    use crate::gui::widgets::line_stats;
     let shown = preview("%H:%M").expect("a valid pattern previews");
     assert_eq!(shown.len(), 5, "HH:MM shape");
     assert!(preview("%").is_none(), "a lone % is an invalid pattern");
@@ -389,27 +597,6 @@ fn macro_page_helpers_count_and_preview() {
         Some(""),
         "empty pattern, empty preview"
     );
-    let (valid, err) = line_stats(
-        "vn=Việt Nam\ntphcm=Thành phố Hồ Chí Minh\ndongloi",
-        "groups.macros.raw",
-    );
-    assert_eq!(valid, 2);
-    assert_eq!(err.as_deref(), Some("Dòng 3 thiếu dấu ="));
-    let (valid, err) = line_stats("a=1\nbad1\nb=2\nbad2\nbad3", "groups.macros.raw");
-    assert_eq!(valid, 2);
-    assert_eq!(
-        err.as_deref(),
-        Some("3 dòng thiếu dấu =, bắt đầu từ dòng 2")
-    );
-    // Blank lines and empty key/value sides are dropped silently, as they
-    // always were — they must not be reported as missing '='.
-    let (valid, err) = line_stats("a=1\n\nb=\n=x\n", "groups.macros.raw");
-    assert_eq!(valid, 1);
-    assert_eq!(err, None);
-    // The emoji page shares the helper with its own message keys.
-    let (valid, err) = line_stats("cuoi=😄\nbad", "groups.emoji.raw");
-    assert_eq!(valid, 1);
-    assert_eq!(err.as_deref(), Some("Dòng 2 thiếu dấu ="));
 }
 
 /// The reworked "Phím tắt" helpers: the stored spec renders as keycaps with
@@ -532,6 +719,418 @@ fn rules_add_group_merges_the_focus_chip() {
         let (min_h, _, _, _) = btn.measure(gtk4::Orientation::Vertical, -1);
         assert_eq!((min_w, min_h), (36, 36), "icon buttons must share 36px");
     }
+}
+
+/// The rules tab offers per-app timings from the row's own menu: the entry
+/// sits above the move/delete items, first thing in the popover.
+/// The per-app window must be closable: the first version used
+/// `adw::PreferencesDialog`, whose floating sheet draws no header bar and no
+/// close button at all, so the only way out was Esc and the window read as
+/// stuck. It is a plain window now, with the header bar's own close button.
+fn the_per_app_tuning_window_can_be_closed() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-per-app-close")
+        .build();
+    Config::default().save().expect("config on");
+    let parent = crate::gui::content::build(&app, Some("rules"));
+    parent.present();
+    let ui = widgets();
+    let (window, _rows, _choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    window.set_transient_for(Some(&parent));
+    window.present();
+    let ctx = gtk4::glib::MainContext::default();
+    let pump = |n: usize| {
+        for _ in 0..n {
+            while ctx.pending() {
+                ctx.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    pump(30);
+    assert_eq!(
+        window.title().as_deref(),
+        Some("Tùy chỉnh riêng cho Kate"),
+        "the title names the app"
+    );
+    // The window mirrors the settings window's own grouping, in its order:
+    // same keys, same names, same order.
+    let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
+        .into_iter()
+        .map(|g| g.title().to_string())
+        .collect();
+    let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
+        .iter()
+        .map(|g| crate::gui::t(&format!("{}.title", g.key), g.title))
+        .chain(std::iter::once(crate::gui::t(
+            "groups.tune.nhip.title",
+            "Nhịp gõ",
+        )))
+        .collect();
+    let shown: Vec<&String> = titles.iter().filter(|t| expected.contains(t)).collect();
+    assert_eq!(shown, expected.iter().collect::<Vec<_>>(), "{titles:?}");
+    let header = descendants::<adw::HeaderBar>(window.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the window has a header bar");
+    assert!(
+        header.shows_end_title_buttons(),
+        "the header keeps the window's close button"
+    );
+    assert!(
+        window.is_decorated(),
+        "the window is decorated, so the compositor draws a close button"
+    );
+    window.close();
+    pump(20);
+    assert!(!window.is_visible(), "closing hides the window");
+}
+
+fn a_rule_row_offers_per_app_tuning() {
+    let ui = widgets();
+    ui.fill_rules(&[crate::config::AppRule {
+        pattern: "kate".into(),
+        mode: ModeConfig::Preedit,
+    }]);
+    let row = ui
+        .rules_box
+        .row_at_index(0)
+        .and_downcast::<adw::ActionRow>()
+        .expect("rule row");
+    let more = descendants::<gtk4::MenuButton>(row.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the row has a ⋮ menu");
+    let pop = more.popover().expect("the menu button holds a popover");
+    let labels: Vec<String> = descendants::<gtk4::Label>(pop.upcast_ref())
+        .iter()
+        .map(|l| l.text().to_string())
+        .collect();
+    assert_eq!(
+        labels.first().map(String::as_str),
+        Some("Tùy chỉnh"),
+        "the tuning entry leads the menu: {labels:?}"
+    );
+}
+
+/// Turning a row on writes an override, turning it off removes it — and a
+/// block that loses its last key leaves no empty table in config.toml.
+fn the_tuning_dialog_writes_and_clears_an_app_block() {
+    let ui = widgets();
+    let (_dialog, rows, _choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    assert_eq!(
+        rows.len(),
+        9,
+        "nine of the ten rows get a per-app override (the · marker pause does not)"
+    );
+    assert!(
+        !rows.iter().any(|r| r.key == "marker_wait_ms"),
+        "the · marker pause is not tunable per app"
+    );
+    let row = rows
+        .iter()
+        .find(|r| r.key == "backspace_interval_ms")
+        .expect("the pacing row");
+    let block = |ui: &Rc<Ui>| ui.read().app_tuning;
+
+    row.switch.set_active(true);
+    row.spin.set_value(25.0);
+    assert_eq!(
+        block(&ui)["kate"].backspace_interval_ms,
+        Some(25),
+        "the switch and the spin both write the override"
+    );
+    assert!(row.spin.is_sensitive(), "an override can be edited");
+
+    row.switch.set_active(false);
+    assert!(
+        !ui.read().app_tuning.contains_key("kate"),
+        "clearing the last key drops the block"
+    );
+    assert!(!row.spin.is_sensitive(), "a cleared row is locked again");
+}
+
+/// A value typed in the popup must survive closing it: in the standalone
+/// popup the process quits right afterwards, so the debounced save would be
+/// lost (the owner reported exactly that for the numbers, while the switches
+/// saved).
+fn closing_the_tuning_popup_saves_the_number() {
+    let ui = widgets();
+    let parent = gtk4::Window::new();
+    let (dialog, rows, _choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
+    let row = rows
+        .iter()
+        .find(|r| r.key == "post_delay_ms")
+        .expect("the delivery pace row");
+    row.switch.set_active(true);
+    row.spin.set_value(90.0);
+    dialog.close();
+
+    let saved = crate::config::Config::load();
+    assert_eq!(
+        saved.app_tuning.get("kate").and_then(|t| t.post_delay_ms),
+        Some(90),
+        "closing the popup writes what was typed"
+    );
+}
+
+/// A behaviour row is the mockup's switch: it shows the answer in force, a
+/// flip writes the opposite for this app only, and the reset drops the
+/// override so the row follows the global value again.
+fn the_behaviour_rows_write_and_drop_overrides() {
+    let ui = widgets();
+    let saved = crate::config::Config {
+        auto_capitalize: true,
+        ..crate::config::Config::default()
+    };
+    let macros = crate::gui::Macros::load();
+    let dictionary = crate::gui::Dictionary::load();
+    saved.save().expect("seed config");
+    ui.refresh(&saved, &macros, &dictionary);
+    let (_dialog, _rows, choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let row = choices
+        .iter()
+        .find(|r| r.key == "auto_capitalize")
+        .expect("the capitalising switch");
+    let switch = row.switch.clone().expect("a switch row");
+
+    assert!(switch.is_active(), "the switch shows the global answer");
+    switch.set_active(false);
+    assert_eq!(
+        ui.read()
+            .app_tuning
+            .get("kate")
+            .and_then(|t| t.auto_capitalize),
+        Some(false),
+        "an app can turn off what the global setting turns on"
+    );
+    switch.set_active(true);
+    assert!(
+        !ui.read().app_tuning.contains_key("kate"),
+        "going back to the global answer drops the block"
+    );
+
+    // A choice row stores the same spelling config.toml uses.
+    let keying = choices
+        .iter()
+        .find(|r| r.key == "method")
+        .expect("the method row");
+    keying
+        .choice
+        .clone()
+        .expect("a dropdown row")
+        .set_selected(3); // "Telex + VNI", in the settings window's order
+    assert!(
+        ui.read()
+            .app_tuning
+            .get("kate")
+            .is_some_and(|t| t.choice_is("method", "telexvni")),
+        "the pick lands as the config spelling"
+    );
+
+    // Carrying the block to another rule copies the overrides and leaves the
+    // source alone.
+    crate::gui::pages::app_tuning_dialog::copy_block(&ui, "kate", "chrome");
+    let read = ui.read().app_tuning;
+    assert_eq!(read.get("chrome"), read.get("kate"));
+    // An empty source clears the target rather than writing an empty table.
+    crate::gui::pages::app_tuning_dialog::copy_block(&ui, "nothing", "chrome");
+    assert!(!ui.read().app_tuning.contains_key("chrome"));
+}
+
+/// The trial rows in the per-app window are read-only while the trial switch
+/// is off: a row must not pretend to change what cannot apply.
+fn the_trial_rows_follow_the_trial_gate() {
+    let ui = widgets();
+    let macros = crate::gui::Macros::load();
+    let dictionary = crate::gui::Dictionary::load();
+
+    crate::config::Config {
+        experimental_features: false,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("gate off on disk");
+    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    let (_dialog, _rows, choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let trial = choices
+        .iter()
+        .find(|r| r.key == "suggest_words")
+        .expect("a trial row");
+    let switch = trial.switch.clone().expect("a switch");
+    assert!(!switch.is_sensitive(), "the trial switch is locked");
+    assert!(!switch.is_active(), "and shows the shipped answer");
+
+    crate::config::Config {
+        experimental_features: true,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("gate on");
+    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    let (_dialog, _rows, choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let trial = choices
+        .iter()
+        .find(|r| r.key == "suggest_words")
+        .expect("a trial row");
+    assert!(
+        trial.switch.clone().expect("a switch").is_sensitive(),
+        "gate on makes it editable again"
+    );
+}
+
+/// Every choice row lists the settings window's own items, and every value it
+/// carries is a spelling `config.toml` accepts — a typo here would silently
+/// pick nothing.
+fn the_choice_rows_carry_the_settings_windows_own_items() {
+    use crate::gui::pages::app_tuning_dialog::{Row, GROUPS};
+    for group in GROUPS {
+        for row in group.rows {
+            let Row::Pick {
+                key, pairs, values, ..
+            } = row
+            else {
+                continue;
+            };
+            assert_eq!(
+                pairs.len(),
+                values.len(),
+                "{key}: labels and values must line up"
+            );
+            for value in *values {
+                let mut tuning = crate::app_tuning::Tuning::default();
+                assert!(tuning.set_choice(key, Some(value)), "{key} is not a choice");
+                assert!(
+                    tuning.choice_is(key, value),
+                    "{key}: {value:?} does not parse back"
+                );
+            }
+        }
+    }
+}
+
+/// Resetting an app must show on screen at once: the row goes back to the
+/// shared answer while the window stays open (it used to look untouched until
+/// the popup was reopened).
+fn the_reset_puts_the_rows_back_in_front_of_the_user() {
+    let ui = widgets();
+    let mut block = crate::app_tuning::Tuning::default();
+    block.set_bool("auto_capitalize", Some(false));
+    block.set("echo_stale_ms", Some(300));
+    let mut config = crate::config::Config {
+        auto_capitalize: true,
+        echo_stale_ms: 120,
+        ..crate::config::Config::default()
+    };
+    config.app_tuning.insert("kate".to_string(), block);
+    config.save_fresh().expect("globals on disk");
+    ui.refresh(
+        &crate::config::Config::load(),
+        &crate::gui::Macros::load(),
+        &crate::gui::Dictionary::load(),
+    );
+
+    let (_window, rows, choices, resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    let switch = choices
+        .iter()
+        .find(|r| r.key == "auto_capitalize")
+        .and_then(|r| r.switch.clone())
+        .expect("the capitalising switch");
+    assert!(!switch.is_active(), "the app's own answer leads");
+    let timing = rows
+        .iter()
+        .find(|r| r.key == "echo_stale_ms")
+        .expect("the echo spin");
+    assert!(
+        timing.switch.is_active(),
+        "this app overrides the echo wait"
+    );
+    assert_eq!(timing.spin.value() as u64, 300);
+
+    for (_, reset) in &resets {
+        reset(&crate::app_tuning::Tuning::default());
+    }
+
+    assert!(switch.is_active(), "the shared answer is back on screen");
+    assert!(!timing.switch.is_active(), "and the timing is cleared");
+    assert_eq!(
+        timing.spin.value() as u64,
+        120,
+        "the number shows the shared value again"
+    );
+    assert!(
+        !ui.read()
+            .app_tuning
+            .get("kate")
+            .is_some_and(|t| !t.is_empty()),
+        "the block is gone too"
+    );
+}
+
+/// The import window offers only the rules that carry a block, groups the
+/// profiles of one app, and lands the chosen block on this app with the row
+/// steps following it.
+fn the_import_window_offers_sources_and_lands_the_block() {
+    let ui = widgets();
+    let mut config = crate::config::Config::default();
+    for pattern in ["*firefox*", "*firefox-p*", "org.gnome.Terminal", "code"] {
+        config.app_rules.push(crate::config::AppRule {
+            pattern: pattern.to_string(),
+            mode: crate::config::ModeConfig::ALL[0],
+        });
+    }
+    for pattern in ["*firefox*", "*firefox-p*"] {
+        config.app_tuning.insert(
+            pattern.to_string(),
+            crate::app_tuning::Tuning {
+                echo_stale_ms: Some(90),
+                ..Default::default()
+            },
+        );
+    }
+    config.save_fresh().expect("rules on disk");
+    ui.refresh(
+        &crate::config::Config::load(),
+        &crate::gui::Macros::load(),
+        &crate::gui::Dictionary::load(),
+    );
+
+    // "code" has no block, and the target itself is never a source.
+    let sources = crate::gui::pages::import_dialog::plan(&ui, "org.gnome.Terminal");
+    assert_eq!(sources.len(), 2, "only rules with something to give");
+    assert_eq!(
+        sources
+            .iter()
+            .filter(|s| s.stem.as_deref() == Some("firefox"))
+            .count(),
+        2,
+        "two profiles fall in one group"
+    );
+
+    let (_window, rows, _choices, steps) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "org.gnome.Terminal", "Terminal");
+    crate::gui::pages::import_dialog::apply(&ui, "*firefox-p*", "org.gnome.Terminal", &steps);
+    assert_eq!(
+        ui.read()
+            .app_tuning
+            .get("org.gnome.Terminal")
+            .and_then(|t| t.echo_stale_ms),
+        Some(90),
+        "the source block landed on this app"
+    );
+    let timing = rows
+        .iter()
+        .find(|r| r.key == "echo_stale_ms")
+        .expect("the echo spin");
+    assert!(timing.switch.is_active(), "and the row follows it");
+    assert_eq!(timing.spin.value() as u64, 90);
 }
 
 /// The rebuilt rule rows: the empty list renders one dim row, and a loaded
@@ -790,12 +1389,12 @@ fn refresh_round_trips_every_widget() {
         extended_onsets: true,
         keep_composed_words: true,
         keep_repeats_raw: true,
+        retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,
         dodge_inline_autocomplete: true,
         autocomplete_fix: crate::config::AutocompleteFix::Raw,
         preferred_backend: crate::config::PreferredBackendConfig::WlrVirtualKeyboard,
-        auto_restore: false,
         bypass_url: false,
         w2u: W2uConfig::NonStart,
         backspace_tone: BackspaceToneConfig::ToneFirst,
@@ -843,6 +1442,8 @@ fn refresh_round_trips_every_widget() {
             pattern: "kate".into(),
             mode: ModeConfig::Preedit,
         }],
+        app_tuning: baseline.app_tuning,
+        adaptive_wait_enabled: baseline.adaptive_wait_enabled,
         // One custom shortcut: the round-trip must carry it through
         // refresh/read like the menu design does.
         custom_hotkeys: vec![crate::config::CustomHotkey {
@@ -1012,21 +1613,6 @@ fn nhip_table_edits_and_resets_every_timing() {
     );
 }
 
-/// The address-bar row is one dropdown over two config keys: off first,
-/// then the two fix styles, and picking "off" must not forget the style.
-#[test]
-fn the_address_bar_row_maps_both_keys() {
-    use super::{dodge_from_index, dodge_index};
-    use crate::config::AutocompleteFix;
-    assert_eq!(dodge_index(false, AutocompleteFix::Raw), 0);
-    assert_eq!(dodge_index(false, AutocompleteFix::Marker), 0);
-    assert_eq!(dodge_index(true, AutocompleteFix::Raw), 1);
-    assert_eq!(dodge_index(true, AutocompleteFix::Marker), 2);
-    assert_eq!(dodge_from_index(0), (false, None));
-    assert_eq!(dodge_from_index(1), (true, Some(AutocompleteFix::Raw)));
-    assert_eq!(dodge_from_index(2), (true, Some(AutocompleteFix::Marker)));
-}
-
 /// The marker pause is only reachable while the address-bar style is the
 /// `·` marker: the other two styles never press it.
 fn the_marker_pause_follows_the_address_bar_style() {
@@ -1048,21 +1634,236 @@ fn the_marker_pause_follows_the_address_bar_style() {
             "pick {pick}: the marker pause editable == {editable}"
         );
         // The whole row dims with it, like a gated row — not just the number.
-        let mut found = None;
-        let mut at = ui.marker_wait_spin.parent();
-        while let Some(w) = at {
-            if let Some(row) = w.clone().downcast::<adw::ActionRow>().ok() {
-                found = Some(row);
-                break;
-            }
-            at = w.parent();
-        }
-        let row = found.expect("the spin sits in its row");
+        let row = owning_row(&ui.marker_wait_spin);
         assert_eq!(
             row.is_sensitive(),
             editable,
             "pick {pick}: the row dims as a whole"
         );
+    }
+}
+
+/// The address-bar row is one dropdown over two config keys: off first,
+/// then the two fix styles, and picking "off" must not forget the style.
+/// The adaptive wait is a trial: it only rides the experimental gate, and
+/// its switch is the one thing the user sets (the wait itself is learnt).
+/// The picker's tune row cannot pass arguments to a window that is already
+/// running (single instance), so the engine leaves a request file and the
+/// window consumes it. A stale one must never pop a dialog, and the hotkey
+/// must bring up the popup alone — not the whole settings window.
+fn a_picker_request_opens_the_app_tuning_window() {
+    let toplevels = || -> Vec<gtk4::Window> {
+        let model = gtk4::Window::toplevels();
+        let mut out = Vec::new();
+        for i in 0..model.n_items() {
+            if let Some(obj) = model.item(i) {
+                if let Ok(window) = obj.downcast::<gtk4::Window>() {
+                    out.push(window);
+                }
+            }
+        }
+        out
+    };
+    let tuning_windows = || -> Vec<gtk4::Window> {
+        toplevels()
+            .into_iter()
+            .filter(|w| w.title().as_deref() == Some("Tùy chỉnh riêng cho Kate"))
+            .collect()
+    };
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-tuning-request")
+        .build();
+    Config::default().save().expect("config on");
+    let path = Config::path()
+        .expect("config path")
+        .parent()
+        .expect("dir")
+        .join("tuning-request");
+    // A request older than the window's patience is dropped, not acted on.
+    std::fs::write(&path, "1 kate").expect("stale request");
+    assert_eq!(
+        crate::config::take_app_tuning_request(),
+        None,
+        "a stale request is not a dialog"
+    );
+    assert!(!path.exists(), "taking it removes the file either way");
+
+    crate::config::request_app_tuning("kate").expect("request");
+    assert_eq!(
+        crate::config::take_app_tuning_request().as_deref(),
+        Some("kate")
+    );
+    assert_eq!(
+        crate::config::take_app_tuning_request(),
+        None,
+        "one request opens one window"
+    );
+
+    // The hotkey path: the popup appears and the settings window does not.
+    let popups_before = tuning_windows().len();
+    let visible_titles = |skip: &str| -> Vec<String> {
+        toplevels()
+            .into_iter()
+            .filter(|w| w.is_visible())
+            .filter_map(|w| w.title().map(|t| t.to_string()))
+            .filter(|t| t != skip)
+            .collect()
+    };
+    let others_before = visible_titles("Tùy chỉnh riêng cho Kate").len();
+    crate::config::request_app_tuning("kate").expect("request");
+    let dialog = crate::gui::content::build_dialog_only(&app).expect("a dialog");
+    assert!(dialog.is_visible(), "the per-app window is on screen");
+    // A popup-only process must know a popup is up: that is what makes a
+    // second launch build the settings window instead of quitting.
+    assert!(crate::gui::content::popup_is_open());
+    assert_eq!(
+        tuning_windows().len(),
+        popups_before + 1,
+        "one popup, not a settings window"
+    );
+    assert_eq!(
+        visible_titles("Tùy chỉnh riêng cho Kate").len(),
+        others_before,
+        "the settings window stays closed"
+    );
+    dialog.close();
+    for _ in 0..20 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert!(
+        !crate::gui::content::popup_is_open(),
+        "a closed popup leaves no claim behind"
+    );
+    dialog.destroy();
+    assert!(
+        crate::gui::content::build_dialog_only(&app).is_none(),
+        "no request, nothing to show"
+    );
+
+    // With the window already open, the poller's path opens it over that
+    // window instead (the same dialog, now transient for the settings one).
+    crate::config::request_app_tuning("kate").expect("request");
+    let window = crate::gui::content::build(&app, Some("rules"));
+    assert!(
+        !tuning_windows().is_empty(),
+        "the request opens the timing window"
+    );
+    for popped in tuning_windows() {
+        popped.destroy();
+    }
+    window.destroy();
+}
+
+fn the_adaptive_switch_sits_on_the_tuning_page() {
+    let ui = widgets();
+    let tune = crate::gui::pages::tune::build(&ui);
+    assert!(
+        ui.adaptive_wait.is_ancestor(&tune),
+        "the switch lives on the tuning page now"
+    );
+    let experimental = crate::gui::pages::experimental::build(&ui);
+    assert!(
+        !ui.adaptive_wait.is_ancestor(&experimental),
+        "it no longer rides the experimental tab"
+    );
+
+    ui.adaptive_wait.set_active(false);
+    assert!(!ui.read().adaptive_wait_enabled);
+    ui.adaptive_wait.set_active(true);
+    assert!(ui.read().adaptive_wait_enabled, "the switch writes the key");
+
+    // The experimental gate no longer locks it: it is a plain setting.
+    ui.experimental_features.set_active(false);
+    ui.set_experimental_sensitive(false);
+    assert!(ui.adaptive_wait.is_sensitive(), "gate off leaves it alone");
+    assert!(
+        ui.adaptive_wait.is_active(),
+        "gate off keeps the saved choice"
+    );
+}
+
+fn the_address_bar_row_maps_both_keys() {
+    use super::{dodge_from_index, dodge_index};
+    use crate::config::AutocompleteFix;
+    assert_eq!(dodge_index(false, AutocompleteFix::Raw), 0);
+    assert_eq!(dodge_index(false, AutocompleteFix::Marker), 0);
+    assert_eq!(dodge_index(true, AutocompleteFix::Raw), 1);
+    assert_eq!(dodge_index(true, AutocompleteFix::Marker), 2);
+    assert_eq!(dodge_from_index(0), (false, None));
+    assert_eq!(dodge_from_index(1), (true, Some(AutocompleteFix::Raw)));
+    assert_eq!(dodge_from_index(2), (true, Some(AutocompleteFix::Marker)));
+}
+
+/// The nearest `adw::ActionRow` above a widget — a timing row's spin sits
+/// in suffixes, so no direct parent link leads to the row.
+fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
+    let mut at = widget.parent();
+    while let Some(w) = at {
+        if let Ok(row) = w.clone().downcast::<adw::ActionRow>() {
+            return row;
+        }
+        at = w.parent();
+    }
+    panic!("the widget sits in an action row");
+}
+
+/// The per-app dialog and the "Nhịp gõ" table read one catalogue: a rename on
+/// either side must not silently drop a row from the other, and a key the
+/// config does not carry would be a number nobody can save.
+#[test]
+fn the_timing_catalogue_matches_the_table() {
+    let cat = crate::gui::pages::nhip::catalogue();
+    assert_eq!(cat.len(), 10, "the table ships ten timings");
+    // Every catalogue row names a real `Tuning` field: the dialog writes the
+    // same keys this list holds.
+    let all = crate::app_tuning::Tuning {
+        backspace_interval_ms: Some(1),
+        post_delay_ms: Some(1),
+        echo_apply_grace_ms: Some(1),
+        key_delete_grace_ms: Some(1),
+        flow_per_key_delay_ms: Some(1),
+        flow_backspace_restore_delay_ms: Some(1),
+        focus_bounce_ms: Some(1),
+        marker_wait_ms: Some(1),
+        echo_stale_ms: Some(1),
+        idle_commit_ms: Some(1),
+        ..Default::default()
+    };
+    let text = toml::to_string(&all).unwrap();
+    for m in cat {
+        assert!(
+            text.contains(m.config),
+            "{} is not a Tuning field",
+            m.config
+        );
+        assert!(m.key.starts_with("rows."), "{} needs a text key", m.config);
+    }
+}
+
+/// A row whose switch is off fades as a whole, but the switch itself stays
+/// clickable — the feature can still come back.
+fn the_switch_rows_fade_with_their_switch() {
+    let ui = widgets();
+    let _page = crate::gui::pages::tune::build(&ui);
+    for (switch, spin) in [
+        (&ui.echo_stale_switch, &ui.echo_stale_spin),
+        (&ui.idle_commit_switch, &ui.idle_commit_spin),
+    ] {
+        let row = owning_row(spin);
+        let off = |row: &adw::ActionRow| row.has_css_class("nhip-off");
+        // Toggling saves through the shared funnel, which the later
+        // scenarios and the tests on other threads read back: put the
+        // switch where it was.
+        let was = switch.is_active();
+        switch.set_active(false);
+        assert!(off(&row), "switch off fades the row");
+        assert!(
+            switch.is_sensitive(),
+            "the switch stays live so the feature can come back"
+        );
+        switch.set_active(true);
+        assert!(!off(&row), "switch on restores the row");
+        switch.set_active(was);
     }
 }
 
@@ -1198,7 +1999,7 @@ fn nhip_rows_name_their_config_key() {
             "{needle}: the tooltip must say what raising and lowering does, got {tip:?}"
         );
         assert!(
-            tip.contains("modes_tooltip") == false,
+            !tip.contains("modes_tooltip"),
             "{needle}: the badge tooltip must stay on the badge"
         );
     }
@@ -1263,7 +2064,7 @@ fn cycle_subtitle_lists_the_five_modes() {
         .expect("the sequence row");
     assert_eq!(
         sequence.subtitle().as_ref().map(|s| s.as_str()),
-        Some("Gạch chân (preedit) → Surrounding text → Flow → Forward Backspace → OFF"),
+        Some("Gạch chân → Surrounding text → Flow → Forward Backspace → OFF"),
         "the sequence joins the five labels in shipped order"
     );
 }
@@ -1512,13 +2313,13 @@ fn the_search_button_opens_the_entry() {
         entry.is_mapped(),
         "the entry is on screen, not just visible"
     );
-    entry.set_text("luật");
+    entry.set_text("ứng");
     pump(40);
     let content = split.content().expect("the content page");
     assert!(
         descendants::<gtk4::Label>(content.upcast_ref())
             .into_iter()
-            .any(|l| l.text().contains("Luật")),
+            .any(|l| l.text().contains("Ứng")),
         "typing in the entry lists matching rows over the page"
     );
     win.close();
@@ -1700,7 +2501,6 @@ fn the_open_log_pane_picks_up_what_is_written() {
                 .expect("a write");
         }
     }
-    pump(900);
     // The log's own scroller keeps the newest line in view: no pause unless
     // the button says so.
     let log_scroller = descendants::<gtk4::ScrolledWindow>(overlay.upcast_ref())
@@ -1711,8 +2511,25 @@ fn the_open_log_pane_picks_up_what_is_written() {
         })
         .expect("the log's scroller");
     let adj = log_scroller.vadjustment();
+    let buffer = descendants::<gtk4::TextView>(overlay.upcast_ref())
+        .first()
+        .map(|view| view.buffer())
+        .expect("the log's view");
+    let arrived = |buffer: &gtk4::TextBuffer| {
+        buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .contains("ctx fill=39")
+    };
+    let at_bottom = |adj: &gtk4::Adjustment| adj.value() >= adj.upper() - adj.page_size() - 2.0;
+    // The pane reads the file on its own timer, so wait for the lines and the
+    // follow instead of a fixed pause: a fixed one left the view at the top on
+    // a slow host (1 run in 10 on the virtual display).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline && !(arrived(&buffer) && at_bottom(&adj)) {
+        pump(20);
+    }
     assert!(
-        adj.value() >= adj.upper() - adj.page_size() - 2.0,
+        at_bottom(&adj),
         "the newest line is the one in view: value={} upper={} page={}",
         adj.value(),
         adj.upper(),
@@ -1801,12 +2618,11 @@ fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 22] = [
+    let rows: [&adw::SwitchRow; 21] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
         &ui.auto_correct,
-        &ui.auto_restore,
         &ui.abbrev,
         &ui.bypass_url,
         &ui.em_dash,
@@ -1913,8 +2729,15 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     ui.refresh(&off, &macros, &dictionary);
     assert!(!ui.macro_valid_words.is_sensitive());
     assert!(!ui.suggest_words.is_sensitive());
-    assert!(!ui.echo_stale_switch.is_sensitive());
-    assert_eq!(ui.echo_stale_spin.value(), 150.0);
+    // The two parked timings left the gate: off does not lock them and does
+    // not swap in a default (the reported "cannot toggle them" bug).
+    assert!(ui.echo_stale_switch.is_sensitive());
+    assert_eq!(ui.echo_stale_spin.value(), 250.0);
+    // Their own switch is the only thing that locks the number.
+    ui.echo_stale_switch.set_active(false);
+    assert!(!ui.echo_stale_spin.is_sensitive());
+    ui.echo_stale_switch.set_active(true);
+    assert!(ui.echo_stale_spin.is_sensitive());
 
     // A save with the gate off — the funnel reads the default-displaying
     // widgets — must not wipe the file's values.
@@ -2012,6 +2835,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
         suggest_words: true,
         keep_composed_words: true,
         keep_repeats_raw: true,
+        retone_committed: RetoneMode::Mark,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
         ..Config::default()
@@ -2020,6 +2844,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let on = Config::load();
     ui.refresh(&on, &macros, &dictionary);
     assert!(ui.suggest_words.is_active());
+    assert_eq!(ui.retone_committed.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
     // swap, so one save here used to wipe the file.
@@ -2034,6 +2859,11 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
         "off must not wipe keep_composed"
     );
     assert!(closed.keep_repeats_raw, "off must not wipe keep_repeats");
+    assert_eq!(
+        closed.retone_committed,
+        RetoneMode::Mark,
+        "off must not wipe retone_committed"
+    );
     assert_eq!(closed.echo_stale_ms, 250, "off must not wipe the ms");
 
     // Gate on again: the saved values come back on the rows and in the file.
@@ -2044,6 +2874,11 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
     assert!(reopened.suggest_words && reopened.keep_composed_words && reopened.keep_repeats_raw);
+    assert_eq!(
+        reopened.retone_committed,
+        RetoneMode::Mark,
+        "reopen restores the retone row"
+    );
     assert_eq!(reopened.echo_stale_ms, 250);
     Config::default().save().expect("reset sandbox config");
 }
@@ -2140,6 +2975,29 @@ fn format_combos_keep_presets_and_unknowns() {
     assert_eq!(ui.date_format.selected(), 2);
     assert_eq!(ui.read().time_format, TIME_FORMATS[1]);
     assert_eq!(ui.read().date_format, DATE_FORMATS[2]);
+    // The dropdowns show examples, never the strftime codes; the pattern
+    // behind each label is the preset at that index.
+    let item = |dd: &gtk4::DropDown, i: u32| {
+        dd.model()
+            .and_then(|m| m.item(i))
+            .and_downcast::<gtk4::StringObject>()
+            .map(|o| o.string().to_string())
+            .unwrap_or_default()
+    };
+    // Built from the clock, so compare shapes: a time carries the two-minute
+    // digits, a date its separators, and neither shows a strftime code.
+    assert!(item(&ui.time_format, 0).contains(':'), "a time example");
+    assert!(
+        item(&ui.time_format, 2).contains('h'),
+        "the Vietnamese shape"
+    );
+    let date = item(&ui.date_format, 0);
+    assert_eq!(date.split('/').count(), 3, "a date example: {date}");
+    assert!(date.ends_with(&chrono::Local::now().format("%Y").to_string()));
+    assert!(
+        !item(&ui.time_format, 0).contains('%'),
+        "no strftime codes in the list"
+    );
 
     // One row holds both dropdowns and one live line: time then date.
     let page = crate::gui::pages::macros::build(&ui);
@@ -2555,4 +3413,30 @@ fn the_empty_log_pane_keeps_polling_for_new_lines() {
         "the first line after an empty pane reaches it: {text:?}"
     );
     win.close();
+}
+
+/// "Khôi phục từ không phải tiếng Việt" is one switch for one key now: what
+/// the row shows is what the file and the engine read.
+fn the_restore_switch_saves_its_key() {
+    let ui = widgets();
+    ui.auto_correct.set_active(false);
+    assert!(!ui.read().auto_correct, "off lands in the file");
+    ui.auto_correct.set_active(true);
+    assert!(ui.read().auto_correct, "on lands in the file");
+}
+
+/// The committed-word retone row sits on the experimental page, offers three
+/// choices, and lands its key in the config through the same funnel as the
+/// other combos.
+fn the_retone_switch_saves_its_key() {
+    let ui = widgets();
+    let _page = crate::gui::pages::experimental::build(&ui);
+    assert_eq!(ui.retone_committed.selected(), 0, "the feature ships off");
+    // `read()` reports the file's experimental fields while the gate is off.
+    ui.experimental_features.set_active(true);
+    ui.retone_committed.set_selected(1);
+    assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
+    ui.retone_committed.set_selected(2);
+    assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
+    assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }

@@ -163,6 +163,10 @@ pub struct BambooWrapper {
     /// it on the next few keys ("too" + 'l' → "toool"), so later
     /// implausible deltas in this word fall back to plain appends.
     undo_in_word: bool,
+    /// The last key took a mark off (`chào` + `f`, `cậu` + `j`, `ấm` + `a`),
+    /// so the first Backspace of `wholechar_restore` pops it and the mark
+    /// returns. One shot: consumed by that Backspace.
+    undid_mark: bool,
     /// The current word is a Vietnamese abbreviation that bamboo's
     /// auto_correct reverted and the wrapper re-fixed (`ddc` → `đc`): not a
     /// valid syllable, so the word-end auto-restore must leave it alone.
@@ -217,6 +221,7 @@ impl BambooWrapper {
             raw: String::new(),
             output_override: None,
             undo_in_word: false,
+            undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
             keep_composed_words: false,
@@ -246,6 +251,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.undid_mark = false;
             self.kept_composition = false;
             self.repeat_watch = None;
             self.composing = false;
@@ -265,6 +271,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.undid_mark = false;
             self.kept_composition = false;
             self.repeat_watch = None;
             self.composing = false;
@@ -282,6 +289,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.undid_mark = false;
             self.kept_composition = false;
             self.repeat_watch = None;
             self.composing = false;
@@ -308,6 +316,7 @@ impl BambooWrapper {
         self.raw = raw.to_string();
         self.composing = !raw.is_empty();
         self.undo_in_word = false;
+        self.undid_mark = false;
         self.abbrev_fixed = false;
         self.kept_composition = false;
         self.repeat_watch = None;
@@ -504,6 +513,7 @@ impl BambooWrapper {
         self.raw.push(c);
         self.composing = true;
         self.undo_in_word = false;
+        self.undid_mark = false;
         self.abbrev_fixed = false;
         self.kept_composition = false;
         // The repeat watch survives the boundary: the physical key is still
@@ -615,6 +625,7 @@ impl BambooWrapper {
             self.raw.clear();
             self.composing = true;
             self.undo_in_word = false;
+            self.undid_mark = false;
             self.abbrev_fixed = false;
             self.kept_composition = false;
             self.repeat_watch = None;
@@ -740,6 +751,32 @@ impl BambooWrapper {
             {
                 debug_log::log("buf mark=undone");
                 self.undo_in_word = true;
+                self.undid_mark = true;
+            }
+            // The same undo where the letters keep a modifier or the tone
+            // moves onto the new key (`cậu` + `j` -> `câuj`, `ấm` + `a` ->
+            // `áma`): the rule above strips every mark, so it missed them.
+            // Same letters as before the key, one mark fewer, key appended.
+            // Only the one-shot Backspace restore reads this: `undo_in_word`
+            // exempts a word from the raw-key restore, and ordinary typing
+            // drops marks constantly (`dếp` + `e` shows `dépe`).
+            self.undid_mark = false;
+            if new_output.ends_with(c) {
+                let text: Vec<char> = new_output
+                    .chars()
+                    .take(new_output.chars().count().saturating_sub(1))
+                    .collect();
+                let old_chars: Vec<char> = self.last_output.chars().collect();
+                if old_chars.len() == text.len()
+                    && old_chars
+                        .iter()
+                        .zip(&text)
+                        .all(|(o, n)| base_letter(*o) == base_letter(*n))
+                    && old_chars.iter().zip(&text).any(|(o, n)| o != n)
+                {
+                    debug_log::log("buf mark=undone shape=letters");
+                    self.undid_mark = true;
+                }
             }
         }
 
@@ -776,8 +813,10 @@ impl BambooWrapper {
         // A repair-rebuilt composition has no raw keys; the whole-char
         // delete still applies to it through the raw-key encoder.
         if self.raw.is_empty() {
-            if self.backspace_tone == BackspaceToneConfig::WholeChar
-                && self.composing
+            if matches!(
+                self.backspace_tone,
+                BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+            ) && self.composing
                 && !self.output().is_empty()
             {
                 let old = self.output();
@@ -805,6 +844,10 @@ impl BambooWrapper {
                 self.backspace_tone_first(&old)
             }
             BackspaceToneConfig::WholeChar => self.backspace_whole_char(&old),
+            // The last key took a mark off: pop it and the mark returns,
+            // then the screen model takes over from the next Backspace.
+            BackspaceToneConfig::WholeCharRestore if std::mem::take(&mut self.undid_mark) => None,
+            BackspaceToneConfig::WholeCharRestore => self.backspace_whole_char(&old),
             // UnikeyWalk, and a ToneFirst word without a tone (the gate
             // above): the unikey undo.
             _ => None,
@@ -1113,6 +1156,17 @@ impl BambooWrapper {
     /// `đ` + 'd' → `dd`). The raw keys then diverge from the composed word
     /// on purpose — bamboo marks such words invalid, but auto-restore must
     /// not "fix" them back to the raw keys.
+    /// The last key undid a mark (either shape): the one-shot restore.
+    pub fn undid_mark(&self) -> bool {
+        self.undid_mark
+    }
+
+    /// The same flag, consumed: the engine's own undo-mark branch reads it too,
+    /// and a second Backspace must not restore the mark again.
+    pub fn take_undid_mark(&mut self) -> bool {
+        std::mem::take(&mut self.undid_mark)
+    }
+
     pub fn undo_in_word(&self) -> bool {
         self.undo_in_word
     }
@@ -1143,6 +1197,7 @@ impl BambooWrapper {
         self.raw.clear();
         self.output_override = None;
         self.undo_in_word = false;
+        self.undid_mark = false;
         self.kept_composition = false;
         self.repeat_watch = None;
         self.composing = false;
@@ -1236,7 +1291,7 @@ fn is_vowel_letter(c: char) -> bool {
 
 /// The method's tone-key characters. Horn/breve/circumflex keys (`w`, `6`,
 /// `ow`...) are not tone keys — a tone skip must keep the vowel shape.
-fn tone_keys(method: Method) -> &'static [char] {
+pub(crate) fn tone_keys(method: Method) -> &'static [char] {
     match method {
         Method::Telex | Method::Telex2 | Method::TelexW => &['s', 'f', 'x', 'j', 'r'],
         Method::Vni | Method::VniFrench | Method::MsLayout => &['1', '2', '3', '4', '5'],
@@ -1248,10 +1303,16 @@ fn tone_keys(method: Method) -> &'static [char] {
     }
 }
 
+/// `text` without its tone marks (`chào` -> `chao`, hooks kept), for the
+/// features that must leave the letters alone.
+pub(crate) fn without_tone(text: &str) -> String {
+    text.chars().map(strip_tone_char).collect()
+}
+
 /// The tone-stripped, horn-keeping base of a vowel (`ề` -> `ê`, `ậ` ->
 /// `â`, `à` -> `a`) — the raw-key encoder's per-character counterpart of
 /// `has_tone_marker`.
-fn strip_tone_char(c: char) -> char {
+pub(crate) fn strip_tone_char(c: char) -> char {
     match c {
         'á' | 'à' | 'ả' | 'ã' | 'ạ' => 'a',
         'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' => 'â',

@@ -47,6 +47,7 @@ impl Engine {
                 "st anchor=selection anchor={anchor} cur={cursor} dropped=1"
             ));
             self.surrounding = None;
+            self.pending_retone = None;
             return Vec::new();
         }
         let cursor = cursor as usize;
@@ -92,6 +93,13 @@ impl Engine {
         // The previous report (only the inline-suggestion check below still
         // needs it); the incoming text is cloned once for the store.
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
+        // The experimental retone rides this report: the pending key's landing
+        // is settled against it before anything else runs.
+        let settled = if self.retone.is_on() {
+            self.settle_pending_retone()
+        } else {
+            Vec::new()
+        };
         // Inline autocomplete: the app appends suggestion text after the
         // caret without the caret moving past it. Only the transition from
         // "caret at the end" counts — text after the caret is normal when
@@ -107,7 +115,7 @@ impl Engine {
                 }
             }
         }
-        Vec::new()
+        settled
     }
 
     /// Compare what the client reports before the cursor with what we believe
@@ -118,10 +126,7 @@ impl Engine {
     /// `tail` walks its own characters; every offset in the report is derived
     /// from the caret's byte position or stepped from the end.
     pub(super) fn verify_surrounding(&mut self, mode: Mode) -> Vec<Action> {
-        // Only Surrounding verifies: preedit still owns the composition and
-        // the forward transports keep their own bookkeeping, so a repair
-        // delete there would eat real text.
-        if mode != Mode::Surrounding || self.tail.is_empty() {
+        if self.tail.is_empty() {
             return Vec::new();
         }
         let Some((text, cursor)) = &self.surrounding else {
@@ -135,11 +140,51 @@ impl Engine {
             .map_or(text.len(), |(byte, _)| byte);
         let actual: &str = &text[..prefix_end];
         let tail: &str = &self.tail;
+        // Diagnostic for the head-loss class: the report holds less text than
+        // the composition. Every candidate passes here, so a report that shows
+        // up without a matching `st fix=head_lost` names the test that dropped
+        // it (mode, or the suffix shape). Cheap and text-free by design.
+        if debug_log::enabled() && actual.chars().count() < tail.chars().count() {
+            debug_log::log(&format!(
+                "st probe=short tail_len={} actual_len={} mode={mode:?} suffix={}",
+                tail.chars().count(),
+                actual.chars().count(),
+                tail.ends_with(actual)
+            ));
+        }
         if actual.ends_with(tail) {
             self.repair_delete = None;
             return Vec::new();
         }
-
+        // The client lost the head of the word: an inline completion dropped
+        // together with the characters a protocol delete asked for, so the
+        // screen now holds a suffix of what we believe we wrote (Chrome's
+        // omnibox does this, and every commit-as-you-type mode then kept
+        // rewriting a head that was gone — the leading letter stayed lost for
+        // the whole word). Nothing is deleted here: the application's text is
+        // adopted, which is safe in any mode. Preedit is left alone — it owns
+        // its composition and a report there is not evidence about it.
+        if mode != Mode::Preedit
+            && !actual.is_empty()
+            && actual.chars().count() < tail.chars().count()
+            && tail.ends_with(actual)
+        {
+            debug_log::log(&format!(
+                "st fix=head_lost tail_len={} kept={}",
+                tail.chars().count(),
+                actual.chars().count()
+            ));
+            // Owned copy: the report borrow must end before the state moves.
+            let prefix = actual.to_string();
+            self.sync_from_surrounding(&prefix);
+            return Vec::new();
+        }
+        // Only Surrounding verifies the delete-shaped drifts: preedit still
+        // owns the composition and the forward transports keep their own
+        // bookkeeping, so a repair delete there would eat real text.
+        if mode != Mode::Surrounding {
+            return Vec::new();
+        }
         if !self.deletes_allowed() {
             return Vec::new();
         }

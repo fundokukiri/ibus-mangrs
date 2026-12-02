@@ -45,7 +45,6 @@ pub const KEY_DISPLAY: &str = "display";
 pub const KEY_MACROS: &str = "macro";
 pub const KEY_MACRO_EDITOR: &str = "macro_editor";
 pub const KEY_AUTO_CAPITALIZE: &str = "auto_capitalize";
-pub const KEY_AUTO_RESTORE: &str = "auto_restore";
 pub const KEY_AUTO_CORRECT: &str = "auto_correct";
 pub const KEY_BYPASS_URL: &str = "bypass_url";
 pub const KEY_DICTIONARY: &str = "dictionary";
@@ -90,7 +89,7 @@ pub const METHODS: &[(&str, &str, &str)] = &[
 /// keys land in saved menu designs, and `ModeConfig::key()` is the one
 /// canonical spelling.
 pub const MODES: &[(&str, &str, &str)] = &[
-    ("preedit", "Gạch chân (preedit)", "Underline (preedit)"),
+    ("preedit", "Gạch chân", "Underline"),
     ("surrounding", "Surrounding text", "Surrounding text"),
     ("flow", "Flow", "Flow"),
     ("forwardbackspace", "Forward Backspace", "Forward Backspace"),
@@ -234,16 +233,6 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         ),
         get: |c| c.abbreviations,
         set: |c, on| c.abbreviations = on,
-    },
-    QuickToggle {
-        key: KEY_AUTO_RESTORE,
-        label: ("Khôi phục từ nước ngoài", "Restore foreign words"),
-        tooltip: (
-            "Từ không phải tiếng Việt trả về chuỗi phím gốc",
-            "Foreign words return the raw keys",
-        ),
-        get: |c| c.auto_restore,
-        set: |c, on| c.auto_restore = on,
     },
     QuickToggle {
         key: KEY_AUTO_CORRECT,
@@ -675,14 +664,23 @@ fn lookup_table_shape(
 
 /// The serialized `IBusLookupTable` for the per-app rule picker, ready for
 /// a `v` slot. The engine shows it at the caret the way ibus-bamboo's
-/// Shift+` menu does: one page of entries the panel lays out as it likes
-/// (orientation free, default 1..n labels).
+/// Shift+` menu does: one page of entries the panel lays out as it likes.
+/// The labels are blank on purpose: an empty label list makes the panel
+/// number the rows 1..n, and this menu is picked with the mouse or the
+/// arrows, never with a digit.
 pub fn lookup_table_variant(
     page_size: u32,
     cursor: u32,
     candidates: &[String],
+    labels: &[String],
 ) -> Variant<Box<dyn RefArg>> {
-    lookup_table_shape(page_size, cursor, true, 2, candidates, &[])
+    lookup_table_shape(page_size, cursor, true, 2, candidates, labels)
+}
+
+/// The labels for the picker: one digit per row, the tune row included — it
+/// takes its digit like any other row.
+pub fn picker_labels(rows: usize) -> Vec<String> {
+    (1..=rows).map(|i| format!("{i}.")).collect()
 }
 
 /// The serialized `IBusLookupTable` for the whole suggestion strip: the
@@ -754,7 +752,7 @@ mod tests {
         let vi = flat(&properties(&config));
         assert!(vi.contains(&("enabled".into(), "Bật tiếng Việt".into())));
         assert!(
-            vi.contains(&("display:preedit".into(), "Gạch chân (preedit)".into())),
+            vi.contains(&("display:preedit".into(), "Gạch chân".into())),
             "vi radio label: {vi:?}"
         );
         assert!(
@@ -765,7 +763,7 @@ mod tests {
         let en = flat(&properties(&config));
         assert!(en.contains(&("enabled".into(), "Vietnamese typing".into())));
         assert!(
-            en.contains(&("display:preedit".into(), "Underline (preedit)".into())),
+            en.contains(&("display:preedit".into(), "Underline".into())),
             "en radio label: {en:?}"
         );
         assert!(
@@ -795,7 +793,7 @@ mod tests {
         assert_eq!(props[5].sub.len(), Config::default().menu_modes.len());
         // The synthesized default folder is keyed by its label now.
         assert_eq!(props[6].key, "Cấu hình nhanh");
-        assert_eq!(props[6].sub.len(), 5);
+        assert_eq!(props[6].sub.len(), 4);
         assert_eq!(props[7].key, KEY_SHORTCUTS);
         assert_eq!(props[7].kind, TYPE_NORMAL);
     }
@@ -929,11 +927,8 @@ mod tests {
         assert_eq!(checked(&props[4].sub), vec!["method:viqr"]);
         assert_eq!(checked(&props[5].sub), vec!["display:preedit"]);
         assert_eq!(props[2].state, STATE_CHECKED);
-        // Quick group: macros, abbreviations and auto-restore on (defaults).
-        assert_eq!(
-            checked(&props[6].sub),
-            vec!["macro", "abbreviations", "auto_restore"]
-        );
+        // Quick group: macros and abbreviations on (defaults).
+        assert_eq!(checked(&props[6].sub), vec!["macro", "abbreviations"]);
     }
 
     #[test]
@@ -1115,6 +1110,34 @@ mod tests {
         };
         assert_eq!(text(&parts.7), vec!["một".to_string(), "hai".to_string()]);
         assert_eq!(text(&parts.8), ["1.", "2.", "3.", "4.", "5."]);
+    }
+
+    #[test]
+    fn the_picker_labels_number_every_row() {
+        assert_eq!(picker_labels(6), ["1.", "2.", "3.", "4.", "5.", "6."]);
+        let labels = picker_labels(2);
+        let table = lookup_table_variant(9, 0, &["a".into(), "b".into()], &labels);
+        let parts = table
+            .0
+            .as_any()
+            .downcast_ref::<(
+                String,
+                crate::ibus_text::Props,
+                u32,
+                u32,
+                bool,
+                bool,
+                i32,
+                Vec<Variant<Box<dyn RefArg>>>,
+                Vec<Variant<Box<dyn RefArg>>>,
+            )>()
+            .expect("IBusLookupTable fields");
+        let sent: Vec<String> = parts
+            .8
+            .iter()
+            .map(|v| crate::ibus_text::text_from_variant(v).expect("IBusText"))
+            .collect();
+        assert_eq!(sent, labels);
     }
 
     #[test]

@@ -49,6 +49,14 @@ pub struct Config {
     /// timer. Off by default: today a hold stops at the composed pair
     /// (`o` → `ô`).
     pub keep_repeats_raw: bool,
+    /// Experimental: a tone key repairs a word that is already committed.
+    /// Move the caret to the end of the word (an arrow key or a click) and
+    /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
+    /// `cháo`, and the same key again takes the mark off. Only the mark
+    /// changes — letters, `w` and the digit marks keep their normal typing.
+    /// Needs a client that reports its surrounding text. Off by default.
+    #[serde(default, deserialize_with = "retone_mode_from_toml")]
+    pub retone_committed: RetoneMode,
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
@@ -65,7 +73,7 @@ pub struct Config {
     /// Experimental: a browser's inline autocomplete appends its completion
     /// after the caret, so a rewrite delete lands on that text (an address
     /// bar committed `oỏ` for `o` then `r`). On, keys go straight to the app
-    /// while the completion is visible. Off by default.
+    /// while the completion is visible. On by default, with the `raw` style.
     pub dodge_inline_autocomplete: bool,
     /// Which of the two address-bar fixes runs while that switch is on.
     pub autocomplete_fix: AutocompleteFix,
@@ -82,8 +90,6 @@ pub struct Config {
     /// How Backspace treats a tone-marked word — default: the tone goes
     /// first. Never applies to the uinput modes.
     pub backspace_tone: BackspaceToneConfig,
-    /// Restore English (non-Vietnamese) words to the raw keystrokes typed.
-    pub auto_restore: bool,
     /// Keep raw typing inside a real URL (`://` scheme or `www.` — the
     /// whole address until a sentence boundary) — no Vietnamese marks, no
     /// macros. No built-in character starts a bypass: prose punctuation
@@ -152,6 +158,10 @@ pub struct Config {
     /// built-in default applies while the switch is off. Too small risks
     /// lost characters; too large makes words appear late.
     pub echo_stale_enabled: bool,
+    /// Experimental: add a little wait when an injected key's echo comes back
+    /// late, so a busy machine stops losing characters.
+    #[serde(default)]
+    pub adaptive_wait_enabled: bool,
     pub echo_stale_ms: u64,
     /// Commit a paused preedit word after `idle_commit_ms` of no keys.
     /// Off by default: the underline then holds until a terminator, which
@@ -248,6 +258,14 @@ pub struct Config {
     pub nav_key_while_preedit: String,
     /// Per-application display mode overrides (phase 9).
     pub app_rules: Vec<AppRule>,
+    /// Per-app timing overrides, keyed by the pattern of the matching rule
+    /// (`app_tuning`). Only the keys that differ from the global values are
+    /// written, so an untuned config keeps this table empty.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::app_tuning::AppTuning::is_empty"
+    )]
+    pub app_tuning: crate::app_tuning::AppTuning,
     /// Shortcuts the user assigned beyond the four built-in hotkeys (those
     /// are the defaults). Unknown actions or unusable specs are skipped
     /// when the engine builds its shortcut registry.
@@ -379,7 +397,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "method",
     "auto_capitalize",
     "abbreviations",
-    "auto_restore",
     "auto_correct",
     "bypass_url",
     "dictionary",
@@ -653,6 +670,44 @@ pub enum ModeConfig {
     Off,
 }
 
+/// The experimental `retone_committed` switch: repair a committed word's mark
+/// from the caret, and whether the caret then walks to the end of the line so
+/// the sentence can be typed on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RetoneMode {
+    /// The shipped default: a tone key always starts a new word.
+    #[default]
+    Off,
+    /// Repair the mark; the caret stays at the end of the repaired word.
+    Mark,
+    /// Repair the mark, then move the caret to the end of the line.
+    MarkLineEnd,
+}
+
+impl RetoneMode {
+    pub fn is_on(self) -> bool {
+        self != RetoneMode::Off
+    }
+}
+
+/// TOML reads the switch as a name (`off`, `mark`, `mark_line_end`); a file
+/// written while it was an on/off switch still holds `true`/`false`, which
+/// must not reset the rest of the config.
+fn retone_mode_from_toml<'de, D: serde::Deserializer<'de>>(d: D) -> Result<RetoneMode, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Repr {
+        Switch(bool),
+        Name(RetoneMode),
+    }
+    Ok(match Repr::deserialize(d)? {
+        Repr::Switch(true) => RetoneMode::Mark,
+        Repr::Switch(false) => RetoneMode::Off,
+        Repr::Name(mode) => mode,
+    })
+}
+
 /// How Backspace treats a word that carries a tone — the engine maps the
 /// config onto this per keystroke (the uinput modes force `UnikeyWalk`:
 /// their screen shows the raw keys, which a skipped tone would desync from
@@ -671,6 +726,11 @@ pub enum BackspaceToneConfig {
     /// walks back through every tone it passed (`hạ` `hã` `hả` `hà` `há` `ha`).
     #[serde(alias = "off")]
     UnikeyWalk,
+    /// WholeChar on the screen, except that a key which took the mark off
+    /// (`chào` + `f` -> `chaof`) is popped first, so the mark returns:
+    /// `chào`, then `chà`, then `ch`.
+    #[serde(rename = "wholechar_restore")]
+    WholeCharRestore,
 }
 
 /// How the address-bar fix in `dodge_inline_autocomplete` works, when it is
@@ -933,7 +993,7 @@ pub fn recent_clients() -> Vec<String> {
 /// Keys of the quick toggles the panel popup shows by default — the menu the
 /// engine shipped before the list became user-editable.
 fn default_quick_menu() -> Vec<String> {
-    ["macro", "auto_capitalize", "abbreviations", "auto_restore"]
+    ["macro", "auto_capitalize", "abbreviations"]
         .into_iter()
         .map(str::to_string)
         .collect()
@@ -966,12 +1026,12 @@ impl Default for Config {
             extended_onsets: false,
             keep_composed_words: false,
             keep_repeats_raw: false,
+            retone_committed: RetoneMode::Off,
             suggest_words: false,
-            dodge_inline_autocomplete: false,
+            dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
             backspace_tone: BackspaceToneConfig::WholeChar,
-            auto_restore: true,
             bypass_url: true,
             w2u: W2uConfig::Disabled,
             bracket: BracketConfig::Disabled,
@@ -990,13 +1050,14 @@ impl Default for Config {
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),
             app_rule_hotkey: "Shift+~".into(),
-            emoji_hotkey: "Ctrl+~".into(),
+            emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
             hide_underline: false,
             backspace_interval_ms: 5,
             post_delay_ms: 5,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
+            adaptive_wait_enabled: true,
             echo_stale_ms: 150,
             idle_commit_enabled: false,
             idle_commit_ms: 700,
@@ -1018,6 +1079,7 @@ impl Default for Config {
             preedit_for_xim: true,
             nav_key_while_preedit: "forward".into(),
             app_rules: Vec::new(),
+            app_tuning: Default::default(),
             custom_hotkeys: Vec::new(),
             quick_menu: default_quick_menu(),
             menu_modes: default_menu_modes(),
@@ -1065,6 +1127,7 @@ impl Config {
         };
         let mut config = Self::from_toml(&text);
         config.upgrade_menu_modes();
+        config.upgrade_emoji_hotkey();
         config
     }
 
@@ -1078,6 +1141,15 @@ impl Config {
             && OLD.iter().zip(&self.menu_modes).all(|(a, b)| a == b)
         {
             self.menu_modes = default_menu_modes();
+        }
+    }
+
+    /// The emoji picker shipped bound to `Ctrl+~`; the grave key beside it is
+    /// what people actually press, so a file still carrying the shipped value
+    /// moves over. Any other binding is the user's own and stays untouched.
+    fn upgrade_emoji_hotkey(&mut self) {
+        if self.emoji_hotkey == "Ctrl+~" {
+            self.emoji_hotkey = "Ctrl+`".to_string();
         }
     }
 
@@ -1186,6 +1258,45 @@ impl Config {
     }
 }
 
+/// Where the engine leaves "open this app's timing window" for the settings
+/// window: the picker's tune row writes it, the window's poller consumes it.
+/// A file, not a CLI argument, because the settings window is single-instance
+/// and a second launch would drop its arguments on the floor.
+fn tuning_request_path() -> Option<std::path::PathBuf> {
+    Config::path().and_then(|p| p.parent().map(|dir| dir.join("tuning-request")))
+}
+
+/// Ask the settings window to open the per-app timing window for `pattern`.
+pub fn request_app_tuning(pattern: &str) -> std::io::Result<()> {
+    let path = tuning_request_path()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no config dir"))?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    std::fs::write(path, format!("{stamp} {pattern}"))
+}
+
+/// Take a pending request, if it is fresh. An old one is dropped: a window
+/// opened long after the hotkey must not pop a dialog.
+pub fn take_app_tuning_request() -> Option<String> {
+    /// Seconds a request stays worth acting on.
+    const TTL: u64 = 10;
+    let path = tuning_request_path()?;
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    let (stamp, pattern) = text.trim().split_once(' ')?;
+    let stamp: u64 = stamp.parse().ok()?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (now.saturating_sub(stamp) <= TTL && !pattern.is_empty()).then(|| pattern.to_string())
+}
+
 /// Serialize `config` over `existing`, leaving unknown keys in place.
 fn merge(existing: &str, config: &Config) -> Result<String, toml::ser::Error> {
     let mut table: toml::Table = toml::from_str(existing).unwrap_or_default();
@@ -1193,6 +1304,13 @@ fn merge(existing: &str, config: &Config) -> Result<String, toml::ser::Error> {
         for (key, value) in new {
             table.insert(key, value);
         }
+    }
+    // An empty app_tuning serializes to nothing at all, and a key missing from
+    // the new table means "keep the file's copy" — the only way to clear the
+    // last per-app override is to drop the table here, or the block the user
+    // just switched off survives every later save.
+    if config.app_tuning.is_empty() {
+        table.remove("app_tuning");
     }
     toml::to_string_pretty(&table)
 }
@@ -1230,11 +1348,49 @@ mod tests {
         // default (requested for install defaults).
         assert_eq!(c.mode, ModeConfig::Preedit);
         assert_eq!(c.charset, CharsetConfig::Unicode);
-        assert!(c.auto_restore);
+        assert!(c.auto_correct);
         assert!(c.macro_enabled);
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
         assert!(c.enabled_hotkey.is_empty());
+    }
+
+    #[test]
+    fn backspace_tone_reads_every_choice() {
+        // The settings window writes these names; each must read back.
+        for (name, want) in [
+            ("tonefirst", BackspaceToneConfig::ToneFirst),
+            ("wholechar", BackspaceToneConfig::WholeChar),
+            ("unikeywalk", BackspaceToneConfig::UnikeyWalk),
+            ("wholechar_restore", BackspaceToneConfig::WholeCharRestore),
+        ] {
+            let c = Config::from_toml(&format!("backspace_tone = \"{name}\"\n"));
+            assert_eq!(c.backspace_tone, want, "{name}");
+        }
+    }
+
+    #[test]
+    fn retone_mode_reads_names_and_the_old_switch() {
+        // The switch era wrote a bool; the enum era writes a name. Both must
+        // load, and a file written by either must not reset the rest.
+        let c = Config::from_toml("retone_committed = true\nmode = \"flow\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::Mark);
+        assert_eq!(c.mode, ModeConfig::Flow, "the rest of the file still loads");
+        let c = Config::from_toml("retone_committed = false\n");
+        assert_eq!(c.retone_committed, RetoneMode::Off);
+        let c = Config::from_toml("retone_committed = \"mark\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::Mark);
+        let c = Config::from_toml("retone_committed = \"mark_line_end\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::MarkLineEnd);
+        // Round trip: what the settings window saves reads back the same.
+        for mode in [RetoneMode::Off, RetoneMode::Mark, RetoneMode::MarkLineEnd] {
+            let text = toml::to_string(&Config {
+                retone_committed: mode,
+                ..Config::default()
+            })
+            .expect("serialize");
+            assert_eq!(Config::from_toml(&text).retone_committed, mode);
+        }
     }
 
     #[test]
@@ -1463,7 +1619,6 @@ mode = "forwardselect"
                 "macro".to_string(),
                 "auto_capitalize".to_string(),
                 "abbreviations".to_string(),
-                "auto_restore".to_string(),
             ]
         );
         let c: Config = toml::from_str("quick_menu = [\"bypass_url\", \"em_dash\"]").unwrap();
@@ -1474,7 +1629,7 @@ mode = "forwardselect"
         // A file without the key still parses (the engine must not drop
         // settings it does not recognise on the next save).
         let c: Config = toml::from_str("mode = \"preedit\"\n").unwrap();
-        assert_eq!(c.quick_menu.len(), 4);
+        assert_eq!(c.quick_menu.len(), 3);
     }
 
     #[test]
@@ -1517,6 +1672,25 @@ mode = "forwardselect"
             trimmed.menu_modes,
             vec!["off".to_string(), "preedit".into()]
         );
+    }
+
+    #[test]
+    fn the_emoji_hotkey_defaults_to_the_grave_key() {
+        assert_eq!(Config::default().emoji_hotkey, "Ctrl+`");
+        // The shipped `Ctrl+~` (Shift needed on a US layout) moves over; a
+        // binding the user chose stays.
+        let mut old = Config {
+            emoji_hotkey: "Ctrl+~".into(),
+            ..Config::default()
+        };
+        old.upgrade_emoji_hotkey();
+        assert_eq!(old.emoji_hotkey, "Ctrl+`");
+        let mut own = Config {
+            emoji_hotkey: "Control+Alt+e".into(),
+            ..Config::default()
+        };
+        own.upgrade_emoji_hotkey();
+        assert_eq!(own.emoji_hotkey, "Control+Alt+e");
     }
 
     #[test]
@@ -1625,10 +1799,9 @@ children = ["preedit", "flow"]
 
     #[test]
     fn one_bad_value_does_not_discard_the_rest() {
-        let c =
-            Config::from_toml("w2u = \"everywhre\"\nmode = \"preedit\"\nauto_restore = false\n");
+        let c = Config::from_toml("w2u = \"everywhre\"\nmode = \"preedit\"\nbypass_url = false\n");
         assert_eq!(c.mode, ModeConfig::Preedit, "the good keys must survive");
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
         assert_eq!(c.w2u, W2uConfig::Disabled, "the bad key falls back");
         assert!(c.enabled, "missing keys take defaults");
     }
@@ -1658,7 +1831,7 @@ children = ["preedit", "flow"]
     #[test]
     fn unknown_preferred_backend_value_is_dropped_and_the_rest_kept() {
         let c = Config::from_toml(
-            "preferred_backend = \"typo\"\nmode = \"preedit\"\nauto_restore = false\n",
+            "preferred_backend = \"typo\"\nmode = \"preedit\"\nbypass_url = false\n",
         );
         assert_eq!(
             c.preferred_backend,
@@ -1666,7 +1839,7 @@ children = ["preedit", "flow"]
             "the bad key falls back"
         );
         assert_eq!(c.mode, ModeConfig::Preedit, "the good keys must survive");
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
     }
 
     #[test]
@@ -1925,6 +2098,17 @@ children = ["preedit", "flow"]
     }
 
     #[test]
+    fn the_retired_auto_restore_key_is_ignored() {
+        // The two restore switches are one key now: a file still carrying
+        // `auto_restore` loads (serde ignores unknown keys) and does not
+        // override the surviving switch.
+        let c: Config = toml::from_str("auto_restore = false").unwrap();
+        assert!(c.auto_correct, "the retired key says nothing");
+        let c: Config = toml::from_str("auto_restore = false\nauto_correct = false").unwrap();
+        assert!(!c.auto_correct);
+    }
+
+    #[test]
     fn the_retired_learn_switch_is_ignored_not_fatal() {
         // Learning now follows the word-suggestion switch; an old config
         // still carrying the key must load instead of erroring out.
@@ -2045,9 +2229,9 @@ children = ["preedit", "flow"]
     fn old_mode_value_falls_back_to_default() {
         // Assembled at runtime so no rename sweep rewrites the old literal.
         let old = format!("smo{}oth", "o");
-        let c = Config::from_toml(&format!("mode = \"{old}\"\nauto_restore = false\n"));
+        let c = Config::from_toml(&format!("mode = \"{old}\"\nbypass_url = false\n"));
         assert_eq!(c.mode, ModeConfig::Preedit);
-        assert!(!c.auto_restore);
+        assert!(!c.bypass_url);
     }
 
     #[test]
@@ -2158,5 +2342,49 @@ children = ["preedit", "flow"]
         assert!(app_rule_matches("wayland:chrome", Some("wayland:chrome")));
         assert!(app_rule_matches("x11:chrome", Some("x11:chrome")));
         assert!(app_rule_matches("chrome", Some("wayland:chrome")));
+    }
+
+    #[test]
+    fn the_compact_app_tuning_table_round_trips() {
+        // Only the keys an app actually changes may reach the file: a global
+        // default written ten times per app would bury config.toml.
+        let c: Config = toml::from_str("[app_tuning.\"chrome\"]\npost_delay_ms = 90\n").unwrap();
+        let t = &c.app_tuning["chrome"];
+        assert_eq!(t.post_delay_ms, Some(90));
+        assert_eq!(t.backspace_interval_ms, None);
+        assert_eq!(t.idle_commit_ms, None);
+        let text = toml::to_string(&c).unwrap();
+        // The block is the whole table: no defaults, nothing else added.
+        let at = text
+            .find("[app_tuning.chrome]")
+            .unwrap_or_else(|| panic!("{text}"));
+        assert_eq!(&text[at..], "[app_tuning.chrome]\npost_delay_ms = 90\n");
+    }
+
+    #[test]
+    fn clearing_every_override_drops_the_table_from_the_file() {
+        // `save` merges, and a table absent from the new config is kept as an
+        // unknown key — which resurrected a block the user had switched off.
+        let existing = "enabled = true\n\n[app_tuning.\"chrome\"]\npost_delay_ms = 5000\n";
+        let text = merge(existing, &Config::default()).unwrap();
+        assert!(!text.contains("app_tuning"), "{text}");
+        // A block that still has keys overwrites the old one as before.
+        let mut c = Config::default();
+        c.app_tuning.insert(
+            "chrome".into(),
+            crate::app_tuning::Tuning {
+                post_delay_ms: Some(90),
+                ..Default::default()
+            },
+        );
+        let text = merge(existing, &c).unwrap();
+        assert!(text.contains("post_delay_ms = 90"), "{text}");
+        assert!(!text.contains("5000"), "{text}");
+    }
+
+    #[test]
+    fn an_untuned_config_writes_no_app_tuning_table() {
+        let text = toml::to_string(&Config::default()).unwrap();
+        assert!(!text.contains("app_tuning"), "{text}");
     }
 }

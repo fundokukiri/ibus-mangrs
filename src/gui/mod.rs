@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use crate::config::{
     AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config, MenuNode,
-    MethodConfig, ModeConfig, PreferredBackendConfig, W2uConfig,
+    MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode, W2uConfig,
 };
 use crate::macros::{Dictionary, Macros};
 use gtk4::prelude::*;
@@ -61,6 +61,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // page (menu "Mở bảng gõ tắt…"); GTK parses argv itself and rejects
     // these arguments, so read them here and hand GTK an empty argv.
     let page = std::env::args().find_map(|a| a.strip_prefix("--page=").map(str::to_string));
+    // The app-rule menu opens one app's timing window: the settings window
+    // itself must stay closed (the owner asked for the popup only), so this
+    // launch builds the widgets for `read()` but presents just the dialog.
+    let dialog_only = std::env::args().any(|a| a == "--tuning-window");
     // Before any widget text resolves: t() reads the per-process language.
     set_language(&Config::load().language);
     let app = adw::Application::builder()
@@ -74,6 +78,28 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             window.present();
             return;
         }
+        // A popup-only process can still be asked for the settings window: a
+        // second launch activates this one instead of starting another, so
+        // build the window and keep the popup on top of it.
+        if dialog_only && content::popup_is_open() {
+            build(app, page.as_deref());
+            return;
+        }
+        if dialog_only {
+            match content::build_dialog_only(app) {
+                // Nothing may outlive the dialog in this mode: no settings
+                // window was shown, so closing the popup ends the process.
+                Some(dialog) => {
+                    let app = app.clone();
+                    dialog.connect_close_request(move |_| {
+                        app.quit();
+                        gtk4::glib::Propagation::Proceed
+                    });
+                }
+                None => app.quit(),
+            }
+            return;
+        }
         build(app, page.as_deref());
     });
     app.run_with_args::<&str>(&[]);
@@ -83,7 +109,20 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// (Vietnamese, English) display labels for the combo item lists. POSITION
 /// is the index contract between the item list and refresh/read — pairs are
 /// never reordered, only rendered in the window's language via `labels`.
-const METHODS: &[(&str, &str)] = &[
+/// The config value behind each item, in the table's order: the per-app
+/// window renders the same list, so an item cannot differ between the two.
+pub(crate) const METHOD_VALUES: &[&str] = &[
+    "telex",
+    "telex2",
+    "telexw",
+    "telexvni",
+    "telexvniviqr",
+    "vni",
+    "vnifrench",
+    "viqr",
+    "microsoft",
+];
+pub(crate) const METHODS: &[(&str, &str)] = &[
     ("Telex", "Telex"),
     ("Telex 2", "Telex 2"),
     ("Telex W", "Telex W"),
@@ -99,11 +138,7 @@ const METHODS: &[(&str, &str)] = &[
 /// leaves holes in the visible list, so position is no longer a mapping
 /// contract.
 const MODE_LABELS: &[(ModeConfig, &str, &str)] = &[
-    (
-        ModeConfig::Preedit,
-        "Gạch chân (preedit)",
-        "Underline (preedit)",
-    ),
+    (ModeConfig::Preedit, "Gạch chân", "Underline"),
     (
         ModeConfig::Surrounding,
         "Surrounding text",
@@ -117,7 +152,20 @@ const MODE_LABELS: &[(ModeConfig, &str, &str)] = &[
     ),
     (ModeConfig::Off, "OFF", "OFF"),
 ];
-const CHARSETS: &[(&str, &str)] = &[
+pub(crate) const CHARSET_VALUES: &[&str] = &[
+    "unicode",
+    "nfd",
+    "tcvn3",
+    "vni",
+    "viqr",
+    "viscii",
+    "vps",
+    "cp1258",
+    "bkhcm",
+    "vietwarex",
+    "vietwarefull",
+];
+pub(crate) const CHARSETS: &[(&str, &str)] = &[
     ("Unicode", "Unicode"),
     ("Unicode tổ hợp", "Unicode (combining)"),
     ("TCVN3", "TCVN3"),
@@ -130,22 +178,34 @@ const CHARSETS: &[(&str, &str)] = &[
     ("Vietware X", "Vietware X"),
     ("Vietware Full", "Vietware Full"),
 ];
-const ON_OFF_MODES: &[(&str, &str)] = &[
+/// `bracket`: off, not at word start, everywhere.
+pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"];
+pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
-const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
+pub(crate) const BACKSPACE_TONE_VALUES: &[&str] =
+    &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
+pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Xóa dấu trước", "Tone first"),
     ("Xóa cả dấu và chữ", "Whole character"),
     ("Unikey (lùi từng phím)", "Unikey (walk back)"),
+    ("Xóa cả chữ, hoàn dấu", "Whole character, mark returns"),
+];
+/// The experimental retone's three choices, in `RetoneMode` order.
+pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Sửa dấu", "Fix the mark"),
+    ("Sửa dấu + về cuối dòng", "Fix the mark, caret to line end"),
 ];
 /// The nav-key behaviors while a preedit commit is pending, in
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default
 /// leads, like every combo in the window.
-const NAV_KEY_MODES: &[(&str, &str)] = &[
-    ("Chuyển ngay (mặc định)", "Move at once (default)"),
+pub(crate) const NAV_KEY_VALUES: &[&str] = &["forward", "swallow", "replay"];
+pub(crate) const NAV_KEY_MODES: &[(&str, &str)] = &[
+    ("Chuyển ngay", "Move at once"),
     ("Nuốt phím đầu", "Swallow the first press"),
     ("Phát lại phím", "Replay the key"),
 ];
@@ -194,6 +254,17 @@ pub(crate) fn mode_at(choices: &[ModeConfig], i: u32) -> ModeConfig {
 /// its own item by `select_format` instead of being rewritten.
 const TIME_FORMATS: &[&str] = &["%H:%M", "%H:%M:%S", "%Hh%M", "%I:%M %p"];
 const DATE_FORMATS: &[&str] = &["%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y-%m-%d", "%d/%m/%y"];
+/// What the two dropdowns show: each preset rendered at the moment the list
+/// is built, so the menu reads today's date and the current time instead of
+/// strftime codes. The saved value stays the pattern — the index is the only
+/// link between the two, so both lists keep the same order.
+pub(crate) fn format_labels(presets: &[&str]) -> Vec<String> {
+    let now = chrono::Local::now();
+    presets
+        .iter()
+        .map(|pattern| now.format(pattern).to_string())
+        .collect()
+}
 /// The interface languages, in combo order. The labels are proper names —
 /// they stay the same in every language.
 const LANGUAGES: &[&str] = &["Tiếng Việt", "English"];
@@ -210,7 +281,6 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("method", "actions.hotkey_method"),
     ("auto_capitalize", "actions.hotkey_auto_capitalize"),
     ("abbreviations", "actions.hotkey_abbrev"),
-    ("auto_restore", "actions.hotkey_auto_restore"),
     ("auto_correct", "actions.hotkey_auto_correct"),
     ("bypass_url", "actions.hotkey_bypass_url"),
     ("dictionary", "actions.hotkey_dictionary"),
@@ -255,7 +325,6 @@ struct Ui {
     modern: adw::SwitchRow,
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
-    auto_restore: adw::SwitchRow,
     extended_finals: adw::SwitchRow,
     extended_onsets: adw::SwitchRow,
     abbrev: adw::SwitchRow,
@@ -275,6 +344,9 @@ struct Ui {
     macro_valid_words: adw::SwitchRow,
     keep_composed_words: adw::SwitchRow,
     keep_repeats_raw: adw::SwitchRow,
+    /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
+    /// committed word repairs its mark (see `engine::retone`).
+    retone_committed: adw::ComboRow,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -335,6 +407,12 @@ struct Ui {
     /// Blocks row save handlers while `fill_rules` rebuilds the rows: the
     /// mode dropdown fires `selected_notify` on a programmatic set too.
     rules_loading: Rc<RefCell<bool>>,
+    /// Experimental: the adaptive wait's one switch.
+    adaptive_wait: adw::SwitchRow,
+    /// Per-app timing overrides as edited in the rules tab's dialog. Kept
+    /// here because no widget shows them: `read` writes this cell out, so a
+    /// save of any other setting cannot drop the table.
+    app_tuning: RefCell<crate::app_tuning::AppTuning>,
     /// The save funnel, wired in `build` once the window exists; rows are
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
@@ -399,7 +477,6 @@ struct Ui {
     marker_wait_spin: gtk4::SpinButton,
     /// The "Nhịp gõ" rows that sit behind the experimental gate, filled by
     /// `pages::nhip::build` so the gate can lock them.
-    nhip_gated: Rc<RefCell<Vec<gtk4::Widget>>>,
     echo_stale_switch: gtk4::Switch,
     echo_stale_spin: gtk4::SpinButton,
     idle_commit_switch: gtk4::Switch,
@@ -435,6 +512,14 @@ type TabHook = Rc<dyn Fn(bool)>;
 
 /// The combo-row index for a `nav_key_while_preedit` value — shared by
 /// refresh.
+fn retone_selected(mode: RetoneMode) -> u32 {
+    match mode {
+        RetoneMode::Mark => 1,
+        RetoneMode::MarkLineEnd => 2,
+        RetoneMode::Off => 0,
+    }
+}
+
 fn nav_key_selected(v: &str) -> u32 {
     match v {
         "swallow" => 1,
@@ -521,10 +606,12 @@ fn on_off_index<T: PartialEq>(value: &T, disabled: T, nonstart: T) -> u32 {
 /// a format stored by the old free-text rows — a temporary extra item
 /// appended to the end, so no stored format is rewritten on save.
 fn select_format(row: &gtk4::DropDown, presets: &[&str], value: &str) {
-    let list = StringList::new(presets);
+    let labels = format_labels(presets);
+    let list = StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>());
     let index = match presets.iter().position(|p| *p == value) {
         Some(i) => i as u32,
         None => {
+            // An old hand-written format has no example: it shows itself.
             list.append(value);
             list.n_items() - 1
         }
@@ -535,11 +622,17 @@ fn select_format(row: &gtk4::DropDown, presets: &[&str], value: &str) {
 
 /// The pattern the dropdown currently shows: presets and appended values read
 /// back the same way, the model being the single source of truth.
-pub(crate) fn format_selected(row: &gtk4::DropDown) -> String {
-    row.selected_item()
-        .and_downcast::<gtk4::StringObject>()
-        .map(|o| o.string().into())
-        .unwrap_or_default()
+pub(crate) fn format_selected(row: &gtk4::DropDown, presets: &[&str]) -> String {
+    // The model holds labels, the presets hold the patterns: the index is the
+    // link. Beyond the presets sits an appended value, which is its own label.
+    match presets.get(row.selected() as usize) {
+        Some(pattern) => (*pattern).to_string(),
+        None => row
+            .selected_item()
+            .and_downcast::<gtk4::StringObject>()
+            .map(|o| o.string().into())
+            .unwrap_or_default(),
+    }
 }
 
 impl Ui {
@@ -617,6 +710,7 @@ impl Ui {
         // Same for the visible-mode list: read() always pins an explicit
         // list and the engine coerces a hidden current mode to the first
         // visible entry, so the copy being displayed must match both.
+        *self.app_tuning.borrow_mut() = config.app_tuning.clone();
         *self.mode_choices.borrow_mut() = ModeConfig::ALL.to_vec();
         self.enabled.set_active(config.enabled);
         self.method.set_selected(method_index(config.method));
@@ -631,7 +725,6 @@ impl Ui {
         self.modern.set_active(config.modern_tone_style);
         self.free.set_active(config.free_tone_marking);
         self.auto_correct.set_active(config.auto_correct);
-        self.auto_restore.set_active(config.auto_restore);
         self.extended_finals.set_active(config.extended_finals);
         self.extended_onsets.set_active(config.extended_onsets);
         self.abbrev.set_active(config.abbreviations);
@@ -651,6 +744,7 @@ impl Ui {
                 BackspaceToneConfig::ToneFirst => 0,
                 BackspaceToneConfig::WholeChar => 1,
                 BackspaceToneConfig::UnikeyWalk => 2,
+                BackspaceToneConfig::WholeCharRestore => 3,
             });
         self.nav_key_while_preedit
             .set_selected(nav_key_selected(&config.nav_key_while_preedit));
@@ -665,6 +759,8 @@ impl Ui {
         self.keep_composed_words
             .set_active(config.keep_composed_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
+        self.retone_committed
+            .set_selected(retone_selected(config.retone_committed));
         self.suggest_words.set_active(config.suggest_words);
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
@@ -698,6 +794,7 @@ impl Ui {
         self.backspace_interval
             .set_value(config.backspace_interval_ms as f64);
         self.post_delay.set_value(config.post_delay_ms as f64);
+        self.adaptive_wait.set_active(config.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(config.echo_stale_enabled);
         self.echo_stale_spin
             .set_sensitive(config.echo_stale_enabled);
@@ -815,7 +912,6 @@ impl Ui {
         config.modern_tone_style = self.modern.is_active();
         config.free_tone_marking = self.free.is_active();
         config.auto_correct = self.auto_correct.is_active();
-        config.auto_restore = self.auto_restore.is_active();
         config.extended_finals = self.extended_finals.is_active();
         config.extended_onsets = self.extended_onsets.is_active();
         config.abbreviations = self.abbrev.is_active();
@@ -829,6 +925,7 @@ impl Ui {
         config.backspace_tone = match self.backspace_tone.selected() {
             1 => BackspaceToneConfig::WholeChar,
             2 => BackspaceToneConfig::UnikeyWalk,
+            3 => BackspaceToneConfig::WholeCharRestore,
             _ => BackspaceToneConfig::ToneFirst,
         };
         config.nav_key_while_preedit = match self.nav_key_while_preedit.selected() {
@@ -850,6 +947,11 @@ impl Ui {
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_composed_words = self.keep_composed_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
+        config.retone_committed = match self.retone_committed.selected() {
+            1 => RetoneMode::Mark,
+            2 => RetoneMode::MarkLineEnd,
+            _ => RetoneMode::Off,
+        };
         config.suggest_words = self.suggest_words.is_active();
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
@@ -864,8 +966,8 @@ impl Ui {
             4 => PreferredBackendConfig::Libei,
             _ => PreferredBackendConfig::Auto,
         };
-        config.time_format = format_selected(&self.time_format);
-        config.date_format = format_selected(&self.date_format);
+        config.time_format = format_selected(&self.time_format, TIME_FORMATS);
+        config.date_format = format_selected(&self.date_format, DATE_FORMATS);
         config.language = if self.language.selected() == 1 {
             "en"
         } else {
@@ -877,6 +979,7 @@ impl Ui {
         config.dictionary_enabled = self.dictionary_enabled.is_active();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
         config.post_delay_ms = self.post_delay.value() as u64;
+        config.adaptive_wait_enabled = self.adaptive_wait.is_active();
         config.echo_stale_enabled = self.echo_stale_switch.is_active();
         config.echo_stale_ms = self.echo_stale_spin.value() as u64;
         config.idle_commit_enabled = self.idle_commit_switch.is_active();
@@ -896,6 +999,7 @@ impl Ui {
         // everything it just pushed into the widgets, and the rule rows are
         // among those widgets.
         config.app_rules = self.rules_from_rows();
+        config.app_tuning = self.app_tuning.borrow().clone();
         config.custom_hotkeys = self
             .custom
             .borrow()
@@ -909,11 +1013,8 @@ impl Ui {
             config.macro_expand_valid_words = saved_experimental.macro_expand_valid_words;
             config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
+            config.retone_committed = saved_experimental.retone_committed;
             config.suggest_words = saved_experimental.suggest_words;
-            config.echo_stale_enabled = saved_experimental.echo_stale_enabled;
-            config.echo_stale_ms = saved_experimental.echo_stale_ms;
-            config.idle_commit_enabled = saved_experimental.idle_commit_enabled;
-            config.idle_commit_ms = saved_experimental.idle_commit_ms;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
         config
@@ -935,29 +1036,16 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 5] = [
+        let rows: [&gtk4::Widget; 6] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
+            self.retone_committed.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
             row.set_sensitive(on);
-        }
-        // The four gated rows of the "Nhịp gõ" table live there, so the
-        // table hands back their widgets for the same pass.
-        for row in self.nhip_gated.borrow().iter() {
-            row.set_sensitive(on);
-        }
-        if on {
-            // The entry/spin twins follow their own switch again — a twin
-            // stays locked while its switch is off, always inside the gate.
-            let gate = self.experimental_features.is_active();
-            self.echo_stale_spin
-                .set_sensitive(gate && self.echo_stale_switch.is_active());
-            self.idle_commit_spin
-                .set_sensitive(gate && self.idle_commit_switch.is_active());
         }
     }
 
@@ -973,11 +1061,11 @@ impl Ui {
             .set_active(d.macro_expand_valid_words);
         self.keep_composed_words.set_active(d.keep_composed_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
+        self.retone_committed
+            .set_selected(retone_selected(d.retone_committed));
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
-        self.echo_stale_switch.set_active(d.echo_stale_enabled);
-        self.echo_stale_spin.set_value(d.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
         self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
         self.suppress_save.set(false);
@@ -993,12 +1081,12 @@ impl Ui {
             .set_active(c.macro_expand_valid_words);
         self.keep_composed_words.set_active(c.keep_composed_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
+        self.retone_committed
+            .set_selected(retone_selected(c.retone_committed));
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.echo_stale_switch.set_active(c.echo_stale_enabled);
-        self.echo_stale_spin.set_value(c.echo_stale_ms as f64);
         self.idle_commit_switch.set_active(c.idle_commit_enabled);
         self.idle_commit_spin.set_value(c.idle_commit_ms as f64);
         self.suppress_save.set(false);

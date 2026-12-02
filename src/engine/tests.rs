@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{Config, MethodConfig, ModeConfig};
+use crate::config::{Config, MethodConfig, ModeConfig, RetoneMode};
 
 /// Feed keystrokes like a real client: it reports capabilities and a
 /// SetSurroundingText update after every visible change. The first report
@@ -1455,6 +1455,287 @@ fn config_rule_bypasses_the_delete_fallback() {
 }
 
 #[test]
+fn the_adaptive_wait_logs_why_it_moved() {
+    // A report has to be able to say whether the machine lagged or the wait
+    // was simply given back, so each move is one line carrying both.
+    let _guard = crate::debug_log::test_guard();
+    let dir = crate::debug_log::TempLogDir::new("adapt-log");
+    let path = dir.dir().join("debug.log");
+    *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
+    crate::debug_log::set_enabled(true);
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    crate::debug_log::test_reset();
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        text.lines()
+            .any(|l| l.contains(" adapt extra=30 ") && l.contains("why=roundtrip")),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_adaptive_wait_grows_from_a_late_echo_only_when_enabled() {
+    // The switch decides whether a late echo buys extra wait; with it off
+    // every number stays exactly what the user set.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        adaptive_wait_enabled: false,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base, "off: nothing is learnt");
+
+    e.apply_config(&Config {
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(
+        e.echo_apply_grace_ms(),
+        base + 30,
+        "a 40 ms round trip buys the capped step"
+    );
+    assert_eq!(
+        e.backspace_interval_ms(),
+        Config::default().backspace_interval_ms + 3,
+        "the delete gap only widens by a hair"
+    );
+    assert_eq!(e.post_delay_ms(), Config::default().post_delay_ms + 30);
+}
+
+#[test]
+fn a_matching_rule_supplies_the_switches_for_its_app() {
+    // Behaviour, not just pacing: the rule that names an app decides its
+    // typing switches too, and they arrive at focus.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            auto_capitalize: Some(false),
+            macro_enabled: Some(false),
+            hide_underline: Some(true),
+            modern_tone_style: Some(false),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        auto_capitalize: true,
+        macro_enabled: true,
+        hide_underline: false,
+        modern_tone_style: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert!(!e.auto_capitalize, "the rule turns it off for this app");
+    assert!(!e.macro_enabled);
+    assert!(e.hide_underline);
+    // The parser's own settings follow the rule as well: the traditional
+    // placement puts the mark on the second vowel.
+    assert_eq!(
+        type_replay(&mut e, "hoaf "),
+        "hoà ",
+        "the rule's tone style reaches the parser"
+    );
+
+    // Another app keeps the global values.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert!(e.auto_capitalize && e.macro_enabled && !e.hide_underline);
+    assert_eq!(
+        type_replay(&mut e, "hoaf "),
+        "hòa ",
+        "back to the global style"
+    );
+}
+
+#[test]
+fn a_rule_can_turn_on_a_trial_feature_the_gate_leaves_off() {
+    // The gate keeps the shared value off; an app that says so itself is an
+    // explicit answer, so it applies either way — otherwise the per-app row
+    // would move and change nothing.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            macro_expand_valid_words: Some(true),
+            keep_repeats_raw: Some(true),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        experimental_features: false,
+        macro_expand_valid_words: false,
+        keep_repeats_raw: false,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert!(
+        e.macro_expand_valid_words,
+        "the app's own answer wins over the closed gate"
+    );
+
+    // Another app falls back to the gate: off.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert!(!e.macro_expand_valid_words);
+}
+
+#[test]
+fn a_single_key_burst_is_too_noisy_to_teach_the_adaptive_wait() {
+    // One injected Backspace can be late for reasons that say nothing about
+    // the machine; it must neither raise the wait nor count as calm.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(1);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base, "one key teaches nothing");
+}
+
+#[test]
+fn the_round_trip_is_measured_from_the_bursts_first_key() {
+    // The last injected key is fresh even when the burst started long ago;
+    // measuring that one hid the lag that matters.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        ..Config::default()
+    });
+    let base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    e.last_inject = Some(Instant::now());
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), base + 30);
+}
+
+#[test]
+fn the_adaptive_wait_is_learnt_per_app_and_capped_by_the_total() {
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.apply_config(&Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    let chrome_base = e.echo_apply_grace_ms();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.echo_apply_grace_ms(), chrome_base + 30);
+
+    // Another app — one no rule covers — keeps its own, unraised wait.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert_eq!(
+        e.echo_apply_grace_ms(),
+        Config::default().echo_apply_grace_ms,
+        "a slow app must not slow the others"
+    );
+
+    // The total cap: 190 ms plus a learnt 30 ms would pass 200, so only 10
+    // lands. Checked on the post-rewrite pause, which has no per-client
+    // branch of its own.
+    let c = Config {
+        experimental_features: true,
+        adaptive_wait_enabled: true,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        post_delay_ms: 190,
+        ..Config::default()
+    };
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.apply_config(&c);
+    let _ = e.effective_mode();
+    e.add_injected(2);
+    e.burst_start = Some(Instant::now() - Duration::from_millis(40));
+    assert!(e.take_injected_echo());
+    assert_eq!(e.post_delay_ms(), 200, "the total stops at 200 ms");
+}
+
+#[test]
+fn a_matching_rule_supplies_the_timings_for_its_app() {
+    // The rule that decides an app's mode decides its pacing too, and the
+    // numbers arrive at focus — never from a file read on the key path.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    e.set_client(Some("gtk4-im:chrome".into()));
+    let mut app_tuning = crate::app_tuning::AppTuning::new();
+    app_tuning.insert(
+        "chrome".into(),
+        crate::app_tuning::Tuning {
+            post_delay_ms: Some(90),
+            backspace_interval_ms: Some(25),
+            ..Default::default()
+        },
+    );
+    e.apply_config(&Config {
+        app_rules: vec![crate::config::AppRule {
+            pattern: "chrome".into(),
+            mode: crate::config::ModeConfig::Surrounding,
+        }],
+        app_tuning,
+        ..Config::default()
+    });
+    let _ = e.effective_mode();
+    assert_eq!(e.post_delay_ms(), 90);
+    assert_eq!(e.backspace_interval_ms(), 25);
+
+    // Another app keeps the global values.
+    e.set_client(Some("gtk4-im:gedit".into()));
+    let _ = e.effective_mode();
+    assert_eq!(e.post_delay_ms(), Config::default().post_delay_ms);
+    assert_eq!(
+        e.backspace_interval_ms(),
+        Config::default().backspace_interval_ms
+    );
+}
+
+#[test]
 fn a_browser_reporting_another_widget_deletes_with_real_keys() {
     // Google Docs in Chrome on Wayland: the report is the tab-search box
     // (`text="_"`) while the canvas holds the typed word, so the protocol
@@ -1957,6 +2238,125 @@ fn surrounding_repairs_from_the_report() {
 }
 
 #[test]
+fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
+    // The reference (ArecaIME, `browser_autocomplete` + its Keys backend)
+    // commits `·` first, so the browser drops its inline suggestion and its
+    // selection, then presses real Backspace keys — the protocol delete made
+    // Chrome drop the suggestion together with one of our letters. "Xoá thẳng"
+    // keeps the protocol delete (no marker, so the selection still stands), and
+    // with the switch off nothing here runs at all.
+    for (fix, keys) in [
+        (crate::config::AutocompleteFix::Marker, true),
+        (crate::config::AutocompleteFix::Raw, false),
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        // A caret-only report that describes our own text (the omnibox sends
+        // one after every change), then the completion selection right after
+        // the caret. Both are needed: the second arms the fix, the first is what
+        // tells the engine a protocol delete would reach our characters.
+        e.set_surrounding("opencode.ai".into(), 1);
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        let actions = e.process_char('r');
+
+        let forward = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+            )
+        });
+        let protocol = actions.iter().any(|a| matches!(a, Action::DeleteBefore(_)));
+        assert_eq!(
+            forward, keys,
+            "{fix:?}: real keys for the marker style: {actions:?}"
+        );
+        assert_eq!(
+            protocol, !keys,
+            "{fix:?}: never both transports: {actions:?}"
+        );
+        assert!(
+            replay(&actions).contains('ỏ'),
+            "{fix:?}: the mark must still land: {actions:?}"
+        );
+    }
+
+    // Switch off: the transport follows the mode, exactly as before the fix.
+    let mut e = engine(
+        Mode::ForwardBackspace,
+        Config {
+            experimental_features: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Marker,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_surrounding("o".into(), 1);
+    e.process_char('o');
+    e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+    let actions = e.process_char('r');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "switch off: the address-bar branch is not reached: {actions:?}"
+    );
+}
+
+#[test]
+fn a_report_that_lost_the_head_of_the_word_is_adopted() {
+    // Chrome's omnibox drops its inline completion together with the
+    // characters a protocol delete asked for, so the screen ends up holding a
+    // suffix of the composition. Ignoring that report kept the lost head for
+    // the rest of the word in every commit-as-you-type mode (the log shows it
+    // in Flow, Surrounding and ForwardBackspace): each later rewrite counted a
+    // character the screen no longer had. Nothing is deleted here — the
+    // application's text is adopted. Preedit owns its composition and stays
+    // untouched.
+    for mode in [Mode::Flow, Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.set_capabilities(CAP_SURROUNDING_TEXT);
+        type_str(&mut e, "tie");
+        assert_eq!(e.tail(), "tie", "{mode:?}: the composition started whole");
+
+        e.set_surrounding("ie".into(), 2);
+        let actions = e.verify_surrounding(mode);
+        assert!(
+            actions.is_empty(),
+            "{mode:?}: adopting the client's text deletes nothing: {actions:?}"
+        );
+        assert_eq!(
+            e.tail(),
+            "ie",
+            "{mode:?}: the model keeps a head the client lost"
+        );
+    }
+
+    let mut preedit = Engine::new(Method::Telex, Mode::Preedit);
+    preedit.set_capabilities(CAP_SURROUNDING_TEXT);
+    type_str(&mut preedit, "tie");
+    preedit.set_surrounding("ie".into(), 2);
+    let before = preedit.tail().to_string();
+    preedit.verify_surrounding(Mode::Preedit);
+    assert_eq!(
+        preedit.tail(),
+        before,
+        "preedit owns its composition; a report is not evidence about it"
+    );
+}
+
+#[test]
 fn surrounding_repairs_swallowed_delete() {
     // The word "tie" is committed; typing the second `e` turns it into
     // `ê` by deleting 1 char and inserting `ê`. The client drops the
@@ -2324,8 +2724,10 @@ fn experimental_gate_forces_every_feature_off() {
         "`việt` ",
         "no extra bypass"
     );
-    assert_eq!(e.echo_stale(), Duration::from_millis(150), "default window");
-    assert!(!e.macro_expand_valid_words && !e.idle_commit_enabled);
+    // The parked-echo wait is a plain setting since it left the gate: the
+    // closed gate does not touch it.
+    assert_eq!(e.echo_stale(), Duration::from_millis(400), "the saved wait");
+    assert!(!e.macro_expand_valid_words);
     // Gate open: the same switches apply again.
     let mut e = engine(
         Mode::Surrounding,
@@ -2525,13 +2927,11 @@ fn macro_in_off_mode() {
 
 #[test]
 fn auto_restore_returns_english_word() {
-    // With auto-correct off, a tone key on an English word bends it; the
-    // restore puts the raw keystrokes back.
+    // One switch ("Khôi phục từ không phải tiếng Việt") drives both bamboo's
+    // per-key revert and this word-end restore: with it on, an English word
+    // ends as the raw keystrokes.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     // Whatever bamboo produced mid-word, at the word end the raw keys
     // "windowf" must be what the application ends up with.
     assert_eq!(type_replay(&mut e, "windowf "), "windowf ");
@@ -2541,7 +2941,6 @@ fn auto_restore_returns_english_word() {
 fn auto_restore_keeps_vietnamese_words() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
-        auto_restore: true,
         ..Config::default()
     });
     assert_eq!(type_replay(&mut e, "vieejt "), "việt ");
@@ -2554,7 +2953,6 @@ fn a_valid_prefix_is_kept_in_every_display_mode() {
     // keeps it (its preedit fallback uses the prefix check).
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -2601,7 +2999,6 @@ fn undone_mark_is_not_restored_at_word_end() {
     // poisoned internal string instead of the visible one.
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -2611,7 +3008,6 @@ fn undone_mark_is_not_restored_at_word_end() {
             "{mode:?}"
         );
         let mut config = Config {
-            auto_restore: true,
             ..Config::default()
         };
         config.mode = mode.into();
@@ -2624,14 +3020,28 @@ fn undone_mark_is_not_restored_at_word_end() {
 }
 
 #[test]
+fn an_english_word_that_dropped_a_mark_is_still_restored() {
+    // The owner's `deepseek`: bamboo drops the circumflex mid-word (`dếp` +
+    // `e` shows `dépe`), and the word-end restore must not read that as the
+    // user undoing a mark — it only exempts words whose tone key was undone.
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..Config::default()
+        });
+        e.set_client(Some("gtk4-im:test".into()));
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        assert_eq!(type_replay(&mut e, "deepseek "), "deepseek ", "{mode:?}");
+    }
+}
+
+#[test]
 fn english_word_without_undo_is_still_restored() {
-    // The undo exemption must not disable auto-restore altogether: a
-    // plain invalid word still gets its raw keys back.
+    // The undo exemption must not disable the restore altogether: a plain
+    // invalid word still gets its raw keys back.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     assert_eq!(type_replay(&mut e, "windowf "), "windowf ");
 }
 
@@ -2757,8 +3167,13 @@ fn report_with_the_word_far_from_the_caret_is_ignored() {
 fn inline_suggestions_switch_later_words_to_preedit() {
     // Chrome appends inline autocomplete after the caret mid-word. Its
     // rewrite delete is dropped and a repair would crash mutter, so later
-    // words are shown as preedit (no rewrite delete needed).
+    // words are shown as preedit (no rewrite delete needed). The address-bar
+    // fix is on by default now, so the fallback is exercised with it off.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        dodge_inline_autocomplete: false,
+        ..Config::default()
+    });
     e.set_client(Some("gnome-shell".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
     let mut text = String::new();
@@ -2912,7 +3327,6 @@ fn apply_config_mode_switch_commits_pending_preedit() {
 fn auto_restore_can_be_disabled() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
-        auto_restore: false,
         auto_correct: false,
         ..Config::default()
     });
@@ -4250,10 +4664,7 @@ fn preedit_shows_the_restored_raw_keys_for_a_non_vietnamese_word() {
     // restored to its raw keys must already show them (a click would
     // otherwise commit the composed form).
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
-    e.apply_config(&Config {
-        auto_correct: false,
-        ..Config::default()
-    });
+    e.apply_config(&Config::default());
     let actions = type_str(&mut e, "windowf");
     let last = actions
         .iter()
@@ -4717,6 +5128,66 @@ fn backspace_whole_char_deletes_the_marked_letter() {
         BackspaceToneConfig::WholeChar,
     );
     assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "h");
+}
+
+/// The wrapper's output after typing `keys` and four Backspaces, under
+/// `tone` — the exact screen sequence the wrapper decides.
+fn backspace_steps(tone: BackspaceToneConfig, keys: &str) -> Vec<String> {
+    let mut w = crate::bamboo_wrapper::BambooWrapper::new(
+        crate::bamboo_wrapper::Method::Telex,
+        bamboo_core::Config::default(),
+    );
+    for c in keys.chars() {
+        w.process_char(c);
+    }
+    w.set_backspace_tone(tone);
+    let mut out = vec![w.output()];
+    for _ in 0..4 {
+        let _ = w.backspace();
+        out.push(w.output());
+    }
+    out
+}
+
+#[test]
+fn backspace_whole_char_restore_brings_the_mark_back_first() {
+    // The owner's chains, each measured on the wrapper: the key that took the
+    // mark off comes back with it, then every Backspace deletes a visible
+    // character. A tone key, a tone under a letter modifier, and the letter
+    // key of a modifier are all undos.
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
+        ["chaof", "chào", "chà", "ch", "c"],
+        "chào + f"
+    );
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
+        ["câuj", "cậu", "cậ", "c", ""],
+        "cậu + j"
+    );
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeCharRestore, "aasma"),
+        ["áma", "ấm", "ấ", "", ""],
+        "ấm + a"
+    );
+    // The other two choices on the same keys, for contrast: WholeChar loses
+    // the mark with the key, UnikeyWalk pops the key but keeps walking.
+    assert_eq!(
+        backspace_steps(BackspaceToneConfig::WholeChar, "caaujj"),
+        ["câuj", "câu", "câ", "c", ""]
+    );
+}
+
+#[test]
+fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
+    // A word that never lost its mark deletes exactly like WholeChar: one
+    // visible character per Backspace.
+    let restore = backspace_steps(BackspaceToneConfig::WholeCharRestore, "vieetj");
+    assert_eq!(restore, ["việt", "việ", "vi", "v", ""]);
+    assert_eq!(
+        restore,
+        backspace_steps(BackspaceToneConfig::WholeChar, "vieetj")
+    );
 }
 
 #[test]
@@ -6664,4 +7135,436 @@ fn a_picked_vietnamese_word_moves_up_inside_its_band() {
         pos(&many, "họ") < pos(&many, "học"),
         "the picks finally lift họ over học: {many:?}"
     );
+}
+
+// --- experimental retone of a committed word (`retone_committed`) ---
+
+/// An engine showing `word` in the application with the caret behind it, as
+/// the client reports it after a click or after typing the word and moving
+/// back to it. `armed` marks the caret move the feature waits for.
+fn retone_setup(word: &str, mode: Mode, on: bool, armed: bool) -> Engine {
+    let mut e = Engine::new(Method::Telex, mode);
+    e.apply_config(&Config {
+        mode: mode.into(),
+        retone_committed: if on {
+            RetoneMode::Mark
+        } else {
+            RetoneMode::Off
+        },
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.set_method(Method::Telex);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    // The client reports the caret *after* the move, which is the order the
+    // feature insists on.
+    if armed {
+        e.note_caret_move();
+    }
+    e.set_surrounding(word.into(), word.chars().count() as u32);
+    e
+}
+
+/// The same, with a caret placed inside the word instead of at its end.
+fn retone_setup_mid(word: &str, cursor: u32) -> Engine {
+    let mut e = retone_setup(word, Mode::Preedit, true, true);
+    e.set_surrounding(word.into(), cursor);
+    e
+}
+
+/// The application typing the forwarded tone key at the caret, as its next
+/// report shows it.
+fn land_key(e: &mut Engine, word: &str, key: char) -> Vec<Action> {
+    let text = format!("{word}{key}");
+    e.set_surrounding(text, word.chars().count() as u32 + 1)
+}
+
+fn deleted_something(actions: &[Action]) -> bool {
+    actions
+        .iter()
+        .any(|a| matches!(a, Action::DeleteBefore(_) | Action::ForwardBackspaces(_)))
+}
+
+#[test]
+fn retone_rewrites_only_after_the_app_shows_the_key() {
+    // The owner's wish: the caret is put behind a finished word (a click or an
+    // arrow key), then the tone key repairs it instead of starting a new word.
+    // The key goes out as plain text first; the delete waits for the report
+    // that proves where it landed.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_drops_the_key_when_the_app_reports_something_else() {
+    // A report that does not show the key at the caret is no proof: nothing is
+    // deleted, and the typed letter stays where the application put it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chào".into(), 4);
+    assert!(!deleted_something(&actions), "{actions:?}");
+    // The pending is gone; a matching report later must not fire either.
+    let actions = e.set_surrounding("chàos".into(), 5);
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_stays_quiet_without_a_caret_move() {
+    // Typing straight on after a word must not touch it: `chào` + `s` right
+    // after the commit is a new word, exactly as before the feature.
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    let actions = e.process_char('s');
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    let actions = land_key(&mut e, "chào", 's');
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_off_leaves_every_key_untouched() {
+    // The switch off is the shipped default: the same armed state must change
+    // nothing, and the arm itself is never even recorded.
+    let mut e = retone_setup("chào", Mode::Preedit, false, true);
+    let actions = e.process_char('s');
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    let actions = land_key(&mut e, "chào", 's');
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_needs_the_experimental_gate() {
+    let mut e = Engine::new(Method::Telex, Mode::Preedit);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        experimental_features: false,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_surrounding("chào".into(), 4);
+    e.note_caret_move();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_repairs_a_word_from_a_caret_inside_it() {
+    // A caret inside the word (a click or an arrow key between two letters)
+    // repairs the whole word: the key lands in the middle, and the letters
+    // after it belong to the word as much as the ones before.
+    let mut e = retone_setup_mid("chào", 2);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    // The letters after the caret belong to the word, so the delete starts
+    // before the caret (offset -3, five characters) and the word lands whole.
+    let actions = e.set_surrounding("chsào".into(), 3);
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("cháo".into())
+        ]
+    );
+}
+
+#[test]
+fn retone_leaves_a_non_vietnamese_word_alone() {
+    let mut e = retone_setup("hello", Mode::Preedit, true, true);
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_needs_a_surrounding_report() {
+    // No report means no word: the feature never guesses from its own tail.
+    let mut e = Engine::new(Method::Telex, Mode::Preedit);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.note_caret_move();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_chains_tone_keys_on_the_same_word() {
+    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and
+    // the tone key twice takes the mark off, as it does inside a word.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+    // The application reports the rewritten word; that report is the evidence
+    // the next tone key waits for.
+    e.set_surrounding("cháo".into(), 4);
+    assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "cháo", 'r'),
+        vec![Action::DeleteBefore(5), Action::Commit("chảo".into())]
+    );
+    e.set_surrounding("chảo".into(), 4);
+    assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chảo", 'r'),
+        vec![Action::DeleteBefore(5), Action::Commit("chao".into())]
+    );
+}
+
+#[test]
+fn retone_arms_one_key_only() {
+    // Any other key ends the chance: the feature never lingers.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    e.process_char('w');
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_line_end_walks_the_caret_to_the_end_of_the_line() {
+    let mut e = retone_setup("xin chao bạn nhé", Mode::Preedit, true, false);
+    e.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::MarkLineEnd,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn nhé".into(), 12);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn nhé".into(), 9);
+    // "chào" ends at index 8, so eight characters remain before the line end.
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteBefore(5),
+            Action::Commit("chào".into()),
+            Action::ForwardRight(8)
+        ]
+    );
+}
+
+#[test]
+fn retone_line_end_choice_does_not_walk_past_a_newline() {
+    // The line ends where the report says it does: the caret stops there
+    // instead of walking into the next line's text.
+    let mut e = retone_setup("chào\nbạn", Mode::Preedit, true, false);
+    e.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::MarkLineEnd,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.note_caret_click();
+    e.set_surrounding("chào\nbạn".into(), 4);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chaof\nbạn".into(), 5);
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
+        "the caret is already at the line end: {actions:?}"
+    );
+}
+
+#[test]
+fn retone_mark_choice_leaves_the_caret_at_the_word() {
+    let mut e = retone_setup("xin chao bạn nhé", Mode::Preedit, true, false);
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn nhé".into(), 12);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn nhé".into(), 9);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())],
+        "the default choice must not move the caret"
+    );
+}
+
+#[test]
+fn retone_leaves_the_word_alone_when_the_app_never_took_the_key() {
+    // The report after the key must hold that key right before the caret; when
+    // it does not (the application dropped it, or the caret moved on), the word
+    // is left exactly as the user sees it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("chào".into(), 4);
+    assert!(!deleted_something(&actions), "{actions:?}");
+}
+
+#[test]
+fn retone_repairs_a_second_click_that_reports_nothing() {
+    // Measured live: the second click came with no report after its `Reset`, so
+    // a rule that waited for one refused it while the first click worked. Only
+    // the report after the key matters.
+    let mut e = retone_setup("xin chao bạn ", Mode::Preedit, true, false);
+    e.note_caret_click();
+    // No report until the key: the application says nothing about the click.
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("bạn\nxin chaof bạn ".into(), 13);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_needs_the_caret_to_actually_move() {
+    // A click where the caret already stands is the user about to type a new
+    // word, not to fix the one behind it (`bạn` + `s` became `bán` live).
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.set_surrounding("chào".into(), 4);
+    e.note_caret_move();
+    e.set_surrounding("chào".into(), 4);
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_arm_ends_at_an_editing_key() {
+    // Measured live: an arm that outlived the caret move let the first letter of
+    // the next word through to the application as plain text (`x` after Enter),
+    // which the feature then refused. Any reset ends it.
+    let mut e = retone_setup("chào", Mode::Preedit, true, true);
+    e.reset();
+    assert!(!e.process_char('s').contains(&Action::Forward));
+}
+
+#[test]
+fn retone_uses_where_the_key_really_landed() {
+    // Measured live: the report that follows a click still carries the caret
+    // from before the click (`cursor=12`, word `bạn`), while the key landed
+    // after `chao`. The word and the delete count come from the report that
+    // shows the key, so the repair lands where the caret really is.
+    let mut e = retone_setup("xin chao bạn", Mode::Preedit, true, true);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = e.set_surrounding("xin chaof bạn".into(), 9);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_repairs_a_click_whose_report_is_stale() {
+    // Measured live: after a space and a click, the report still shows the caret
+    // at the end of the line (`bạn |`) while the click put it behind `chao`.
+    // Nothing about the caret may be read from that report — the report after
+    // the key proves where the key landed.
+    let mut e = retone_setup("xin chao bạn ", Mode::Preedit, true, false);
+    e.note_caret_click();
+    e.set_surrounding("xin chao bạn ".into(), 13);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("xin chaof bạn ".into(), 9),
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_surrounding_mode() {
+    let mut e = retone_setup("chào", Mode::Surrounding, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_flow_mode() {
+    let mut e = retone_setup("chào", Mode::Flow, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+
+#[test]
+fn retone_works_in_the_forward_backspace_mode() {
+    // A reporting client keeps the protocol delete in this mode; the key
+    // transports stay for the clients that need them.
+    let mut e = retone_setup("chào", Mode::ForwardBackspace, true, true);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
+}
+#[test]
+fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
+    // `push` minus one key is `pus`, which bamboo recomposes to `pú` — what
+    // Preedit, Surrounding and ForwardBackspace show. Flow lets the user's own
+    // Backspace delete the `h` and lands the recomposition behind it.
+    let mut e = per_key_engine(Mode::Flow);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let actions = e.backspace().unwrap_or_default();
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
+    assert_eq!(e.tail, "pus");
+    assert_eq!(
+        e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
+        Some("pú"),
+        "the recomposition must land after the key's release"
+    );
+    // A word whose recomposition IS one character shorter needs no rewrite.
+    for keys in ["vieetj", "tooi", "chao"] {
+        let mut e = per_key_engine(Mode::Flow);
+        let _ = type_str(&mut e, keys);
+        let _ = flush_per_key(&mut e);
+        let _ = e.backspace();
+        assert!(e.deferred_fix.is_none(), "{keys}");
+    }
+}
+
+#[test]
+fn flow_restores_the_mark_where_preedit_does() {
+    // Owner: in Flow ("Xóa cả chữ, hoàn dấu") the mark sometimes did not come
+    // back, while "Xóa dấu trước" worked. Flow's per-key rewrite clears
+    // `undo_in_word`/`undo_key_at`, so the undone-mark branch never ran and the
+    // plain delete ate both the tone key and the mark. Every Backspace model
+    // must land what Preedit lands.
+    let cases = [
+        "chaoff", "caaujj", "ddoongff", "tungff", "teee", "vieetjj", "hoccj", "chao", "vietj",
+    ];
+    for model in [
+        BackspaceToneConfig::UnikeyWalk,
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::WholeChar,
+        BackspaceToneConfig::WholeCharRestore,
+    ] {
+        for keys in cases {
+            let mut p = engine(
+                Mode::Preedit,
+                Config {
+                    backspace_tone: model,
+                    ..Config::default()
+                },
+            );
+            p.set_client(Some("gtk4-im:test".into()));
+            p.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+            let _ = type_str(&mut p, keys);
+            let _ = p.backspace();
+            let want = p.preedit_text();
+
+            let mut e = per_key_engine(Mode::Flow);
+            e.apply_config(&Config {
+                mode: Mode::Flow.into(),
+                backspace_tone: model,
+                ..Config::default()
+            });
+            let _ = type_str(&mut e, keys);
+            let _ = flush_per_key(&mut e);
+            let _ = e.backspace();
+            e.backspace_down = false;
+            if let Some((d, _)) = e.deferred_fix.as_mut() {
+                *d = Instant::now() - Duration::from_millis(1);
+            }
+            let _ = e.tick();
+            assert_eq!(e.tail, want, "{keys} {model:?}");
+        }
+    }
 }

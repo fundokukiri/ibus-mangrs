@@ -2,11 +2,12 @@
 //! the ibus-bamboo Shift+` flow, no GTK window involved. The engine opens
 //! it on the app-rule hotkey with the rule target it resolved at press
 //! time (once the popup is up, the focused "app" would be the app itself).
-//! One flat page of the visible display modes: the highlight starts on the
-//! mode in force — GNOME draws the lookup-table cursor as the blue hover —
-//! and the auxiliary line names the app and its mode. Up/Down move the
-//! highlight, Enter picks it, a digit 1..9 picks that entry directly, 0 picks
-//! the last, Escape or any other key closes the menu (other keys type on).
+//! One flat page of the visible display modes plus a tune row ("Tùy chỉnh"): the highlight
+//! starts on the mode in force — GNOME draws the lookup-table cursor as the
+//! blue hover — and the auxiliary line names the app and its mode. Up/Down
+//! move the highlight, Enter picks it, a digit 1..9 picks that entry directly
+//! (0 the last mode), a click picks a row, Escape or any other key closes the
+//! menu (other keys type on).
 //! Clicking elsewhere resets the client, which closes it too. The choice
 //! updates the highest-priority rule the app currently rides on
 //! (`Config::set_rule_mode_for_target`).
@@ -14,13 +15,14 @@
 use super::hotkey::client_prgname;
 use super::*;
 
-/// One page holds every mode: the menu is static, selection is by digit.
+/// One page holds every mode plus the tune row: the menu is static, and the
+/// selection is the highlight (arrows, then Enter), a digit or a click.
 pub(super) const PICKER_PAGE_SIZE: u32 = 9;
 
 /// The picker's entries: the visible display modes in dropdown order, the
 /// entry currently in force for the target prefixed with a dot marker.
 pub(super) fn picker_entries(visible: &[ModeConfig], current: ModeConfig, en: bool) -> Vec<String> {
-    visible
+    let mut entries: Vec<String> = visible
         .iter()
         .map(|mode| {
             let label = ibus_prop::mode_label(*mode, en);
@@ -30,7 +32,21 @@ pub(super) fn picker_entries(visible: &[ModeConfig], current: ModeConfig, en: bo
                 label.to_string()
             }
         })
-        .collect()
+        .collect();
+    // The last row is not a mode: it opens the timing window. No key hint in
+    // the text — the auxiliary line already names the keys, and the row is
+    // reachable like any other (`s` still works for it as a shortcut).
+    entries.push(if en {
+        "Customize".to_string()
+    } else {
+        "Tùy chỉnh".to_string()
+    });
+    entries
+}
+
+/// Rows the menu draws: the visible modes plus the tune row.
+fn picker_rows(visible_len: usize) -> usize {
+    visible_len + 1
 }
 
 /// The mode a picker row resolves to right now: the rule/app mode, else the
@@ -44,11 +60,13 @@ fn picker_current(config: &Config, target: &str) -> ModeConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PickerKey {
     Select(usize),
-    /// The `0` key: the last visible entry.
+    /// The `0` key: the last mode (the tune row has no digit).
     SelectLast,
     /// Move the highlight by this many entries (wrapping).
     Move(i32),
     Cancel,
+    /// The `s` key (or Enter on the last row): open the timing window.
+    Tune,
     /// Any other key: close the picker and let the key reach the engine.
     Ignore,
 }
@@ -101,6 +119,7 @@ impl PickerState {
             65364 => PickerKey::Move(1),                     // Down
             k @ 0x31..=0x39 => PickerKey::Select((k - 0x31) as usize),
             0x30 => PickerKey::SelectLast,
+            0x73 => PickerKey::Tune, // `s`, next to the row it moves to
             _ => PickerKey::Ignore,
         }
     }
@@ -258,8 +277,13 @@ impl EngineHandler {
         };
         let entries = picker_entries(&ModeConfig::ALL, current, config.language == "en");
         let current_label = ibus_prop::mode_label(current, config.language == "en").to_string();
-        let table =
-            ibus_prop::lookup_table_variant(PICKER_PAGE_SIZE, state.cursor as u32, &entries);
+        let labels = ibus_prop::picker_labels(entries.len());
+        let table = ibus_prop::lookup_table_variant(
+            PICKER_PAGE_SIZE,
+            state.cursor as u32,
+            &entries,
+            &labels,
+        );
         out.push(signal("UpdateLookupTable").append2(table, true));
         // One short line: the app, the mode in force, and the keys the menu
         // answers to (nothing else advertises them).
@@ -307,12 +331,18 @@ impl EngineHandler {
                 true
             }
             PickerKey::SelectLast => {
+                // `0` is the last mode, never the tune row.
                 let len = ModeConfig::ALL.len();
                 self.apply_picker_entry(len.saturating_sub(1), out);
                 true
             }
+            PickerKey::Tune => {
+                let index = ModeConfig::ALL.len();
+                self.apply_picker_entry(index, out);
+                true
+            }
             PickerKey::Move(delta) => {
-                let len = ModeConfig::ALL.len();
+                let len = picker_rows(ModeConfig::ALL.len());
                 if len > 0 {
                     if let Some(p) = self.picker.as_mut() {
                         p.cursor = (p.cursor as i32 + delta).rem_euclid(len as i32) as usize;
@@ -339,6 +369,14 @@ impl EngineHandler {
         let Some(state) = self.picker.take() else {
             return;
         };
+        if index >= ModeConfig::ALL.len() {
+            // The tune row: the settings window owns that editor, so the
+            // engine only asks for it and steps out of the way.
+            self.open_tuning_window(&state);
+            out.push(signal("HideLookupTable"));
+            out.push(signal("HideAuxiliaryText"));
+            return;
+        }
         let mut config = Config::load();
         let Some(mode) = ModeConfig::ALL.get(index).copied() else {
             out.push(signal("HideLookupTable"));
@@ -373,6 +411,37 @@ impl EngineHandler {
             .and_then(|m| m.modified().ok());
         out.push(signal("HideLookupTable"));
         out.push(signal("HideAuxiliaryText"));
+    }
+
+    /// Put the settings window in front of the user, on the timings of the
+    /// app the menu was opened for. A named app leaves a request the window
+    /// consumes (it is single-instance, so a second launch would lose its
+    /// arguments); the global scope just asks for the tuning page.
+    fn open_tuning_window(&self, state: &PickerState) {
+        let global = state.is_global();
+        if !global && crate::config::request_app_tuning(&state.target).is_err() {
+            debug_log::log("ext picker ok=0 why=tuning_request");
+        }
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let mut cmd = std::process::Command::new(exe);
+        cmd.arg("-gui");
+        if global {
+            // No rule to name, and no per-app dialog to show: the whole table
+            // is the only global editor, so this one opens the window.
+            cmd.arg("--page=tune");
+        } else {
+            // Show the popup and nothing else — the settings window stays shut.
+            cmd.arg("--tuning-window");
+        }
+        if cmd.spawn().is_err() {
+            debug_log::log("ext picker ok=0 why=gui_spawn");
+        }
+        debug_log::log(&format!(
+            "ext picker verbose=tuning scope={}",
+            if global { "global" } else { "app" }
+        ));
     }
 
     /// Close the picker without writing anything.

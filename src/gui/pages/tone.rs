@@ -32,7 +32,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     spelling.add(&ui.auto_correct);
     spelling.add(&ui.extended_finals);
     spelling.add(&ui.extended_onsets);
-    spelling.add(&ui.auto_restore);
     spelling.add(&ui.bypass_url);
     spelling.add(&ui.abbrev);
     page.add(&spelling);

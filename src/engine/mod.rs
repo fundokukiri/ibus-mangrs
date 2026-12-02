@@ -24,6 +24,7 @@
 
 use std::time::{Duration, Instant, SystemTime};
 
+use crate::app_tuning::Tuning;
 use crate::bamboo_wrapper::{encode, BambooWrapper, Charset, Method, Outcome};
 use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config};
 use crate::debug_log::{self, brief};
@@ -31,9 +32,11 @@ use crate::emoji::UserEmoji;
 use crate::macros::{Dictionary, Macros};
 use crate::suggest::{merge_user_entries, SuggestTable};
 
+mod adaptive;
 mod helpers;
 mod process;
 use process::CandidateEnd;
+mod retone;
 mod surrounding;
 
 #[cfg(test)]
@@ -142,6 +145,10 @@ pub enum Action {
     /// (mode resolution guarantees it); the server falls back to the
     /// protocol delete if the device died mid-session.
     InjectBackspaces(u32),
+    /// Walk the caret `n` characters right through IBus `ForwardKeyEvent` —
+    /// the experimental retone's "caret to end of line", which only the
+    /// protocol can move (nothing else can set a caret position).
+    ForwardRight(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
@@ -176,6 +183,17 @@ struct RuleCache {
     client: Option<String>,
     shell_ui: bool,
     mode: Option<Mode>,
+}
+
+/// Experimental `retone_committed`: a tone key typed at the end of a committed
+/// word, out with the application as plain text until its report proves where
+/// it landed (see `retone`).
+struct PendingRetone {
+    /// The key as typed. The word, the delete count and the proof that the key
+    /// landed all come from the report *after* it: a click's report carries the
+    /// caret from before the click, and the application's report window changes
+    /// between reports, so nothing before the key can be compared.
+    key: char,
 }
 
 pub struct Engine {
@@ -324,6 +342,23 @@ pub struct Engine {
     /// Experimental: navigation-key behavior while a preedit commit is
     /// pending (the server reads this per keystroke).
     nav_key_while_preedit: NavKeyWhilePreedit,
+    /// Experimental `retone_committed`: a tone key repairs the committed word
+    /// at the caret (see `retone`). Off by default, under the experimental
+    /// gate.
+    retone: crate::config::RetoneMode,
+    /// The caret move waiting for a tone key: when it happened, and the caret
+    /// the engine believed then. Both only written while the feature is on.
+    retone_armed_at: Option<Instant>,
+    retone_armed_cursor: Option<u32>,
+    /// The arm came from a click. A click's report still carries the caret
+    /// from before the click (measured live), so the two pre-checks that read
+    /// it mean nothing there: only the report after the key decides.
+    retone_armed_click: bool,
+    /// A tone key typed at the end of a committed word, out with the
+    /// application as plain text until its report proves where it landed (see
+    /// `retone`). Rewriting from a believed caret instead removed the wrong
+    /// characters (measured live).
+    pending_retone: Option<PendingRetone>,
     /// Uinput pacing (ms): text/commit step, Backspace gap, post-rewrite idle.
     backspace_interval_ms: u64,
     post_delay_ms: u64,
@@ -444,6 +479,31 @@ pub struct Engine {
     /// into two string compares. The key covers `app_name`/`client` changes
     /// by itself; `apply_config` clears it because the rules changed.
     rule_cache: Option<RuleCache>,
+    /// Per-app timing overrides from the config, keyed by rule pattern.
+    app_tuning: crate::app_tuning::AppTuning,
+    /// The focused app's overrides; refreshed whenever `rule_cache` is.
+    rule_tuning: Tuning,
+    /// The global config as last applied: a rule's overrides are laid over
+    /// this, never over a previous rule's values.
+    base_config: crate::config::Config,
+    /// The rule whose overrides are in force, so a focus change only redoes
+    /// the work when the rule really changed (never in the key path).
+    rule_overrides: Option<String>,
+    /// True once a config has been applied: without one there is nothing to
+    /// lay an override over, and `Engine::new` alone must stay untouched.
+    base_ready: bool,
+    /// Experimental: the extra wait learnt from late echo round trips, one
+    /// learner per rule pattern (empty key: apps no rule covers), so a slow
+    /// app cannot quietly slow every other one down.
+    adaptive: std::collections::BTreeMap<String, adaptive::AdaptiveWait>,
+    /// The pattern the focused app matches — the key into `adaptive`.
+    adaptive_key: String,
+    adaptive_enabled: bool,
+    /// First injection of the current burst and how many keys it holds: the
+    /// round trip is measured from the burst's start, and a single-key burst
+    /// is too noisy to learn from.
+    burst_start: Option<Instant>,
+    burst_count: u32,
     /// Suggestion strip (experimental `suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
@@ -565,26 +625,40 @@ impl Engine {
     /// as its deletes overtakes them on a mutter relay (`titiến`), so a
     /// config value of 0 is not honoured.
     pub const MIN_PARK_MS: u64 = 5;
+    /// The highest a single wait may reach through adaptive learning. Past
+    /// this the number is the user's own choice and lag must not add to it.
+    pub const ADAPTIVE_TOTAL_MAX_MS: u64 = 200;
 
     /// This context's parked-commit grace: the Docs-class grace for a client
     /// whose report never described our word (every mark key pays it), the
     /// general one everywhere else.
     pub fn echo_apply_grace_ms(&self) -> u64 {
-        if self.key_delete_only() {
-            self.key_delete_grace_ms.max(Self::MIN_PARK_MS)
+        let global = if self.key_delete_only() {
+            self.key_delete_grace_ms
         } else {
-            self.echo_apply_grace_ms.max(Self::MIN_PARK_MS)
-        }
+            self.echo_apply_grace_ms
+        };
+        let app = if self.key_delete_only() {
+            self.rule_tuning.key_delete_grace_ms
+        } else {
+            self.rule_tuning.echo_apply_grace_ms
+        };
+        let base = app.unwrap_or(global).max(Self::MIN_PARK_MS);
+        base + self.extra_wait_ms(base)
     }
 
     /// How long a focus-out in the middle of a burst is held back.
     pub fn focus_bounce_ms(&self) -> u64 {
-        self.focus_bounce_ms
+        self.rule_tuning
+            .focus_bounce_ms
+            .unwrap_or(self.focus_bounce_ms)
     }
 
     /// Pause between the trial `.` marker and the Backspaces behind it.
     pub fn marker_wait_ms(&self) -> u64 {
-        self.marker_wait_ms
+        self.rule_tuning
+            .marker_wait_ms
+            .unwrap_or(self.marker_wait_ms)
     }
 
     /// How long the Flow Backspace correction waits before rewriting the
@@ -629,6 +703,11 @@ impl Engine {
             x11_delete_without_report: false,
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
+            retone: crate::config::RetoneMode::Off,
+            retone_armed_at: None,
+            retone_armed_cursor: None,
+            retone_armed_click: false,
+            pending_retone: None,
             delete_dropped: false,
             report_tracks_tail: false,
             delete_verdicts: std::collections::HashMap::new(),
@@ -659,6 +738,16 @@ impl Engine {
             emoji_mtime: None,
             suggestions: false,
             rule_cache: None,
+            app_tuning: Default::default(),
+            rule_tuning: Tuning::default(),
+            base_config: crate::config::Config::default(),
+            rule_overrides: None,
+            base_ready: false,
+            adaptive: Default::default(),
+            adaptive_key: String::new(),
+            adaptive_enabled: false,
+            burst_start: None,
+            burst_count: 0,
             capitalize_next: false,
             cap_word: false,
             backspace_interval_ms: 5,
@@ -691,7 +780,7 @@ impl Engine {
             last_committed_word: None,
             prev_committed_word: None,
             suggest_words: false,
-            dodge_inline_autocomplete: false,
+            dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             learn_dir: std::path::PathBuf::new(),
             picks: None,
@@ -758,13 +847,19 @@ impl Engine {
             self.tail.clear();
         }
         self.app_rules = config.app_rules.clone();
+        self.app_tuning = config.app_tuning.clone();
+        self.base_config = config.clone();
+        self.rule_overrides = None;
+        self.base_ready = true;
         // The cached rule resolution belongs to the previous rule set.
         self.rule_cache = None;
+        self.rule_tuning = Tuning::default();
         // The experimental master gate: with it off every experimental
         // feature is forced off here, no matter what its own switch says —
         // the switches and values stay saved for when the gate reopens.
         let experimental = config.experimental_features;
-        self.auto_restore = config.auto_restore;
+        // One key now: the restore switch the window shows.
+        self.auto_restore = config.auto_correct;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -838,6 +933,11 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
+        self.retone = if experimental {
+            config.retone_committed
+        } else {
+            crate::config::RetoneMode::Off
+        };
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -871,9 +971,15 @@ impl Engine {
         self.focus_bounce_ms = config.focus_bounce_ms;
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
-        self.echo_stale_enabled = experimental && config.echo_stale_enabled;
+        self.echo_stale_enabled = config.echo_stale_enabled;
+        // No experimental gate: the switch sits on "Tùy chỉnh gõ" and reads
+        // exactly as it is set.
+        self.adaptive_enabled = config.adaptive_wait_enabled;
+        if !self.adaptive_enabled {
+            self.adaptive.clear();
+        }
         self.echo_stale_ms = config.echo_stale_ms;
-        self.idle_commit_enabled = experimental && config.idle_commit_enabled;
+        self.idle_commit_enabled = config.idle_commit_enabled;
         self.idle_commit_ms = config.idle_commit_ms;
         // The per-key park delay: plain config, no gate bake-in.
         self.flow_per_key_delay_ms = config.flow_per_key_delay_ms;
@@ -980,11 +1086,38 @@ impl Engine {
 
     /// Uinput pacing, from the config (ms between rewrite steps).
     pub fn backspace_interval_ms(&self) -> u64 {
-        self.backspace_interval_ms
+        self.rule_tuning
+            .backspace_interval_ms
+            .unwrap_or(self.backspace_interval_ms)
+            // Only a hair wider: a visibly slower delete is worse than the
+            // characters a longer gap would save.
+            + self.extra_wait_ms(
+                self.rule_tuning
+                    .backspace_interval_ms
+                    .unwrap_or(self.backspace_interval_ms),
+            )
+            .div_ceil(10)
+            .min(4)
     }
 
     pub fn post_delay_ms(&self) -> u64 {
-        self.post_delay_ms
+        let base = self.rule_tuning.post_delay_ms.unwrap_or(self.post_delay_ms);
+        base + self.extra_wait_ms(base)
+    }
+
+    /// The experimental wait learnt from late echo round trips (ms); zero
+    /// while the switch is off. It never pushes one wait past `TOTAL_MAX_MS`:
+    /// a value already that large is the user's choice, not a machine lag.
+    fn extra_wait_ms(&self, base: u64) -> u64 {
+        if !self.adaptive_enabled {
+            return 0;
+        }
+        let learnt = self
+            .adaptive
+            .get(&self.adaptive_key)
+            .map(|a| u64::from(a.extra_ms()))
+            .unwrap_or(0);
+        learnt.min(Self::ADAPTIVE_TOTAL_MAX_MS.saturating_sub(base))
     }
 
     /// The lost-echo stale window: the custom value when the switch is on,
@@ -993,7 +1126,7 @@ impl Engine {
     /// different lengths of time — both go through this getter.
     pub fn echo_stale(&self) -> Duration {
         Duration::from_millis(if self.echo_stale_enabled {
-            self.echo_stale_ms
+            self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms)
         } else {
             Self::DEFAULT_ECHO_STALE_MS
         })
@@ -1011,7 +1144,12 @@ impl Engine {
     /// can only reorder text for the user who set it; the two server-side
     /// rewrite parks stay on the built-in constant and are not tunable.
     pub fn per_key_delay(&self) -> Duration {
-        Duration::from_millis(self.flow_per_key_delay_ms.clamp(0, 500))
+        Duration::from_millis(
+            self.rule_tuning
+                .flow_per_key_delay_ms
+                .unwrap_or(self.flow_per_key_delay_ms)
+                .clamp(0, 500),
+        )
     }
 
     /// The client dropped the protocol delete at least once; the server
@@ -1024,7 +1162,14 @@ impl Engine {
     /// forwarded, not processed.
     pub fn add_injected(&mut self, n: u32) {
         if n > 0 {
+            if self.pending_injected == 0 {
+                // A fresh burst: the round trip to learn from is this key's,
+                // not the last one's — measuring the last key hid the lag.
+                self.burst_start = Some(Instant::now());
+                self.burst_count = 0;
+            }
             self.pending_injected += n;
+            self.burst_count += n;
             self.last_inject = Some(Instant::now());
         }
     }
@@ -1048,6 +1193,14 @@ impl Engine {
                     ));
                     self.pending_injected = 0;
                     self.last_inject = None;
+                    // The echo never came: not a calm rewrite, and the lag
+                    // was not measurable — start over rather than learn.
+                    self.burst_start = None;
+                    self.burst_count = 0;
+                    self.adaptive
+                        .entry(self.adaptive_key.clone())
+                        .or_default()
+                        .begin();
                     stale = true;
                 }
             }
@@ -1060,6 +1213,41 @@ impl Engine {
     pub fn take_injected_echo(&mut self) -> bool {
         if self.pending_injected > 0 {
             self.pending_injected -= 1;
+            if self.adaptive_enabled {
+                let measured = self
+                    .burst_start
+                    .or(self.last_inject)
+                    .map(|start| start.elapsed().as_millis() as u64);
+                if let Some(ms) = measured {
+                    let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
+                    let was = entry.extra_ms();
+                    if self.burst_count >= 2 {
+                        entry.observe_roundtrip(ms);
+                    } else {
+                        // One key is jitter, not a signal: mark the rewrite as
+                        // lagging so it cannot decay the wait either.
+                        entry.note_lag();
+                    }
+                    let now = entry.extra_ms();
+                    if now != was && debug_log::enabled() {
+                        debug_log::log(&format!(
+                            "adapt extra={now} ms={ms} why=roundtrip burst={}",
+                            self.burst_count
+                        ));
+                    }
+                }
+                if self.pending_injected == 0 {
+                    let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
+                    let was = entry.extra_ms();
+                    entry.settle();
+                    let now = entry.extra_ms();
+                    if now != was && debug_log::enabled() {
+                        debug_log::log(&format!("adapt extra={now} why=calm"));
+                    }
+                    self.burst_start = None;
+                    self.burst_count = 0;
+                }
+            }
             true
         } else {
             false
@@ -1488,6 +1676,21 @@ impl Engine {
         }
         let effective = self.rule_target_name();
         let mode = crate::config::app_rule_mode(&self.app_rules, effective).map(Mode::from);
+        let tuning = crate::app_tuning::resolve(&self.app_tuning, &self.app_rules, effective);
+        let key = crate::app_tuning::matched_pattern(&self.app_rules, effective)
+            .unwrap_or_default()
+            .to_string();
+        self.rule_tuning = tuning;
+        self.adaptive_key = key.clone();
+        // Only touch the wrapper when this rule overrides something, or when
+        // the previous rule did and its values must go back.
+        if self.base_ready
+            && (!self.rule_tuning.is_empty() || self.rule_overrides.is_some())
+            && self.rule_overrides.as_deref() != Some(key.as_str())
+        {
+            self.rule_overrides = Some(key);
+            self.apply_rule_overrides();
+        }
         self.rule_cache = Some(RuleCache {
             app: self.app_name.clone(),
             client: self.client.clone(),
@@ -1495,6 +1698,91 @@ impl Engine {
             mode,
         });
         mode
+    }
+
+    /// Lay the focused rule's overrides over the global config and put the
+    /// result in force. One pass per rule change — the wrapper, the flags and
+    /// the parser's settings all come from the same overlaid config, so a
+    /// setting the engine reads per key needs no second code path.
+    fn apply_rule_overrides(&mut self) {
+        let mut effective = self.base_config.clone();
+        self.rule_tuning.apply_to(&mut effective);
+        let (method, _) = effective.engine_settings();
+        if self.wrapper.set_config(effective.bamboo_config()) | self.wrapper.set_method(method) {
+            self.tail.clear();
+        }
+        self.wrapper.set_abbreviations(effective.abbreviations);
+        // The experimental gate governs the shared value only: a per-app
+        // override is the user's explicit answer for this one app, so it
+        // applies whether or not the gate is open.
+        let experimental = effective.experimental_features;
+        let gated = |key: &str, value: bool| {
+            if self.rule_tuning.bool_of(key).is_some() {
+                value
+            } else {
+                experimental && value
+            }
+        };
+        self.wrapper
+            .set_keep_composed_words(gated("keep_composed_words", effective.keep_composed_words));
+        self.wrapper
+            .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
+        self.auto_restore = effective.auto_correct;
+        self.em_dash = effective.em_dash;
+        self.auto_capitalize = effective.auto_capitalize;
+        self.double_space_period = effective.double_space_period;
+        self.macro_enabled = effective.macro_enabled;
+        self.capitalize_macro = effective.capitalize_macro;
+        self.macro_in_off_mode = effective.macro_in_off_mode;
+        self.macro_expand_valid_words = gated(
+            "macro_expand_valid_words",
+            effective.macro_expand_valid_words,
+        );
+        self.preedit_for_xim = effective.preedit_for_xim;
+        self.nav_key_while_preedit =
+            NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
+        self.suggest_words = gated("suggest_words", effective.suggest_words);
+        self.retone = effective.retone_committed;
+        if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
+            self.retone = crate::config::RetoneMode::Off;
+        }
+        self.suggest_learn = self.suggest_words;
+        if self.suggest_learn {
+            let keep = self.picks.take();
+            self.picks =
+                Some(keep.unwrap_or_else(|| crate::learn::UserPicks::load(&self.learn_dir)));
+        } else if let Some(mut picks) = self.picks.take() {
+            picks.flush();
+        }
+        self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
+        self.autocomplete_fix = effective.autocomplete_fix;
+        // The personal dictionary follows the app too: opening the file is
+        // gated by its mtime, so this costs a stat per focus change.
+        if effective.dictionary_enabled {
+            let time = file_time(Dictionary::path().as_deref());
+            if self.dictionary.is_none() || time != self.dictionary_mtime {
+                self.dictionary_mtime = time;
+                self.dictionary = Some(Dictionary::load());
+            }
+        } else {
+            self.dictionary = None;
+            self.dictionary_mtime = None;
+        }
+        self.hide_underline = effective.hide_underline;
+        self.forward_repeat_delete = effective.forward_repeat_delete;
+        self.bypass_url = effective.bypass_url;
+        self.emoji_enabled = effective.emoji_enabled;
+        self.backspace_tone = effective.backspace_tone;
+        self.set_charset(effective.charset.into());
+        self.echo_stale_enabled = effective.echo_stale_enabled;
+        self.idle_commit_enabled = effective.idle_commit_enabled;
+        self.adaptive_enabled = effective.adaptive_wait_enabled;
+        if !self.adaptive_enabled {
+            self.adaptive.clear();
+        }
+        if !self.idle_commit_enabled {
+            self.idle_committed = None;
+        }
     }
 
     /// The name App Rules match against: the resolved app name, else the
@@ -2078,6 +2366,15 @@ impl Engine {
         self.emoji_word = false;
         self.raw_word_start = 0;
         self.idle_committed = None;
+        // The experimental retone belongs to the caret move that just happened:
+        // any editing key or reset ends it (an arm that outlived the move let a
+        // plain letter through to the application, measured live).
+        self.pending_retone = None;
+        if self.retone.is_on() {
+            self.retone_armed_at = None;
+            self.retone_armed_cursor = None;
+            self.retone_armed_click = false;
+        }
         self.prev_committed_word = None;
         self.last_committed_word = None;
         // The strip rides the in-flight word; the word is gone here, and a
@@ -2655,8 +2952,9 @@ impl Engine {
                 // Flow's transport is the injected Backspaces (see the
                 // per-key coalesce), paced like every Flow rewrite.
                 actions.push(Action::InjectBackspaces(held as u32));
-                if self.post_delay_ms > 0 {
-                    actions.push(Action::PostDelay(self.post_delay_ms));
+                let post = self.post_delay_ms();
+                if post > 0 {
+                    actions.push(Action::PostDelay(post));
                 }
             } else {
                 actions.push(self.delete_action(mode, held as u32, text.chars().count()));
@@ -2719,7 +3017,11 @@ impl Engine {
     /// exactly like ibus-bamboo's `Reset`.
     pub fn on_client_reset(&mut self) -> Vec<Action> {
         debug_log::log("buf drop why=client_reset");
-        self.drop_pending_word(true)
+        // The reset drops the old word and the old arm; a click in the text
+        // field is the one caret move no key reports, so it arms after.
+        let actions = self.drop_pending_word(true);
+        self.note_caret_click();
+        actions
     }
 
     /// The client `FocusOut`/`Disable`/`FocusOutId`. The preedit is sent with
@@ -2787,7 +3089,11 @@ impl Engine {
         }
         // The floor keeps a hand-edited 0 from committing between every
         // keystroke; the GUI range starts at 300 ms.
-        let idle_ms = self.idle_commit_ms.max(50);
+        let idle_ms = self
+            .rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms)
+            .max(50);
         if self.idle_commit_enabled
             && self.preedit_commit_pending()
             && self
@@ -2841,7 +3147,11 @@ impl Engine {
         // The idle-commit deadline: a paused preedit word must wake the loop.
         if self.idle_commit_enabled && self.preedit_visible && !self.wrapper.output().is_empty() {
             if let Some(t) = self.last_key_at {
-                let idle_ms = self.idle_commit_ms.max(50) as u128;
+                let idle_ms = self
+                    .rule_tuning
+                    .idle_commit_ms
+                    .unwrap_or(self.idle_commit_ms)
+                    .max(50) as u128;
                 deadlines.push(idle_ms.saturating_sub(t.elapsed().as_millis()).max(1) as u64);
             }
         }

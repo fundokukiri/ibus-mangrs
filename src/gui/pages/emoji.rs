@@ -1,132 +1,91 @@
-//! Page "Emoji": shortcode typing and the user's own shortcode table
-//! (which overrides or extends the embedded one). The picker shortcut row
-//! activates the window's `page-8` action — the Phím tắt page, the 8th
-//! entry in content.rs's sidebar order — so no shell handle is needed;
-//! the row re-renders on map, because the shortcut may have changed on
-//! that page since.
+//! Page "Emoji": the switch, the picker shortcut and the user's own shortcode
+//! table. The table is the shared `key_value_editor`, so it carries the same
+//! two views, count and file button as the other two tables.
 
 use super::*;
+
+/// One key of the picker shortcut, drawn as a keycap.
+fn keycap(text: &str) -> gtk4::Label {
+    let label = gtk4::Label::new(Some(text));
+    label.add_css_class("keycap");
+    label.set_valign(gtk4::Align::Center);
+    label
+}
 
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
-    // The switch leads the page alone; a group header would repeat it.
     let settings = adw::PreferencesGroup::new();
-    // ":ten:" reads as code: markup on for this row — the text has no &.
-    ui.emoji_enabled.set_use_markup(true);
-    ui.emoji_enabled
-        .set_subtitle(&t("rows.emoji_enabled.subtitle", "Gõ :tên: thành emoji"));
     settings.add(&ui.emoji_enabled);
 
-    // The picker shortcut: the same keycap display as the Phím tắt page,
-    // bound to the same stored value, plus the go arrow.
-    let shortcut_row = adw::ActionRow::builder()
-        .use_markup(false)
+    // The picker shortcut: the same stored combo the Phím tắt page assigns,
+    // drawn as keys, with the go arrow that leads there.
+    let shortcut = adw::ActionRow::builder()
         .title(t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"))
-        .subtitle(t(
-            "groups.emoji.shortcut.subtitle",
-            "Mở menu chọn emoji tại con trỏ. Gán ở trang Phím tắt.",
-        ))
+        .subtitle(t("groups.emoji.shortcut.subtitle", "Gán ở trang Phím tắt"))
         .activatable(true)
         .build();
-    shortcut_row.set_tooltip_text(Some(&t(
-        "tips.hotkey_emoji",
-        "Mở menu emoji tại con trỏ. Gán tổ hợp ở trang Phím tắt.",
-    )));
-    let display = ShortcutDisplay::new(&t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"));
-    shortcut_row.add_suffix(display.widget());
-    shortcut_row.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
+    let keys = gtk4::Box::new(Orientation::Horizontal, 4);
+    keys.set_valign(gtk4::Align::Center);
+    keys.append(&keycap("Ctrl"));
+    let plus = gtk4::Label::new(Some("+"));
+    plus.add_css_class("dim-label");
+    keys.append(&plus);
+    keys.append(&keycap("`"));
+    shortcut.add_suffix(&keys);
+    shortcut.add_suffix(&gtk4::Image::from_icon_name("go-next-symbolic"));
     {
-        // The accessible description carries the current combo; the row
-        // and its display re-render on map, because the shortcut may have
-        // been reassigned on the Phím tắt page since.
+        // The combo is stored as an accelerator; the keycaps above show the
+        // shipped default, so the row re-renders on map once the value is known.
         let ui = ui.clone();
-        let display = display.clone();
         let render = move |row: &adw::ActionRow| {
             let value = ui.emoji_hotkey_value.borrow().clone();
-            display.render(&value);
-            let keys = if value.is_empty() {
+            let label = if value.is_empty() {
                 t("misc.a11y_unassigned", "chưa gán")
             } else {
                 accelerator_label(&value).unwrap_or_else(|| value.clone())
             };
+            row.set_subtitle(&t("groups.emoji.shortcut.subtitle", "Gán ở trang Phím tắt"));
             row.update_property(&[gtk4::accessible::Property::Description(&format!(
                 "{}, {}",
                 t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"),
-                keys
+                label
             ))]);
         };
-        render(&shortcut_row);
-        let row_for_map = shortcut_row.clone();
-        shortcut_row.connect_map(move |_| render(&row_for_map));
+        render(&shortcut);
+        let row_for_map = shortcut.clone();
+        shortcut.connect_map(move |_| render(&row_for_map));
     }
-    shortcut_row.connect_activated(|row| {
-        // page-8: the hotkeys page's window action (content.rs numbers the
-        // pages 1-based in their sidebar order). The action exists for
-        // every sidebar page; a miss only means that order changed, and
-        // there is nothing to recover with.
-        let _ = row.activate_action("page-8", None);
+    shortcut.connect_activated(|row| {
+        // page-9: the hotkeys page's window action (content.rs numbers the
+        // pages 1-based in their sidebar order).
+        let _ = row.activate_action("page-9", None);
     });
-    settings.add(&shortcut_row);
+    settings.add(&shortcut);
     page.add(&settings);
 
-    // The user's shortcode table, macros-style: one `ten=emoji` line per
-    // pair, saved through the funnel on focus-out. Bulk edits happen here.
-    let raw = adw::PreferencesGroup::builder()
-        .title(t("groups.emoji.raw.title", "Bảng emoji riêng"))
-        .description(t(
-            "groups.emoji.raw.description",
-            "Mỗi dòng một cặp <tt>ten=emoji</tt>. Ghi đè hoặc thêm shortcode (chữ thường).",
-        ))
-        .build();
-    // Header suffix: the live entry count.
-    let count = gtk4::Label::new(None);
-    count.add_css_class("dim-label");
-    count.add_css_class("caption");
-    count.set_valign(gtk4::Align::Center);
-    raw.set_header_suffix(Some(&count));
-
-    // The error line under the editor: informational only, never blocks
-    // the save.
-    let error_line = gtk4::Label::new(None);
-    error_line.add_css_class("error");
-    error_line.add_css_class("caption");
-    error_line.set_xalign(0.0);
-    error_line.set_margin_top(6);
-    error_line.set_visible(false);
-
-    let scroll = bounded_card_editor(
+    let raw = adw::PreferencesGroup::new();
+    let editor = key_value_editor::section(
         &ui.emoji_text,
-        &t("groups.emoji.raw.hint", "cuoi=😄\ntim=❤️\nok=👌"),
-        &t("groups.emoji.raw.title", "Bảng emoji riêng"),
+        key_value_editor::Spec {
+            title: t("groups.emoji.raw.title", "Bảng emoji riêng"),
+            single: false,
+            placeholder: "vui = 😄\ntim = ❤️",
+            hint: t(
+                "groups.emoji.raw.hint_line",
+                "Mỗi dòng một mục, dạng khoá = nội dung.",
+            ),
+            open_tooltip: t("groups.emoji.raw.open_tooltip", "Mở emoji.toml"),
+            empty_hint: t("editor.empty.emoji", "Thêm khóa và emoji, ví dụ vui → 😄."),
+        },
+        Some(&ui.emoji_enabled),
+        {
+            let ui = ui.clone();
+            Rc::new(move || ui.fire_save())
+        },
     );
-    raw.add(&scroll);
-    raw.add(&error_line);
+    raw.add(&editor);
     page.add(&raw);
-
-    // With Gõ tắt emoji off the table is dead weight: it disables with
-    // the switch, like the macro and dictionary editors.
-    gate_editor(&ui.emoji_enabled, &scroll);
-
-    // The count and the error line follow the buffer; the save stays on
-    // focus-leave (content.rs), untouched.
-    {
-        let count_into = count.clone();
-        let error_into = error_line.clone();
-        ui.emoji_text.buffer().connect_changed(move |buf| {
-            let text = buf.text(&buf.start_iter(), &buf.end_iter(), false);
-            let (valid, error) = line_stats(text.as_str(), "groups.emoji.raw");
-            count_into.set_text(
-                &t("groups.emoji.raw.count", "{n} mục").replace("{n}", &valid.to_string()),
-            );
-            error_into.set_text(error.as_deref().unwrap_or(""));
-            error_into.set_visible(error.is_some());
-        });
-        let (valid, error) = line_stats(&text_of(&ui.emoji_text), "groups.emoji.raw");
-        count.set_text(&t("groups.emoji.raw.count", "{n} mục").replace("{n}", &valid.to_string()));
-        error_line.set_text(error.as_deref().unwrap_or(""));
-        error_line.set_visible(error.is_some());
-    }
 
     page
 }

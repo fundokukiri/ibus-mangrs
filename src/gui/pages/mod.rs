@@ -7,12 +7,15 @@
 use super::*;
 
 pub(super) mod about;
+pub(super) mod app_tuning_dialog;
 pub(super) mod data;
 pub(super) mod debug;
 pub(super) mod debug_tools;
 pub(super) mod emoji;
 pub(super) mod experimental;
 pub(super) mod hotkeys;
+pub(super) mod import_dialog;
+pub(super) mod key_value_editor;
 pub(super) mod macros;
 pub(super) mod nhip;
 pub(super) mod other;

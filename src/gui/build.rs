@@ -100,12 +100,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.free.subtitle", "Dấu ở đâu trong từ cũng được"),
     );
     let auto_correct = switch_row(
-        &t("rows.auto_correct.title", "Trả lại phím khi gõ sai"),
+        &t(
+            "rows.auto_correct.title",
+            "Khôi phục từ không phải tiếng Việt",
+        ),
         &t("rows.auto_correct.subtitle", "Âm tiết lạ thì trả phím gốc"),
-    );
-    let auto_restore = switch_row(
-        &t("rows.auto_restore.title", "Khôi phục từ nước ngoài"),
-        &t("rows.auto_restore.subtitle", "Từ ngoại lai trả về phím gốc"),
     );
     let extended_finals = switch_row(
         &t("rows.extended_finals.title", "Âm cuối mở rộng"),
@@ -212,6 +211,14 @@ pub(super) fn widgets() -> Rc<Ui> {
             "giữ o → oooo… thay vì dừng ở ô",
         ),
     );
+    let retone_committed = combo_row(
+        &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
+        &t(
+            "rows.retone_committed.subtitle",
+            "đặt con trỏ cuối từ rồi gõ dấu: chao + f → chào",
+        ),
+        &labels(RETONE_MODES),
+    );
     let forward_repeat = switch_row(
         &t(
             "rows.forward_repeat.title",
@@ -234,6 +241,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             &t("rows.dodge_fix.marker", "Chèn dấu ·"),
         ],
     );
+    let adaptive_wait = switch_row(
+        &t("rows.adaptive_wait.title", "Tự chờ lâu hơn khi máy chậm"),
+        &t(
+            "rows.adaptive_wait.subtitle",
+            "Dội về muộn thì chờ thêm, tối đa 30 ms",
+        ),
+    );
     let preferred_backend = combo_row(
         &t("rows.preferred_backend.title", "Cách chèn phím"),
         &t("rows.preferred_backend.subtitle", "Ưu tiên cách chèn phím"),
@@ -245,8 +259,13 @@ pub(super) fn widgets() -> Rc<Ui> {
     // them, and the live example of each on the subtitle. A format the old
     // free-text rows saved that matches no preset is appended by
     // `select_format` instead of being rewritten.
-    let time_format = gtk4::DropDown::from_strings(TIME_FORMATS);
-    let date_format = gtk4::DropDown::from_strings(DATE_FORMATS);
+    let dropdown = |presets: &[&str]| {
+        let labels = format_labels(presets);
+        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE)
+    };
+    let time_format = dropdown(TIME_FORMATS);
+    let date_format = dropdown(DATE_FORMATS);
     let formats_row = action_row(&t("rows.formats.title", "Định dạng giờ & ngày"), "");
     let dot = gtk4::Label::new(Some("·"));
     dot.add_css_class("dim-label");
@@ -263,10 +282,20 @@ pub(super) fn widgets() -> Rc<Ui> {
         let time = time_format.clone();
         let date = date_format.clone();
         dd.connect_selected_notify(move |_| {
-            row.set_subtitle(&pages::macros::formats_line(&time, &date));
+            row.set_subtitle(&pages::macros::formats_line(
+                &time,
+                TIME_FORMATS,
+                &date,
+                DATE_FORMATS,
+            ));
         });
     }
-    formats_row.set_subtitle(&pages::macros::formats_line(&time_format, &date_format));
+    formats_row.set_subtitle(&pages::macros::formats_line(
+        &time_format,
+        TIME_FORMATS,
+        &date_format,
+        DATE_FORMATS,
+    ));
     // The item labels are proper names (LANGUAGES), never translated.
     let language = combo_row(
         &t("rows.language.title", "Ngôn ngữ"),
@@ -508,12 +537,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         auto_correct,
         "tips.auto_correct",
-        "Âm tiết không có trong từ điển sẽ trả về đúng chuỗi phím đã bấm."
-    );
-    tip!(
-        auto_restore,
-        "tips.auto_restore",
-        "Từ nước ngoài như english, hello tự trả về chuỗi phím gốc khi gõ xong."
+        "Âm tiết lạ hay từ nước ngoài đều trả về đúng chuỗi phím đã bấm: gõ street thì ra street, gõ hello thì ra hello. Từ có trong \"Từ điển của tôi\" thì được giữ nguyên như đã soạn."
     );
     tip!(
         extended_finals,
@@ -638,6 +662,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Dành cho Flow: bật để giữ phím lặp lại nguyên bản như bàn phím thường. Mặc định tắt."
     );
     tip!(
+        retone_committed,
+        "tips.retone_committed",
+        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+    );
+    tip!(
         suggest_words,
         "tips.suggest_words",
         "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
@@ -656,6 +685,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         preferred_backend,
         "tips.preferred_backend",
         "Chọn cách chèn phím được ưu tiên. Để tự động là tốt nhất, chỉ đổi khi cần thử nghiệm."
+    );
+    tip!(
+        adaptive_wait,
+        "tips.adaptive_wait",
+        "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
     );
     tip!(
         echo_stale_switch,
@@ -699,7 +733,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         modern,
         free,
         auto_correct,
-        auto_restore,
         extended_finals,
         extended_onsets,
         abbrev,
@@ -717,6 +750,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         macro_valid_words,
         keep_composed_words,
         keep_repeats_raw,
+        retone_committed,
         suggest_words,
         forward_repeat,
         dodge_fix,
@@ -741,6 +775,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         rule_add_mode_pick,
         rules_overlay,
         rules_loading,
+        app_tuning: RefCell::new(crate::app_tuning::AppTuning::new()),
         desktop_icon,
         show_toasts,
         desktop_icon_loading,
@@ -770,7 +805,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         key_delete_grace_spin,
         focus_bounce_spin,
         marker_wait_spin,
-        nhip_gated: Rc::new(RefCell::new(Vec::new())),
+        adaptive_wait,
         echo_stale_switch,
         echo_stale_spin,
         idle_commit_switch,

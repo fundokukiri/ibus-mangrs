@@ -77,6 +77,18 @@ impl Engine {
 
         let mode = self.key_mode();
 
+        // Experimental retone of a committed word: a tone key typed after the
+        // caret was moved to a word's end repairs that word instead of
+        // starting a new one (see `retone`). Off = nothing runs here. A retone
+        // still waiting for its report belongs to the key that armed it, so
+        // any later key drops it and leaves the typed letter alone.
+        if self.retone.is_on() {
+            self.pending_retone = None;
+            if let Some(actions) = self.retone_at_caret(c, mode) {
+                return actions;
+            }
+        }
+
         // URL bypass, one way in: a real URL (`://` completed by this `/`,
         // or the word `www` ending at the previous `.`) opens a span that
         // keeps the whole address raw until a sentence boundary. No built-in
@@ -395,6 +407,17 @@ impl Engine {
         // protocol delete targets the caret itself, so the app drops its
         // completion and the marked word lands where it belongs.
         if self.autocomplete_selection() {
+            // Address-bar fix, marker style: `·` starts no suggestion, so the
+            // browser drops its inline completion and its selection before the
+            // deletes arrive, and real key presses then remove exactly our own
+            // characters. That is the reference strategy (ArecaIME's Keys
+            // backend): the protocol delete made Chrome drop the suggestion
+            // together with one of our letters. Only the marker style changes —
+            // "raw" and every non-browser client keep the protocol delete,
+            // and with the switch off this whole branch is skipped.
+            if self.marker_delete() {
+                return Action::ForwardBackspaces(n);
+            }
             return self.tracked_delete(n, insert_len);
         }
         if self.forward_by_keys(mode) {
@@ -791,11 +814,27 @@ impl Engine {
         // this key is being handled never reach the application (measured in
         // the owner's log: 3 injected presses, no echo, only the commit
         // landed, and the word duplicated).
-        if self.wrapper.undo_in_word()
-            && self.undo_key_at == Some(self.wrapper.raw().chars().count())
+        // The undone mark is seen two ways: `undo_in_word` with the key it
+        // happened on (the narrow shape, still tracked), or — for the setting
+        // that returns the mark by itself — the one-shot flag the wrapper
+        // consumes. Flow's per-key rewrite clears the first pair, which is why
+        // "Xóa cả chữ, hoàn dấu" lost the mark there while Preedit kept it.
+        // "Xóa cả chữ" deletes a visible character on purpose, so it is the one
+        // model where an undone mark must not bring the mark back.
+        let restore_by_flag = self.wrapper.undid_mark()
+            && !matches!(self.backspace_tone, BackspaceToneConfig::WholeChar);
+        if (self.wrapper.undo_in_word()
+            && self.undo_key_at == Some(self.wrapper.raw().chars().count()))
+            || restore_by_flag
         {
             self.wrapper.set_backspace_tone(self.backspace_tone);
             if self.wrapper.backspace().is_some() {
+                if restore_by_flag
+                    && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+                {
+                    // Only the restore model consumes the flag itself.
+                    self.wrapper.take_undid_mark();
+                }
                 self.undo_key_at = None;
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
@@ -804,7 +843,12 @@ impl Engine {
                 self.tail = replace_tail(&self.tail, 1, "");
                 let want = encode(self.charset, &self.wrapper.output());
                 self.deferred_fix = Some((
-                    Instant::now() + Duration::from_millis(self.flow_backspace_restore_delay_ms),
+                    Instant::now()
+                        + Duration::from_millis(
+                            self.rule_tuning
+                                .flow_backspace_restore_delay_ms
+                                .unwrap_or(self.flow_backspace_restore_delay_ms),
+                        ),
                     want,
                 ));
                 debug_log::log("del mode=per_key fix=undone_mark");
@@ -903,7 +947,11 @@ impl Engine {
                     if differs {
                         self.deferred_fix = Some((
                             Instant::now()
-                                + Duration::from_millis(self.flow_backspace_restore_delay_ms),
+                                + Duration::from_millis(
+                                    self.rule_tuning
+                                        .flow_backspace_restore_delay_ms
+                                        .unwrap_or(self.flow_backspace_restore_delay_ms),
+                                ),
                             want,
                         ));
                         debug_log::log("del mode=per_key fix=tone_first");
@@ -928,6 +976,7 @@ impl Engine {
             actions.push(Action::CommitNow(text));
         }
         let target = replace_tail(&self.tail, 1, "");
+        let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
         for _ in 0..raw_len {
@@ -954,13 +1003,45 @@ impl Engine {
                 self.release_word_mode();
             }
         } else {
-            // The word cannot stay tracked; reset also clears the pops a
-            // failed search left behind. The screen edit is still the
-            // user's own Backspace — the word just becomes plain text.
-            self.wrapper.reset();
-            self.release_word_mode();
+            // No prefix of the raw keys deletes to the screen's text, because
+            // the recomposition changes an earlier character: `push` minus
+            // one letter recomposes `pus` to `pú`, which is what every other
+            // mode shows. One key pops (the unikey convention) and the
+            // correction lands past this key's release.
+            self.wrapper.replay_raw(&original);
+            let want = match self.wrapper.backspace() {
+                Some(_) if !self.wrapper.output().is_empty() => {
+                    encode(self.charset, &self.wrapper.output())
+                }
+                _ => {
+                    // A composition that dies with the key stays untracked;
+                    // the screen edit is the user's own Backspace.
+                    self.wrapper.reset();
+                    self.release_word_mode();
+                    self.tail = target.clone();
+                    self.idle_committed = None;
+                    self.note_backspace_forwarded();
+                    actions.push(Action::Forward);
+                    return actions;
+                }
+            };
             self.tail = target;
-            self.idle_committed = None;
+            self.deferred_fix = Some((
+                Instant::now()
+                    + Duration::from_millis(
+                        self.rule_tuning
+                            .flow_backspace_restore_delay_ms
+                            .unwrap_or(self.flow_backspace_restore_delay_ms),
+                    ),
+                want,
+            ));
+            debug_log::log("del mode=per_key fix=recompose");
+            if !self.wrapper.has_composition() {
+                self.release_word_mode();
+            }
+            self.note_backspace_forwarded();
+            actions.push(Action::Forward);
+            return actions;
         }
         self.note_backspace_forwarded();
         actions.push(Action::Forward);

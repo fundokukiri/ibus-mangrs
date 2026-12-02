@@ -900,6 +900,9 @@ const BACKSPACE_KEYCODE: u32 = 14;
 /// minus 8). ibus-bamboo forwards the same value for its ForwardKeyEvent II.
 const LEFT_KEYCODE: u32 = 105;
 
+/// Right-arrow scancode, same convention (X keycode 114 minus 8).
+const RIGHT_KEYCODE: u32 = 106;
+
 /// Evdev scancode of a navigation key, same convention — the experimental
 /// nav-key replay re-emits the swallowed key with its original keyval and one
 /// of these (kernel input-event-codes.h values). `None` keys fall back to the
@@ -1220,6 +1223,11 @@ fn process_key(
             && engine.preedit_commit_pending();
         let nav_behavior = engine.nav_key_while_preedit();
         let actions = engine.reset();
+        // A navigation key moves the caret: the experimental retone may repair
+        // the word it lands after (a no-op while the feature is off).
+        if keymap::is_navigation_key(keyval) {
+            engine.note_caret_move();
+        }
         let injected = emit_key(engine, injection, &actions, out, conn);
         add_injected_batch(engine, burst, injected);
         if nav_pending {
@@ -2064,6 +2072,15 @@ fn emit_with(
                     for _ in 0..n {
                         push_forward_keys(out, keymap::BACKSPACE, BACKSPACE_KEYCODE, 0);
                     }
+                }
+            }
+            // The experimental retone's "caret to end of line": the caret
+            // walk is a real key event, so the client applies it exactly as
+            // if the user pressed Right.
+            Action::ForwardRight(n) => {
+                debug_log::log(&format!("buf retone caret=forward n={n}"));
+                for _ in 0..*n {
+                    push_forward_keys(out, keymap::RIGHT, RIGHT_KEYCODE, 0);
                 }
             }
             Action::ForwardBackspaces(n) => {

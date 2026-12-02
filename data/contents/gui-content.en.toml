@@ -11,6 +11,32 @@
 # - Proper nouns (MăngRS, Telex, VNI, TCVN3, Flow, Turbo, bamboo-core) keep
 #   their spelling; the mode/charset/method item lists live in the code.
 
+editor.open_file = "Open file"
+editor.open_dialog = "Open a list"
+editor.opened = "Opened {file}"
+editor.table = "Table"
+editor.text = "Text"
+editor.search = "Find a row…"
+editor.new_key = "key"
+editor.new_value = "value"
+editor.add_tooltip = "Add a new row"
+editor.cancel = "Cancel"
+editor.add_title = "New row"
+editor.key_title = "Key"
+editor.value_title = "Value"
+editor.exists = "That key already exists"
+editor.add = "Add"
+editor.delete = "Delete"
+editor.count = "{n} items"
+editor.empty_title = "Nothing here yet"
+editor.no_match = "No matching row. Try another search."
+editor.empty.dictionary = "Add words so the engine stops correcting them."
+editor.empty.emoji = "Add a key and an emoji, for example vui → 😄."
+editor.empty.macros = "Add a key and a phrase, for example tks → thank you."
+table.dups = "Duplicates"
+table.dups_hint = "Show only keys that repeat"
+table.dup = "Duplicate"
+
 [app]
 name = "MăngRS"
 
@@ -21,12 +47,12 @@ tone = "Tones & spelling"
 macros = "Shorthand"
 emoji = "Emoji"
 data = "Dictionary"
-rules = "Per-app rules"
+rules = "Apps"
 panel = "Panel menu"
 hotkeys = "Shortcuts"
 other = "Advanced settings"
 about = "About"
-tune = "Tuning"
+tune = "Typing tuning"
 experimental = "Experimental"
 
 [search]
@@ -66,6 +92,7 @@ debug_hide_text = "Hide what I typed and my macros when copying"
 chip_all = "All"
 chip_key = "Keys"
 chip_delete = "Delete"
+tune = "Customize timings…"
 chip_insert = "Insert"
 chip_flush = "Buffer"
 chip_error = "Errors"
@@ -188,12 +215,8 @@ title = "Free tone placement"
 subtitle = "Tone anywhere: hoangf → hoàng"
 
 [rows.auto_correct]
-title = "Restore keys on a mistyped word"
+title = "Restore non-Vietnamese words"
 subtitle = "Unknown syllables return raw keys"
-
-[rows.auto_restore]
-title = "Restore foreign words"
-subtitle = "Foreign words keep their raw keys"
 
 [rows.extended_finals]
 title = "Extended finals"
@@ -238,11 +261,13 @@ subtitle = "tùng + g → tùngg instead of tungfg"
 [rows.keep_repeats_raw]
 title = "Held keys repeat raw (Flow)"
 subtitle = "hold o → oooo… instead of stopping at ô"
+[rows.retone_committed]
+title = "Fix the mark of a typed word"
+subtitle = "the tone key fixes a typed word's mark"
 
 [rows.suggest_words]
 title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
-
 
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
@@ -258,6 +283,10 @@ subtitle = "Favors the words you picked"
 title = "Clear learned data"
 subtitle = "Learning starts over"
 button = "Clear"
+
+[rows.adaptive_wait]
+title = "Adaptive mode"
+subtitle = "Late echoes add a little wait, max 30 ms"
 
 [rows.preferred_backend]
 title = "Key injection"
@@ -290,6 +319,8 @@ description = "Expand abbreviations into full phrases"
 
 [groups.macros.raw]
 title = "Shorthand table"
+view_table = "Table"
+view_raw = "Text"
 description = "One key=value pair per line. Use <tt>$TIME</tt> and <tt>$DATE</tt> to insert the time and the date."
 hint = "vn=Vietnam\ntphcm=Ho Chi Minh City\ngio=$TIME"
 count = "{n} items"
@@ -298,6 +329,7 @@ error_many = "{k} lines are missing an =, starting at line {n}"
 open_button = "Open file"
 open_tooltip = "Open macros.toml with the default app"
 
+hint_line = "One item per line, as key = value."
 [rows.formats]
 title = "Time & date format"
 
@@ -350,12 +382,16 @@ subtitle = "Assign it on the Shortcuts page"
 
 [groups.emoji.raw]
 title = "Custom emoji table"
+view_table = "Table"
+view_raw = "Text"
 description = "One <tt>name=emoji</tt> pair per line. Overrides or adds shortcodes (lowercase)."
 hint = "cuoi=😄\ntim=❤️\nok=👌"
 count = "{n} items"
 error_one = "Line {n} is missing an ="
 error_many = "{k} lines are missing an =, starting at line {n}"
 
+hint_line = "One item per line, as key = value."
+open_tooltip = "Open emoji.toml"
 [rows.macro_key]
 tooltip = "The shorthand key (expands when the word ends)"
 
@@ -373,12 +409,15 @@ description = "Words in the dictionary are never restored to raw keys."
 
 [groups.data.words]
 title = "Word list"
+view_table = "Table"
+view_raw = "Text"
 description = "One word per line."
 count = "{n} words"
 open_button = "Open file"
 open_tooltip = "Open the dictionary file in an editor"
 hint = "github\nlinux\nrust"
 
+hint_line = "One word per line."
 [rows.dictionary_enabled]
 title = "Use my dictionary"
 subtitle = "~/.config/ibus-mangrs/dictionary.txt"
@@ -420,6 +459,30 @@ tooltip = "Actions for this rule"
 up = "Up"
 down = "Down"
 delete = "Delete"
+
+[app_tuning]
+title = "Customize for {app}"
+import.window = "Take settings from another app"
+import.into = "Apply to {app}"
+import.title = "Take settings from another app"
+import.subtitle = "Copy another app's own values onto this one"
+import.button = "Choose a source app…"
+import.search = "Find an app or a rule…"
+import.group = "{n} rules for one app"
+import.none = "No source app chosen"
+import.picked = "Will take {app}'s settings"
+import.apply = "Apply"
+import.cancel = "Cancel"
+import.done = "Took {app}'s settings"
+
+table.search = "Find a row…"
+table.all = "All"
+table.dups = "Duplicates"
+table.new_key = "new key…"
+table.new_value = "value…"
+table.add = "Add"
+table.delete = "Delete this row"
+table.duplicate = "duplicate key — the lower row wins"
 
 [rules]
 add_button = "Add a rule"
@@ -540,7 +603,11 @@ description = "For direct X11 apps and XIM apps (Java/JetBrains)."
 title = "Tones &amp; shorthand"
 
 [groups.experimental.tuning]
-title = "Tuning"
+title = "Key insertion"
+
+[groups.tune.adaptive]
+title = "Adaptive mode"
+description = "A slow machine or an app that echoes keys late gets a slightly longer wait, up to 30 ms. The numbers in the table stay the floor."
 
 [groups.other.backup]
 title = "Backup &amp; restore"
@@ -681,7 +748,6 @@ hotkey_charset = "Cycle the charset"
 hotkey_method = "Cycle the typing method"
 hotkey_auto_capitalize = "Auto-capitalize"
 hotkey_abbrev = "Shorthand"
-hotkey_auto_restore = "Restore foreign words"
 hotkey_auto_correct = "Invalid words return raw keys"
 hotkey_bypass_url = "No tones after URLs"
 hotkey_dictionary = "My dictionary"
@@ -691,6 +757,7 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
+adaptive_wait = "Experimental: when an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Tuning stays the floor."
 debug_buffer = "The text currently in the test box, read from the box itself rather than from the IME."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
 debug_hide = "On: the report replaces what was typed with *** and keeps only the macro count. Off: it carries both."
@@ -703,14 +770,14 @@ method = "The typing method decides how accented letters are built, e.g. Telex t
 mode = "How text reaches the app. Underline shows the word in the app and needs preedit support. Surrounding repairs the word tail through the app's own text reports. Flow injects every key, so it needs an injection backend. Forward Backspace works in every app. OFF turns Vietnamese typing off."
 charset = "The character table. Unicode covers everyday use, VNI and TCVN3 are only for reading old files."
 hide_underline = "Hides the underline in apps that draw it wrong, such as some games and terminals."
-dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. Off by default."
+dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. On by default (Xoá thẳng style)."
 modern = "New tone placement from the Ministry of Education: hòa instead of hoà."
 free = "Lets the tone sit anywhere in the word instead of always on the nearest vowel."
-auto_correct = "A syllable missing from the dictionary returns the exact keys typed."
-auto_restore = "Foreign words such as english or hello return to the raw keys when finished."
+auto_correct = 'A strange syllable and a foreign word both come back as the keys you pressed: street stays street, hello stays hello. A word in "Từ điển của tôi" keeps the composed form.'
 extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone lands right either way. Off by default."
 extended_onsets = "Lets f, j, w start a syllable and take a tone. Off by default so English words stay clean."
 keep_composed_words = "A finished word keeps a new letter appended instead of reverting to the raw keys. Off by default."
+retone_committed = "Put the caret in or right after a typed word (arrow key or a click), then the tone key fixes the whole word: chao + f gives chào. To line end moves the caret to the end of the line after the fix. Only the mark changes. Needs an app that reports the text around the caret."
 keep_repeats_raw = "For Flow: on, a held key streams raw like a plain keyboard. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first inside its own language only."
@@ -869,4 +936,3 @@ effect = "Higher: fewer lost characters but words appear late; lower: flushed ea
 purpose = "Stopping for this long commits the underlined word, as if a space was pressed."
 scope = "modes that keep an underline while typing (Preedit)"
 effect = "Higher: the underline lasts longer; lower: the word commits early and the next keys start a new word."
-

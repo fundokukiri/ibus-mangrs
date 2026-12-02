@@ -1,0 +1,521 @@
+//! The one editor shared by the three tables — Từ điển, Bảng emoji riêng and
+//! Nội dung gõ tắt.
+//!
+//! Two views of one buffer: a card of rows for reading and small edits, and the
+//! plain text for pasting a whole list. Both parse and write the same lines, so
+//! they can never disagree, and the page's existing save-on-focus-out funnel
+//! keeps working because the buffer is the storage.
+
+use super::*;
+
+#[cfg(test)]
+thread_local! {
+    /// The last dialog built: `AdwDialog` is not a toplevel window, so a test
+    /// cannot find it by walking the window list.
+    static LAST_DIALOG: std::cell::RefCell<Option<adw::Dialog>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn last_dialog() -> Option<adw::Dialog> {
+    LAST_DIALOG.with(|dialog| dialog.borrow().clone())
+}
+
+/// What the caller supplies: the section title, whether a row is one word or a
+/// `key = value` pair, and the words the text view shows when empty.
+pub(crate) struct Spec {
+    pub title: String,
+    /// One column: a word list (the dictionary). Off: two columns.
+    pub single: bool,
+    /// Shown inside the empty text view.
+    pub placeholder: &'static str,
+    /// The hint under the text view.
+    pub hint: String,
+    /// Mono tooltip/title for the "Mở tệp" button.
+    pub open_tooltip: String,
+    /// Shown when the list has no rows at all.
+    pub empty_hint: String,
+}
+
+/// One line of the buffer, already split.
+struct Entry {
+    line: i32,
+    key: String,
+    value: String,
+}
+
+/// Parse what the buffer holds. Blank lines and `#` comments are skipped; only
+/// the first `=` separates, because a value may contain more.
+fn entries(buffer: &gtk4::TextBuffer) -> Vec<Entry> {
+    (0..buffer.line_count())
+        .filter_map(|line| {
+            let start = buffer.iter_at_line(line)?;
+            let mut end = start;
+            end.forward_to_line_end();
+            let text = buffer.text(&start, &end, false).to_string();
+            let trimmed = text.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                return None;
+            }
+            let (key, value) = match trimmed.split_once('=') {
+                Some((key, value)) => (key.trim(), value.trim()),
+                None => (trimmed, ""),
+            };
+            Some(Entry {
+                line,
+                key: key.to_string(),
+                value: value.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// Build the editor for `view`'s buffer.
+pub(crate) fn section(
+    view: &gtk4::TextView,
+    spec: Spec,
+    gate: Option<&adw::SwitchRow>,
+    // The page's save funnel: a row added or deleted here never touches the
+    // text view, so its focus-leave save would never fire.
+    save: Rc<dyn Fn()>,
+) -> gtk4::Widget {
+    let buffer = view.buffer();
+    let toasts = adw::ToastOverlay::new();
+    let column = gtk4::Box::new(Orientation::Vertical, 0);
+
+    // --- A. the header: title, count, open-file button -----------------------
+    let header = gtk4::Box::new(Orientation::Horizontal, 12);
+    header.set_margin_bottom(10);
+    let heading = gtk4::Label::new(Some(&spec.title));
+    heading.add_css_class("heading");
+    heading.set_xalign(0.0);
+    heading.set_hexpand(true);
+    header.append(&heading);
+    let count = gtk4::Label::new(None);
+    count.add_css_class("dim-label");
+    count.add_css_class("caption");
+    count.set_valign(gtk4::Align::Center);
+    header.append(&count);
+    let open = gtk4::Button::with_label(&t("editor.open_file", "Mở tệp"));
+    open.add_css_class("flat");
+    open.set_valign(gtk4::Align::Center);
+    open.set_icon_name("folder-open-symbolic");
+    open.set_tooltip_text(Some(&spec.open_tooltip));
+    header.append(&open);
+    column.append(&header);
+
+    // --- B. the mode switch -------------------------------------------------
+    let modes = gtk4::Box::new(Orientation::Horizontal, 0);
+    modes.add_css_class("linked");
+    modes.set_halign(gtk4::Align::Start);
+    modes.set_margin_bottom(12);
+    let table_btn = gtk4::ToggleButton::with_label(&t("editor.table", "Bảng"));
+    let text_btn = gtk4::ToggleButton::with_label(&t("editor.text", "Văn bản"));
+    text_btn.set_group(Some(&table_btn));
+    table_btn.set_active(true);
+    modes.append(&table_btn);
+    modes.append(&text_btn);
+    column.append(&modes);
+
+    let stack = gtk4::Stack::new();
+    stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
+    column.append(&stack);
+
+    // --- C. the table -------------------------------------------------------
+    // One card around the controls and the rows: without it the toolbar, the
+    // add bar and the list read as three loose pieces on an empty page.
+    let table_frame = gtk4::Box::new(Orientation::Vertical, 0);
+    table_frame.add_css_class("card");
+    table_frame.set_margin_top(2);
+    let table_box = gtk4::Box::new(Orientation::Vertical, 0);
+    table_box.set_margin_top(12);
+    table_box.set_margin_bottom(12);
+    table_box.set_margin_start(12);
+    table_box.set_margin_end(12);
+    table_frame.append(&table_box);
+    let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
+    toolbar.set_margin_bottom(10);
+    let search = gtk4::SearchEntry::new();
+    search.set_placeholder_text(Some(&t("editor.search", "Tìm dòng…")));
+    search.set_hexpand(true);
+    toolbar.append(&search);
+    // The bar is out of the way until it is asked for: a row is added now and
+    // then, while the list is what the page is open for.
+    let reveal = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    reveal.set_widget_name("add-reveal");
+    reveal.add_css_class("flat");
+    reveal.set_icon_name("list-add-symbolic");
+    reveal.set_tooltip_text(Some(&t("editor.add_tooltip", "Thêm một mục mới")));
+    toolbar.append(&reveal);
+    table_box.append(&toolbar);
+
+    // Adding gets its own small window: the list is what the page is for, so
+    // the two fields only exist while something is being added.
+    // The same popup the "Khôi phục mặc định?" button opens, so it is exactly
+    // as wide: an alert with the fields as its extra child and the pair of
+    // buttons along its bottom.
+    let key_in = adw::EntryRow::builder()
+        .title(t("editor.key_title", "Khoá"))
+        .build();
+    key_in.set_widget_name("add-key");
+    let value_in = adw::EntryRow::builder()
+        .title(t("editor.value_title", "Nội dung"))
+        .build();
+    value_in.set_widget_name("add-value");
+    value_in.set_visible(!spec.single);
+    let error = gtk4::Label::new(None);
+    error.set_widget_name("add-error");
+    error.add_css_class("error");
+    error.add_css_class("caption");
+    error.set_xalign(0.0);
+    error.set_visible(false);
+    let dlg_group = adw::PreferencesGroup::new();
+    dlg_group.add(&key_in);
+    dlg_group.add(&value_in);
+    let dlg_column = gtk4::Box::new(Orientation::Vertical, 8);
+    // Roughly a fifth wider than the alert lays itself out: the extra child is
+    // what the dialog is allowed to grow around.
+    dlg_column.set_widget_name("add-fields");
+    dlg_column.set_width_request(480);
+    dlg_column.append(&dlg_group);
+    dlg_column.append(&error);
+    let add_dialog = adw::AlertDialog::builder()
+        .heading(t("editor.add_title", "Thêm mục mới"))
+        .extra_child(&dlg_column)
+        .build();
+    add_dialog.set_widget_name("add-dialog");
+    add_dialog.add_response("cancel", &t("editor.cancel", "Huỷ"));
+    add_dialog.add_response("apply", &t("editor.add", "Thêm"));
+    add_dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
+    add_dialog.set_default_response(Some("apply"));
+    add_dialog.set_close_response("cancel");
+    #[cfg(test)]
+    LAST_DIALOG.with(|last| *last.borrow_mut() = Some(add_dialog.clone().upcast()));
+    {
+        // The button stays on screen: the dialog needs a widget inside the
+        // window to present itself on, and a hidden one leaves it with no host
+        // at all — that is what produced an empty popup.
+        let dialog = add_dialog.clone();
+        reveal.connect_clicked(move |button| {
+            button.set_sensitive(false);
+            dialog.present(Some(button));
+        });
+    }
+    {
+        // Coming back to the panel is what makes the button usable again.
+        let reveal = reveal.clone();
+        add_dialog.connect_closed(move |_| reveal.set_sensitive(true));
+    }
+
+    let list = gtk4::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk4::SelectionMode::None);
+    table_box.append(&list);
+
+    let empty = adw::StatusPage::builder()
+        .title(t("editor.empty_title", "Chưa có mục nào"))
+        .description(&spec.empty_hint)
+        .build();
+    empty.add_css_class("compact");
+    empty.set_visible(false);
+    table_box.append(&empty);
+    stack.add_titled(&table_frame, Some("table"), &t("editor.table", "Bảng"));
+
+    // --- D. the text view: the very card the page had before -----------------
+    let text_box = gtk4::Box::new(Orientation::Vertical, 0);
+    text_box.append(&super::super::widgets::bounded_card_editor(
+        view,
+        spec.placeholder,
+        &spec.title,
+    ));
+    let hint = gtk4::Label::new(Some(&spec.hint));
+    hint.add_css_class("dim-label");
+    hint.add_css_class("caption");
+    hint.set_xalign(0.0);
+    hint.set_margin_top(8);
+    text_box.append(&hint);
+    stack.add_titled(&text_box, Some("text"), &t("editor.text", "Văn bản"));
+    stack.set_visible_child_name("table");
+
+    // --- E. one set of rows, rebuilt from the buffer -------------------------
+    let suppress = Rc::new(std::cell::Cell::new(false));
+    let filter = Rc::new(RefCell::new(String::new()));
+    let rebuild: Rc<dyn Fn()> = {
+        let list = list.clone();
+        let buffer = buffer.clone();
+        let filter = filter.clone();
+        let empty = empty.clone();
+        let count = count.clone();
+        let single = spec.single;
+        let empty_hint = spec.empty_hint.clone();
+        let save = save.clone();
+        Rc::new(move || {
+            while let Some(child) = list.first_child() {
+                list.remove(&child);
+            }
+            let all = entries(&buffer);
+            count.set_text(&t("editor.count", "{n} mục").replace("{n}", &all.len().to_string()));
+            let mut seen: std::collections::HashMap<String, usize> =
+                std::collections::HashMap::new();
+            for entry in &all {
+                *seen.entry(entry.key.to_lowercase()).or_insert(0) += 1;
+            }
+            let query = filter.borrow().clone();
+            let mut shown = 0;
+            for entry in &all {
+                let duplicated = seen.get(&entry.key.to_lowercase()).copied().unwrap_or(0) > 1;
+                if !query.is_empty()
+                    && !entry.key.to_lowercase().contains(&query)
+                    && !entry.value.to_lowercase().contains(&query)
+                {
+                    continue;
+                }
+                shown += 1;
+                add_row(&list, entry, duplicated, &buffer, single, &save);
+            }
+            // An empty card looks broken: say what to do instead.
+            let nothing = all.is_empty();
+            empty.set_title(&t("editor.empty_title", "Chưa có mục nào"));
+            let text = if nothing {
+                empty_hint.clone()
+            } else {
+                t("editor.no_match", "Không có dòng khớp. Thử từ khóa khác.")
+            };
+            empty.set_description(Some(&text));
+            empty.set_visible(shown == 0);
+            list.set_visible(shown > 0);
+        })
+    };
+    rebuild();
+
+    // One line at a time, from the dialog; the dialog closes on success so the
+    // panel is back in front of the user.
+    {
+        let buffer = buffer.clone();
+        let rebuild = rebuild.clone();
+        let suppress = suppress.clone();
+        let save = save.clone();
+        let key_row = key_in.clone();
+        let value_row = value_in.clone();
+        let error_label = error.clone();
+        let error_text = t("editor.exists", "Khoá này đã có rồi");
+        let single = spec.single;
+        // Returns false when nothing was written, so the caller can put the
+        // alert back on screen with the complaint filled in.
+        let commit = move || -> bool {
+            let key = key_row.text().trim().to_string();
+            if key.is_empty() {
+                key_row.grab_focus();
+                return false;
+            }
+            // Two rows with one key never both reach the engine: say so here
+            // instead of appending a row the list will mark as unused.
+            if entries(&buffer)
+                .iter()
+                .any(|entry| entry.key.eq_ignore_ascii_case(&key))
+            {
+                error_label.set_text(&error_text);
+                error_label.set_visible(true);
+                key_row.grab_focus();
+                return false;
+            }
+            let line = if single {
+                key.clone()
+            } else {
+                format!("{} = {}", key, value_row.text().trim())
+            };
+            let mut at = buffer.end_iter();
+            let empty_buffer = buffer.text(&buffer.start_iter(), &at, false).is_empty();
+            let text = if empty_buffer {
+                line
+            } else {
+                format!("\n{line}")
+            };
+            suppress.set(true);
+            buffer.insert(&mut at, &text);
+            suppress.set(false);
+            key_row.set_text("");
+            value_row.set_text("");
+            error_label.set_visible(false);
+            error_label.set_text("");
+            rebuild();
+            // The buffer is what the page saves, but its save trigger is the
+            // text view's focus-leave — which this dialog never touches.
+            save();
+            true
+        };
+        let commit = std::rc::Rc::new(commit);
+        {
+            let commit = commit.clone();
+            let dialog = add_dialog.clone();
+            let host = reveal.clone();
+            add_dialog.connect_response(Some("apply"), move |_, _| {
+                if !commit() {
+                    // Any response closes the alert; a refusal puts it back so
+                    // the user can fix the key instead of losing the draft.
+                    dialog.present(host.root().as_ref());
+                }
+            });
+        }
+        {
+            let key_row = key_in.clone();
+            let value_row = value_in.clone();
+            let error_label = error.clone();
+            add_dialog.connect_response(Some("cancel"), move |_, _| {
+                key_row.set_text("");
+                value_row.set_text("");
+                error_label.set_visible(false);
+            });
+        }
+        {
+            let commit = commit.clone();
+            let dialog = add_dialog.clone();
+            let host = reveal.clone();
+            let on_enter = std::rc::Rc::new(move || {
+                if !commit() {
+                    dialog.present(host.root().as_ref());
+                }
+            });
+            let run = on_enter.clone();
+            key_in.connect_apply(move |_| run());
+            let run = on_enter.clone();
+            value_in.connect_apply(move |_| run());
+        }
+        // Typing again is the answer to the complaint, so it clears it.
+        let error_for_key = error.clone();
+        key_in.connect_changed(move |_| error_for_key.set_visible(false));
+    }
+    {
+        let filter = filter.clone();
+        let rebuild = rebuild.clone();
+        search.connect_search_changed(move |entry| {
+            *filter.borrow_mut() = entry.text().to_lowercase();
+            rebuild();
+        });
+    }
+    {
+        // The old card shows its own hint, so this handler only keeps the rows
+        // and the count in step with the text.
+        let rebuild = rebuild.clone();
+        let suppress = suppress.clone();
+        buffer.connect_changed(move |_| {
+            if !suppress.get() {
+                rebuild();
+            }
+        });
+    }
+
+    {
+        let stack_for_table = stack.clone();
+        table_btn.connect_toggled(move |button| {
+            if button.is_active() {
+                stack_for_table.set_visible_child_name("table");
+            }
+        });
+        let stack_for_text = stack.clone();
+        text_btn.connect_toggled(move |button| {
+            if button.is_active() {
+                stack_for_text.set_visible_child_name("text");
+            }
+        });
+    }
+
+    // --- F. the open-file button --------------------------------------------
+    {
+        let buffer = buffer.clone();
+        let toasts = toasts.clone();
+        let name = t("editor.open_dialog", "Mở danh sách");
+        open.connect_clicked(move |button| {
+            let dialog = gtk4::FileDialog::builder().title(&name).modal(true).build();
+            let window = button.root().and_downcast::<gtk4::Window>();
+            let buffer = buffer.clone();
+            let overlay = toasts.clone();
+            dialog.open(
+                window.as_ref(),
+                gtk4::gio::Cancellable::NONE,
+                move |result| {
+                    let Ok(file) = result else {
+                        return;
+                    };
+                    let Some(path) = file.path() else {
+                        return;
+                    };
+                    let Ok(text) = std::fs::read_to_string(&path) else {
+                        return;
+                    };
+                    buffer.set_text(&text);
+                    let label = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    overlay.add_toast(adw::Toast::new(
+                        &t("editor.opened", "Đã mở {file}").replace("{file}", &label),
+                    ));
+                },
+            );
+        });
+    }
+
+    // Off means the whole editor reads as dead, like the switch it belongs
+    // to: a live table under a switched-off feature reads as a bug.
+    if let Some(switch) = gate {
+        let column = column.clone();
+        switch
+            .bind_property("active", &column, "sensitive")
+            .sync_create()
+            .build();
+    }
+    toasts.set_child(Some(&column));
+    toasts.upcast()
+}
+
+/// One row: the key in monospace, the value as the title, a "Trùng" mark and
+/// the delete button.
+fn add_row(
+    list: &gtk4::ListBox,
+    entry: &Entry,
+    duplicated: bool,
+    buffer: &gtk4::TextBuffer,
+    single: bool,
+    save: &Rc<dyn Fn()>,
+) {
+    let row = adw::ActionRow::new();
+    let key = gtk4::Label::new(Some(&entry.key));
+    key.add_css_class("mono");
+    key.add_css_class("dim-label");
+    key.set_width_chars(14);
+    key.set_xalign(0.0);
+    key.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    row.add_prefix(&key);
+    row.set_title(if single { &entry.key } else { &entry.value });
+    if duplicated {
+        let mark = gtk4::Label::new(Some(&t("table.dup", "Trùng")));
+        mark.add_css_class("warning");
+        mark.add_css_class("caption");
+        mark.set_valign(gtk4::Align::Center);
+        row.add_suffix(&mark);
+    }
+    let remove = gtk4::Button::from_icon_name("user-trash-symbolic");
+    remove.add_css_class("flat");
+    remove.add_css_class("circular");
+    remove.set_valign(gtk4::Align::Center);
+    remove.set_tooltip_text(Some(&t("editor.delete", "Xóa")));
+    {
+        let buffer = buffer.clone();
+        let line = entry.line;
+        let save = save.clone();
+        remove.connect_clicked(move |_| {
+            if let Some(start) = buffer.iter_at_line(line) {
+                let mut end = start;
+                if !end.forward_line() {
+                    end.forward_to_line_end();
+                }
+                let mut from = start;
+                buffer.delete(&mut from, &mut end);
+                save();
+            }
+        });
+    }
+    row.add_suffix(&remove);
+    list.append(&row);
+}

@@ -53,7 +53,9 @@ static LOG_FILE: Mutex<Option<(File, u64, PathBuf)>> = Mutex::new(None);
 /// The vocabulary of tags; the first word after the timestamp is one of these.
 /// Kept closed and short so a filter is a grep, and so a new line cannot
 /// invent a spelling that splits a family in two.
-pub const TAGS: [&str; 8] = ["cfg", "ctx", "key", "st", "ins", "del", "buf", "ext"];
+pub const TAGS: [&str; 9] = [
+    "cfg", "ctx", "key", "st", "ins", "del", "buf", "ext", "adapt",
+];
 /// The line just written, so an identical one is collapsed into its `rep=`
 /// count instead of filling the file.
 static LAST: Mutex<Option<Repeat>> = Mutex::new(None);
