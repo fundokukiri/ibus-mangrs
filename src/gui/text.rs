@@ -164,6 +164,7 @@ mod tests {
             "editor.exists",
             "editor.cancel",
             "editor.add_title",
+            "editor.add_hint",
             "editor.key_title",
             "editor.value_title",
             "editor.delete",
