@@ -5931,6 +5931,117 @@ const INLINE_MODES: [Mode; 4] = [
     Mode::ForwardBackspace,
 ];
 
+/// One script per field failure, 1 ms apart: the four inline modes must
+/// leave the same text for the same keys under every setting that changes
+/// how a word is built. The timing-only dimensions live in
+/// `every_inline_mode_leaves_the_same_text` and
+/// `a_held_key_streams_the_same_text_in_every_mode`.
+#[test]
+fn every_mode_agrees_on_the_field_corpus() {
+    fn fast(s: &str) -> Vec<(u64, char)> {
+        s.chars().map(|c| (1u64, c)).collect()
+    }
+    fn agree(label: &str, method: Method, script: &[(u64, char)], cfg: Config) {
+        let texts: Vec<String> = INLINE_MODES
+            .iter()
+            .map(|mode| {
+                let mut e = engine(*mode, cfg.clone());
+                e.set_method(method);
+                let (buf, preedit) = type_timed(&mut e, script);
+                format!("{buf}{preedit}")
+            })
+            .collect();
+        assert!(
+            texts.iter().all(|t| *t == texts[0]),
+            "{label}: the modes disagree {texts:?}"
+        );
+    }
+    const WORDS: &[&str] = &[
+        "xin chao ",
+        "tieengs vieetj ",
+        "dduowngf ",
+        "nguwowif ",
+        "hieenen ",
+        "sawsn ",
+        "pussh ",
+        "cacs ",
+        "banj ",
+        "too ",
+        "chaof ",
+        "cacss ",
+        "sort soft cart ",
+        "window ",
+        "tungfg ",
+        "isq ",
+        "2024 VIP ",
+        "cacs\u{8} ",
+        "tieeng\u{8}s ",
+        "abc\u{8}\u{8}\u{8}xin ",
+    ];
+    for keys in WORDS {
+        for cfg in [
+            Config::default(),
+            Config {
+                auto_correct: false,
+                ..Config::default()
+            },
+        ] {
+            agree(keys, Method::Telex, &fast(keys), cfg);
+        }
+    }
+    // Every key table, so a method-only bug cannot hide.
+    for (method, keys) in [
+        (Method::Vni, "tie6ng1 vie6t5 "),
+        (Method::Viqr, "hoi? tie^'ng "),
+        (Method::TelexW, "tieengs "),
+        (Method::Telex2, "tieengs "),
+        (Method::MsLayout, "ti3ng8 "),
+    ] {
+        agree(
+            &format!("{method:?}"),
+            method,
+            &fast(keys),
+            Config::default(),
+        );
+    }
+    // Backspace after a mark, under every transport rule.
+    for bt in [
+        crate::config::BackspaceToneConfig::ToneFirst,
+        crate::config::BackspaceToneConfig::WholeChar,
+        crate::config::BackspaceToneConfig::UnikeyWalk,
+        crate::config::BackspaceToneConfig::WholeCharRestore,
+    ] {
+        agree(
+            &format!("backspace_tone {bt:?}"),
+            Method::Telex,
+            &fast("tieengs\u{8}\u{8} "),
+            Config {
+                backspace_tone: bt,
+                ..Config::default()
+            },
+        );
+    }
+    // The extended letter sets, which widen what may compose.
+    agree(
+        "extended onsets",
+        Method::Telex,
+        &fast("ploong "),
+        Config {
+            extended_onsets: true,
+            ..Config::default()
+        },
+    );
+    agree(
+        "extended finals",
+        Method::Telex,
+        &fast("xtieeng "),
+        Config {
+            extended_finals: true,
+            ..Config::default()
+        },
+    );
+}
+
 #[test]
 fn every_inline_mode_leaves_the_same_text() {
     // The golden table's cross-mode invariant runs with no timing at all;
