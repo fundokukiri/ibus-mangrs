@@ -25,6 +25,14 @@ MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "     # bật nút thử nghiệm re
 Mỗi lượt chạy gõ phím hai lần: một lần ở `--reference` (150 ms, không trễ) và một lần ở `--speed`
 với `--lag`, rồi in cả hai chuỗi và trả mã lỗi khác 0 khi chúng khác nhau.
 
+Khi agent chạy trong distrobox, `/usr/lib/ibus-mangrs/` là của **container** — bản engine mà desktop
+thật đang dùng nằm ở `/run/host/usr/lib/ibus-mangrs/` và test được y nguyên:
+
+```sh
+MANGRS_SIM_ENGINE=/run/host/usr/lib/ibus-mangrs/ibus-engine-mangrs \
+    ./run.sh --text "hieenj " --speed 40 --lag 30
+```
+
 Sau khi sửa `src/main.rs`, build lại (lệnh này thay luôn binary đã commit):
 
 ```sh
