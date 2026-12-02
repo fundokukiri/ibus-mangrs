@@ -33,7 +33,7 @@ key either silently never applies or resets the whole config.
    text to **both** `data/contents/gui-content.toml` and `gui-content.en.toml`. The two files
    must keep the same key set (634 keys each today); a key in one and not the other shows a
    fallback in one language.
-8. **The ARCHITECTURE key list.** The `## Configuration` paragraph in `ARCHITECTURE.md`
+8. **The ARCHITECTURE key list.** The `## Configuration` paragraph in `docs/internal/ARCHITECTURE.md`
    enumerates every key with its meaning and default. Add the key there too or the next reader
    believes it does not exist.
 
@@ -43,7 +43,7 @@ key either silently never applies or resets the whole config.
   switched nothing visible, so it was folded into one switch and one key.
 - Removed values parse as their replacement (`unicode_channel`'s `clipboard` parses as `commit`);
   a removed *key* must load and be ignored (`visible_modes`), never fail the file.
-- No measurements, dates or history in the field comment — those belong in `CHANGELOG.md` or the
+- No measurements, dates or history in the field comment — those belong in `docs/internal/CHANGELOG.md` or the
   commit body.
 - A new key is a behavior change: it comes with a test that fails without it, and the change
   gets tests in the three core display modes when the key reaches the key path.
