@@ -1,6 +1,6 @@
 ---
 name: mangrs-testing
-description: What a MăngRS test change must cover — the fix-fails-without-the-fix proof, the display-mode matrix, the 912-case golden table, uinput auto-skip, the probe fixture, and when the 14 e2e suites apply. Use when adding or updating tests, deciding coverage for a behavior change, proving that a bug fix actually fixes the bug, or choosing between a unit test and an e2e case.
+description: What a MăngRS test change must cover — the fix-fails-without-the-fix proof, the display-mode matrix, the 912-case golden table, uinput auto-skip, the keys-test fixture format, when the 14 e2e suites apply, and the manual typing tool with its measured speed limits. Use when adding or updating tests, deciding coverage for a behavior change, proving that a bug fix actually fixes the bug, choosing between a unit test and an e2e case, or reproducing a bug that only shows while typing fast in a real app.
 ---
 
 # MăngRS testing
@@ -36,7 +36,57 @@ The uinput test auto-skips without `/dev/uinput`; set `MANGRS_REQUIRE_UINPUT=1` 
 
 ## Fixtures
 
-One probe test reads the `tests/keys-test` fixture — keep it in the repo.
+`tests/keys-test` is one line of keystrokes with `{token}` keys, replayed by
+`src/engine/keys_workload_probe.rs` through the real `Engine` in the way the server drives it. The
+contract that test asserts: the lone `x` from the `{home}x{end}` stretch must reach the application
+**exactly once** per round in each mode. Real-app runs showed 0..3 over the project's history, so
+the count is the point of the fixture, not the surrounding words.
+
+- Tokens the probe accepts: `{backspace}`, `{home}`, `{end}`, `{delete}`, `{left}`, `{right}`,
+  `{space}` (a bare `{ }` means a space too). Every nav/edit token replays as `reset()`, so they
+  all exercise the same engine path. An unknown token panics — extend the match in the probe before
+  you use a new one. The committed file currently uses only the first five.
+- Keep it one line. The probe reads the whole file as one token stream; a newline would be typed
+  as a literal character.
+- It is a committed fixture, not generated: edit it by hand and run
+  `cargo test --lib keys_workload` to see the probe's own message.
+
+## The manual typing tool
+
+`tests/typing-test/` is the third layer: a binary that presses real keys through `/dev/uinput` into
+whatever window has focus, then reads the text back through the clipboard and compares. `cargo test`
+never runs it, and neither does the gate — it needs a desktop and an active MăngRS input source.
+
+```sh
+cd tests/typing-test
+./run.sh                  # text.txt at 60 ms per key
+./run.sh 120              # slower
+./run.sh 120,60,20        # replay at three speeds, labelled [[120]] in the text
+./run.sh 60 --expect text.expect.txt
+```
+
+`run.sh` always passes `--file text.txt`; for `cases.txt` or a file of your own, call the binary
+directly (`./typing-test --file cases.txt --speed 60`) and note that `run.sh` rebuilds it when
+missing.
+
+Reach for it when the user reports a bug **only while typing fast** or only in a real application —
+the two things no automated layer can reproduce. Its measured limits are part of the tool's
+contract, so quote them instead of re-deriving:
+
+- 60, 90, 120 and 150 ms per key produce identical text.
+- **30 ms is the boundary**: two runs gave one pass and one failure, and the failure was always a
+  word needing three Backspaces to fix a mark (`tieengs` → `tiêng`, `dduwowngf` → `đương`). One
+  measured pumping round trip is 30-33 ms, so the next key arrives before the delete cluster lands.
+- 20 ms loses characters at random.
+- **Only trust runs at 60 ms or slower.** A real typist at 80-200 ms is outside the risky range.
+- Shift does not reach the app on this desktop (`Xin` arrives as `xin`), so write lowercase keys and
+  use plain-character labels.
+- The tool sets no mode and does not check which one is on; an app rule pinned to another mode
+  silently overrides the one the user picked.
+
+The binary in that directory is `.gitignore`d and `run.sh` rebuilds it when missing, so never commit
+it. `text.expect.txt` is committed: regenerate it with `./run.sh 200 --save-expect text.expect.txt`
+after changing `text.txt`, at a speed the tool is known to be correct at.
 
 ## Reporting
 
