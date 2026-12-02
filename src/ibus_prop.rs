@@ -47,7 +47,6 @@ pub const KEY_MACRO_EDITOR: &str = "macro_editor";
 pub const KEY_AUTO_CAPITALIZE: &str = "auto_capitalize";
 pub const KEY_AUTO_CORRECT: &str = "auto_correct";
 pub const KEY_BYPASS_URL: &str = "bypass_url";
-pub const KEY_DICTIONARY: &str = "dictionary";
 pub const KEY_DOUBLE_SPACE: &str = "double_space";
 pub const KEY_EM_DASH: &str = "em_dash";
 pub const KEY_FREE_TONE: &str = "free_tone";
@@ -253,16 +252,6 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         ),
         get: |c| c.bypass_url,
         set: |c, on| c.bypass_url = on,
-    },
-    QuickToggle {
-        key: KEY_DICTIONARY,
-        label: ("Từ điển của tôi", "My dictionary"),
-        tooltip: (
-            "Từ trong từ điển không bị trả về phím gốc",
-            "Words in my dictionary never return to raw keys",
-        ),
-        get: |c| c.dictionary_enabled,
-        set: |c, on| c.dictionary_enabled = on,
     },
     QuickToggle {
         key: KEY_DOUBLE_SPACE,

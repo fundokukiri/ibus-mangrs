@@ -624,7 +624,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         }
     }
 
-    // Restore defaults: destructive, confirmed; macros and the dictionary
+    // Restore defaults: destructive, confirmed; macros and the emoji table
     // survive, everything else rewrites to the shipped values.
     {
         let ui = ui.clone();
@@ -655,12 +655,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                     }
                     let config = Config::load();
                     let macros = Macros::load();
-                    let dictionary = Dictionary::load();
                     // Suppressed like `external_reload`: the refresh fires
                     // the row handlers, and a mid-refresh save would write
                     // back the pre-reset values still held by the widgets.
                     ui.suppress_save.set(true);
-                    ui.refresh(&config, &macros, &dictionary);
+                    ui.refresh(&config, &macros);
                     ui.suppress_save.set(false);
                     ui.fire_toast(
                         &overlay_toasts,

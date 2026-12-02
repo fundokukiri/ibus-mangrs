@@ -1071,7 +1071,6 @@ const REPORT_CONFIG_KEYS: &[&str] = &[
     "macro_in_off_mode",
     "macro_expand_valid_words",
     "abbreviations",
-    "dictionary_enabled",
     "emoji_enabled",
     "hide_underline",
     "backspace_interval_ms",

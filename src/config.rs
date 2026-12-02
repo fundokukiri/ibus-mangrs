@@ -66,8 +66,7 @@ pub struct Config {
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
-    /// one. The dictionary itself is out of the strip (its future home is
-    /// spell-check). Needs the prediction model file installed; off by
+    /// one. Needs the prediction model file installed; off by
     /// default. Serves every preset: the pick keys are `Alt`+digits and
     /// `` ` ``, leaving each preset's own digit tone keys alone.
     pub suggest_words: bool,
@@ -128,8 +127,6 @@ pub struct Config {
     pub date_format: String,
     /// Settings-window language ("vi" | "en"); the engine ignores it.
     pub language: String,
-    /// Words from `dictionary.txt` are never auto-restored.
-    pub dictionary_enabled: bool,
     /// Vietnamese abbreviations keep their đ: bamboo's auto_correct reverts
     /// non-syllable compositions (`ddc`) to the raw keys; with this on the
     /// wrapper re-applies the dd→đ transform (`đc`, `đk`, `đt`, `đg`).
@@ -405,7 +402,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "abbreviations",
     "auto_correct",
     "bypass_url",
-    "dictionary",
     "double_space",
     "em_dash",
     "macro_editor",
@@ -1052,7 +1048,6 @@ impl Default for Config {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             language: "vi".into(),
-            dictionary_enabled: false,
             abbreviations: true,
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),

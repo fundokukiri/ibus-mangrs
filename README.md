@@ -154,7 +154,6 @@ vẫn còn hiệu lực. Chi tiết đầy đủ: [SECURITY.md](SECURITY.md).
 ~/.config/ibus-mangrs/config.toml     # toàn bộ cài đặt, sửa là áp dụng sau khoảng 1 giây
 ~/.config/ibus-mangrs/macros.toml     # gõ tắt, mỗi dòng key=nội dung, có $TIME / $DATE
 ~/.config/ibus-mangrs/emoji.toml      # emoji riêng, dạng tên = "ký tự"
-~/.config/ibus-mangrs/dictionary.txt  # những từ không bao giờ bị tự sửa
 ~/.cache/ibus-mangrs/debug.log        # nhật ký gỡ lỗi (khi bật Chế độ gỡ lỗi), tự xoay ở 5 MB
 ```
 

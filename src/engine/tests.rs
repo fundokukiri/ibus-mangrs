@@ -3342,27 +3342,6 @@ fn auto_restore_can_be_disabled() {
 }
 
 #[test]
-fn dictionary_words_are_never_restored() {
-    // The dictionary gate in `on_finish`: a word in the dictionary must
-    // not be restored even when it is invalid and differs from the raw
-    // keys. The restore condition with a dictionary hit must be false.
-    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        dictionary_enabled: true,
-        ..Config::default()
-    });
-    let mut dict = Dictionary::default();
-    dict.set_words(["wỉndow"].iter().map(|s| s.to_string()));
-    e.dictionary = Some(dict);
-    let (word, raw) = ("wỉndow".to_string(), "windowf".to_string());
-    let dict_hit = e.dictionary.as_ref().is_some_and(|d| d.contains(&word));
-    assert!(dict_hit, "dictionary lookup is case-insensitive");
-    let would_restore = e.auto_restore && !word.is_empty() && true && word != raw && !dict_hit;
-    assert!(!would_restore, "dictionary hit must suppress the restore");
-}
-
-#[test]
 fn w2u_and_bracket_flow_through_the_config() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
@@ -6018,8 +5997,7 @@ pub(crate) fn sample_model() -> std::sync::Arc<crate::predict::PredictModel> {
 }
 
 /// Engine with the strip switch on and the committed sample model injected:
-/// the model's compounds, single words and next-word lists serve the strip
-/// (the merged switch — there is no dictionary path left to layer under).
+/// the model's compounds, single words and next-word lists serve the strip.
 fn predict_engine(method: Method, mode: Mode) -> Engine {
     let mut e = suggest_engine(method, mode, true);
     e.model = Some(sample_model());
@@ -6052,10 +6030,8 @@ fn capitalized(word: &str) -> String {
 #[test]
 fn suggest_strip_opens_on_the_first_char() {
     // The strip starts at the first letter: the model's rows for the
-    // 1-char prefix serve right away (the old below-two-chars silence was
-    // the dictionary's full-table scan guard — the model's bounded range
-    // scan has no such degenerate case). No other candidate action rides
-    // the same key.
+    // 1-char prefix serve right away — its bounded range scan has no
+    // degenerate case. No other candidate action rides the same key.
     let mut e = predict_engine(Method::Telex, Mode::Preedit);
     let keys = suggest_keys(&mut e, "si");
     let first =
@@ -6471,8 +6447,7 @@ fn state_b_confined_to_strip_modes() {
 #[test]
 fn state_b_without_a_model_stays_silent() {
     // No model, no next-word list: the space batch hides the strip and
-    // offers nothing — the dictionary that once served this surface is out
-    // of the strip entirely. (The slot is cleared directly — see
+    // offers nothing. (The slot is cleared directly — see
     // `strip_without_a_model_serves_emoji_only`.)
     let mut e = suggest_engine(Method::Telex, Mode::Preedit, true);
     e.model = None;
@@ -6738,8 +6713,7 @@ fn suggest_accept_rewrites_through_injection_in_flow() {
 fn suggest_backspace_follows_the_word_in_inline_modes() {
     // The Backspace arms' contract, inline flavor: the list follows the
     // shorter word all the way down to the single letter — from the first
-    // letter on the model serves (the old floor that closed the strip
-    // below two characters was the dictionary's scan guard).
+    // letter on the model serves.
     let mut e = suggest_engine(Method::Telex, Mode::Surrounding, true);
     let keys = suggest_keys_st(&mut e, "tha");
     assert!(
