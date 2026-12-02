@@ -16,6 +16,14 @@ pub(super) enum CandidateEnd {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        // Which frame this key belongs to: a flush the tick sent after the
+        // previous key shares it (see `flush_shares_frame`).
+        self.flush_shares_frame = match (&self.in_flight_batch, self.last_key_at_any) {
+            (Some((at, _)), Some(prev)) => *at > prev,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        self.last_key_at_any = Some(Instant::now());
         self.tail_ends_word = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
@@ -786,6 +794,14 @@ impl Engine {
                     return None;
                 }
             }
+        }
+        // A batch the tick flushed since the previous key shares this key's
+        // frame: its commit and a protocol delete reach the client on separate
+        // channels, the delete is counted from text that commit has not put on
+        // screen yet, and the flush itself can be lost — the owner's `các` came
+        // out `ácác`. This rewrite takes the ordered per-key route instead.
+        if self.flush_shares_frame {
+            return None;
         }
         let base_chars = base.chars().count();
         let common = base

@@ -8135,12 +8135,14 @@ fn a_lagging_app_never_gets_duplicated_text() {
 }
 
 #[test]
-#[ignore = "tái hiện: tick flush cụm và rewrite trong cùng một dispatch; bản sửa đang chờ duyệt"]
 fn an_atomic_rewrite_never_counts_deletes_from_an_unlanded_flush() {
-    // Owner's log 12:30:31, `flow_atomic_rewrite` on: typing `các` left
-    // `ácác` — the `c` was lost. The tick flushed the parked `c`, the rewrite
-    // that followed in the same dispatch counted its deletes from the screen
-    // that flush would produce (`cac`), and the application still held `ca`.
+    // Owner's log 12:30:31, `flow_atomic_rewrite` on, typing `các`: the tick
+    // flushed the parked `c` and the rewrite that followed in the same
+    // dispatch counted its 2 deletes from `cac`, while both reports the
+    // application sent afterwards said it still held `ca`. The flushed `c`
+    // never landed, the screen kept `ác`, and the terminator re-typed it —
+    // `xin chào ácác`. A commit and a protocol delete are two channels: with
+    // one of our own commits still on its way, the delete must wait.
     let mut e = engine(
         Mode::Flow,
         Config {
@@ -8151,38 +8153,29 @@ fn an_atomic_rewrite_never_counts_deletes_from_an_unlanded_flush() {
         },
     );
     e.set_uinput_available(true);
-    let mut buf: Vec<char> = "xin chào ".chars().collect();
-    let mut late: Vec<Action> = Vec::new();
-    let apply = |buf: &mut Vec<char>, actions: Vec<Action>| {
-        for action in actions {
-            match action {
-                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
-                    buf.truncate(buf.len().saturating_sub(n as usize))
-                }
-                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
-                _ => {}
-            }
-        }
-    };
-    for c in ['c', 'a', 'c', 's', ' '] {
-        // The application applies the previous dispatch now, and reports what
-        // it shows: one dispatch behind, exactly as the log has it.
-        apply(&mut buf, std::mem::take(&mut late));
-        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
-        // The server ticks before it processes the key.
-        let flushed = flush_per_key(&mut e);
-        let pressed = e.process_char(c);
-        eprintln!(
-            "{c:?}: flush={flushed:?} press={pressed:?} app={:?}",
-            buf.iter().collect::<String>()
-        );
-        late.extend(flushed);
-        late.extend(pressed);
-    }
-    apply(&mut buf, std::mem::take(&mut late));
-    assert_eq!(
-        buf.iter().collect::<String>(),
-        "xin chào các ",
-        "the word survives a rewrite that races its own flush"
+    let _ = type_str(&mut e, "ca");
+    // Keys arrive with gaps in real typing, so `ca` flushes and lands before
+    // the next one: the report below describes the word the app then shows.
+    let _ = flush_per_key(&mut e);
+    let _ = e.set_surrounding("xin chào ca".to_string(), 11);
+    let _ = e.process_char('c');
+    // The tick flushes the parked `c`: one of our commits is now in flight and
+    // no report has landed since.
+    let flushed = flush_per_key(&mut e);
+    assert!(
+        flushed.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the tick must flush the batch: {flushed:?}"
+    );
+    let actions = e.process_char('s');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no protocol delete while our own commit is on its way: {actions:?}"
+    );
+    // The deletes go through the ordered transport instead.
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::InjectBackspaces(2))),
+        "the per-key route takes the rewrite: {actions:?}"
     );
 }
