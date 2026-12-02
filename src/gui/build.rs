@@ -211,6 +211,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             "giữ o → oooo… thay vì dừng ở ô",
         ),
     );
+    let flow_atomic_rewrite = switch_row(
+        &t("rows.flow_atomic_rewrite.title", "Flow: vá trong một khung"),
+        &t(
+            "rows.flow_atomic_rewrite.subtitle",
+            "một khung hình, không xoá lộ liễu",
+        ),
+    );
     let retone_committed = combo_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
         &t(
@@ -662,6 +669,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Dành cho Flow: bật để giữ phím lặp lại nguyên bản như bàn phím thường. Mặc định tắt."
     );
     tip!(
+        flow_atomic_rewrite,
+        "tips.flow_atomic_rewrite",
+        "Ở Flow, mỗi lần thêm, đổi hay hoàn dấu được gửi trong một lượt nên ứng dụng vẽ một khung hình duy nhất, không thấy từ bị xoá dở. Chỉ áp dụng cho ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+    );
+    tip!(
         retone_committed,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
@@ -750,6 +762,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         macro_valid_words,
         keep_composed_words,
         keep_repeats_raw,
+        flow_atomic_rewrite,
         retone_committed,
         suggest_words,
         forward_repeat,
