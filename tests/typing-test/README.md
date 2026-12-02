@@ -68,7 +68,36 @@ Trong file và `--text`: `\n` = Enter, `\b` = Backspace, `\t` = Tab,
 Nội dung là **phím bạn bấm**, không phải chữ có dấu: muốn ra `chào` thì viết
 `chaof`. Ký tự có dấu sẵn trong file sẽ bị bỏ qua (bàn phím thật không gõ được).
 
-## Tự so với chuỗi gốc sau khi gõ xong
+## Tool tự kết luận ĐÚNG / SAI sau khi gõ
+
+Gõ xong, tool Ctrl+A → Ctrl+C, đọc clipboard rồi làm hai phép so:
+
+**1. Các mức tốc độ phải ra giống nhau** (mốc chậm nhất là chuẩn):
+
+```
+so sánh: mốc 120ms là chuẩn
+  60ms: ĐÚNG (giống hệt mốc 120ms)
+  20ms: SAI — lệch ở ký tự 87, 120/121 ký tự giống
+    chuẩn: cacs cauj cods khoong dduwowngf phoos ngoif
+    app:   cacs cauj cods khong dduwowngf phoos ngoif
+kết luận: SAI (1 chỗ)
+```
+
+**2. So với chữ mong đợi** — bạn viết tay chữ đúng vào một file rồi `--expect`:
+
+```sh
+./run.sh 60 --expect text.expect.txt
+#   so với chữ mong đợi: ĐÚNG
+```
+
+Chưa có file chuẩn thì tạo bằng một lần chạy chậm (nó ghi chữ app nhận được):
+
+```sh
+./run.sh 200 --save-expect text.expect.txt   # 200ms/phím, chậm nên chắc chắn đúng
+./run.sh 60,20 --expect text.expect.txt      # so các mức nhanh với chuẩn đó
+```
+
+## So chi tiết phím gốc
 
 Gõ xong, tool bấm **Ctrl+A → Ctrl+C**, đọc clipboard (`wl-paste`, hoặc `xclip`)
 rồi so chữ app nhận được với **đúng chuỗi nó định gõ**:
