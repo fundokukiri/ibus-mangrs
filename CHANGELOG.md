@@ -5,6 +5,8 @@ The project versions independently of `bamboo-core`; each release gets a tag `ib
 Every released version is kept; a bump summarises the version it replaces and leaves the older ones untouched.
 Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
+## [Unreleased]
+
 ## [v1.3.1] - 02/12/2026
 
 "Sửa dấu từ đã gõ" arrives as an experimental row in "Thử nghiệm": put the caret inside or after a word
