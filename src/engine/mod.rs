@@ -310,7 +310,7 @@ pub struct Engine {
     /// went out. A report written before it landed must not shrink the base:
     /// the batch is already on its way (both channels keep their order), so
     /// counting from the shorter screen re-sends text the client will get
-    /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MS`.
+    /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MAX_MS`.
     in_flight_batch: Option<(Instant, String)>,
     /// What the application certainly holds while that batch is in flight:
     /// the tail minus the pending insert, as `per_key_coalesce` computed it
@@ -667,6 +667,15 @@ impl Engine {
     /// only the commit landed), so the rewrite must wait until the physical
     /// key is long gone. Also the engine-side default of the config knob.
     pub const DEFERRED_FIX_MS: u64 = 150;
+    /// How long a report that shows less of our word than we believe may
+    /// still be a report written before our own flush landed. The echo window
+    /// above covers the transport; this one covers the *client*, which in
+    /// Firefox's Facebook editor applied a commit 400 ms late and then
+    /// reported the pre-flush text. Past the echo window that stale report
+    /// became the rewrite's base — it matched only the word's last letter, so
+    /// the base was `c` and the insert `ác `, and the tail the screen already
+    /// held was typed a second time (the owner's `Xinn chào cácác`).
+    const REPORT_TRAILS_FLUSH_MS: u128 = 3_000;
     /// How long a flushed batch is still assumed to be on its way.
     const IN_FLIGHT_MS: u128 = 250;
 
@@ -1840,6 +1849,20 @@ impl Engine {
             )
             .collect();
         reported == expected
+    }
+
+    /// Whether a report that shows less of our word than we believe is still
+    /// describing the screen from before our own last flush. While it is,
+    /// `reported_base` must not be trusted as the rewrite's base: the client
+    /// is behind us, not ahead, and rewriting from its text types a tail the
+    /// screen already holds (the owner's Facebook session: the space's
+    /// coalesce took the stale report's last letter as the base and appended
+    /// `ác ` to a word that already ended in `các`).
+    pub(super) fn report_trails_our_flush(&self, reported_len: usize, assumed_len: usize) -> bool {
+        let Some((at, _)) = self.in_flight_batch.as_ref() else {
+            return false;
+        };
+        reported_len < assumed_len && at.elapsed().as_millis() <= Self::REPORT_TRAILS_FLUSH_MS
     }
 
     pub(super) fn reported_base(&self, assumed: &str) -> Option<String> {
