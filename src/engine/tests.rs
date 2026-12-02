@@ -7737,3 +7737,43 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
     assert!(actions.contains(&Action::Forward), "{actions:?}");
     assert!(e.deferred_fix.is_some(), "the per-key route still defers");
 }
+
+#[test]
+fn the_atomic_switch_off_keeps_todays_flow_action_lists() {
+    // Byte-for-byte guard for an experimental feature: with the switch off
+    // (the shipped default) Flow must still park each word and commit it from
+    // the batch, exactly as it did before the switch existed. The expected
+    // values are the ones captured from the build before this round.
+    for (keys, want) in [
+        ("tie", vec!["t", "ti", "tie"]),
+        ("tiee", vec!["t", "ti", "tie", "tiê"]),
+        (
+            "tieengs",
+            vec!["t", "ti", "tie", "tiê", "tiên", "tiêng", "tiếng"],
+        ),
+        ("chaof", vec!["c", "ch", "cha", "chao", "chào"]),
+    ] {
+        let mut e = engine(Mode::Flow, Config::default());
+        e.set_uinput_available(true);
+        e.set_client(Some("gtk4-im:test".into()));
+        e.set_capabilities(0);
+        for (i, c) in keys.chars().enumerate() {
+            let actions = e.process_char(c);
+            assert!(actions.is_empty(), "{keys} {c}: {actions:?}");
+            let park = e
+                .per_key_park
+                .as_ref()
+                .map(|(_, t)| t.clone())
+                .expect("the batch parks");
+            assert_eq!(park, want[i], "{keys} after {c}");
+            assert_eq!(e.tail, want[i], "{keys} tail after {c}");
+        }
+    }
+    let mut e = engine(Mode::Flow, Config::default());
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let actions = e.backspace().unwrap_or_default();
+    assert_eq!(actions, vec![Action::Forward], "the key is forwarded");
+    assert_eq!(e.tail, "pus");
+}

@@ -7,6 +7,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Added
+
+- An experimental switch "Flow: vá trong một khung" (tab "Thử nghiệm", off by default): in Flow, a mark
+  typed, changed or restored reaches an application that reports the text around the caret in one step,
+  so the screen no longer flashes through the half-deleted word (`chaof` goes straight to `chào`), and
+  the Backspace restore no longer waits for the key to come up. Terminals and canvas editors, which
+  report nothing, keep the old behaviour.
+
 ## [v1.3.1] - 02/12/2026
 
 "Sửa dấu từ đã gõ" arrives as an experimental row in "Thử nghiệm": put the caret inside or after a word
