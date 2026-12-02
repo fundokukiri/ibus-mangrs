@@ -16,14 +16,6 @@ pub(super) enum CandidateEnd {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
-        // Which frame this key belongs to: a flush the tick sent after the
-        // previous key shares it (see `flush_shares_frame`).
-        self.flush_shares_frame = match (&self.in_flight_batch, self.last_key_at_any) {
-            (Some((at, _)), Some(prev)) => *at > prev,
-            (Some(_), None) => true,
-            (None, _) => false,
-        };
-        self.last_key_at_any = Some(Instant::now());
         self.tail_ends_word = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
@@ -753,7 +745,12 @@ impl Engine {
     /// tail minus anything still parked). `None` keeps the caller's per-key
     /// route: the switch is off, the client has no protocol delete, or it has
     /// been seen dropping one.
-    fn atomic_rewrite_to(&mut self, base: &str, want: &str) -> Option<Vec<Action>> {
+    fn atomic_rewrite_to(
+        &mut self,
+        base: &str,
+        want: &str,
+        base_is_on_screen: bool,
+    ) -> Option<Vec<Action>> {
         // A real report is required, not only the permission to send a delete:
         // without one the server turns the delete into injected key presses,
         // which is the two-channel route this switch exists to avoid.
@@ -795,12 +792,13 @@ impl Engine {
                 }
             }
         }
-        // A batch the tick flushed since the previous key shares this key's
-        // frame: its commit and a protocol delete reach the client on separate
-        // channels, the delete is counted from text that commit has not put on
-        // screen yet, and the flush itself can be lost — the owner's `các` came
-        // out `ácác`. This rewrite takes the ordered per-key route instead.
-        if self.flush_shares_frame {
+        // The delete count comes from `base`, so the client's own report must
+        // already show it: while one of our commits is still on its way, that
+        // commit and this delete reach the application on separate channels,
+        // the delete is counted from a screen that never had the commit — and
+        // the commit itself can be lost. The owner's `các` came out `ácác`.
+        // The ordered per-key route takes the rewrite instead.
+        if !base_is_on_screen {
             return None;
         }
         let base_chars = base.chars().count();
@@ -841,15 +839,23 @@ impl Engine {
         // A report that stops short of `assumed` proves the client has not
         // applied our last flush; the deletes must be counted from what it
         // shows, or the rewrite eats one character too many.
-        let h = match self.reported_base(&assumed) {
-            Some(seen) if !self.batch_still_in_flight(&seen, &assumed) => seen,
+        let seen = self.reported_base(&assumed);
+        // A report exactly one batch short means that batch is still in the
+        // air: a protocol delete counted from it would reach the client before
+        // our own commit does, and can lose that commit outright.
+        let in_air = seen
+            .as_ref()
+            .is_some_and(|reported| self.batch_still_in_flight(reported, &assumed));
+        let base_is_on_screen = !in_air;
+        let h = match seen {
+            Some(reported) if !in_air => reported,
             _ => assumed.clone(),
         };
         // The pre-batch screen state, re-derived at every coalesce — the
         // focus-bounce stash reads it while the batch is parked.
         self.in_flight_landed = h.clone();
         // Experimental: one dispatch instead of a delete and a parked commit.
-        if let Some(actions) = self.atomic_rewrite_to(&h, &want) {
+        if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
             return actions;
         }
         let common = h
@@ -946,7 +952,10 @@ impl Engine {
                 // form (see `atomic_rewrite_to`).
                 let want = encode(self.charset, &self.wrapper.output());
                 let base = self.tail.clone();
-                if let Some(atomic) = self.atomic_rewrite_to(&base, &want) {
+                let on_screen = !self
+                    .reported_base(&base)
+                    .is_some_and(|reported| self.batch_still_in_flight(&reported, &base));
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
                     self.undo_key_at = None;
                     if restore_by_flag
                         && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
