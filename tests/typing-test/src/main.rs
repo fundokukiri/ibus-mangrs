@@ -28,6 +28,9 @@ const KEY_TAB: u16 = 15;
 const KEY_ENTER: u16 = 28;
 const KEY_LEFTSHIFT: u16 = 42;
 const KEY_SPACE: u16 = 57;
+const KEY_LEFTCTRL: u16 = 29;
+const KEY_A: u16 = 30;
+const KEY_C: u16 = 46;
 
 /// Chờ quanh phím Shift: 4ms thì toolkit chưa kịp thấy modifier.
 const SHIFT_SETTLE: Duration = Duration::from_millis(30);
@@ -125,6 +128,16 @@ impl Keyboard {
                 );
             }
         }
+    }
+
+    /// Giữ Ctrl rồi bấm một phím: Ctrl+A chọn tất, Ctrl+C copy.
+    fn chord(&self, code: u16) {
+        self.emit(KEY_LEFTCTRL, 1);
+        std::thread::sleep(SHIFT_SETTLE);
+        self.emit(code, 1);
+        self.emit(code, 0);
+        std::thread::sleep(SHIFT_SETTLE);
+        self.emit(KEY_LEFTCTRL, 0);
     }
 
     fn press(&self, key: &Key) {
@@ -254,6 +267,72 @@ fn alphabetic(c: char) -> Option<u16> {
     CODES.get(idx).copied()
 }
 
+/// Chọn tất và copy chữ trong app, rồi đọc clipboard. `None` khi không đọc được
+/// (app không copy gì, hoặc máy thiếu `wl-clipboard`/`xclip`).
+fn copy_all(keyboard: &Keyboard) -> Option<String> {
+    keyboard.chord(KEY_A);
+    std::thread::sleep(Duration::from_millis(150));
+    keyboard.chord(KEY_C);
+    std::thread::sleep(Duration::from_millis(250));
+    for (program, args) in [
+        ("wl-paste", vec!["--no-newline"]),
+        ("xclip", vec!["-o", "-selection", "clipboard"]),
+    ] {
+        if let Ok(out) = std::process::Command::new(program).args(&args).output() {
+            if out.status.success() {
+                if let Ok(text) = String::from_utf8(out.stdout) {
+                    if !text.is_empty() {
+                        return Some(text);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Vị trí lệch đầu tiên và số ký tự giống nhau, xét theo ký tự (không theo byte).
+fn diff_stats(want: &[char], have: &[char]) -> (usize, usize) {
+    let at = want
+        .iter()
+        .zip(have.iter())
+        .position(|(a, b)| a != b)
+        .unwrap_or(want.len().min(have.len()));
+    let same = want.iter().zip(have.iter()).filter(|(a, b)| a == b).count();
+    (at, same)
+}
+
+/// In ra chỗ khác nhau đầu tiên giữa chuỗi tool định gõ và chữ app nhận được.
+fn compare(expected: &str, got: &str) {
+    let want: Vec<char> = expected.chars().collect();
+    let have: Vec<char> = got.chars().collect();
+    let (at, same) = diff_stats(&want, &have);
+    println!("so với chuỗi gốc: {same}/{} ký tự giống", want.len());
+    if at == want.len() && want.len() == have.len() {
+        println!("  khớp hoàn toàn");
+        return;
+    }
+    let from = at.saturating_sub(20);
+    let window = |chars: &[char]| -> String {
+        chars
+            .iter()
+            .skip(from)
+            .take(48)
+            .collect::<String>()
+            .replace('\n', "\\n")
+    };
+    println!("  lệch đầu tiên ở ký tự {at}");
+    println!("    gốc: {}", window(&want));
+    println!("    app: {}", window(&have));
+    if have.len() != want.len() {
+        println!(
+            "    độ dài: gốc {} ký tự, app {} ký tự",
+            want.len(),
+            have.len()
+        );
+    }
+}
+
 /// `\n` xuống dòng, `\b` Backspace, `\t` Tab, `\\` dấu gạch chéo ngược.
 fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -286,6 +365,7 @@ struct Options {
     delay: u64,
     newline: bool,
     dry_run: bool,
+    no_compare: bool,
 }
 
 fn fail(message: &str) -> ! {
@@ -307,6 +387,7 @@ Không đổi mode, không sửa gì: bạn tự chọn mode trong cửa sổ c�
   --delay <giây>       đếm ngược trước khi gõ (mặc định 5)
   --newline            xuống dòng giữa các chuỗi (mặc định: nối bằng dấu cách)
   --dry-run            in kế hoạch rồi thoát, không gõ
+  --no-compare         không Ctrl+A/Ctrl+C sau khi gõ xong
   --help
 
 Trong --file/--text: \\n Enter, \\b Backspace, \\t Tab. Nội dung là PHÍM bạn bấm,
@@ -323,6 +404,7 @@ fn parse_args() -> Options {
     let mut delay = 5u64;
     let mut newline = false;
     let mut dry_run = false;
+    let mut no_compare = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -372,6 +454,7 @@ fn parse_args() -> Options {
             }
             "--newline" => newline = true,
             "--dry-run" => dry_run = true,
+            "--no-compare" => no_compare = true,
             "--help" | "-h" => usage(),
             other => fail(&format!("tham số lạ `{other}`")),
         }
@@ -388,6 +471,7 @@ fn parse_args() -> Options {
         delay,
         newline,
         dry_run,
+        no_compare,
     }
 }
 
@@ -442,18 +526,64 @@ fn main() {
         }
         println!(" -> chuyển sang app của bạn");
     }
+    let mut expected = String::new();
     for speed in &options.speeds {
         if options.speeds.len() > 1 {
             // Chỉ phím thường, để nhãn xuống được app nguyên vẹn.
-            keyboard.type_text(&format!(" [[{speed}]] "), *speed);
+            let marker = format!(" [[{speed}]] ");
+            keyboard.type_text(&marker, *speed);
+            expected.push_str(&marker);
         }
         for (number, text) in options.texts.iter().enumerate() {
             println!("  {:>4}ms chuỗi{} {text}", speed, number + 1);
             keyboard.type_text(text, *speed);
             // Mặc định nối liền một dòng; --newline thì mỗi chuỗi một dòng.
             let last = number + 1 == options.texts.len();
-            keyboard.type_char(if options.newline && !last { '\n' } else { ' ' }, 0);
+            let ending = if options.newline && !last { '\n' } else { ' ' };
+            keyboard.type_char(ending, 0);
+            expected.push_str(text);
+            expected.push(ending);
         }
     }
     println!("xong: đọc chữ trong app của bạn");
+    if !options.no_compare {
+        println!();
+        match copy_all(&keyboard) {
+            Some(got) => compare(&expected, &got),
+            None => println!(
+                "không copy được chữ trong app: cần wl-clipboard (wl-paste) \
+                 hoặc xclip, và app phải cho Ctrl+A/Ctrl+C"
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chars(text: &str) -> Vec<char> {
+        text.chars().collect()
+    }
+
+    #[test]
+    fn an_identical_text_has_no_difference() {
+        let (at, same) = diff_stats(&chars("xin chao"), &chars("xin chao"));
+        assert_eq!((at, same), (8, 8));
+    }
+
+    #[test]
+    fn a_conversion_differs_where_the_engine_changed_the_keys() {
+        // "chaof" gõ ra "chào": lệch ở vị trí 3, các ký tự trước vẫn giống.
+        let (at, same) = diff_stats(&chars("chaof"), &chars("chào"));
+        assert_eq!(at, 2, "c,h giống, tới 'a' thì engine đã đổi thành 'à'");
+        assert_eq!(same, 3, "c, h và 'o' cuối vẫn trùng vị trí");
+    }
+
+    #[test]
+    fn a_lost_character_shows_where_it_went_missing() {
+        let (at, same) = diff_stats(&chars("tieengs"), &chars("tiengs"));
+        assert_eq!(at, 3, "hai chữ 'e' đầu trùng, tới vị trí 3 mới lệch");
+        assert_eq!(same, 3);
+    }
 }

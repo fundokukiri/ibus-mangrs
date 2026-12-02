@@ -60,12 +60,33 @@ muốn test, rồi tool gõ. Trong lúc gõ đừng chuyển cửa sổ — phí
 | `--delay <giây>` | đếm ngược trước khi gõ (mặc định 5) |
 | `--newline` | mỗi chuỗi một dòng (mặc định nối liền bằng dấu cách) |
 | `--dry-run` | in kế hoạch rồi thoát |
+| `--no-compare` | không Ctrl+A/Ctrl+C sau khi gõ xong |
 
 Trong file và `--text`: `\n` = Enter, `\b` = Backspace, `\t` = Tab,
 `\\` = dấu gạch chéo ngược.
 
 Nội dung là **phím bạn bấm**, không phải chữ có dấu: muốn ra `chào` thì viết
 `chaof`. Ký tự có dấu sẵn trong file sẽ bị bỏ qua (bàn phím thật không gõ được).
+
+## Tự so với chuỗi gốc sau khi gõ xong
+
+Gõ xong, tool bấm **Ctrl+A → Ctrl+C**, đọc clipboard (`wl-paste`, hoặc `xclip`)
+rồi so chữ app nhận được với **đúng chuỗi nó định gõ**:
+
+```
+so với chuỗi gốc: 232/255 ký tự giống
+  lệch đầu tiên ở ký tự 87
+    gốc: chaof caaujj tieengsj vieetj naafy caauj pussh coer
+    app: chào cậu tiếng việt này cậu push core
+    độ dài: gốc 255 ký tự, app 241 ký tự
+```
+
+- `gốc` = phím tool đã bấm; `app` = chữ thật trong app.
+- Khác nhau là **bình thường** ở chỗ engine chuyển `chaof` → `chào`; điều cần
+  chú ý là **độ dài** và những chỗ mất/thừa hẳn ký tự.
+- Chạy lại ở tốc độ chậm hơn: nếu chỗ lệch biến mất thì lỗi do tốc độ.
+
+Bước này chạy **sau khi gõ xong** nên Ctrl+A không xoá gì. Muốn bỏ: `--no-compare`.
 
 ## Đọc kết quả
 
