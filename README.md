@@ -206,8 +206,8 @@ Những điều nên biết trước khi gửi:
 - [README-en.md](docs/README-en.md) — English readme.
 - [SECURITY.md](SECURITY.md) — ranh giới tin cậy, rủi ro còn lại, cách kiểm tra và thu hồi quyền
   (bản tiếng Anh: [docs/SECURITY-en.md](docs/SECURITY-en.md)).
-- [ARCHITECTURE.md](ARCHITECTURE.md) — kiến trúc engine (dành cho người sửa code).
-- [CHANGELOG.md](CHANGELOG.md) — thay đổi theo từng bản phát hành.
+- [ARCHITECTURE.md](docs/internal/ARCHITECTURE.md) — kiến trúc engine (dành cho người sửa code).
+- [CHANGELOG.md](docs/internal/CHANGELOG.md) — thay đổi theo từng bản phát hành.
 - Phím tắt mở bằng GUI; luật cho Chrome/Firefox trên GNOME Wayland cần GNOME Shell extension
   kèm theo (`data/extension/README.md`).
 

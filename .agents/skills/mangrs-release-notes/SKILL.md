@@ -1,15 +1,15 @@
 ---
 name: mangrs-release-notes
-description: Exact format and rules for MăngRS internal logs (CHANGELOG.md and DEVLOG.md), the four-place version bump, and commit/PR/issue text. Use when updating or creating CHANGELOG.md or DEVLOG.md, cutting a release version, bumping the version, or writing a commit message, PR description, or issue text.
+description: Exact format and rules for the MăngRS internal logs under docs/internal/ (CHANGELOG.md and DEVLOG.md), the four-place version bump, and commit/PR/issue text. Use when updating or creating docs/internal/CHANGELOG.md or docs/internal/DEVLOG.md, cutting a release version, bumping the version, or writing a commit message, PR description, or issue text.
 ---
 
 # MăngRS release notes
 
 ## Internal logs
 
-`CHANGELOG.md` and `DEVLOG.md` are organized by release, newest first. Only rounds that change the
+`docs/internal/CHANGELOG.md` and `docs/internal/DEVLOG.md` are organized by release, newest first. Only rounds that change the
 IME's code update the top release section of each file — features, bug fixes, additions and the
-like; a round that only touches `.md` files (AGENTS.md, ARCHITECTURE.md, READMEs, the docs
+like; a round that only touches `.md` files (AGENTS.md, docs/internal/ARCHITECTURE.md, READMEs, the docs
 themselves) is committed but never logged there. A new section is opened at the top only when a new
 release starts. Sections of already-released versions are never edited. Each round adds only its own
 relevant content, in the format its file already uses.
@@ -32,7 +32,7 @@ One section per release version, newest first: `## [vX.Y.Z] - DD/MM/YYYY`.
 - Quote menu names, options, and file paths; end lines with the issue/PR number (#28).
 - Plain language, no emoji, never invent changes; fixes not yet verified on real apps are marked as
   such.
-- Detailed round-by-round debugging history goes to `DEVLOG.md`, not the changelog.
+- Detailed round-by-round debugging history goes to `docs/internal/DEVLOG.md`, not the changelog.
 - Keep every entry short: what the user sees with one concrete example and the cause/fix in one
   clause — no implementation narrative, no test recitals.
 - In `[Unreleased]`, when a later change supersedes an earlier entry, fold the older entry into the

@@ -5,7 +5,7 @@ description: Hard invariants for MăngRS engine code — the delete transport, p
 
 # MăngRS engine fixes
 
-Read `ARCHITECTURE.md` before touching engine code. It carries protocol facts, engine invariants,
+Read `docs/internal/ARCHITECTURE.md` before touching engine code. It carries protocol facts, engine invariants,
 bamboo-core quirks, and the delete-transport rules. The rules below are the ones earned by real
 crashes and by measured freezes — treat them as hard rules.
 
@@ -27,7 +27,7 @@ engine or IBus event paths; tests and provably unreachable branches only, with a
 
 ## Delete transport
 
-The delete-transport safety rules in `ARCHITECTURE.md` are hard rules, each earned by a real crash.
+The delete-transport safety rules in `docs/internal/ARCHITECTURE.md` are hard rules, each earned by a real crash.
 Violating them logs users out. Read that section before changing any delete/key path.
 
 ## Prediction model

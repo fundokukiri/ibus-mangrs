@@ -7,7 +7,7 @@ description: The gate a MăngRS code-change round must pass, plus cargo resource
 
 ## Round structure (RAM/CPU discipline)
 
-Details in `ARCHITECTURE.md` § Testing, "Resource-aware verification".
+Details in `docs/internal/ARCHITECTURE.md` § Testing, "Resource-aware verification".
 
 - Iterate with targeted `cargo test --lib <filter>` (one test binary, not ~20) plus `cargo check`
   for a fast pass.
@@ -120,4 +120,4 @@ for still-running background tasks and stop them. Never touch the owner's sessio
 the desktop). Kill the engine with `pkill -x ibus-engine-man` — comm truncates at 15 chars, and
 `-f` also matches your own shell.
 
-Live-daemon testing, gdbus driving, and debug-log recipes: `ARCHITECTURE.md` § Testing.
+Live-daemon testing, gdbus driving, and debug-log recipes: `docs/internal/ARCHITECTURE.md` § Testing.
