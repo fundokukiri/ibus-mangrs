@@ -62,7 +62,7 @@ none = "No results"
 page_kind = "Page"
 
 [misc]
-status_stale = "a newer build is installed, restart IBus"
+status_stale = "A newer build is installed, restart IBus"
 debug_copy_path = "Copy path"
 section_try = "Try typing"
 debug_open_folder = "Open folder"
@@ -74,7 +74,7 @@ debug_pause = "Pause scrolling"
 debug_log_missing = "No log path"
 debug_log_absent = "not written yet"
 debug_kind = "Line type"
-debug_try_placeholder = "Type here, the log on the left follows"
+debug_try_placeholder = "Type here to watch the log on the left"
 section_system = "System"
 section_insert = "Insertion"
 section_files = "Files"
@@ -85,7 +85,7 @@ status_unknown = "Engine unknown"
 status_running = "Engine is running"
 status_stopped = "Engine is not running"
 status_stopped_hint = "IBus starts the engine on the first keystroke"
-metric_avg = "Avg delay"
+metric_avg = "Average delay"
 metric_max = "Max"
 metric_log = "Log"
 debug_hide_text = "Hide what I typed and my macros when copying"
@@ -170,15 +170,15 @@ subtitle = "How typed text reaches the app"
 
 [rows.charset]
 title = "Character set"
-subtitle = "Unicode and 10 legacy tables"
+subtitle = "Unicode daily, 10 legacy tables"
 
 [rows.hotkey_mode]
 title = "Display-mode shortcut"
-subtitle = "Switches input mode by key"
+subtitle = "Assign a combo to cycle modes"
 
 [rows.hotkey_enabled]
 title = "Vietnamese on/off shortcut"
-subtitle = "Turns Vietnamese on or off by key"
+subtitle = "Assign a combo to toggle it"
 
 [rows.hotkey_app_rule]
 title = "Per-app rule shortcut"
@@ -228,7 +228,7 @@ subtitle = "f, j, w act as onsets"
 
 [rows.abbrev]
 title = "Keeps đ in abbreviations"
-subtitle = "ddc, ddk stay đ"
+subtitle = "ddc, ddk still become đc, đk"
 
 [rows.bypass_url]
 title = "No tones after URLs"
@@ -347,7 +347,7 @@ subtitle = "How Backspace eats a tone"
 
 [rows.nav_key_while_preedit]
 title = "Navigation while a word is open"
-subtitle = "The first arrow key while a word is open"
+subtitle = "Arrow keys while a word is open"
 
 [rows.flow_per_key_delay]
 title = "Flow: show the mark"
@@ -668,7 +668,7 @@ reset_body = "The configuration returns to defaults. Shorthand and the dictionar
 debug_heading = "Turn debug mode on?"
 debug_body = "The engine logs its decisions to ~/.cache/ibus-mangrs/debug.log. The two options also log private text, so read the log before attaching it to an issue."
 debug_text_check = "Log the text"
-debug_keys_check = "Keylogger"
+debug_keys_check = "Log every key"
 debug_apply = "Turn on"
 
 [groups.other.advanced]
@@ -761,7 +761,7 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
-adaptive_wait = "Experimental: when an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Tuning stays the floor."
+adaptive_wait = "When an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Typing tuning stays the floor."
 debug_buffer = "The text currently in the test box, read from the box itself rather than from the IME."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
 debug_hide = "On: the report replaces what was typed with *** and keeps only the macro count. Off: it carries both."
@@ -813,7 +813,7 @@ extension_logout = "Log out and back in so GNOME loads the new extension."
 reset_defaults = "Overwrites config.toml with the defaults, including the panel menu, per-app rules and shortcuts. Shorthand and the dictionary stay."
 experimental_features = "The master switch of the Experimental tab. Off locks every row below and typing runs on defaults, your values stay saved."
 macro_valid_words = "A shortcut matching a real Vietnamese word, such as cam, does not expand, so normal typing is never blocked. On, shorthand wins; to type the word, press Backspace once and retype the key."
-echo_stale = "Waits for the virtual Backspace keys to come back before the committed text lands, so nothing is lost on Wayland. The number is the wait limit, default 150."
+echo_stale = "Waits for the virtual Backspace keys to come back before the committed text lands, so nothing is lost on Wayland. The number is the wait limit, default 5."
 idle_commit = "Pausing on an underlined word commits it, as if Space was pressed. The number is the pause threshold."
 flow_per_key = "Flow shows the accented letter while you type. The number is the delay before the text lands, lower shows marks sooner."
 flow_backspace_retrack = "Erase one letter of a finished word and type a new mark: the word keeps changing instead of falling back to plain letters."
