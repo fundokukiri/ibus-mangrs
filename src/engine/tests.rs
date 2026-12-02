@@ -3352,9 +3352,7 @@ fn dictionary_words_are_never_restored() {
         dictionary_enabled: true,
         ..Config::default()
     });
-    let mut dict = Dictionary {
-        words: std::collections::HashSet::new(),
-    };
+    let mut dict = Dictionary::default();
     dict.set_words(["wỉndow"].iter().map(|s| s.to_string()));
     e.dictionary = Some(dict);
     let (word, raw) = ("wỉndow".to_string(), "windowf".to_string());
