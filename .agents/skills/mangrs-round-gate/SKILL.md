@@ -1,6 +1,6 @@
 ---
 name: mangrs-round-gate
-description: The gate a MăngRS code-change round must pass, plus cargo resource discipline, GUI tests on a virtual display, and installing/testing from a distrobox container. Use when running or reporting a round's verification, running GUI tests, deciding how to invoke cargo, or installing the built engine on the host.
+description: The gate a MăngRS code-change round must pass, plus cargo resource discipline, GUI tests on a virtual display, the e2e suites against the real binary, and installing/testing from a distrobox container. Use when running or reporting a round's verification, running GUI or e2e tests, deciding how to invoke cargo, or installing the built engine on the host.
 ---
 
 # MăngRS round gate
@@ -111,6 +111,29 @@ The agent may run inside a distrobox container. Then `/usr` is the container's, 
   that way — the tests would run in the container while the broadway display stayed outside — so
   `scripts/gui-test.sh` detects the shim and re-runs itself inside the container; run it as usual
   from either side.
+
+## The e2e suites (not part of the gate)
+
+The 14 `tests/e2e_*.rs` suites (55 cases) drive the real release binary over a private D-Bus
+session. They are `#[ignore]`d by design, so plain `cargo test` never fires an engine at the
+owner's bus. Run them when a change reaches the wire — protocol deletes, preedit shapes, modes,
+charsets, input methods — then report the result separately from the gate.
+
+```sh
+nice -n 19 env -u RUSTC_WRAPPER cargo build --release --features gui -j 8   # run.sh only builds when the binary is MISSING
+nice -n 19 env CARGO_BUILD_JOBS=8 tests/e2e/run.sh              # all 14 targets, ~2.5 min
+nice -n 19 env CARGO_BUILD_JOBS=8 tests/e2e/run.sh modes        # one feature file
+MANGRS_E2E_FILTER=xim tests/e2e/run.sh modes                    # one case substring
+```
+
+`run.sh` builds only when the release binary is missing, so a stale `target/release/` silently
+tests old code — build explicitly first. `cargo test` stops at the first red target, so after a
+failure re-run the later features individually to learn their real state. Read a run back with
+`grep -E '^\[(PASS|FAIL)\]' <log>`.
+
+Because `/dev/uinput` is writable in the container, the injection branches really resolve, but the
+cases never press keys — they assert on the signal stream. What they cannot prove: behaviour inside
+real desktop applications, or the engine under the host's live `ibus-daemon`.
 
 ## No leftover processes
 
