@@ -22,6 +22,14 @@ MANGRS_SIM_MODE=preedit ./run.sh --text "hieenj "
 MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "     # the experimental rewrite switch
 ```
 
+Inside a distrobox container `/usr/lib/ibus-mangrs/` is the **container's** copy; the engine the real
+desktop runs lives at `/run/host/usr/lib/ibus-mangrs/` and can be tested as is:
+
+```sh
+MANGRS_SIM_ENGINE=/run/host/usr/lib/ibus-mangrs/ibus-engine-mangrs \
+    ./run.sh --text "hieenj " --speed 40 --lag 30
+```
+
 Rebuild it after changing `src/main.rs` (this replaces the committed binary):
 
 ```sh
