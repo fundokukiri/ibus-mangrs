@@ -7677,8 +7677,16 @@ fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
         },
     );
     e.set_uinput_available(true);
-    let _ = type_str(&mut e, "chaoff");
-    let _ = e.set_surrounding("chaof".to_string(), 5);
+    // A real client reports after every change: mirror the engine's own tail,
+    // so the word starts on the atomic route.
+    let mut feed = |e: &mut Engine, c: char| {
+        let _ = e.process_char(c);
+        let seen = e.tail.clone();
+        let _ = e.set_surrounding(seen.clone(), seen.chars().count() as u32);
+    };
+    for c in "chaoff".chars() {
+        feed(&mut e, c);
+    }
     let actions = e.backspace().expect("the key belongs to us");
     assert!(!actions.contains(&Action::Forward), "{actions:?}");
     assert!(e.deferred_fix.is_none(), "no deferred correction");
@@ -7801,5 +7809,62 @@ fn the_atomic_route_needs_a_real_report() {
     assert!(
         !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
         "no report, so no protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn the_atomic_route_refuses_a_client_that_swallowed_a_protocol_delete() {
+    // `các cậu` came out `cauậu` in Chrome: the protocol delete was dropped,
+    // the commit landed over the un-erased word. A client with that verdict
+    // keeps the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "tie");
+    let seen = e.tail.clone();
+    let _ = e.set_surrounding(seen.clone(), seen.chars().count() as u32);
+    e.note_delete_verdict(true);
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "a dropped-delete client must not take the protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn the_atomic_route_never_touches_a_chrome_page() {
+    // The owner's log: `các cậu` came out `cauậu` in a Chrome page, where the
+    // report describes the browser's own widget instead of the page. The
+    // protocol delete never reaches that widget, so the atomic route must
+    // refuse and the word stays on the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_client(Some("gnome-shell:gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut actions = Vec::new();
+    for c in "caauj".chars() {
+        actions.extend(e.process_char(c));
+        // The browser reports its search box: nothing of our word in it.
+        let _ = e.set_surrounding("search".to_string(), 6);
+    }
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no protocol delete in a Chrome page: {actions:?}"
     );
 }

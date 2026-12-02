@@ -749,12 +749,43 @@ impl Engine {
         // A real report is required, not only the permission to send a delete:
         // without one the server turns the delete into injected key presses,
         // which is the two-channel route this switch exists to avoid.
-        if !self.flow_atomic_rewrite
-            || !self.protocol_delete_ok()
-            || !self.surrounding_data_ok()
-            || self.key_delete_only()
-        {
+        if !self.flow_atomic_rewrite {
             return None;
+        }
+        // The route is decided once per word: switching it mid-word mixed a
+        // protocol delete with injected keys and turned `các cậu` into
+        // `cauậu` (Chrome's report flapped between two contexts).
+        // The safety facts are re-read every keystroke even for a locked word:
+        // a report that vanished or a client that just swallowed a delete must
+        // never get another protocol delete sent blind.
+        let reachable = self.protocol_delete_ok()
+            && self.surrounding_data_ok()
+            && !self.key_delete_only()
+            && !self.drops_deletes();
+        if !reachable {
+            // Only a client fact locks the word onto the per-key route; a
+            // report that has not arrived yet is no verdict, or every word
+            // typed before the first report would never take the switch.
+            if self.key_delete_only() || self.drops_deletes() {
+                self.atomic_word = Some(false);
+            }
+            return None;
+        }
+        match self.atomic_word {
+            Some(false) => return None,
+            Some(true) => {}
+            None => {
+                // Only a client that proved it holds our own text, never
+                // swallowed a delete, and reports around the caret may take
+                // the protocol route.
+                let usable = self.report_describes_our_word();
+                // No report yet is not a verdict about this word: the route
+                // locks when a rewrite actually happens (see the per-key arm),
+                // so a report arriving mid-word cannot switch it.
+                if !usable {
+                    return None;
+                }
+            }
         }
         let base_chars = base.chars().count();
         let common = base
@@ -769,6 +800,7 @@ impl Engine {
         if d == 0 {
             return None;
         }
+        self.atomic_word = Some(true);
         let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
         if matches!(delete, Action::ForwardBackspaces(_)) {
             // The browser-marker transport presses keys: not atomic.
@@ -806,6 +838,9 @@ impl Engine {
         let insert: String = want.chars().skip(common).collect();
         let mut actions = Vec::new();
         if d > 0 {
+            // This word rewrites through the per-key route: no later keystroke
+            // may switch it to the protocol delete mid-word.
+            self.atomic_word = Some(false);
             if self.autocomplete_selection() {
                 actions.push(Action::DeleteBefore(d as u32));
             } else {
