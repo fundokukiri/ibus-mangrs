@@ -772,6 +772,17 @@ impl EngineHandler {
                 // aborts on the loop pass with the rewrite stashed for
                 // reconcile. The branch emits nothing: the parked commits
                 // must not reach the wire while the focus is in flight.
+                // A FocusOut arriving in the same instant as our own injected
+                // key is the client reacting to that key: deferring it only to
+                // abort 100ms later dropped the parked character (owner's
+                // report, `buf commit=defer … forced=1` then `buf drop
+                // why=focus_out`). Ignore it and keep the burst intact — the
+                // real switch, if there was one, still arrives as a FocusIn
+                // of a different client.
+                if self.burst.injection_moved_focus() {
+                    debug_log::log("ctx focus=out ignored why=own_injection");
+                    return msg.method_return();
+                }
                 if member != "Disable"
                     && defer_focus_out_during_burst(
                         &mut engine,
@@ -1323,6 +1334,9 @@ fn burst_watch_window(engine: &Engine) -> Duration {
 /// so an app that echoes slowly keeps its burst alive while one that
 /// stops echoing gets its burst aborted on the tick path (the engine's
 /// stale window measures from the batch arming, not from the last echo).
+/// How soon after our own injected key a FocusOut still counts as its echo.
+const SPURIOUS_FOCUS_OUT: Duration = Duration::from_millis(3);
+
 #[derive(Default)]
 struct BurstWatch {
     /// Echoes still expected from the armed burst(s).
@@ -1330,6 +1344,11 @@ struct BurstWatch {
     /// When the remaining echoes are declared lost; `None` = no burst
     /// armed.
     deadline: Option<Instant>,
+    /// When the virtual keyboard last pressed a key for us. A client that
+    /// reports FocusOut in the same instant is reacting to that injection,
+    /// not to the user changing windows — measured 84/84 times in the
+    /// owner's log, every one of them 0 ms after a write.
+    last_inject: Option<Instant>,
 }
 
 impl BurstWatch {
@@ -1338,6 +1357,7 @@ impl BurstWatch {
         if n > 0 {
             self.expected += n;
             self.deadline = Some(Instant::now() + burst_watch_window(engine));
+            self.last_inject = Some(Instant::now());
         }
     }
 
@@ -1350,6 +1370,13 @@ impl BurstWatch {
         } else {
             None
         };
+    }
+
+    /// Whether the last injected key is fresh enough that a FocusOut right
+    /// behind it is the client reacting to our own key, not the user leaving.
+    fn injection_moved_focus(&self) -> bool {
+        self.last_inject
+            .is_some_and(|at| at.elapsed() < SPURIOUS_FOCUS_OUT)
     }
 
     /// Whether a rewrite burst is still in flight — echoes are still
