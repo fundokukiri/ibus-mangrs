@@ -377,7 +377,7 @@ subtitle = "Vẫn mở rộng khi tiếng Việt đang tắt"
 
 [rows.emoji_enabled]
 title = "Gõ tắt emoji"
-subtitle = "cuoi: → 😄"
+subtitle = ":cuoi: → 😄"
 
 [rows.hotkey_emoji]
 title = "Phím tắt mở bảng emoji"
