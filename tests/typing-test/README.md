@@ -135,14 +135,12 @@ lỗi do tốc độ hay do mode.
 
 ## Giới hạn đã biết
 
-- **Dưới ~20ms là không tin được**: đo được là tầng bơm phím làm rơi ký tự ngẫu
-  nhiên (nhãn `[[12]]` tới app thành `[[1]]`). Ở tốc độ đó chữ mất không phải
-  lỗi engine.
 - **Ngưỡng tốc độ đo được**: 30ms, 60ms và 150ms cho ra chữ **giống hệt nhau**
-  (so từng ký tự, cùng một file); 20ms thì mất ký tự ngẫu nhiên. Vòng bơm phím đo
-  được 30-33ms trên máy này (`adapt extra=30 ms=33 why=roundtrip burst=3` trong
-  debug log), nên đừng tin kết quả dưới ~30ms. Người gõ thật 80-200ms nên nằm
-  ngoài vùng rủi ro.
+  (so từng ký tự, cùng một file); 20ms thì mất ký tự ngẫu nhiên (nhãn `[[12]]`
+  từng tới app thành `[[1]]`). Vòng bơm phím đo được 30-33ms trên máy này
+  (`adapt extra=30 ms=33 why=roundtrip burst=3` trong debug log), nên đừng tin
+  kết quả dưới ~30ms — ở đó chữ mất không phải lỗi engine. Người gõ thật
+  80-200ms nằm ngoài vùng rủi ro.
 - **Shift chưa tới được app** trên desktop này: `Xin` ra `xin`, `>>` mất. Nhãn
   của tool vì thế dùng phím thường (`[[60]]`), và nên viết thường trong file.
 - Tool không kiểm tra mode đang bật: nếu app của bạn có **app rule** ghim mode
