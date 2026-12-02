@@ -307,6 +307,12 @@ pub struct Engine {
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
     per_key_park: Option<(Instant, String)>,
+    /// The last per-key batch handed to the application, with the moment it
+    /// went out. A report written before it landed must not shrink the base:
+    /// the batch is already on its way (both channels keep their order), so
+    /// counting from the shorter screen re-sends text the client will get
+    /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MS`.
+    in_flight_batch: Option<(Instant, String)>,
     /// What the application certainly holds while that batch is in flight:
     /// the tail minus the pending insert, as `per_key_coalesce` computed it
     /// when the batch armed (the screen state before the batch's deletes
@@ -675,6 +681,8 @@ impl Engine {
     /// only the commit landed), so the rewrite must wait until the physical
     /// key is long gone. Also the engine-side default of the config knob.
     pub const DEFERRED_FIX_MS: u64 = 150;
+    /// How long a flushed batch is still assumed to be on its way.
+    const IN_FLIGHT_MS: u128 = 250;
 
     pub fn new(method: Method, mode: Mode) -> Self {
         let mut engine = Self {
@@ -732,6 +740,7 @@ impl Engine {
             last_inject: None,
             timed_commits: Vec::new(),
             per_key_park: None,
+            in_flight_batch: None,
             in_flight_landed: String::new(),
             word_mode: None,
             atomic_word: None,
@@ -1399,6 +1408,7 @@ impl Engine {
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
                 let (_, text) = self.per_key_park.take().unwrap();
+                self.in_flight_batch = Some((Instant::now(), text.clone()));
                 Some(Action::CommitNow(text))
             }
             _ => None,
@@ -1880,6 +1890,27 @@ impl Engine {
     /// assumption eats characters the client has not applied yet: the
     /// owner's `caua` lost the word's `c` to exactly that gap, because the
     /// just-flushed `u` sat in the same dispatch as the rewrite.
+    /// A report that stops exactly one batch short of `assumed` was written
+    /// before that batch landed; the base stays at `assumed`.
+    pub(super) fn batch_still_in_flight(&self, reported: &str, assumed: &str) -> bool {
+        let Some((at, batch)) = self.in_flight_batch.as_ref() else {
+            return false;
+        };
+        if at.elapsed().as_millis() > Self::IN_FLIGHT_MS || batch.is_empty() {
+            return false;
+        }
+        let expected: String = assumed
+            .chars()
+            .take(
+                assumed
+                    .chars()
+                    .count()
+                    .saturating_sub(batch.chars().count()),
+            )
+            .collect();
+        reported == expected
+    }
+
     pub(super) fn reported_base(&self, assumed: &str) -> Option<String> {
         let (text, cursor) = self.surrounding.as_ref()?;
         let end = text

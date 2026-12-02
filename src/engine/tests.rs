@@ -8109,7 +8109,6 @@ fn flow_typed_lagging_by(keys: &str, lag: usize) -> String {
 }
 
 #[test]
-#[ignore = "tái hiện lỗi lặp chữ khi app chậm nhịp; sửa đang chờ (xem DEVLOG)"]
 fn a_lagging_app_never_gets_duplicated_text() {
     // Owner's report: Flow duplicated letters long before the atomic switch
     // existed (`hiêên`). The engine's own model is fine; an app that applies

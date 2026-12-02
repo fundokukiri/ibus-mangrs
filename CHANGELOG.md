@@ -9,6 +9,10 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Flow lặp chữ khi ứng dụng hiển thị chậm hơn nhịp gõ: gõ `hieenj` ra `hiêên`, `giaais` ra `giaaiss`.
+  Engine gửi lại đúng đoạn vừa gửi vì báo cáo màn hình của ứng dụng còn cũ hơn cụm phím đang trên
+  đường tới nó; giờ cụm vừa gửi được coi là đang bay nên không bị gửi lại.
+
 - Flow có thể ăn mất một chữ khi đổi dấu: gõ `hieenj` ra `hện` thay vì `hiện`. Ngay sau khi engine gửi
   ký tự vừa gõ, lần xoá kế tiếp tính theo màn hình engine *tự cho là* đã có ký tự đó, trong khi ứng
   dụng chưa nhận, nên xoá quá một ký tự. Giờ số ký tự xoá lấy theo báo cáo của chính ứng dụng, nên
