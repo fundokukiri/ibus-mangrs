@@ -344,6 +344,9 @@ struct Ui {
     macro_valid_words: adw::SwitchRow,
     keep_composed_words: adw::SwitchRow,
     keep_repeats_raw: adw::SwitchRow,
+    /// Experimental "Flow: vá trong một khung": a rewrite goes out as one
+    /// protocol delete plus one commit.
+    flow_atomic_rewrite: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
     /// committed word repairs its mark (see `engine::retone`).
     retone_committed: adw::ComboRow,
@@ -759,6 +762,8 @@ impl Ui {
         self.keep_composed_words
             .set_active(config.keep_composed_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
+        self.flow_atomic_rewrite
+            .set_active(config.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(config.retone_committed));
         self.suggest_words.set_active(config.suggest_words);
@@ -947,6 +952,7 @@ impl Ui {
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_composed_words = self.keep_composed_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
+        config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
         config.retone_committed = match self.retone_committed.selected() {
             1 => RetoneMode::Mark,
             2 => RetoneMode::MarkLineEnd,
@@ -1013,6 +1019,7 @@ impl Ui {
             config.macro_expand_valid_words = saved_experimental.macro_expand_valid_words;
             config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
+            config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.retone_committed = saved_experimental.retone_committed;
             config.suggest_words = saved_experimental.suggest_words;
             config.preferred_backend = saved_experimental.preferred_backend;
@@ -1036,10 +1043,11 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 6] = [
+        let rows: [&gtk4::Widget; 7] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
+            self.flow_atomic_rewrite.upcast_ref(),
             self.retone_committed.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
@@ -1061,6 +1069,7 @@ impl Ui {
             .set_active(d.macro_expand_valid_words);
         self.keep_composed_words.set_active(d.keep_composed_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
+        self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(d.retone_committed));
         self.suggest_words.set_active(d.suggest_words);
@@ -1081,6 +1090,7 @@ impl Ui {
             .set_active(c.macro_expand_valid_words);
         self.keep_composed_words.set_active(c.keep_composed_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
+        self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(c.retone_committed));
         self.suggest_words.set_active(c.suggest_words);

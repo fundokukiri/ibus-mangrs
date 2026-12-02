@@ -49,6 +49,12 @@ pub struct Config {
     /// timer. Off by default: today a hold stops at the composed pair
     /// (`o` → `ô`).
     pub keep_repeats_raw: bool,
+    /// Experimental: Flow's rewrites (a mark typed, changed, or restored) go
+    /// out as one protocol delete plus one commit in the same action list, so
+    /// the application draws a single frame instead of the half-deleted word.
+    /// Off by default: the per-key route is the one every transport is tested
+    /// with, and a client without surrounding reports keeps it either way.
+    pub flow_atomic_rewrite: bool,
     /// Experimental: a tone key repairs a word that is already committed.
     /// Move the caret to the end of the word (an arrow key or a click) and
     /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
@@ -1026,6 +1032,7 @@ impl Default for Config {
             extended_onsets: false,
             keep_composed_words: false,
             keep_repeats_raw: false,
+            flow_atomic_rewrite: false,
             retone_committed: RetoneMode::Off,
             suggest_words: false,
             dodge_inline_autocomplete: true,
@@ -2064,6 +2071,13 @@ children = ["preedit", "flow"]
         assert!(!c.bamboo_config().extended_onsets);
         let c: Config = toml::from_str("extended_onsets = true").unwrap();
         assert!(c.bamboo_config().extended_onsets);
+    }
+
+    #[test]
+    fn flow_atomic_rewrite_defaults_off_and_round_trips() {
+        assert!(!Config::default().flow_atomic_rewrite);
+        let c: Config = toml::from_str("flow_atomic_rewrite = true").unwrap();
+        assert!(c.flow_atomic_rewrite);
     }
 
     #[test]

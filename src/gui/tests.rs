@@ -128,6 +128,7 @@ fn gtk_widget_scenarios() {
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
+    the_atomic_rewrite_row_is_saved_and_locked_by_the_gate();
     experimental_css_parses();
     hotkey_action_choices_follow_the_experimental_switches();
     experimental_gate_toggle_keeps_the_saved_values();
@@ -1389,6 +1390,7 @@ fn refresh_round_trips_every_widget() {
         extended_onsets: true,
         keep_composed_words: true,
         keep_repeats_raw: true,
+        flow_atomic_rewrite: false,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,
@@ -2814,6 +2816,41 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     // A switch turned off after a shortcut exists drops back out.
     ui.suggest_words.set_active(false);
     assert!(!actions(&ui).contains(&"suggest_words"));
+}
+
+/// The new trial switch: the gate locks it, and with the gate on its value
+/// survives a save (the experimental field list read()/save() carry is easy to
+/// miss, and a missed one silently writes the default).
+fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
+    // The new trial switch: the gate locks it, and with the gate on the row's
+    // value survives a save (the list of experimental fields read()/save()
+    // carry is easy to miss, and a missed one silently writes the default).
+    let ui = widgets();
+    let macros = Macros::load();
+    let dictionary = Dictionary::load();
+    let _page = pages::experimental::build(&ui);
+    let saved = Config {
+        experimental_features: true,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    };
+    saved.save().expect("seed config");
+    ui.refresh(&Config::load(), &macros, &dictionary);
+    assert!(ui.flow_atomic_rewrite.is_sensitive());
+    assert!(
+        ui.flow_atomic_rewrite.is_active(),
+        "the saved value is shown"
+    );
+    let written = ui.read();
+    assert!(written.flow_atomic_rewrite, "save keeps it on");
+    let mut off = Config::load();
+    off.experimental_features = false;
+    off.save().expect("seed off");
+    ui.refresh(&Config::load(), &macros, &dictionary);
+    assert!(!ui.flow_atomic_rewrite.is_sensitive());
+    // Leave the sandbox on the shipped defaults: a later scenario refreshes
+    // with a default Config and `read()` starts from the file.
+    Config::default().save().expect("reset sandbox config");
 }
 
 /// Closing the experimental gate keeps every experimental value the user
