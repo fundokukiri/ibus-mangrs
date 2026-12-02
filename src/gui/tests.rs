@@ -105,6 +105,7 @@ fn gtk_widget_scenarios() {
     the_delete_button_still_removes_the_row();
     clicking_outside_closes_the_row_editor();
     the_add_button_carries_its_label();
+    clicking_the_key_column_opens_its_row();
     table_css_parses();
     close_test_windows();
     the_add_button_opens_a_dialog();
@@ -828,11 +829,6 @@ fn clicking_outside_closes_the_row_editor() {
         .and_then(|w| w.parent())
         .and_then(|w| w.parent())
         .expect("the editor column");
-    eprintln!(
-        "DBG column={} has-gesture={}",
-        column.type_().name(),
-        controller::<gtk4::GestureClick>(&column).is_some()
-    );
     let gesture =
         controller::<gtk4::GestureClick>(&column).unwrap_or_else(|| outside_click_filter(&page));
     gesture.emit_by_name::<()>("pressed", &[&1i32, &2f64, &2f64]);
@@ -845,6 +841,32 @@ fn clicking_outside_closes_the_row_editor() {
         "a click elsewhere closed the editor"
     );
     assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam\ndc = được");
+}
+
+/// The whole key column is a hit target, not only the lettering: a click on
+/// the cell's padding opens the row too.
+fn clicking_the_key_column_opens_its_row() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let cell = descendants::<gtk4::Box>(rows[0].upcast_ref())
+        .into_iter()
+        .find(|b| b.has_css_class("key-cell"))
+        .expect("the key cell");
+    click_cell(cell.upcast_ref());
+    let entries = row_entries(&rows[0]);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|e| gtk4::prelude::WidgetExt::is_visible(*e))
+            .count(),
+        2,
+        "the row is being edited"
+    );
+    assert_eq!(entries[0].text(), "vn", "the key field holds the key");
+    assert_eq!(entries[1].text(), "Việt Nam");
 }
 
 /// The add button is a labelled pill, not a bare plus sign on the toolbar.

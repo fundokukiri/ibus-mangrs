@@ -71,6 +71,23 @@ fn caption(single: bool) -> gtk4::Box {
     bar
 }
 
+/// Which field the caret belongs in when a row opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Focus {
+    Key,
+    Value,
+}
+
+/// The key cell asks for the key field, the value cell for the value field;
+/// a single-field table has no key field to give it to.
+fn editor_focus(want_key: bool, single: bool) -> Focus {
+    if want_key && !single {
+        Focus::Key
+    } else {
+        Focus::Value
+    }
+}
+
 /// How many characters the key column shows before it ellipsizes.
 const KEY_COLUMN: i32 = 12;
 
@@ -701,7 +718,9 @@ fn add_row(
     let open = Rc::new(std::cell::Cell::new(false));
     let commit_slot: CommitSlot = Rc::new(RefCell::new(None));
     let single_field = single;
-    let begin: Rc<dyn Fn()> = {
+    // `true` means the click landed on the key column, so the caret belongs in
+    // the key field; the key cell used to focus the value field every time.
+    let begin: Rc<dyn Fn(bool)> = {
         let open = open.clone();
         let editing = editing.clone();
         let commit_slot = commit_slot.clone();
@@ -710,8 +729,7 @@ fn add_row(
         let value_label = value_label.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
-        let value_focus = value_in.clone();
-        Rc::new(move || {
+        Rc::new(move |want_key: bool| {
             if open.replace(true) {
                 return;
             }
@@ -722,8 +740,14 @@ fn add_row(
                 key_in.set_visible(true);
             }
             value_in.set_visible(true);
-            value_focus.grab_focus();
-            value_focus.select_region(0, -1);
+            let focus = match editor_focus(want_key, single_field) {
+                Focus::Key => key_in.upcast_ref::<gtk4::Widget>(),
+                Focus::Value => value_in.upcast_ref::<gtk4::Widget>(),
+            };
+            focus.grab_focus();
+            if let Some(entry) = focus.downcast_ref::<gtk4::Entry>() {
+                entry.select_region(0, -1);
+            }
         })
     };
     // Back to two cells. Separate from the `open` guard because a commit has
@@ -809,16 +833,15 @@ fn add_row(
     // would run on Enter, so a click anywhere else ends the edit the same way.
     *commit_slot.borrow_mut() = Some(commits.clone());
     {
-        let begin = begin.clone();
+        let run = begin.clone();
         let click = gtk4::GestureClick::new();
         click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        click.connect_released(move |_, _, _, _| run(true));
+        cell.add_controller(click);
         let run = begin.clone();
-        click.connect_released(move |_, _, _, _| run());
-        chip.add_controller(click);
         let click = gtk4::GestureClick::new();
         click.set_button(gtk4::gdk::BUTTON_PRIMARY);
-        let run = begin.clone();
-        click.connect_released(move |_, _, _, _| run());
+        click.connect_released(move |_, _, _, _| run(false));
         value_label.add_controller(click);
     }
     for (field, is_key) in [(&key_in, true), (&value_in, false)] {
@@ -840,5 +863,23 @@ fn add_row(
             focus.connect_leave(move |_| commit());
             field.add_controller(focus);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{editor_focus, Focus};
+
+    /// The caret follows the cell that was clicked: the key column opens the
+    /// row with the key field focused, not with the caret down in the value.
+    #[test]
+    fn the_clicked_cell_owns_the_caret() {
+        assert_eq!(editor_focus(true, false), Focus::Key);
+        assert_eq!(editor_focus(false, false), Focus::Value);
+        assert_eq!(
+            editor_focus(true, true),
+            Focus::Value,
+            "a single-field table has no key field"
+        );
     }
 }
