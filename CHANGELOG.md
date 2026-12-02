@@ -7,6 +7,14 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ## [Unreleased]
 
+### Fixed
+
+- With the experimental "Flow: vá trong một khung" switch on, a word typed in a Chrome page could come
+  out with a letter doubled or left over (`các cậu` became `các cauậu`): the browser reports its own
+  widget instead of the page, so the protocol delete never reached the text while the replacement was
+  written anyway. A word now keeps one rewriting route from start to finish, and a client whose report
+  does not hold our own word, or that already swallowed a delete, never gets the protocol route.
+
 ### Added
 
 - An experimental switch "Flow: vá trong một khung" (tab "Thử nghiệm", off by default): in Flow, a mark

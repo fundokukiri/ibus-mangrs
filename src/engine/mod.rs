@@ -439,6 +439,10 @@ pub struct Engine {
     /// under the user's hands (duplicated or invisible text). Locked at the
     /// first key of a word, released when the word ends.
     word_mode: Option<Mode>,
+    /// The rewrite route this word started on (`flow_atomic_rewrite`): a word
+    /// never switches between the protocol delete and the per-key route, which
+    /// is how `các cậu` came out `cauậu` when Chrome's report flapped.
+    atomic_word: Option<bool>,
     /// The word being typed follows a URL/email/path character: keep it raw
     /// until the next terminator (URL/email/path bypass).
     url_word: bool,
@@ -730,6 +734,7 @@ impl Engine {
             per_key_park: None,
             in_flight_landed: String::new(),
             word_mode: None,
+            atomic_word: None,
             url_word: false,
             url_span: false,
             scheme_pending: false,
@@ -1864,6 +1869,12 @@ impl Engine {
     /// `Xin chaoào`). The X11 session already deletes such a field with real
     /// key presses (no report at all there); on Wayland the relay ban and the
     /// foreign report were both satisfied, so nothing deleted.
+    /// True when the last report described our own word: the proof that a
+    /// protocol delete would reach the widget holding it.
+    pub(super) fn report_describes_our_word(&self) -> bool {
+        self.report_tracks_tail
+    }
+
     pub(super) fn key_delete_only(&self) -> bool {
         self.client_cannot_delete_surrounding() && !self.report_tracks_tail
     }
@@ -2049,6 +2060,7 @@ impl Engine {
     /// Release the word-mode lock (word ended or state reset).
     fn release_word_mode(&mut self) {
         self.word_mode = None;
+        self.atomic_word = None;
     }
 
     /// The user's Backspace went up. Injected Backspaces are only delivered
