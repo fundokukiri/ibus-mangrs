@@ -8066,3 +8066,71 @@ fn every_flushed_word_lands_the_same_text_as_an_unflushed_one() {
     }
     assert!(bad.is_empty(), "{} chỗ lệch: {bad:#?}", bad.len());
 }
+
+/// Gõ `keys` trong Flow khi app áp dụng chữ của engine chậm `lag` phím — đúng
+/// nhịp thật (`tail="hiê"` trong khi app mới có `hi`). Trả về chữ app nhận.
+fn flow_typed_lagging_by(keys: &str, lag: usize) -> String {
+    let mut e = per_key_engine(Mode::Flow);
+    e.set_transport_types_text(true);
+    let mut buf: Vec<char> = Vec::new();
+    fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+        for a in actions {
+            match a {
+                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize))
+                }
+                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
+    }
+    let mut queued: Vec<Vec<Action>> = Vec::new();
+    for c in keys.chars() {
+        queued.push(Vec::new());
+        while queued.len() > lag {
+            let oldest = queued.remove(0);
+            apply(&mut buf, &oldest);
+        }
+        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        let mut actions = e.process_char(c);
+        actions.extend(flush_per_key(&mut e));
+        if let Some(q) = queued.last_mut() {
+            q.extend(actions);
+        }
+    }
+    for q in queued {
+        apply(&mut buf, &q);
+    }
+    let actions = e.process_char(' ');
+    apply(&mut buf, &actions);
+    let actions = flush_per_key(&mut e);
+    apply(&mut buf, &actions);
+    buf.iter().collect()
+}
+
+#[test]
+#[ignore = "tái hiện lỗi lặp chữ khi app chậm nhịp; sửa đang chờ (xem DEVLOG)"]
+fn a_lagging_app_never_gets_duplicated_text() {
+    // Owner's report: Flow duplicated letters long before the atomic switch
+    // existed (`hiêên`). The engine's own model is fine; an app that applies
+    // our writes one or two keys late makes the per-key batch re-send text it
+    // already sent. The keys are the same, so the text must be too.
+    for lag in 1..=2 {
+        for keys in [
+            "hieenj",
+            "tieengs",
+            "dduwowngf",
+            "nguoif",
+            "chaof",
+            "quas",
+            "giaais",
+            "hieeur",
+            "tuowir",
+            "nghieemj",
+        ] {
+            let want = flow_two_ways(keys).0;
+            let got = flow_typed_lagging_by(keys, lag);
+            assert_eq!(got, want, "{keys} with the app {lag} keys behind");
+        }
+    }
+}
