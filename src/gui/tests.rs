@@ -2365,7 +2365,7 @@ fn every_switch_on_a_page_lands_on_the_same_edge() {
             .and_then(right_edge)
     };
     let first = pick("Xoá đuôi từ").expect("the X11 delete row");
-    let second = pick("Preedit cho app XIM").expect("the XIM row");
+    let second = pick("Preedit cho ứng dụng XIM").expect("the XIM row");
     assert_eq!(
         first, second,
         "every switch on the page must end on the same edge"
