@@ -1,0 +1,12 @@
+[package]
+name = "typing-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone and dependency-free but libc: it types on the real desktop, so it
+# must never join the engine's build or test gates.
+[workspace]
+
+[dependencies]
+libc = "0.2"
