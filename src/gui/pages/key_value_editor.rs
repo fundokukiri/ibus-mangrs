@@ -36,6 +36,8 @@ pub(crate) const TABLE_CSS: &str = "
 .key-chip label { font-family: monospace; font-size: 0.92em; font-weight: 600; }
 .dup-badge { border-radius: 6px; padding: 0 7px; min-height: 22px; background-color: alpha(currentColor, 0.10); }
 .dup-badge label { font-size: 0.82em; font-weight: 700; color: @warning_color; }
+.add-entry { border-radius: 999px; padding: 3px 12px; background-color: alpha(currentColor, 0.09); }
+.add-entry:hover { background-color: alpha(currentColor, 0.15); }
 .row-delete { opacity: 0; }
 .table-rows > row:hover .row-delete { opacity: 1; }
 ";
@@ -71,6 +73,12 @@ fn caption(single: bool) -> gtk4::Box {
 
 /// How many characters the key column shows before it ellipsizes.
 const KEY_COLUMN: i32 = 12;
+
+/// The commit a row would run on Enter, kept in a slot so the outside-click
+/// filter on the editor's column can end that same edit.
+type CommitSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+/// The row being edited and the commit that closes it.
+type EditorRef = Rc<RefCell<Option<(gtk4::Widget, CommitSlot)>>>;
 
 /// What the caller supplies: the section title, whether a row is one word or a
 /// `key = value` pair, and the words the text view shows when empty.
@@ -184,6 +192,10 @@ pub(crate) fn section(
     table_box.set_margin_start(12);
     table_box.set_margin_end(12);
     table_frame.append(&table_box);
+    // The row being edited, if any: a click anywhere else in this editor ends
+    // it, because a click on the card's empty space never moves focus and the
+    // fields would otherwise sit open forever.
+    let editing: EditorRef = Rc::new(RefCell::new(None));
     let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
     toolbar.set_margin_bottom(10);
     let search = gtk4::SearchEntry::new();
@@ -192,10 +204,15 @@ pub(crate) fn section(
     toolbar.append(&search);
     // The bar is out of the way until it is asked for: a row is added now and
     // then, while the list is what the page is open for.
-    let reveal = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    let reveal = gtk4::Button::new();
     reveal.set_widget_name("add-reveal");
-    reveal.add_css_class("flat");
-    reveal.set_icon_name("list-add-symbolic");
+    reveal.add_css_class("add-entry");
+    let reveal_box = gtk4::Box::new(Orientation::Horizontal, 6);
+    reveal_box.append(&gtk4::Image::from_icon_name("list-add-symbolic"));
+    let reveal_label = gtk4::Label::new(Some(&t("editor.add", "Thêm")));
+    reveal_label.add_css_class("caption-heading");
+    reveal_box.append(&reveal_label);
+    reveal.set_child(Some(&reveal_box));
     reveal.set_tooltip_text(Some(&t("editor.add_tooltip", "Thêm một mục mới")));
     toolbar.append(&reveal);
     table_box.append(&toolbar);
@@ -229,6 +246,17 @@ pub(crate) fn section(
     dlg_column.set_widget_name("add-fields");
     dlg_column.set_width_request(480);
     dlg_column.append(&dlg_group);
+    // One line saying what the two fields are for: the entry rows only show
+    // their title as a placeholder until something is typed.
+    let add_hint = gtk4::Label::new(Some(&t(
+        "editor.add_hint",
+        "Khoá là chữ bạn gõ, ví dụ vn → Việt Nam.",
+    )));
+    add_hint.add_css_class("dim-label");
+    add_hint.add_css_class("caption");
+    add_hint.set_xalign(0.0);
+    add_hint.set_wrap(true);
+    dlg_column.append(&add_hint);
     dlg_column.append(&error);
     let add_dialog = adw::AlertDialog::builder()
         .heading(t("editor.add_title", "Thêm mục mới"))
@@ -312,6 +340,7 @@ pub(crate) fn section(
         let single = spec.single;
         let empty_hint = spec.empty_hint.clone();
         let caption_bar = caption_bar.clone();
+        let editing = editing.clone();
         let save = save.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
@@ -335,7 +364,7 @@ pub(crate) fn section(
                     continue;
                 }
                 shown += 1;
-                add_row(&list, entry, duplicated, &buffer, single, &save);
+                add_row(&list, entry, duplicated, &buffer, single, &save, &editing);
             }
             // An empty card looks broken: say what to do instead.
             let nothing = all.is_empty();
@@ -530,6 +559,39 @@ pub(crate) fn section(
             .sync_create()
             .build();
     }
+    {
+        let editing = editing.clone();
+        let column_for_pick = column.clone();
+        let click = gtk4::GestureClick::new();
+        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        click.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        click.connect_pressed(move |_, _, x, y| {
+            let Some((row, commit)) = editing.borrow().clone() else {
+                return;
+            };
+            // A click inside the row being edited is the user aiming at its
+            // own fields; anything else ends that edit first.
+            let inside = column_for_pick
+                .pick(x, y, gtk4::PickFlags::DEFAULT)
+                .is_some_and(|picked| {
+                    let mut at = Some(picked);
+                    while let Some(w) = at {
+                        if w == row {
+                            return true;
+                        }
+                        at = w.parent();
+                    }
+                    false
+                });
+            if !inside {
+                let commit = commit.borrow().clone();
+                if let Some(commit) = commit {
+                    commit();
+                }
+            }
+        });
+        column.add_controller(click);
+    }
     toasts.set_child(Some(&column));
     toasts.upcast()
 }
@@ -545,6 +607,7 @@ fn add_row(
     buffer: &gtk4::TextBuffer,
     single: bool,
     save: &Rc<dyn Fn()>,
+    editing: &EditorRef,
 ) {
     let row = gtk4::ListBoxRow::new();
     row.set_activatable(false);
@@ -635,19 +698,24 @@ fn add_row(
     list.append(&row);
 
     // --- the same row, as an editor -------------------------------------
-    let editing = Rc::new(std::cell::Cell::new(false));
+    let open = Rc::new(std::cell::Cell::new(false));
+    let commit_slot: CommitSlot = Rc::new(RefCell::new(None));
     let single_field = single;
     let begin: Rc<dyn Fn()> = {
+        let open = open.clone();
         let editing = editing.clone();
+        let commit_slot = commit_slot.clone();
+        let row_for_slot = row.clone();
         let chip = chip.clone();
         let value_label = value_label.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
         let value_focus = value_in.clone();
         Rc::new(move || {
-            if editing.replace(true) {
+            if open.replace(true) {
                 return;
             }
+            *editing.borrow_mut() = Some((row_for_slot.clone().upcast(), commit_slot.clone()));
             chip.set_visible(false);
             value_label.set_visible(false);
             if !single_field {
@@ -658,7 +726,9 @@ fn add_row(
             value_focus.select_region(0, -1);
         })
     };
-    let cancel: Rc<dyn Fn()> = {
+    // Back to two cells. Separate from the `open` guard because a commit has
+    // already cleared the flag by the time it needs to put the row back.
+    let restore: Rc<dyn Fn()> = {
         let editing = editing.clone();
         let chip = chip.clone();
         let value_label = value_label.clone();
@@ -667,9 +737,7 @@ fn add_row(
         let key = entry.key.clone();
         let value = entry.value.clone();
         Rc::new(move || {
-            if !editing.replace(false) {
-                return;
-            }
+            editing.borrow_mut().take();
             key_in.set_text(&key);
             value_in.set_text(&value);
             key_in.set_visible(false);
@@ -678,9 +746,19 @@ fn add_row(
             value_label.set_visible(true);
         })
     };
+    let cancel: Rc<dyn Fn()> = {
+        let open = open.clone();
+        let restore = restore.clone();
+        Rc::new(move || {
+            if !open.replace(false) {
+                return;
+            }
+            restore();
+        })
+    };
     let commits = {
-        let editing = editing.clone();
-        let cancel = cancel.clone();
+        let open = open.clone();
+        let restore = restore.clone();
         let buffer = buffer.clone();
         let save = save.clone();
         let key_in = key_in.clone();
@@ -689,12 +767,12 @@ fn add_row(
         let key0 = entry.key.clone();
         let value0 = entry.value.clone();
         Rc::new(move || {
-            if !editing.replace(false) {
+            if !open.replace(false) {
                 return;
             }
             let key = key_in.text().to_string();
             let value = value_in.text().to_string();
-            cancel();
+            restore();
             // A row the table can no longer read would vanish on the next
             // rebuild, so an emptied cell keeps the old line instead.
             let ok = if single_field {
@@ -727,6 +805,9 @@ fn add_row(
             }
         })
     };
+    // The outside-click filter reads this slot: the row hands it the commit it
+    // would run on Enter, so a click anywhere else ends the edit the same way.
+    *commit_slot.borrow_mut() = Some(commits.clone());
     {
         let begin = begin.clone();
         let click = gtk4::GestureClick::new();
