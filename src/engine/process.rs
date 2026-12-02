@@ -739,6 +739,43 @@ impl Engine {
     /// REPLACED — one commit per batch, emitted by the main-loop tick past
     /// the deadline, so deletes can never overtake it and fast typing
     /// coalesces instead of mis-ordering. An empty diff cancels the park.
+    /// The atomic rewrite: one protocol delete plus the commit that replaces
+    /// it, in a single action list, so the application draws one frame instead
+    /// of the half-deleted word. `base` is what the screen holds right now (the
+    /// tail minus anything still parked). `None` keeps the caller's per-key
+    /// route: the switch is off, the client has no protocol delete, or it has
+    /// been seen dropping one.
+    fn atomic_rewrite_to(&mut self, base: &str, want: &str) -> Option<Vec<Action>> {
+        if !self.flow_atomic_rewrite || !self.protocol_delete_ok() || self.key_delete_only() {
+            return None;
+        }
+        let base_chars = base.chars().count();
+        let common = base
+            .chars()
+            .zip(want.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let d = base_chars - common;
+        let insert: String = want.chars().skip(common).collect();
+        // An append needs no delete, and the per-key route already appends
+        // without a visible intermediate state.
+        if d == 0 || base_chars < want.chars().count() && insert.starts_with("") && d == 0 {
+            return None;
+        }
+        let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
+        if matches!(delete, Action::ForwardBackspaces(_)) {
+            // The browser-marker transport presses keys: not atomic.
+            return None;
+        }
+        self.per_key_park = None;
+        self.tail = want.to_string();
+        if let Some(c) = self.tail.chars().last() {
+            self.note_char(c);
+        }
+        debug_log::log(&format!("del mode=flow atomic=1 n={d}"));
+        Some(vec![delete, Action::Commit(insert)])
+    }
+
     pub(super) fn per_key_coalesce(&mut self, want: String) -> Vec<Action> {
         let pending_len = self
             .per_key_park
@@ -749,6 +786,10 @@ impl Engine {
         // The pre-batch screen state, re-derived at every coalesce — the
         // focus-bounce stash reads it while the batch is parked.
         self.in_flight_landed = h.clone();
+        // Experimental: one dispatch instead of a delete and a parked commit.
+        if let Some(actions) = self.atomic_rewrite_to(&h, &want) {
+            return actions;
+        }
         let common = h
             .chars()
             .zip(want.chars())

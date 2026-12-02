@@ -7568,3 +7568,98 @@ fn flow_restores_the_mark_where_preedit_does() {
         }
     }
 }
+
+#[test]
+fn the_atomic_switch_writes_a_flow_mark_in_one_dispatch() {
+    // Surrounding's smoothness comes from the protocol delete plus the commit
+    // in one action list; Flow must reach the same list with the switch on.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    let _ = type_str(&mut e, "tie");
+    let _ = e.set_surrounding("tie".to_string(), 3);
+    let actions = e.process_char('e');
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "protocol delete expected: {actions:?}"
+    );
+    assert!(
+        !actions
+            .iter()
+            .any(|a| matches!(a, Action::InjectBackspaces(_))),
+        "no key deletes on the atomic route: {actions:?}"
+    );
+    assert!(e.per_key_park.is_none(), "nothing parks");
+    // `tie` + `e` gives `tiê`: one character out, one in, in that order.
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(1), Action::Commit("ê".into())],
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn flow_atomic_lands_what_surrounding_lands() {
+    for keys in [
+        "tieengs ", "chaof ", "ddoongf ", "uow ", "quyeenr ", "giaais ", "tieengs", "chaof",
+    ] {
+        let mut want_engine = engine(Mode::Surrounding, Config::default());
+        let want = type_replay(&mut want_engine, keys);
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                mode: Mode::Flow.into(),
+                experimental_features: true,
+                flow_atomic_rewrite: true,
+                ..Config::default()
+            },
+        );
+        assert_eq!(type_replay(&mut e, keys), want, "{keys}");
+    }
+}
+
+#[test]
+fn the_atomic_switch_off_keeps_the_per_key_route() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "tie");
+    let _ = e.set_surrounding("tie".to_string(), 3);
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the switch off must not take the protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn a_client_without_a_report_keeps_the_flow_per_key_route() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_capabilities(0);
+    let actions = type_str(&mut e, "tieengs");
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no report, no protocol delete: {actions:?}"
+    );
+}
