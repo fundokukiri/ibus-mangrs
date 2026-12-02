@@ -9,6 +9,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- "Flow: vá trong một khung" (thử nghiệm): gõ `caua` cho "câu" có thể mất chữ `c` đầu từ, còn lại
+  "âu". Ngay sau khi engine gửi chữ vừa gõ, lần xoá kế tiếp tính theo màn hình engine *tự cho là*
+  đã có chữ đó, trong khi ứng dụng chưa nhận, nên xoá quá một ký tự. Giờ số ký tự xoá lấy theo báo
+  cáo của chính ứng dụng.
+
+### Fixed
+
 - With the experimental "Flow: vá trong một khung" switch on, a word typed in a Chrome page could come
   out with a letter doubled or left over (`các cậu` became `các cauậu`): the browser reports its own
   widget instead of the page, so the protocol delete never reached the text while the replacement was
