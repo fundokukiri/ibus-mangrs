@@ -199,6 +199,22 @@ impl Client {
                 }
             }
             "HidePreeditText" => self.preedit.clear(),
+            // The engine asking the application to press a key itself: a real
+            // client's normal path when it forwards Backspace to a fix the
+            // word. Only the press matters (the release types nothing).
+            "ForwardKeyEvent" => {
+                if let (Some(keyval), _, Some(state)) = s.get3::<u32, u32, u32>() {
+                    if state & RELEASE_MASK == 0 {
+                        if keyval == 0xff08 {
+                            self.text.pop();
+                            self.snapshot();
+                        } else if let Some(c) = char::from_u32(keyval).filter(|c| c.is_ascii_graphic() || *c == ' ') {
+                            self.text.push(c);
+                            self.snapshot();
+                        }
+                    }
+                }
+            }
             "DeleteSurroundingText" => {
                 if let (Some(offset), Some(n)) = s.get2::<i32, u32>() {
                     let len = self.text.chars().count() as i32;

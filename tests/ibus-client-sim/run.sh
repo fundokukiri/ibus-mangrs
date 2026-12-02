@@ -8,9 +8,26 @@ here=$(cd "$(dirname "$0")" && pwd)
 bin="$here/target/release/ibus-client-sim"
 [ -x "$bin" ] || bin="$here/target/debug/ibus-client-sim"
 [ -x "$bin" ] || { echo "build it first: cargo build --release" >&2; exit 2; }
-engine="${MANGRS_SIM_ENGINE:-$here/../../target/release/ibus-engine-mangrs}"
-[ -x "$engine" ] || engine=/usr/lib/ibus-mangrs/ibus-engine-mangrs
-[ -x "$engine" ] || { echo "no engine binary: build it or install it" >&2; exit 2; }
+# The engine to test: an explicit path, then the build this checkout produces,
+# then the installed one, then whatever is on PATH.
+engine="${MANGRS_SIM_ENGINE:-}"
+if [ -z "$engine" ]; then
+    for c in "$here/../../target/release/ibus-engine-mangrs" \
+             "$here/../../target/debug/ibus-engine-mangrs" \
+             /usr/lib/ibus-mangrs/ibus-engine-mangrs \
+             "$(command -v ibus-engine-mangrs 2>/dev/null)"; do
+        [ -n "$c" ] && [ -x "$c" ] && { engine="$c"; break; }
+    done
+fi
+[ -n "$engine" ] && [ -x "$engine" ] || {
+    echo "no engine binary: build it (cargo build --release) or install it," >&2
+    echo "or pass MANGRS_SIM_ENGINE=/path/to/ibus-engine-mangrs" >&2
+    exit 2
+}
+command -v dbus-run-session >/dev/null 2>&1 || {
+    echo "dbus-run-session not found: install dbus (it ships with it)" >&2
+    exit 2
+}
 
 tmp=$(mktemp -d)
 if [ -n "${MANGRS_SIM_KEEP:-}" ]; then
@@ -28,6 +45,7 @@ auto_correct = true
 auto_restore = true
 debug_log = ${MANGRS_SIM_LOG:-false}
 debug_log_keys = ${MANGRS_SIM_LOG:-false}
+debug_log_text = ${MANGRS_SIM_LOG:-false}
 EOF
 
 # No WAYLAND_DISPLAY and no DISPLAY inside: the engine then has no key

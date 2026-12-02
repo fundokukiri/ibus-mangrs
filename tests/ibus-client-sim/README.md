@@ -32,6 +32,15 @@ Each run types the keys twice: once at `--reference` (150 ms, no lag) and once a
 - Applies `CommitText` and `DeleteSurroundingText` to its own buffer, and reports that buffer back
   through `SetSurroundingText` — late by `--lag`.
 
+## What it needs
+
+- `dbus-run-session` and `dbus-send` (they come with `dbus`).
+- An engine binary: `target/release`, then `target/debug`, then `/usr/lib/ibus-mangrs/`, then
+  whatever `ibus-engine-mangrs` is on `PATH`. `MANGRS_SIM_ENGINE=/path/to/binary` overrides.
+- `bwrap` (bubblewrap) when the machine has `/dev/uinput`. Without it the tool refuses to run
+  rather than risk pressing keys on the real desktop. On a machine with no `/dev/uinput` it runs
+  bare and needs nothing.
+
 ## Safety
 
 - The engine runs under `no-uinput.sh` (`bwrap --bind / / --dev /dev`), so `/dev/uinput` does not
@@ -39,6 +48,8 @@ Each run types the keys twice: once at `--reference` (150 ms, no lag) and once a
 - `WAYLAND_DISPLAY` and `DISPLAY` are cleared for the engine: no injection backend can be built.
 - Private session bus, private `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`, nothing written outside the temp
   dir. The engine is killed when the run ends.
+- `unshare -rm` instead of `bwrap` does not work: inside a user namespace the engine's D-Bus calls
+  get no reply (`NoReply`), so it never registers.
 
 ## Debugging a run
 
@@ -50,8 +61,10 @@ Each run types the keys twice: once at `--reference` (150 ms, no lag) and once a
 
 ## Known limits
 
-- No uinput and no compositor, so the injected-key routes (`del mode=inject`, Backspace forwarding)
-  cannot run: the engine answers `del mode=forward why=no_backend` instead. This tool covers the
-  protocol and last-mile text handling, not the key transport.
+- No uinput and no compositor, so the routes that press real keys cannot run: the engine answers
+  `del mode=forward why=no_backend` and asks the client to press `Backspace` itself
+  (`ForwardKeyEvent`), which the client here does. This covers the protocol and last-mile text
+  handling, not the key transport — a word whose rewrite needs typed commits (the uinput path) is
+  still only covered by the in-process tests.
 - The client is one text buffer at the caret; apps that report late, drop deletes or force a mode
   through app rules are modelled only by `--lag` and the config the run writes.
