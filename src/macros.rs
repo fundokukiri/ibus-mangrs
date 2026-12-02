@@ -109,8 +109,31 @@ enum CapMode {
 }
 
 /// The custom dictionary: lowercase words that must never be auto-restored.
+#[derive(Default)]
 pub struct Dictionary {
     pub(crate) words: HashSet<String>,
+    /// The words as [`tone_key`] sees them, so a lookup ignores which vowel
+    /// the tone was placed on.
+    keys: HashSet<String>,
+}
+
+/// A word with its tone moved off the vowel it sits on: the shape-keeping base
+/// followed by the tone mark. `hoà` and `hòa` share a key, while `hoa`, `hỏa`
+/// and `hóa` each stay distinct — so one entry matches whichever tone style
+/// the engine composes.
+fn tone_key(word: &str) -> String {
+    let mut key = String::with_capacity(word.len() + 1);
+    let mut tone = '\0';
+    for c in word.chars() {
+        let lower = c.to_lowercase().next().unwrap_or(c);
+        let bare = crate::bamboo_wrapper::strip_tone_char(lower);
+        if bare != lower {
+            tone = crate::bamboo_wrapper::tone_mark(lower);
+        }
+        key.push(bare);
+    }
+    key.push(tone);
+    key
 }
 
 impl Dictionary {
@@ -129,18 +152,24 @@ impl Dictionary {
                     .collect()
             })
             .unwrap_or_default();
-        Self { words }
+        Self::from_words(words)
     }
 
     pub fn words(&self) -> impl Iterator<Item = &str> {
         self.words.iter().map(String::as_str)
     }
 
+    fn from_words(words: HashSet<String>) -> Self {
+        let keys = words.iter().map(|w| tone_key(w)).collect();
+        Self { words, keys }
+    }
+
     pub fn set_words(&mut self, words: impl Iterator<Item = String>) {
-        self.words = words
+        let words = words
             .map(|w| w.trim().to_lowercase())
             .filter(|w| !w.is_empty())
             .collect();
+        *self = Self::from_words(words);
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -162,7 +191,7 @@ impl Dictionary {
     }
 
     pub fn contains(&self, word: &str) -> bool {
-        self.words.contains(&word.to_lowercase())
+        self.keys.contains(&tone_key(word))
     }
 }
 
@@ -224,10 +253,21 @@ mod tests {
     }
 
     #[test]
+    fn dictionary_lookup_ignores_which_vowel_carries_the_tone() {
+        let mut d = Dictionary::default();
+        d.set_words(["hoà", "thuý"].iter().map(|s| s.to_string()));
+        // The modern style puts the tone on the other vowel of the pair.
+        assert!(d.contains("hòa"));
+        assert!(d.contains("thúy"));
+        // A different tone, or none at all, is a different word.
+        assert!(!d.contains("hoa"));
+        assert!(!d.contains("hỏa"));
+        assert!(!d.contains("thùy"));
+    }
+
+    #[test]
     fn dictionary_is_case_insensitive() {
-        let mut d = Dictionary {
-            words: HashSet::new(),
-        };
+        let mut d = Dictionary::default();
         d.set_words(["GitHub"].iter().map(|s| s.to_string()));
         assert!(d.contains("github"));
         assert!(d.contains("GitHub"));
