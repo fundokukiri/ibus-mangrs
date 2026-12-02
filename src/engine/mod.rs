@@ -313,6 +313,11 @@ pub struct Engine {
     /// counting from the shorter screen re-sends text the client will get
     /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MS`.
     in_flight_batch: Option<(Instant, String)>,
+    /// Whether the tick flushed a batch inside the frame of the key now being
+    /// handled: a rewrite in that frame must not add a protocol delete to it.
+    flush_shares_frame: bool,
+    /// When the previous key was handled, so the frame above can be told.
+    last_key_at_any: Option<Instant>,
     /// What the application certainly holds while that batch is in flight:
     /// the tail minus the pending insert, as `per_key_coalesce` computed it
     /// when the batch armed (the screen state before the batch's deletes
@@ -741,6 +746,8 @@ impl Engine {
             timed_commits: Vec::new(),
             per_key_park: None,
             in_flight_batch: None,
+            flush_shares_frame: false,
+            last_key_at_any: None,
             in_flight_landed: String::new(),
             word_mode: None,
             atomic_word: None,
@@ -1409,6 +1416,7 @@ impl Engine {
             Some((deadline, _)) if *deadline <= now => {
                 let (_, text) = self.per_key_park.take().unwrap();
                 self.in_flight_batch = Some((Instant::now(), text.clone()));
+                self.flush_shares_frame = true;
                 Some(Action::CommitNow(text))
             }
             _ => None,
@@ -3136,6 +3144,7 @@ impl Engine {
         // Parked commits past their deadline become deliverable here —
         // the main loop woke for exactly this deadline (ms_until_tick).
         for text in self.take_due_commits() {
+            self.flush_shares_frame = true;
             debug_log::log(&format!("buf flush=timed len={}", text.chars().count()));
             actions.push(Action::Commit(text));
         }
