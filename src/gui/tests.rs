@@ -106,6 +106,8 @@ fn gtk_widget_scenarios() {
     toggling_off_releases_the_editor_caret();
     close_test_windows();
     the_debug_tab_follows_the_switch();
+    close_test_windows();
+    every_sidebar_row_names_a_page();
     each_column_carries_its_own_header_bar();
     the_window_can_shrink_to_fit_a_small_screen();
     close_test_windows();
@@ -2103,6 +2105,37 @@ fn the_debug_tab_row_appears_only_with_debug_mode() {
     );
     win.close();
     Config::default().save().expect("config back off");
+}
+
+/// Every sidebar row must point at a page that exists. A row left behind by
+/// a removed page shows an empty label and still takes clicks (a removed
+/// dictionary entry did), so the stack is the only authority: the row's own
+/// name has to be one of its children.
+fn every_sidebar_row_names_a_page() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-sidebar-rows")
+        .build();
+    Config::default().save().expect("config on");
+    let win = crate::gui::content::build(&app, Some("typing"));
+    let stack = descendants::<gtk4::Stack>(win.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the shell holds a stack");
+    let names: Vec<String> = descendants::<gtk4::ListBox>(win.upcast_ref())
+        .into_iter()
+        .filter(|list| list.has_css_class("navigation-sidebar"))
+        .flat_map(|list| descendants::<gtk4::ListBoxRow>(list.upcast_ref()))
+        .filter(|row| row.is_selectable())
+        .map(|row| row.widget_name().to_string())
+        .collect();
+    assert!(!names.is_empty(), "the sidebar has rows");
+    for name in names {
+        assert!(!name.is_empty(), "a sidebar row carries no page name");
+        assert!(
+            stack.child_by_name(&name).is_some(),
+            "sidebar row {name:?} has no page in the stack"
+        );
+    }
 }
 
 /// Both split-view pages carry a header bar. A collapsed split view shows the

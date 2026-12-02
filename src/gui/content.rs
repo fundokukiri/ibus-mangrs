@@ -274,7 +274,7 @@ fn build_inner(
             .unwrap_or("")
     };
     let groups: [&[&str]; 3] = [
-        &["typing", "tone", "tune", "macros", "emoji", "data"],
+        &["typing", "tone", "tune", "macros", "emoji"],
         &["rules", "panel", "hotkeys"],
         &["experimental", "other"],
     ];
@@ -283,6 +283,12 @@ fn build_inner(
             sidebar_list.append(&separator_row());
         }
         for name in group {
+            // A name with no page in the stack would build a blank row that
+            // still takes clicks; the stack is the only authority.
+            debug_assert!(
+                pages_refs.iter().any(|(n, _, _)| n == name),
+                "sidebar group names a page that does not exist: {name}"
+            );
             let row = nav_row(label_of(name), icon_of(name), name, *name == "experimental");
             sidebar_list.append(&row);
             page_rows.push((name.to_string(), row.clone()));
