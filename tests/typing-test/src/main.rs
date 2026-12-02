@@ -302,37 +302,6 @@ fn diff_stats(want: &[char], have: &[char]) -> (usize, usize) {
     (at, same)
 }
 
-/// In ra chỗ khác nhau đầu tiên giữa chuỗi tool định gõ và chữ app nhận được.
-fn compare(expected: &str, got: &str) {
-    let want: Vec<char> = expected.chars().collect();
-    let have: Vec<char> = got.chars().collect();
-    let (at, same) = diff_stats(&want, &have);
-    println!("so với chuỗi gốc: {same}/{} ký tự giống", want.len());
-    if at == want.len() && want.len() == have.len() {
-        println!("  khớp hoàn toàn");
-        return;
-    }
-    let from = at.saturating_sub(20);
-    let window = |chars: &[char]| -> String {
-        chars
-            .iter()
-            .skip(from)
-            .take(48)
-            .collect::<String>()
-            .replace('\n', "\\n")
-    };
-    println!("  lệch đầu tiên ở ký tự {at}");
-    println!("    gốc: {}", window(&want));
-    println!("    app: {}", window(&have));
-    if have.len() != want.len() {
-        println!(
-            "    độ dài: gốc {} ký tự, app {} ký tự",
-            want.len(),
-            have.len()
-        );
-    }
-}
-
 /// `\n` xuống dòng, `\b` Backspace, `\t` Tab, `\\` dấu gạch chéo ngược.
 fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -366,6 +335,10 @@ struct Options {
     newline: bool,
     dry_run: bool,
     no_compare: bool,
+    /// Chữ mong đợi (có dấu) để kết luận đúng/sai.
+    expect: Option<String>,
+    /// Ghi chữ của lần chạy này làm file chuẩn cho các lần sau.
+    save_expect: Option<String>,
 }
 
 fn fail(message: &str) -> ! {
@@ -387,6 +360,8 @@ Không đổi mode, không sửa gì: bạn tự chọn mode trong cửa sổ c�
   --delay <giây>       đếm ngược trước khi gõ (mặc định 5)
   --newline            xuống dòng giữa các chuỗi (mặc định: nối bằng dấu cách)
   --dry-run            in kế hoạch rồi thoát, không gõ
+  --expect <đường dẫn>  chữ mong đợi (có dấu) để kết luận ĐÚNG/SAI
+  --save-expect <đường dẫn>  ghi chữ của lần chạy này làm chuẩn cho lần sau
   --no-compare         không Ctrl+A/Ctrl+C sau khi gõ xong
   --help
 
@@ -405,6 +380,8 @@ fn parse_args() -> Options {
     let mut newline = false;
     let mut dry_run = false;
     let mut no_compare = false;
+    let mut expect: Option<String> = None;
+    let mut save_expect: Option<String> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -455,6 +432,14 @@ fn parse_args() -> Options {
             "--newline" => newline = true,
             "--dry-run" => dry_run = true,
             "--no-compare" => no_compare = true,
+            "--save-expect" => save_expect = Some(value("--save-expect")),
+            "--expect" => {
+                let path = value("--expect");
+                match std::fs::read_to_string(&path) {
+                    Ok(text) => expect = Some(unescape(&text)),
+                    Err(err) => fail(&format!("không đọc được {path}: {err}")),
+                }
+            }
             "--help" | "-h" => usage(),
             other => fail(&format!("tham số lạ `{other}`")),
         }
@@ -472,6 +457,8 @@ fn parse_args() -> Options {
         newline,
         dry_run,
         no_compare,
+        expect,
+        save_expect,
     }
 }
 
@@ -528,12 +515,11 @@ fn main() {
     }
     let mut expected = String::new();
     for speed in &options.speeds {
-        if options.speeds.len() > 1 {
-            // Chỉ phím thường, để nhãn xuống được app nguyên vẹn.
-            let marker = format!(" [[{speed}]] ");
-            keyboard.type_text(&marker, *speed);
-            expected.push_str(&marker);
-        }
+        // Chỉ phím thường, để nhãn xuống được app nguyên vẹn. Luôn có nhãn, kể
+        // cả khi chỉ một mức, để phần chữ của từng mức cắt ra được.
+        let marker = format!(" [[{speed}]] ");
+        keyboard.type_text(&marker, *speed);
+        expected.push_str(&marker);
         for (number, text) in options.texts.iter().enumerate() {
             println!("  {:>4}ms chuỗi{} {text}", speed, number + 1);
             keyboard.type_text(text, *speed);
@@ -546,16 +532,131 @@ fn main() {
         }
     }
     println!("xong: đọc chữ trong app của bạn");
-    if !options.no_compare {
-        println!();
-        match copy_all(&keyboard) {
-            Some(got) => compare(&expected, &got),
-            None => println!(
-                "không copy được chữ trong app: cần wl-clipboard (wl-paste) \
-                 hoặc xclip, và app phải cho Ctrl+A/Ctrl+C"
-            ),
+    if options.no_compare {
+        return;
+    }
+    println!();
+    let Some(got) = copy_all(&keyboard) else {
+        println!(
+            "không copy được chữ trong app: cần wl-clipboard (wl-paste) hoặc xclip, \
+             và app phải cho Ctrl+A/Ctrl+C"
+        );
+        return;
+    };
+    let markers: Vec<String> = options
+        .speeds
+        .iter()
+        .map(|speed| format!(" [[{speed}]] "))
+        .collect();
+    let segments = split_segments(&got, &markers);
+    let Some((base_speed, base)) = segments.first() else {
+        println!("không tìm thấy nhãn tốc độ trong chữ của app — chữ có thể đã bị đổi");
+        return;
+    };
+    if let Some(path) = options.save_expect.as_deref() {
+        let last = segments
+            .last()
+            .map(|(_, body)| normalize(body))
+            .unwrap_or_default();
+        match std::fs::write(path, &last) {
+            Ok(()) => println!("đã ghi chuẩn vào {path}:"),
+            Err(err) => println!("không ghi được {path}: {err}"),
+        }
+        println!("  {last}");
+    }
+    println!("so sánh: mốc {base_speed}ms là chuẩn");
+    let mut wrong = 0;
+    for (speed, body) in segments.iter().skip(1) {
+        if normalize(body) == normalize(base) {
+            println!("  {speed}ms: ĐÚNG (giống hệt mốc {base_speed}ms)");
+        } else {
+            wrong += 1;
+            let (at, same) = diff_stats(
+                &normalize(base).chars().collect::<Vec<_>>(),
+                &normalize(body).chars().collect::<Vec<_>>(),
+            );
+            println!(
+                "  {speed}ms: SAI — lệch ở ký tự {at}, {same}/{} ký tự giống",
+                normalize(base).chars().count()
+            );
+            println!("    chuẩn: {}", context(&normalize(base), at));
+            println!("    app:   {}", context(&normalize(body), at));
         }
     }
+    if let Some(expected_text) = options.expect.as_deref() {
+        let want = normalize(expected_text);
+        let have = normalize(
+            &segments
+                .last()
+                .map(|(_, body)| body.clone())
+                .unwrap_or_default(),
+        );
+        let (at, same) = diff_stats(
+            &want.chars().collect::<Vec<_>>(),
+            &have.chars().collect::<Vec<_>>(),
+        );
+        if want == have {
+            println!("  so với chữ mong đợi: ĐÚNG");
+        } else {
+            wrong += 1;
+            println!(
+                "  so với chữ mong đợi: SAI — lệch ở ký tự {at}, {same}/{} ký tự giống",
+                want.chars().count()
+            );
+            println!("    mong đợi: {}", context(&want, at));
+            println!("    app:      {}", context(&have, at));
+        }
+    } else if segments.len() == 1 {
+        println!(
+            "  chỉ có một mức tốc độ và không có --expect: chưa có gì để so. \
+             Thêm mức thứ hai (--speeds 120,20) hoặc --expect <file>"
+        );
+    }
+    if wrong == 0 && (segments.len() > 1 || options.expect.is_some()) {
+        println!("kết luận: ĐÚNG");
+    } else if wrong > 0 {
+        println!("kết luận: SAI ({wrong} chỗ)");
+    }
+}
+
+/// Gom chữ của app thành từng đoạn theo nhãn tốc độ, bỏ nhãn.
+fn split_segments(text: &str, markers: &[String]) -> Vec<(u64, String)> {
+    let mut out: Vec<(u64, String)> = Vec::new();
+    let mut rest = text;
+    for marker in markers {
+        let Some(at) = rest.find(marker.as_str()) else {
+            continue;
+        };
+        let body_start = at + marker.len();
+        let body = &rest[body_start..];
+        let end = markers
+            .iter()
+            .filter_map(|next| body.find(next.as_str()))
+            .min()
+            .unwrap_or(body.len());
+        let speed = marker
+            .trim()
+            .trim_start_matches("[[")
+            .trim_end_matches("]]")
+            .parse::<u64>()
+            .unwrap_or(0);
+        out.push((speed, body[..end].to_string()));
+        rest = body;
+    }
+    out
+}
+
+/// Bỏ khoảng trắng thừa hai đầu và gộp mọi khoảng trắng ở giữa thành một, để
+/// so chữ mà không bị nhiễu bởi dấu cách cuối dòng.
+fn normalize(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Đoạn chữ quanh vị trí lệch, để nhìn thấy ngay sai ở đâu.
+fn context(text: &str, at: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let from = at.saturating_sub(20);
+    chars.iter().skip(from).take(48).collect::<String>()
 }
 
 #[cfg(test)]
@@ -585,5 +686,35 @@ mod tests {
         let (at, same) = diff_stats(&chars("tieengs"), &chars("tiengs"));
         assert_eq!(at, 3, "hai chữ 'e' đầu trùng, tới vị trí 3 mới lệch");
         assert_eq!(same, 3);
+    }
+}
+
+#[cfg(test)]
+mod segment_tests {
+    use super::*;
+
+    #[test]
+    fn segments_are_cut_at_their_own_marker() {
+        let markers = vec![" [[120]] ".to_string(), " [[20]] ".to_string()];
+        let typed = " [[120]] xin chào  [[20]] xin hào ";
+        let segments = split_segments(typed, &markers);
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments[0].0, 120);
+        assert_eq!(normalize(&segments[0].1), "xin chào");
+        assert_eq!(segments[1].0, 20);
+        assert_eq!(normalize(&segments[1].1), "xin hào");
+    }
+
+    #[test]
+    fn a_marker_lost_in_transit_only_drops_that_segment() {
+        let markers = vec![" [[120]] ".to_string(), " [[20]] ".to_string()];
+        let typed = " [[120]] xin chào   xin chào ";
+        let segments = split_segments(typed, &markers);
+        assert_eq!(segments.len(), 1, "mất nhãn thì bỏ mức đó, không báo sai");
+    }
+
+    #[test]
+    fn normalize_ignores_trailing_and_repeated_spaces() {
+        assert_eq!(normalize("  xin   chào  "), "xin chào");
     }
 }
