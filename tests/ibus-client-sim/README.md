@@ -1,80 +1,82 @@
-# ibus-client-sim
+# ibus-client-sim — gõ vào engine qua D-Bus, không cần cửa sổ
 
-A headless IBus client. It types keys into the **real engine over D-Bus** and keeps the text the
-engine commits, so a bug can be reproduced without a window, without the owner's keyboard seat and
-without touching `~/.config/ibus-mangrs`.
+Client IBus chạy không giao diện. Nó gõ phím vào **engine thật qua D-Bus** và giữ lại chữ engine
+commit, nên một lỗi có thể được tái hiện mà không cần cửa sổ, không cần bàn phím của bạn và không
+đụng tới `~/.config/ibus-mangrs`.
 
-It exists because the interesting bugs live in the gap between the engine and the application: a
-client applies our writes *after* the engine sent them, and the surrounding-text report it sends back
-can be older still. `--lag` delays that report by the given milliseconds.
+Bản tiếng Anh: [README-en.md](README-en.md).
 
-## Run
+Tool có mặt vì lỗi khó nằm ở khoảng giữa engine và ứng dụng: ứng dụng áp dụng chữ của engine **sau**
+khi engine gửi, và báo cáo vùng chữ gửi ngược lại có thể cũ hơn nữa. `--lag` làm chậm báo cáo đó đúng
+số mili giây được chọn.
 
-`ibus-client-sim` is committed next to this file, so a clone needs no Rust toolchain:
+## Chạy
+
+`ibus-client-sim` đã được commit ngay cạnh file này, nên bản clone không cần Rust toolchain:
 
 ```sh
-./run.sh --text "hieenj tieengs quas "            # 60 ms per key, no report lag
-./run.sh --text "hieenj " --speed 40 --lag 15     # a client whose report lags 15 ms
+./run.sh --text "hieenj tieengs quas "            # 60 ms mỗi phím, báo cáo không trễ
+./run.sh --text "hieenj " --speed 40 --lag 15     # client báo cáo chậm 15 ms
 ./run.sh --file ../typing-test/text.txt --speed 40 --lag 30
 MANGRS_SIM_MODE=preedit ./run.sh --text "hieenj "
-MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "     # the experimental rewrite switch
+MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "     # bật nút thử nghiệm rewrite
 ```
 
-Rebuild it after changing `src/main.rs` (this replaces the committed binary):
+Mỗi lượt chạy gõ phím hai lần: một lần ở `--reference` (150 ms, không trễ) và một lần ở `--speed`
+với `--lag`, rồi in cả hai chuỗi và trả mã lỗi khác 0 khi chúng khác nhau.
+
+Sau khi sửa `src/main.rs`, build lại (lệnh này thay luôn binary đã commit):
 
 ```sh
 cargo build --release && cp target/release/ibus-client-sim ibus-client-sim && strip ibus-client-sim
 ```
 
-The committed binary was built on Arch Linux and links glibc dynamically: on another distro, in a
-container or on a different libc, rebuild it there instead of trusting the copy.
+Binary đã commit được build trên Arch Linux và link glibc động: trên distro khác, trong container
+hoặc với libc khác thì build lại tại chỗ thay vì dùng bản copy.
 
-Each run types the keys twice: once at `--reference` (150 ms, no lag) and once at `--speed` with
-`--lag`, then prints both strings and exits non-zero when they differ.
+## Cần gì
 
-## What it does
+- `dbus-run-session` và `dbus-send` (đi kèm gói `dbus`).
+- Một binary engine: tìm lần lượt `target/release`, `target/debug`, `/usr/lib/ibus-mangrs/`, rồi
+  `ibus-engine-mangrs` trên `PATH`. Ghi đè bằng `MANGRS_SIM_ENGINE=/đường/dẫn/tới/binary`.
+- Ghi đè binary client bằng `MANGRS_SIM_BIN=/đường/dẫn`.
+- `bwrap` (bubblewrap) khi máy có `/dev/uinput`. Không có `bwrap` thì tool **từ chối chạy** thay vì
+  liều bấm phím vào phiên thật. Máy không có `/dev/uinput` thì chạy trần, không cần gì thêm.
 
-- Starts a private `dbus-run-session`, a fresh config in a temp dir and the engine binary, then talks
-  to `org.freedesktop.IBus.mangrs` directly at `/org/freedesktop/IBus/Engine/1` (the daemon this
-  machine ships exports no objects, so there is nothing to talk to in the middle).
-- Sends both the press and the release of every key (`ProcessKeyEvent`).
-- Does what an application does: a key the engine returns `false` for is typed by the client itself.
-- Applies `CommitText` and `DeleteSurroundingText` to its own buffer, and reports that buffer back
-  through `SetSurroundingText` — late by `--lag`.
+## An toàn
 
-## What it needs
+- Engine chạy qua `no-uinput.sh` (`bwrap --bind / / --dev /dev`), nên bên trong **không có**
+  `/dev/uinput`: test không bao giờ bấm được phím thật vào phiên của bạn.
+- `WAYLAND_DISPLAY` và `DISPLAY` bị xoá khỏi môi trường engine: không backend bơm phím nào dựng được.
+- Bus riêng, `XDG_CONFIG_HOME`/`XDG_CACHE_HOME` riêng, không ghi gì ra ngoài thư mục tạm. Engine bị
+  kill khi lượt chạy kết thúc.
+- Dùng `unshare -rm` thay `bwrap` thì **không được**: trong user namespace lời gọi D-Bus của engine
+  không nhận được trả lời (`NoReply`), engine không đăng ký được.
 
-- `dbus-run-session` and `dbus-send` (they come with `dbus`).
-- An engine binary: `target/release`, then `target/debug`, then `/usr/lib/ibus-mangrs/`, then
-  whatever `ibus-engine-mangrs` is on `PATH`. `MANGRS_SIM_ENGINE=/path/to/binary` overrides.
-- `bwrap` (bubblewrap) when the machine has `/dev/uinput`. Without it the tool refuses to run
-  rather than risk pressing keys on the real desktop. On a machine with no `/dev/uinput` it runs
-  bare and needs nothing.
+## Nó làm gì
 
-## Safety
+- Dựng một `dbus-run-session` riêng, một config mới trong thư mục tạm và binary engine, rồi nói
+  chuyện trực tiếp với `org.freedesktop.IBus.mangrs` tại `/org/freedesktop/IBus/Engine/1` (daemon
+  của bản IBus trên máy này không xuất object nào, nên không có gì ở giữa để nói).
+- Gửi cả press và release của mọi phím (`ProcessKeyEvent`).
+- Làm đúng việc của ứng dụng: phím nào engine trả `false` thì client tự gõ.
+- Áp `CommitText`, `DeleteSurroundingText` và `ForwardKeyEvent` vào buffer của mình, rồi báo buffer
+  đó lại qua `SetSurroundingText` — trễ `--lag`.
 
-- The engine runs under `no-uinput.sh` (`bwrap --bind / / --dev /dev`), so `/dev/uinput` does not
-  exist inside: the tests can never press a real key on the owner's desktop.
-- `WAYLAND_DISPLAY` and `DISPLAY` are cleared for the engine: no injection backend can be built.
-- Private session bus, private `XDG_CONFIG_HOME`/`XDG_CACHE_HOME`, nothing written outside the temp
-  dir. The engine is killed when the run ends.
-- `unshare -rm` instead of `bwrap` does not work: inside a user namespace the engine's D-Bus calls
-  get no reply (`NoReply`), so it never registers.
+## Gỡ lỗi một lượt chạy
 
-## Debugging a run
+- `MANGRS_SIM_DEBUG=1` — mọi lời gọi, mọi phím, mọi tín hiệu engine gửi.
+- `MANGRS_SIM_LOG=true` — bật log debug của chính engine (`debug_log`, `debug_log_keys`,
+  `debug_log_text`).
+- `MANGRS_SIM_KEEP=1` — giữ thư mục tạm (config, log engine, `debug.log`) và in đường dẫn.
+- `MANGRS_SIM_MONITOR=1` — chạy thêm `dbus-monitor` ghi vào `monitor.txt` (đây là cách phát hiện lỗi
+  tham số bị đóng gói thành một struct của chính tool).
 
-- `MANGRS_SIM_DEBUG=1` — every call, every key, every signal the engine sends.
-- `MANGRS_SIM_LOG=true` — the engine's own debug log (`debug_log`/`debug_log_keys`).
-- `MANGRS_SIM_KEEP=1` — keep the temp dir (config, engine log, `debug.log`) and print its path.
-- `MANGRS_SIM_MONITOR=1` — also run `dbus-monitor` into `monitor.txt` (this is how the
-  "arguments sent as one struct" bug in the tool itself was found).
+## Giới hạn đã biết
 
-## Known limits
-
-- No uinput and no compositor, so the routes that press real keys cannot run: the engine answers
-  `del mode=forward why=no_backend` and asks the client to press `Backspace` itself
-  (`ForwardKeyEvent`), which the client here does. This covers the protocol and last-mile text
-  handling, not the key transport — a word whose rewrite needs typed commits (the uinput path) is
-  still only covered by the in-process tests.
-- The client is one text buffer at the caret; apps that report late, drop deletes or force a mode
-  through app rules are modelled only by `--lag` and the config the run writes.
+- Không uinput và không compositor, nên các đường bấm phím thật không chạy được: engine trả lời
+  `del mode=forward why=no_backend` và nhờ client tự bấm `Backspace` (`ForwardKeyEvent`), client ở
+  đây làm đúng như vậy. Tool phủ phần giao thức và xử lý chữ cuối đường, không phủ phần transport —
+  từ nào mà bản rewrite cần commit gõ bằng phím (đường uinput) thì vẫn chỉ có test in-process phủ.
+- Client chỉ có một buffer chữ tại con trỏ; ứng dụng báo chậm, nuốt lệnh xoá hay bị ép mode bởi app
+  rule chỉ được mô phỏng qua `--lag` và config mà lượt chạy ghi ra.
