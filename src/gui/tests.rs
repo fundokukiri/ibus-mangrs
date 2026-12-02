@@ -593,13 +593,21 @@ fn the_table_draws_a_key_and_a_value_column() {
     let rows = table_rows(&page);
     assert_eq!(rows.len(), 2, "one row per line");
     let first = rows[0].clone();
-    let key = descendants::<gtk4::Label>(first.upcast_ref())
+    let cell = descendants::<gtk4::Box>(first.upcast_ref())
         .into_iter()
-        .find(|l| l.has_css_class("row-key"))
-        .expect("the row has a monospace key cell");
+        .find(|b| b.has_css_class("key-cell"))
+        .expect("the row has a cell for its key column");
+    let chip = descendants::<gtk4::Box>(cell.upcast_ref())
+        .into_iter()
+        .find(|b| b.has_css_class("key-chip"))
+        .expect("the row has a chip for its key");
+    let key = descendants::<gtk4::Label>(chip.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the chip holds the key");
     assert_eq!(key.text(), "vn");
     assert!(
-        gtk4::prelude::WidgetExt::is_visible(&key),
+        gtk4::prelude::WidgetExt::is_visible(&chip),
         "the key column is on screen"
     );
     let value = descendants::<gtk4::Label>(first.upcast_ref())
@@ -622,8 +630,8 @@ fn the_table_draws_a_key_and_a_value_column() {
         .find(|l| l.text() == "Nội dung".to_uppercase())
         .expect("the value caption");
     for (caption, cell, what) in [
-        (&caption_key, &key, "key"),
-        (&caption_value, &value, "value"),
+        (&caption_key, cell.upcast_ref::<gtk4::Widget>(), "key"),
+        (&caption_value, value.upcast_ref::<gtk4::Widget>(), "value"),
     ] {
         let to_caption = cell
             .compute_point(caption, &gtk4::graphene::Point::new(0.0, 0.0))
@@ -3712,4 +3720,73 @@ fn the_retone_switch_saves_its_key() {
     ui.retone_committed.set_selected(2);
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
+}
+
+/// Not part of the gate: render the macros table to a PNG so a human (or a
+/// vision model) can look at it. `#[ignore]` keeps it out of the suite; run it
+/// by hand after changing the table's CSS:
+/// `MANGRS_SHOT=/tmp/t.png MANGRS_SHOT_SCHEME=dark \
+///   ./scripts/gui-test.sh --lib shot_the_tables -- --ignored`
+#[test]
+#[ignore = "a screenshot tool, not a test"]
+fn shot_the_tables() {
+    if gtk4::init().is_err() {
+        panic!("gui: run ./scripts/gui-test.sh");
+    }
+    use gtk4::prelude::*;
+    match std::env::var("MANGRS_SHOT_SCHEME").as_deref() {
+        Ok("light") => adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceLight),
+        Ok("dark") => adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark),
+        _ => {}
+    }
+    let ui = widgets();
+    ui.macros_text.buffer().set_text(
+        "vn = Việt Nam\ndc = được\nko = không\nngta = người ta\ncty = công ty\nvn = Việt Nam (lần hai)",
+    );
+    let page = crate::gui::pages::macros::build(&ui);
+    let win = gtk4::Window::builder()
+        .default_width(980)
+        .default_height(700)
+        .child(&page)
+        .build();
+    win.present();
+    let ctx = gtk4::glib::MainContext::default();
+    for _ in 0..300 {
+        while ctx.pending() {
+            ctx.iteration(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(3));
+    }
+    let list = descendants::<gtk4::ListBox>(win.upcast_ref())
+        .into_iter()
+        .find(|l| l.has_css_class("table-rows"))
+        .expect("the table list");
+    let target = list.parent().expect("its column").upcast::<gtk4::Widget>();
+    let paintable = gtk4::WidgetPaintable::new(Some(&target));
+    let snapshot = gtk4::Snapshot::new();
+    let (w, h) = (target.width() as f64, target.height() as f64);
+    // Without a window behind it the snapshot is transparent, and a viewer
+    // shows those gaps as white: paint the theme's own background first.
+    #[allow(deprecated)]
+    let bg = target
+        .style_context()
+        .lookup_color("window_bg_color")
+        .unwrap_or(gtk4::gdk::RGBA::new(0.15, 0.15, 0.15, 1.0));
+    snapshot.append_color(
+        &bg,
+        &gtk4::graphene::Rect::new(0.0, 0.0, w as f32, h as f32),
+    );
+    paintable.snapshot(&snapshot, w, h);
+    let node = snapshot.to_node();
+    let renderer = win.native().and_then(|n| n.renderer());
+    match (node, renderer) {
+        (Some(node), Some(renderer)) => {
+            let texture = renderer.render_texture(&node, None);
+            let out = std::env::var("MANGRS_SHOT").unwrap_or("/tmp/shot-macros.png".into());
+            texture.save_to_png(&out).expect("png");
+            eprintln!("wrote {out} ({w}x{h})");
+            win.close();
+        }
+        (node, renderer) => panic!("node={} renderer={}", node.is_some(), renderer.is_some()),
+    }
 }

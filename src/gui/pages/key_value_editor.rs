@@ -24,13 +24,18 @@ pub(crate) fn last_dialog() -> Option<adw::Dialog> {
 /// The table's own CSS: one caption row, striped single-line rows, and the
 /// delete button that only shows on the row the pointer is over.
 pub(crate) const TABLE_CSS: &str = "
-.table-caption { padding: 4px 10px 6px; }
-.table-caption label { font-size: 0.78em; font-weight: 700; }
-.table-rows > row { border-bottom: 1px solid alpha(currentColor, 0.10); }
-.table-rows > row:nth-child(even) { background-color: alpha(currentColor, 0.035); }
-.table-rows > row:hover { background-color: alpha(currentColor, 0.07); }
+.table-caption { padding: 4px 12px 8px; border-bottom: 1px solid alpha(currentColor, 0.12); }
+.table-caption label { font-size: 0.82em; font-weight: 700; letter-spacing: 0.03em; color: alpha(currentColor, 0.82); }
+.table-rows { background: none; }
+.table-rows > row { min-height: 38px; border-bottom: 1px solid alpha(currentColor, 0.14); }
+.table-rows > row:nth-child(even) { background-color: alpha(currentColor, 0.04); }
+.table-rows > row:hover { background-color: alpha(currentColor, 0.08); }
 .table-rows > row:last-child { border-bottom: none; }
-.row-key { font-family: monospace; }
+.key-cell { min-width: 104px; }
+.key-chip { border-radius: 6px; padding: 0 7px; min-height: 24px; background-color: alpha(currentColor, 0.07); border: 1px solid alpha(currentColor, 0.14); }
+.key-chip label { font-family: monospace; font-size: 0.92em; font-weight: 600; }
+.dup-badge { border-radius: 6px; padding: 0 7px; min-height: 22px; background-color: alpha(currentColor, 0.10); }
+.dup-badge label { font-size: 0.82em; font-weight: 700; color: @warning_color; }
 .row-delete { opacity: 0; }
 .table-rows > row:hover .row-delete { opacity: 1; }
 ";
@@ -53,10 +58,11 @@ fn caption(single: bool) -> gtk4::Box {
         bar.append(&value);
         return bar;
     }
-    let key = dim(&t("editor.key_title", "Khoá"));
-    key.set_width_chars(KEY_COLUMN);
-    key.set_max_width_chars(KEY_COLUMN);
-    bar.append(&key);
+    // The same cell the rows use, so the caption cannot drift off its column.
+    let cell = gtk4::Box::new(Orientation::Horizontal, 0);
+    cell.add_css_class("key-cell");
+    cell.append(&dim(&t("editor.key_title", "Khoá")));
+    bar.append(&cell);
     let value = dim(&t("editor.value_title", "Nội dung"));
     value.set_hexpand(true);
     bar.append(&value);
@@ -544,21 +550,33 @@ fn add_row(
     row.set_activatable(false);
     row.set_selectable(false);
     let body = gtk4::Box::new(Orientation::Horizontal, 12);
-    body.set_margin_start(10);
-    body.set_margin_end(10);
-    body.set_margin_top(3);
-    body.set_margin_bottom(3);
+    body.set_margin_start(12);
+    body.set_margin_end(12);
+    body.set_margin_top(4);
+    body.set_margin_bottom(4);
 
     let key_label = gtk4::Label::new(Some(&entry.key));
-    key_label.add_css_class("row-key");
     key_label.set_xalign(0.0);
     key_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    // The chip hugs its text; the column keeps its width through the cell
+    // around it, so short keys do not leave a half-empty box.
+    key_label.set_max_width_chars(KEY_COLUMN + 2);
+    key_label.set_width_chars(-1);
+    // The key reads as an identifier only when it looks like one: a chip in a
+    // column of its own, not grey text drifting in front of the value.
+    let chip = gtk4::Box::new(Orientation::Vertical, 0);
+    chip.add_css_class("key-chip");
+    chip.set_valign(gtk4::Align::Center);
+    chip.append(&key_label);
+    chip.set_halign(gtk4::Align::Start);
+    let cell = gtk4::Box::new(Orientation::Horizontal, 0);
+    cell.add_css_class("key-cell");
+    cell.set_valign(gtk4::Align::Center);
+    cell.append(&chip);
     if single {
-        key_label.set_visible(false);
+        cell.set_visible(false);
     } else {
-        key_label.set_width_chars(KEY_COLUMN);
-        key_label.set_max_width_chars(KEY_COLUMN);
-        body.append(&key_label);
+        body.append(&cell);
     }
     let value_label = gtk4::Label::new(Some(&entry.value));
     value_label.set_xalign(0.0);
@@ -582,11 +600,13 @@ fn add_row(
     }
 
     if duplicated {
+        let badge = gtk4::Box::new(Orientation::Vertical, 0);
+        badge.add_css_class("dup-badge");
+        badge.set_valign(gtk4::Align::Center);
         let mark = gtk4::Label::new(Some(&t("table.dup", "Trùng")));
-        mark.add_css_class("warning");
-        mark.add_css_class("caption");
         mark.set_valign(gtk4::Align::Center);
-        body.append(&mark);
+        badge.append(&mark);
+        body.append(&badge);
     }
     let remove = gtk4::Button::from_icon_name("user-trash-symbolic");
     remove.add_css_class("flat");
@@ -619,7 +639,7 @@ fn add_row(
     let single_field = single;
     let begin: Rc<dyn Fn()> = {
         let editing = editing.clone();
-        let key_label = key_label.clone();
+        let chip = chip.clone();
         let value_label = value_label.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
@@ -628,7 +648,7 @@ fn add_row(
             if editing.replace(true) {
                 return;
             }
-            key_label.set_visible(false);
+            chip.set_visible(false);
             value_label.set_visible(false);
             if !single_field {
                 key_in.set_visible(true);
@@ -640,7 +660,7 @@ fn add_row(
     };
     let cancel: Rc<dyn Fn()> = {
         let editing = editing.clone();
-        let key_label = key_label.clone();
+        let chip = chip.clone();
         let value_label = value_label.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
@@ -654,7 +674,7 @@ fn add_row(
             value_in.set_text(&value);
             key_in.set_visible(false);
             value_in.set_visible(false);
-            key_label.set_visible(!single_field);
+            chip.set_visible(!single_field);
             value_label.set_visible(true);
         })
     };
@@ -713,7 +733,7 @@ fn add_row(
         click.set_button(gtk4::gdk::BUTTON_PRIMARY);
         let run = begin.clone();
         click.connect_released(move |_, _, _, _| run());
-        key_label.add_controller(click);
+        chip.add_controller(click);
         let click = gtk4::GestureClick::new();
         click.set_button(gtk4::gdk::BUTTON_PRIMARY);
         let run = begin.clone();
