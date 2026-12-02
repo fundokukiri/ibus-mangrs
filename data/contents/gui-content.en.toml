@@ -255,16 +255,16 @@ title = "Two spaces become a period"
 subtitle = "Saves typing the period"
 
 [rows.keep_composed_words]
-title = "Keep the word on a stray letter"
-subtitle = "tùng + g → tùngg instead of tungfg"
+title = "Keep the word, add the letter"
+subtitle = "tùng + g → tùngg, not tungfg"
 
 [rows.flow_atomic_rewrite]
-title = "Flow: patch in one frame"
-subtitle = "one frame, no visible delete"
+title = "No flicker on a mark (Flow)"
+subtitle = "one dispatch, nothing deleted in view"
 
 [rows.keep_repeats_raw]
-title = "Held keys repeat raw (Flow)"
-subtitle = "hold o → oooo… instead of stopping at ô"
+title = "Held keys repeat like a keyboard"
+subtitle = "hold o → oooo, not ô"
 [rows.retone_committed]
 title = "Fix the mark of a typed word"
 subtitle = "the tone key fixes a typed word's mark"
@@ -780,10 +780,10 @@ free = "Lets the tone sit anywhere in the word instead of always on the nearest 
 auto_correct = 'A strange syllable and a foreign word both come back as the keys you pressed: street stays street, hello stays hello. A word in "Từ điển của tôi" keeps the composed form.'
 extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone lands right either way. Off by default."
 extended_onsets = "Lets f, j, w start a syllable and take a tone. Off by default so English words stay clean."
-keep_composed_words = "A finished word keeps a new letter appended instead of reverting to the raw keys. Off by default."
+keep_composed_words = "A finished word keeps the extra letter appended (tùng + g → tùngg) instead of reverting to the raw keys (tungfg). Tone keys still change the mark. Off by default."
 retone_committed = "Put the caret in or right after a typed word (arrow key or a click), then the tone key fixes the whole word: chao + f gives chào. To line end moves the caret to the end of the line after the fix. Only the mark changes. Needs an app that reports the text around the caret."
-flow_atomic_rewrite = "In Flow each mark typed, changed or restored goes out in one dispatch, so the application draws a single frame instead of the half-deleted word. Only apps that report the text around the caret are affected. Off by default."
-keep_repeats_raw = "For Flow: on, a held key streams raw like a plain keyboard. Off by default."
+flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in one dispatch, so the app draws the finished word instead of showing it deleted first. Only apps that report the text around the caret can take it; others keep the old path. Off by default."
+keep_repeats_raw = "Holding a key streams the letters the way a plain keyboard does (hold o → oooo) instead of composing them into ô. For Flow. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first inside its own language only."
 preferred_backend = "Chooses the preferred way to inject keys. Automatic is the best default, change it only when testing."
