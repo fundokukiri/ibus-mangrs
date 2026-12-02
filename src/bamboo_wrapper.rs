@@ -776,6 +776,19 @@ impl BambooWrapper {
                 {
                     debug_log::log("buf mark=undone shape=letters");
                     self.undid_mark = true;
+                    // A doubled key (`caaujj`, `nexxt`) is the `pussh` shape:
+                    // the word keeps bamboo's composition, so the word-end raw
+                    // restore must not rewrite it — that rewrite needs
+                    // injected deletes, which the input stack drops while the
+                    // terminator key is still down (owner: `câujaaujj`).
+                    // Ordinary mark moving (`dếp` + 'e' → `dépe`) is a
+                    // different key and stays restorable.
+                    let mut prev = self.raw.chars().rev();
+                    let repeats = prev.next().is_some_and(|last| last == c)
+                        && prev.next().is_some_and(|before| before == c);
+                    if repeats {
+                        self.undo_in_word = true;
+                    }
                 }
             }
         }

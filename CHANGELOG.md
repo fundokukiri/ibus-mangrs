@@ -9,6 +9,13 @@ Detailed round-by-round debugging history lives in `DEVLOG.md` (internal).
 
 ### Fixed
 
+- Cùng một từ, cùng phím, nhưng ra hai chữ khác nhau tuỳ nhịp gõ: gõ `cauj` lúc ra `cạu` lúc ra `cậu`,
+  `tieengsj` lúc ra `tiệng` lúc ra `tiếng`. Gõ đôi phím dấu rồi gõ dấu cách còn có thể đè chữ mới lên
+  chữ cũ (`câujaaujj`). Giờ từ có phím đôi giữ nguyên dạng đã bỏ dấu (`caaujj` → `câuj`, như
+  `pussh` → `push`) và không bị viết lại ở cuối từ.
+
+### Fixed
+
 - With the experimental "Flow: vá trong một khung" switch on, a word typed in a Chrome page could come
   out with a letter doubled or left over (`các cậu` became `các cauậu`): the browser reports its own
   widget instead of the page, so the protocol delete never reached the text while the replacement was
