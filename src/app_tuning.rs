@@ -79,6 +79,10 @@ pub struct Tuning {
     pub preedit_for_xim: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggest_words: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_atomic_rewrite: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retone_committed: Option<crate::config::RetoneMode>,
     // --- choices ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<crate::config::MethodConfig>,
@@ -128,7 +132,11 @@ impl Tuning {
             forward_repeat_delete,
             preedit_for_xim,
             suggest_words,
+            flow_atomic_rewrite,
         );
+        if let Some(v) = self.retone_committed {
+            c.retone_committed = v;
+        }
         if let Some(v) = self.method {
             c.method = v;
         }
@@ -172,6 +180,7 @@ impl Tuning {
             "forward_repeat_delete" => &mut self.forward_repeat_delete,
             "preedit_for_xim" => &mut self.preedit_for_xim,
             "suggest_words" => &mut self.suggest_words,
+            "flow_atomic_rewrite" => &mut self.flow_atomic_rewrite,
             _ => return false,
         };
         *slot = value;
@@ -194,6 +203,7 @@ impl Tuning {
             "charset" => is!(self.charset),
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
+            "retone_committed" => is!(self.retone_committed),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             _ => false,
         }
@@ -225,6 +235,8 @@ impl Tuning {
             forward_repeat_delete: Some(c.forward_repeat_delete),
             preedit_for_xim: Some(c.preedit_for_xim),
             suggest_words: Some(c.suggest_words),
+            flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
+            retone_committed: Some(c.retone_committed),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
             ..Self::default()
         }
@@ -263,6 +275,7 @@ impl Tuning {
             forward_repeat_delete,
             preedit_for_xim,
             suggest_words,
+            flow_atomic_rewrite,
         )
     }
 
@@ -274,6 +287,7 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
+            "retone_committed" => self.retone_committed = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }

@@ -199,6 +199,8 @@ pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
     ("Sửa dấu", "Fix the mark"),
     ("Sửa dấu + về cuối dòng", "Fix the mark, caret to line end"),
 ];
+/// The values behind `RETONE_MODES`, in the same order.
+pub(crate) const RETONE_VALUES: &[&str] = &["off", "mark", "mark_line_end"];
 /// The nav-key behaviors while a preedit commit is pending, in
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default

@@ -156,6 +156,18 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "suggest_words",
                 title: "Gợi ý từ khi gõ",
             },
+            Row::Bool {
+                key: "flow_atomic_rewrite",
+                text: "flow_atomic_rewrite",
+                title: "Đổi dấu không nháy (Flow)",
+            },
+            Row::Pick {
+                key: "retone_committed",
+                text: "retone_committed",
+                title: "Sửa dấu từ đã gõ",
+                pairs: crate::gui::RETONE_MODES,
+                values: crate::gui::RETONE_VALUES,
+            },
         ],
     },
 ];
@@ -605,4 +617,35 @@ pub(crate) fn open(
     }
     window.present();
     (window.upcast(), rows, choices, resets)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every row must reach an override, or the window shows a control that
+    /// writes nothing. Adding a row here without its `Tuning` field is the
+    /// mistake this catches, by the key the row itself carries.
+    #[test]
+    fn every_row_reaches_the_tuning_override() {
+        for group in GROUPS {
+            for spec in group.rows {
+                let mut t = crate::app_tuning::Tuning::default();
+                match spec {
+                    Row::Bool { key, .. } => {
+                        assert!(t.set_bool(key, Some(true)), "{key} is not a per-app switch");
+                        assert_eq!(t.bool_of(key), Some(true), "{key} does not read back");
+                    }
+                    Row::Pick { key, values, .. } => {
+                        let value = values.last().expect("a pick carries its values");
+                        assert!(
+                            t.set_choice(key, Some(value)),
+                            "{key} is not a per-app choice"
+                        );
+                        assert!(t.choice_is(key, value), "{key} does not read back");
+                    }
+                }
+            }
+        }
+    }
 }
