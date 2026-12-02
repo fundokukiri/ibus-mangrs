@@ -7868,3 +7868,59 @@ fn the_atomic_route_never_touches_a_chrome_page() {
         "no protocol delete in a Chrome page: {actions:?}"
     );
 }
+
+/// Gõ một chuỗi trong Flow hai cách (không flush / flush sau mỗi phím) và trả
+/// về chữ app nhận được — cùng phím phải ra cùng chữ.
+fn flow_two_ways(keys: &str) -> (String, String) {
+    let mut out = Vec::new();
+    for flush in [false, true] {
+        let mut e = per_key_engine(Mode::Flow);
+        let mut buf: Vec<char> = Vec::new();
+        fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+            for a in actions {
+                match a {
+                    Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                        buf.truncate(buf.len().saturating_sub(*n as usize))
+                    }
+                    Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                    _ => {}
+                }
+            }
+        }
+        for c in keys.chars() {
+            let actions = e.process_char(c);
+            apply(&mut buf, &actions);
+            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            if flush {
+                let actions = flush_per_key(&mut e);
+                apply(&mut buf, &actions);
+                e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            }
+        }
+        let actions = e.process_char(' ');
+        apply(&mut buf, &actions);
+        let actions = flush_per_key(&mut e);
+        apply(&mut buf, &actions);
+        out.push(buf.iter().collect::<String>());
+    }
+    (out[0].clone(), out[1].clone())
+}
+
+#[test]
+fn a_doubled_key_word_ends_the_same_whatever_the_batch_did() {
+    // Owner's runs: the same keys gave `cạu`/`cậu` and `tiệng`/`tiếng`
+    // depending on whether the per-key batch had flushed. A doubled key must
+    // also not be rewritten at the word end — that rewrite's injected deletes
+    // vanish while the terminator is held (`câujaaujj`).
+    for (keys, want) in [
+        ("cauj", "cạu "),
+        ("caaujj", "câuj "),
+        ("pussh", "push "),
+        ("nexxt", "next "),
+        ("tieengsj", "tiệng "),
+    ] {
+        let (no_flush, flushed) = flow_two_ways(keys);
+        assert_eq!(no_flush, want, "{keys}: no flush");
+        assert_eq!(flushed, want, "{keys}: flushed batch");
+    }
+}
