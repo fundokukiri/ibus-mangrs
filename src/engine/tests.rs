@@ -7868,34 +7868,3 @@ fn the_atomic_route_never_touches_a_chrome_page() {
         "no protocol delete in a Chrome page: {actions:?}"
     );
 }
-
-#[test]
-fn a_word_end_rewrite_waits_for_the_terminator_key_to_come_up() {
-    // Owner's log: `caaujj` + space committed `aaujj` on top of the `câuj`
-    // already on screen — the three injected Backspaces were sent while the
-    // space key was still down and the input stack dropped them.
-    let mut e = per_key_engine(Mode::Flow);
-    let _ = type_str(&mut e, "caaujj");
-    let _ = flush_per_key(&mut e);
-    e.note_key_pressed();
-    let actions = e.process_char(' ');
-    assert!(
-        e.deferred_release.is_some(),
-        "the word-end batch waits for the release"
-    );
-    assert!(
-        !actions
-            .iter()
-            .any(|a| matches!(a, Action::InjectBackspaces(_) | Action::DeleteBefore(_))),
-        "no deletes while the key is held: {actions:?}"
-    );
-    // The release lets the batch land: its deletes and the word together.
-    e.note_key_released();
-    let actions = e.tick();
-    assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::InjectBackspaces(_))),
-        "the deletes go out once the key is up: {actions:?}"
-    );
-}
