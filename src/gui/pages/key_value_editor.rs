@@ -21,6 +21,51 @@ pub(crate) fn last_dialog() -> Option<adw::Dialog> {
     LAST_DIALOG.with(|dialog| dialog.borrow().clone())
 }
 
+/// The table's own CSS: one caption row, striped single-line rows, and the
+/// delete button that only shows on the row the pointer is over.
+pub(crate) const TABLE_CSS: &str = "
+.table-caption { padding: 4px 10px 6px; }
+.table-caption label { font-size: 0.78em; font-weight: 700; }
+.table-rows > row { border-bottom: 1px solid alpha(currentColor, 0.10); }
+.table-rows > row:nth-child(even) { background-color: alpha(currentColor, 0.035); }
+.table-rows > row:hover { background-color: alpha(currentColor, 0.07); }
+.table-rows > row:last-child { border-bottom: none; }
+.row-key { font-family: monospace; }
+.row-delete { opacity: 0; }
+.table-rows > row:hover .row-delete { opacity: 1; }
+";
+
+/// The caption above the rows: one label per column, measured the way the row
+/// measures its cells, so the two stay on one line however the window resizes.
+fn caption(single: bool) -> gtk4::Box {
+    let bar = gtk4::Box::new(Orientation::Horizontal, 12);
+    bar.add_css_class("table-caption");
+    let dim = |text: &str| {
+        let label = gtk4::Label::new(Some(&text.to_uppercase()));
+        label.add_css_class("dim-label");
+        label.add_css_class("caption");
+        label.set_xalign(0.0);
+        label
+    };
+    if single {
+        let value = dim(&t("editor.value_title", "Nội dung"));
+        value.set_hexpand(true);
+        bar.append(&value);
+        return bar;
+    }
+    let key = dim(&t("editor.key_title", "Khoá"));
+    key.set_width_chars(KEY_COLUMN);
+    key.set_max_width_chars(KEY_COLUMN);
+    bar.append(&key);
+    let value = dim(&t("editor.value_title", "Nội dung"));
+    value.set_hexpand(true);
+    bar.append(&value);
+    bar
+}
+
+/// How many characters the key column shows before it ellipsizes.
+const KEY_COLUMN: i32 = 12;
+
 /// What the caller supplies: the section title, whether a row is one word or a
 /// `key = value` pair, and the words the text view shows when empty.
 pub(crate) struct Spec {
@@ -207,10 +252,22 @@ pub(crate) fn section(
         add_dialog.connect_closed(move |_| reveal.set_sensitive(true));
     }
 
+    // The caption carries the column names; the list below is the table body.
+    let caption_bar = caption(spec.single);
+    table_box.append(&caption_bar);
     let list = gtk4::ListBox::new();
-    list.add_css_class("boxed-list");
+    list.add_css_class("table-rows");
     list.set_selection_mode(gtk4::SelectionMode::None);
     table_box.append(&list);
+    {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(TABLE_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &gtk4::gdk::Display::default().expect("a display"),
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
 
     let empty = adw::StatusPage::builder()
         .title(t("editor.empty_title", "Chưa có mục nào"))
@@ -248,6 +305,7 @@ pub(crate) fn section(
         let count = count.clone();
         let single = spec.single;
         let empty_hint = spec.empty_hint.clone();
+        let caption_bar = caption_bar.clone();
         let save = save.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
@@ -284,6 +342,7 @@ pub(crate) fn section(
             empty.set_description(Some(&text));
             empty.set_visible(shown == 0);
             list.set_visible(shown > 0);
+            caption_bar.set_visible(shown > 0);
         })
     };
     rebuild();
@@ -469,8 +528,10 @@ pub(crate) fn section(
     toasts.upcast()
 }
 
-/// One row: the key in monospace, the value as the title, a "Trùng" mark and
-/// the delete button.
+/// One row of the table: the key in monospace at a fixed column, the value
+/// beside it, a "Trùng" mark and the delete button. Clicking either cell turns
+/// the row into its own editor — the buffer is the storage, so a save is one
+/// line rewritten and the page's own save funnel writes the file.
 fn add_row(
     list: &gtk4::ListBox,
     entry: &Entry,
@@ -479,25 +540,58 @@ fn add_row(
     single: bool,
     save: &Rc<dyn Fn()>,
 ) {
-    let row = adw::ActionRow::new();
-    let key = gtk4::Label::new(Some(&entry.key));
-    key.add_css_class("mono");
-    key.add_css_class("dim-label");
-    key.set_width_chars(14);
-    key.set_xalign(0.0);
-    key.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    row.add_prefix(&key);
-    row.set_title(if single { &entry.key } else { &entry.value });
+    let row = gtk4::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    let body = gtk4::Box::new(Orientation::Horizontal, 12);
+    body.set_margin_start(10);
+    body.set_margin_end(10);
+    body.set_margin_top(3);
+    body.set_margin_bottom(3);
+
+    let key_label = gtk4::Label::new(Some(&entry.key));
+    key_label.add_css_class("row-key");
+    key_label.set_xalign(0.0);
+    key_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    if single {
+        key_label.set_visible(false);
+    } else {
+        key_label.set_width_chars(KEY_COLUMN);
+        key_label.set_max_width_chars(KEY_COLUMN);
+        body.append(&key_label);
+    }
+    let value_label = gtk4::Label::new(Some(&entry.value));
+    value_label.set_xalign(0.0);
+    value_label.set_hexpand(true);
+    value_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    value_label.set_lines(1);
+    body.append(&value_label);
+
+    let key_in = gtk4::Entry::new();
+    key_in.set_text(&entry.key);
+    key_in.set_width_chars(KEY_COLUMN);
+    key_in.set_visible(false);
+    let value_in = gtk4::Entry::new();
+    value_in.set_text(&entry.value);
+    value_in.set_hexpand(true);
+    value_in.set_visible(false);
+    body.append(&key_in);
+    body.append(&value_in);
+    if single {
+        key_in.set_visible(false);
+    }
+
     if duplicated {
         let mark = gtk4::Label::new(Some(&t("table.dup", "Trùng")));
         mark.add_css_class("warning");
         mark.add_css_class("caption");
         mark.set_valign(gtk4::Align::Center);
-        row.add_suffix(&mark);
+        body.append(&mark);
     }
     let remove = gtk4::Button::from_icon_name("user-trash-symbolic");
     remove.add_css_class("flat");
     remove.add_css_class("circular");
+    remove.add_css_class("row-delete");
     remove.set_valign(gtk4::Align::Center);
     remove.set_tooltip_text(Some(&t("editor.delete", "Xóa")));
     {
@@ -516,6 +610,134 @@ fn add_row(
             }
         });
     }
-    row.add_suffix(&remove);
+    body.append(&remove);
+    row.set_child(Some(&body));
     list.append(&row);
+
+    // --- the same row, as an editor -------------------------------------
+    let editing = Rc::new(std::cell::Cell::new(false));
+    let single_field = single;
+    let begin: Rc<dyn Fn()> = {
+        let editing = editing.clone();
+        let key_label = key_label.clone();
+        let value_label = value_label.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        let value_focus = value_in.clone();
+        Rc::new(move || {
+            if editing.replace(true) {
+                return;
+            }
+            key_label.set_visible(false);
+            value_label.set_visible(false);
+            if !single_field {
+                key_in.set_visible(true);
+            }
+            value_in.set_visible(true);
+            value_focus.grab_focus();
+            value_focus.select_region(0, -1);
+        })
+    };
+    let cancel: Rc<dyn Fn()> = {
+        let editing = editing.clone();
+        let key_label = key_label.clone();
+        let value_label = value_label.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        let key = entry.key.clone();
+        let value = entry.value.clone();
+        Rc::new(move || {
+            if !editing.replace(false) {
+                return;
+            }
+            key_in.set_text(&key);
+            value_in.set_text(&value);
+            key_in.set_visible(false);
+            value_in.set_visible(false);
+            key_label.set_visible(!single_field);
+            value_label.set_visible(true);
+        })
+    };
+    let commits = {
+        let editing = editing.clone();
+        let cancel = cancel.clone();
+        let buffer = buffer.clone();
+        let save = save.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        let line = entry.line;
+        let key0 = entry.key.clone();
+        let value0 = entry.value.clone();
+        Rc::new(move || {
+            if !editing.replace(false) {
+                return;
+            }
+            let key = key_in.text().to_string();
+            let value = value_in.text().to_string();
+            cancel();
+            // A row the table can no longer read would vanish on the next
+            // rebuild, so an emptied cell keeps the old line instead.
+            let ok = if single_field {
+                !value.trim().is_empty()
+            } else {
+                !key.trim().is_empty() && !value.trim().is_empty()
+            };
+            if !ok || (key == key0 && value == value0) {
+                return;
+            }
+            let text = if single_field {
+                value
+            } else {
+                format!("{} = {}", key.trim(), value)
+            };
+            // Offsets, not iters: deleting the old text invalidates the iter
+            // that pointed at its start, and inserting through it wrote
+            // nothing at all.
+            if let Some((from_at, to_at)) = buffer.iter_at_line(line).map(|start| {
+                let mut end = start;
+                end.forward_to_line_end();
+                (start.offset(), end.offset())
+            }) {
+                let mut from = buffer.iter_at_offset(from_at);
+                let mut to = buffer.iter_at_offset(to_at);
+                buffer.delete(&mut from, &mut to);
+                let mut at = buffer.iter_at_offset(from_at);
+                buffer.insert(&mut at, &text);
+                save();
+            }
+        })
+    };
+    {
+        let begin = begin.clone();
+        let click = gtk4::GestureClick::new();
+        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        let run = begin.clone();
+        click.connect_released(move |_, _, _, _| run());
+        key_label.add_controller(click);
+        let click = gtk4::GestureClick::new();
+        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        let run = begin.clone();
+        click.connect_released(move |_, _, _, _| run());
+        value_label.add_controller(click);
+    }
+    for (field, is_key) in [(&key_in, true), (&value_in, false)] {
+        let commit = commits.clone();
+        field.connect_activate(move |_| commit());
+        let cancel = cancel.clone();
+        let keys = gtk4::EventControllerKey::new();
+        keys.connect_key_pressed(move |_, key, _, _| match key {
+            gtk4::gdk::Key::Escape => {
+                cancel();
+                gtk4::glib::Propagation::Stop
+            }
+            _ => gtk4::glib::Propagation::Proceed,
+        });
+        field.add_controller(keys);
+        if !is_key || !single {
+            let commit = commits.clone();
+            let focus = gtk4::EventControllerFocus::new();
+            focus.connect_leave(move |_| commit());
+            field.add_controller(focus);
+        }
+    }
 }
