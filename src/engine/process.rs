@@ -825,9 +825,10 @@ impl Engine {
         // A report that stops short of `assumed` proves the client has not
         // applied our last flush; the deletes must be counted from what it
         // shows, or the rewrite eats one character too many.
-        let h = self
-            .reported_base(&assumed)
-            .unwrap_or_else(|| assumed.clone());
+        let h = match self.reported_base(&assumed) {
+            Some(seen) if !self.batch_still_in_flight(&seen, &assumed) => seen,
+            _ => assumed.clone(),
+        };
         // The pre-batch screen state, re-derived at every coalesce — the
         // focus-bounce stash reads it while the batch is parked.
         self.in_flight_landed = h.clone();
