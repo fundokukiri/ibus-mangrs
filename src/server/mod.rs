@@ -1018,11 +1018,6 @@ fn process_key(
         keycode,
         state,
     } = ev;
-    // A press blocks injected deletes until its release: the input stack
-    // drops them while the key is held.
-    if state & keymap::RELEASE_MASK == 0 {
-        engine.note_key_pressed();
-    }
     // Hottest log site (every key event, every mode): the format! would
     // allocate per keystroke even with the log off, so gate it first —
     // on the keys tier (default off), which log_keys then double-checks.
@@ -1031,7 +1026,6 @@ fn process_key(
     }
     // Key releases are never ours.
     if state & keymap::RELEASE_MASK != 0 {
-        engine.note_key_released();
         // The experimental Backspace correction may only inject once the key
         // is up — injected Backspaces sent while it is down never reach the
         // application. The release is the engine's only signal for that.

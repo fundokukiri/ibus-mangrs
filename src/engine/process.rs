@@ -732,22 +732,6 @@ impl Engine {
         }
     }
 
-    /// Whether the rewrite of `want` would need injected deletes — those are
-    /// the ones a held key swallows. Nothing to delete or a protocol delete
-    /// needs no wait.
-    fn deletes_are_protocol(&self, want: &str) -> bool {
-        let common = self
-            .tail
-            .chars()
-            .zip(want.chars())
-            .take_while(|(a, b)| a == b)
-            .count();
-        if self.tail.chars().count() <= common {
-            return true;
-        }
-        self.autocomplete_selection()
-    }
-
     /// The per-key display's single in-flight batch: `want` is the text the
     /// screen must hold once the batch lands. The diff against what the
     /// application certainly holds (the tail minus the pending insert)
@@ -1266,16 +1250,6 @@ impl Engine {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
         };
-        // Injected deletes sent while the terminator is still held vanish
-        // (measured: `caaujj` + space committed `aaujj` on top of `câuj`), so
-        // the batch waits for the release, or the overdue fallback in tick().
-        if self.key_down && !self.deletes_are_protocol(&want) {
-            self.deferred_release = Some((
-                Instant::now() + Duration::from_millis(Self::DEFERRED_FIX_MS),
-                want,
-            ));
-            return Vec::new();
-        }
         self.per_key_coalesce(want)
     }
 
