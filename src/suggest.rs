@@ -2,21 +2,18 @@
 //!
 //! The strip suggests whole words while the user types: [`SuggestTable`] is
 //! the frequency table it ranks against, `SuggestTable::candidates` the list
-//! it serves for the typed word, [`toneless`] the search key that makes the
-//! match tone-insensitive, and [`merge_user_entries`] the hook that folds
-//! user-dictionary rows into a table's row set at a weight that outranks
-//! the builtin noise.
+//! it serves for the typed word, and [`toneless`] the search key that makes
+//! the match tone-insensitive.
 //!
 //! `SuggestTable::embedded()` compiles in `data/vietnamese-freq.dict`
 //! (`syllable<TAB>freq`, NFC, sorted by toneless form — the data tests
 //! below are the guard for that order); `SuggestTable::from_rows` builds a
-//! table from raw rows for tests and the merged builtin + user set. No
+//! table from raw rows for tests. No
 //! unicode-normalization or edit-distance dependency: NFC handling and the
 //! capped Damerau-Levenshtein are hand-rolled.
 
 use std::cmp::Reverse;
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::OnceLock;
 
 const FREQ_DATA: &str = include_str!("../data/vietnamese-freq.dict");
 
@@ -28,10 +25,6 @@ pub(crate) const MAX_CANDIDATES: usize = 25;
 /// Slots on the strip's first page: the words and — when a keyword emoji
 /// matches — the emoji holding the last one.
 pub(crate) const STRIP_PAGE_SIZE: usize = 5;
-
-/// User-dictionary rows land at half of `u32::MAX`: above every builtin
-/// frequency in the table, with headroom left for later weighting.
-const USER_WEIGHT: u32 = u32::MAX / 2;
 
 /// A suggestion the strip can offer: the surface word and its table weight.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,19 +129,6 @@ pub fn toneless(text: &str) -> String {
     out
 }
 
-/// Reweights user-dictionary rows for concatenation onto a table's row set:
-/// every user word carries [`USER_WEIGHT`], outranking every builtin
-/// frequency. Repeated words collapse to one row and empty words drop — a
-/// duplicated or blank word would otherwise be offered twice or match
-/// everything downstream.
-pub fn merge_user_entries(rows: Vec<(String, u32)>) -> Vec<(String, u32)> {
-    let mut seen = HashSet::new();
-    rows.into_iter()
-        .filter(|(word, _)| !word.is_empty() && seen.insert(word.clone()))
-        .map(|(word, _)| (word, USER_WEIGHT))
-        .collect()
-}
-
 /// Restricted Damerau-Levenshtein distance between `a` and `b` — adjacent
 /// transpositions only, the standard spelling-correction distance — capped
 /// at `max`: the distance if it is at most `max`, else `max + 1`. Walks `b`
@@ -197,6 +177,7 @@ impl SuggestTable {
     /// user-dict rows, where a user override of a builtin word must not be
     /// offered twice. (`embedded` trusts the data file's order instead; the
     /// data tests are its corruption guard.)
+    #[cfg(test)]
     pub fn from_rows(rows: Vec<(String, u32)>) -> SuggestTable {
         let mut rows: Vec<Row> = rows
             .into_iter()
@@ -338,6 +319,7 @@ impl SuggestTable {
     /// half of the runtime table the engine merges the user dictionary
     /// into (`from_rows` re-sorts and dedups the union). Called only by
     /// the mtime-gated dictionary reload, never from the key path.
+    #[cfg(test)]
     pub fn rows(&self) -> Vec<(String, u32)> {
         self.rows.iter().map(|r| (r.word.clone(), r.freq)).collect()
     }
@@ -364,6 +346,7 @@ impl SuggestTable {
 /// hand in the model it already opened: a model contributes its VN-syllable
 /// rows (surface, unigram); no model falls back to the embedded table
 /// unchanged. EN rows stay invisible until the band integration joins them.
+#[cfg(test)]
 pub(crate) fn builtin_rows_with(
     model: Option<&crate::predict::PredictModel>,
 ) -> Vec<(String, u32)> {
@@ -373,63 +356,6 @@ pub(crate) fn builtin_rows_with(
             .map(|id| (model.surface(id).to_string(), model.unigram(id)))
             .collect(),
         None => SuggestTable::embedded().rows(),
-    }
-}
-
-/// [`builtin_rows_with`] behind a cache: walking every model row costs ~29 ms
-/// with the shipped model, and `apply_config` runs from the synchronous key
-/// path whenever config.toml changes, so a rebuild per apply is felt as a
-/// stutter in typing and in the panel menu. Keyed by the shared `Arc` (one per
-/// model version) and holding it, so a freed address can never match a new
-/// model. The dictionary merge stays outside: it is cheap and file-driven.
-pub(crate) fn cached_builtin_rows(
-    model: Option<&Arc<crate::predict::PredictModel>>,
-) -> Vec<(String, u32)> {
-    type RowCache = Option<(
-        Option<Arc<crate::predict::PredictModel>>,
-        Vec<(String, u32)>,
-    )>;
-    static CACHE: OnceLock<Mutex<RowCache>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(None));
-    let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some((cached, rows)) = guard.as_ref() {
-        let hit = match (model, cached) {
-            (Some(want), Some(have)) => Arc::ptr_eq(want, have),
-            (None, None) => true,
-            _ => false,
-        };
-        if hit {
-            return rows.clone();
-        }
-    }
-    let rows = builtin_rows_with(model.map(|m| m.as_ref()));
-    *guard = Some((model.cloned(), rows.clone()));
-    rows
-}
-
-#[cfg(test)]
-mod cache_tests {
-    use super::*;
-
-    fn sample(name: &str) -> Arc<crate::predict::PredictModel> {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("data")
-            .join(name);
-        crate::predict::cached(&path).expect("committed model sample must parse")
-    }
-
-    #[test]
-    fn cached_builtin_rows_follow_the_model_they_were_built_from() {
-        let v1 = sample("model-sample.bin");
-        let v2 = sample("model-sample-v2.bin");
-        let once = cached_builtin_rows(Some(&v1));
-        assert_eq!(once, builtin_rows_with(Some(&v1)));
-        // Same shared Arc: the second call is the cached copy.
-        assert_eq!(cached_builtin_rows(Some(&v1)), once);
-        // A different model must not be served the old rows.
-        let other = cached_builtin_rows(Some(&v2));
-        assert_eq!(other, builtin_rows_with(Some(&v2)));
-        assert_eq!(cached_builtin_rows(None), builtin_rows_with(None));
     }
 }
 
@@ -991,50 +917,16 @@ mod tests {
         assert!(!t.contains(""));
     }
 
-    // ---- merge ----
-
     #[test]
-    fn merge_user_entries_weight_and_dedup() {
-        assert_eq!(
-            merge_user_entries(rows(&[("thang", 1), ("thang", 9)])),
-            vec![("thang".to_string(), u32::MAX / 2)]
-        );
-        // An empty word would prefix-match everything downstream; drop it.
-        assert!(merge_user_entries(vec![("".to_string(), 1)]).is_empty());
-    }
-
-    #[test]
-    fn merged_user_weight_beats_builtin_frequency() {
-        let mut list = rows(&[("thanh", 500)]);
-        list.extend(merge_user_entries(rows(&[("thang", 1)])));
-        let t = SuggestTable::from_rows(list);
-        assert_eq!(
-            t.completions("than"),
-            vec![
-                Candidate {
-                    word: "thang".into(),
-                    freq: u32::MAX / 2
-                },
-                Candidate {
-                    word: "thanh".into(),
-                    freq: 500
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn from_rows_keeps_one_row_per_word_at_the_highest_frequency() {
-        // The runtime table is builtin rows plus user rows: a word the user
-        // also has must not be offered twice.
-        let mut list = rows(&[("thôi", 5375)]);
-        list.extend(merge_user_entries(rows(&[("thôi", 1)])));
-        let t = SuggestTable::from_rows(list);
+    fn from_rows_keeps_one_row_per_word() {
+        // A duplicated word must not be offered twice; the first row wins, so
+        // the caller decides precedence by row order.
+        let t = SuggestTable::from_rows(rows(&[("thôi", 5375), ("thôi", 1)]));
         assert_eq!(
             t.completions("thô"),
             vec![Candidate {
                 word: "thôi".into(),
-                freq: u32::MAX / 2
+                freq: 5375
             }]
         );
     }
