@@ -11,12 +11,12 @@ A Vietnamese input method engine for **IBus**, written in **Rust** on top of
 5 display modes, a GTK4 settings window, macros, an emoji picker at the caret and per-app
 rules.
 
-> Developed and tested on **Arch Linux** (IBus 1.5.34, GNOME 51, Wayland). **X11 (Xorg) is
+> Developed and tested on **Arch Linux** (IBus 1.5.35, GNOME 51, Wayland). **X11 (Xorg) is
 > untested** — if you run an X11 session, a report with the debug log is welcome. The only hard
 > requirements are IBus ≥ 1.5 and GTK4 + libadwaita — it should work wherever IBus works. Reports
 > from other distros are welcome.
 
-The full feature list and the usage guide live in **[FEATURES.en.md](FEATURES.en.md)** — this
+The full feature list and the usage guide live in **[FEATURES-en.md](FEATURES-en.md)** — this
 file focuses on installation and troubleshooting.
 
 ## Requirements
@@ -144,7 +144,7 @@ getfacl -p /dev/uinput            # must list user:<you>:rw-
 (`sudo gpasswd -d $USER input`, then log out and back in) — that group can read every keyboard
 of the machine. **If an old `/etc/udev/rules.d/80-uinput.rules` is still around, remove it**:
 udev reads every file in the directory, so the old rule stays effective. Details:
-[SECURITY.md](SECURITY.md).
+[SECURITY-en.md](SECURITY-en.md).
 
 ## Enable the input source
 

@@ -4,13 +4,13 @@
 
 # MăngRS
 
-**Tiếng Việt** | [English](README.en.md)
+**Tiếng Việt** | [English](docs/README-en.md)
 
 Bộ gõ tiếng Việt cho **IBus**, viết bằng **Rust** trên nền
 [`bamboo-core`](https://crates.io/crates/bamboo-core). 9 kiểu gõ, 11 bảng mã, 5 chế độ gõ,
 cửa sổ cài đặt GTK4, gõ tắt, bảng chọn emoji tại con trỏ và luật riêng cho từng ứng dụng.
 
-> Phát triển và thử nghiệm trên **Arch Linux** (IBus 1.5.34, GNOME 51, Wayland). **Chưa thử trên
+> Phát triển và thử nghiệm trên **Arch Linux** (IBus 1.5.35, GNOME 51, Wayland). **Chưa thử trên
 > X11** (Xorg) — nếu bạn chạy phiên X11, hãy gửi báo cáo kèm log. Chỉ cần IBus ≥ 1.5 và GTK4 +
 > libadwaita — nơi nào IBus chạy được thì bộ gõ này chạy được. Rất mong phản hồi từ người dùng các
 > distro khác.
@@ -196,7 +196,7 @@ Những điều nên biết trước khi gửi:
 - **Vừa cài/nâng cấp xong vẫn hành xử như bản cũ**: engine đang chạy vẫn là code cũ —
   `ibus restart` sau mỗi lần thay binary.
 - **Đổi chế độ mà chẳng ăn gì**: app đó đang có luật riêng đè lên chế độ chung (xem
-  FEATURES.md phần *Luật theo app*).
+  docs/FEATURES-vi.md phần *Luật theo app*).
 - **App XIM (JetBrains) hay app X11 khó tính**: thử hai công tắc *Tương thích X11/XIM* trong
   trang *Tinh chỉnh* của GUI.
 
