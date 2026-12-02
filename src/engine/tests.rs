@@ -5875,6 +5875,37 @@ fn keep_repeats_raw_slow_double_stays_raw() {
 }
 
 #[test]
+fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
+    // The owner's live table: `xín`, then `s` half a second later, came out
+    // `xinss` in Preedit and `xíns` → `xinss` at the space in Surrounding
+    // and ForwardBackspace (Flow happened to survive). A tone key that can
+    // still act is a mark; the repeat guard must not latch on it, or the
+    // word-end restore hands back the raw keys.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let run = |raw: bool| {
+            let mut e = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_repeats_raw: raw,
+                    ..Config::default()
+                },
+            );
+            let script = [(0, 'x'), (0, 'i'), (0, 'n'), (0, 's'), (500, 's'), (0, ' ')];
+            let (buf, preedit) = type_timed(&mut e, &script);
+            format!("{buf}{preedit}")
+        };
+        assert_eq!(run(true), run(false), "{mode:?}: the mark must still apply");
+        assert_eq!(run(true), "xins ", "{mode:?}");
+    }
+}
+
+#[test]
 fn keep_repeats_raw_is_baked_off_without_the_gate() {
     let mut e = engine(
         Mode::Preedit,
