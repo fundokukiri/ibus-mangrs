@@ -5,9 +5,15 @@
 #   MANGRS_SIM_MODE=preedit MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-bin="$here/target/release/ibus-client-sim"
-[ -x "$bin" ] || bin="$here/target/debug/ibus-client-sim"
-[ -x "$bin" ] || { echo "build it first: cargo build --release" >&2; exit 2; }
+# The binary is committed next to this script (target/ is ignored), so a clone
+# can run the tool without a Rust toolchain; a fresh build replaces it.
+bin="${MANGRS_SIM_BIN:-$here/ibus-client-sim}"
+if [ ! -x "$bin" ]; then
+    echo "no ibus-client-sim binary, building it..." >&2
+    (cd "$here" && cargo build --release) || exit 2
+    cp "$here/target/release/ibus-client-sim" "$bin" && strip "$bin" 2>/dev/null
+fi
+[ -x "$bin" ] || { echo "cannot build ibus-client-sim" >&2; exit 2; }
 # The engine to test: an explicit path, then the build this checkout produces,
 # then the installed one, then whatever is on PATH.
 engine="${MANGRS_SIM_ENGINE:-}"

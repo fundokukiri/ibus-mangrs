@@ -10,14 +10,24 @@ can be older still. `--lag` delays that report by the given milliseconds.
 
 ## Run
 
+`ibus-client-sim` is committed next to this file, so a clone needs no Rust toolchain:
+
 ```sh
-cargo build --release
 ./run.sh --text "hieenj tieengs quas "            # 60 ms per key, no report lag
 ./run.sh --text "hieenj " --speed 40 --lag 15     # a client whose report lags 15 ms
 ./run.sh --file ../typing-test/text.txt --speed 40 --lag 30
 MANGRS_SIM_MODE=preedit ./run.sh --text "hieenj "
 MANGRS_SIM_ATOMIC=1 ./run.sh --text "hieenj "     # the experimental rewrite switch
 ```
+
+Rebuild it after changing `src/main.rs` (this replaces the committed binary):
+
+```sh
+cargo build --release && cp target/release/ibus-client-sim ibus-client-sim && strip ibus-client-sim
+```
+
+The committed binary was built on Arch Linux and links glibc dynamically: on another distro, in a
+container or on a different libc, rebuild it there instead of trusting the copy.
 
 Each run types the keys twice: once at `--reference` (150 ms, no lag) and once at `--speed` with
 `--lag`, then prints both strings and exits non-zero when they differ.
