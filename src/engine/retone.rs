@@ -233,12 +233,15 @@ impl Engine {
         // end the report window hides (or a soft wrap) still stops there.
         // "Sửa, giữ chỗ": the commit leaves the caret behind the whole word
         // (the word was typed as one run), while the user was typing inside
-        // it — `ch|ào` + `s` must keep the caret after the `s` it replaced,
-        // not jump to the word's end. The letters after the key stay behind
-        // the caret, so it is walked back Left by exactly those, one real key
-        // event each, the only transport that moves a caret.
+        // it — the caret must land back where it was when the key was pressed,
+        // which is the key's own index: `xin ch|ao` + `s` puts the caret at
+        // `xin ch|ào`, not after the `à` and not at the word's end (the
+        // owner's log measured `cursor=7`, one character past the place).
+        // The letters from the key's index on are what the commit pushed in
+        // front of it, so exactly those are walked back Left, one real key
+        // event each — the only transport that moves a caret.
         if self.retone == crate::config::RetoneMode::Mark {
-            let left = end.saturating_sub(at + 2);
+            let left = end.saturating_sub(at + 1);
             if left > 0 {
                 debug_log::log(&format!("buf retone caret=kept n={left}"));
                 actions.push(Action::ForwardLeft(left as u32));
