@@ -255,10 +255,6 @@ subtitle = "Sau . ! ? và Enter"
 title = "Hai dấu cách thành dấu chấm"
 subtitle = "Thay cho gõ dấu chấm tay"
 
-[rows.keep_composed_words]
-title = "Giữ từ khi gõ thêm phím"
-subtitle = "tùng + g → tùngg, không nuốt chữ"
-
 [rows.flow_atomic_rewrite]
 title = "Đổi dấu không nháy (Flow)"
 subtitle = "Chữ hiện đúng ngay, không xoá dở"
@@ -760,7 +756,6 @@ free = "Cho dấu đứng tự do trong từ, không buộc phải nằm ở ngu
 auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello.'
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
-keep_composed_words = "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc. Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
 retone_committed = "Đặt con trỏ trong hoặc sau một từ đã gõ (phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu cả từ: chao + f → chào. Chọn về cuối dòng để con trỏ tới cuối dòng sau khi sửa. Chỉ đổi dấu, không đổi chữ. Cần app báo chữ quanh con trỏ."
 flow_atomic_rewrite = "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần, nên ứng dụng hiện đúng từ ngay và không thấy chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."

@@ -343,7 +343,6 @@ struct Ui {
     capitalize_macro: adw::SwitchRow,
     macro_in_off_mode: adw::SwitchRow,
     macro_valid_words: adw::SwitchRow,
-    keep_composed_words: adw::SwitchRow,
     keep_repeats_raw: adw::SwitchRow,
     /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
     /// protocol delete plus one commit.
@@ -756,8 +755,6 @@ impl Ui {
         self.macro_in_off_mode.set_active(config.macro_in_off_mode);
         self.macro_valid_words
             .set_active(config.macro_expand_valid_words);
-        self.keep_composed_words
-            .set_active(config.keep_composed_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
         self.flow_atomic_rewrite
             .set_active(config.flow_atomic_rewrite);
@@ -941,7 +938,6 @@ impl Ui {
         config.capitalize_macro = self.capitalize_macro.is_active();
         config.macro_in_off_mode = self.macro_in_off_mode.is_active();
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
-        config.keep_composed_words = self.keep_composed_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
         config.retone_committed = match self.retone_committed.selected() {
@@ -1007,7 +1003,6 @@ impl Ui {
             .collect();
         if !gate_on {
             config.macro_expand_valid_words = saved_experimental.macro_expand_valid_words;
-            config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
             config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.retone_committed = saved_experimental.retone_committed;
@@ -1033,9 +1028,8 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 7] = [
+        let rows: [&gtk4::Widget; 6] = [
             self.macro_valid_words.upcast_ref(),
-            self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.retone_committed.upcast_ref(),
@@ -1057,7 +1051,6 @@ impl Ui {
         self.suppress_save.set(true);
         self.macro_valid_words
             .set_active(d.macro_expand_valid_words);
-        self.keep_composed_words.set_active(d.keep_composed_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
         self.retone_committed
@@ -1078,7 +1071,6 @@ impl Ui {
         self.suppress_save.set(true);
         self.macro_valid_words
             .set_active(c.macro_expand_valid_words);
-        self.keep_composed_words.set_active(c.keep_composed_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
         self.retone_committed
