@@ -1074,6 +1074,45 @@ mod matrix {
     }
 
     #[test]
+    fn backspace_after_a_tone_key_undoes_that_key() {
+        // The owner's case: `u e s` leaves `úe` (the `s` put a sắc on the
+        // `u`), and Backspace must take that key back to `ue`, not delete the
+        // `e` the user still needs. Same for a word whose last key is the
+        // tone: `tieengs` + Backspace -> `tiêng`. Measured through the client
+        // matrix so the four modes and the degraded clients answer alike.
+        let faults_rows = [
+            Faults::default(),
+            Faults {
+                no_preedit_cap: true,
+                ..Faults::default()
+            },
+            Faults {
+                no_st: true,
+                ..Faults::default()
+            },
+        ];
+        // A client that swallows the protocol delete pays its documented
+        // one-character echo here (see `drop_delete_clients_still_get_the
+        // _right_text`), so it is not part of this exactness check.
+        for faults in faults_rows {
+            for mode in [
+                Mode::Preedit,
+                Mode::Surrounding,
+                Mode::Flow,
+                Mode::ForwardBackspace,
+            ] {
+                for (keys, want) in [("ues\u{8}", "ue"), ("tieengs\u{8}", "tiêng")] {
+                    assert_eq!(
+                        run_session(Method::Telex, mode, faults, "gtk4-im:matrix", keys),
+                        want,
+                        "{keys:?} {mode:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn ideal_client_without_preedit_cap_still_types_the_word() {
         // The no-preedit-cap fallback is not just safe, it is productive:
         // the word must still be typed (the commit-as-you-type walk
