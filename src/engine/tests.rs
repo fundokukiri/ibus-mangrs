@@ -9043,3 +9043,106 @@ fn every_switch_state_keeps_the_modes_in_agreement_and_the_state_sound() {
         fails.join("\n")
     );
 }
+
+/// Type `keys` the way a GTK client shows it: a `Commit` lands in the field,
+/// an `UpdatePreedit` replaces the inline preedit at the caret, `HidePreedit`
+/// drops it, and a forwarded key appends its own character. The final answer
+/// is what the field holds, committed text plus whatever preedit is left —
+/// which is what the user reads on screen and what `type_replay` got wrong for
+/// the preedit mode (it ignored `UpdatePreedit` and counted the raw keys).
+fn type_field(mode: Mode, config: Config, keys: &str) -> String {
+    let mut e = engine(mode, config);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut committed: Vec<char> = Vec::new();
+    let mut preedit = String::new();
+    for c in keys.chars() {
+        let actions = e.process_char(c);
+        let forwarded = actions.contains(&Action::Forward);
+        for a in &actions {
+            match a {
+                Action::DeleteBefore(n) | Action::ForwardBackspaces(n) => {
+                    committed.truncate(committed.len().saturating_sub(*n as usize))
+                }
+                Action::DeleteSurrounding { offset, n } => {
+                    let start = (committed.len() as i64 + *offset as i64).max(0) as usize;
+                    let end = (start + *n as usize).min(committed.len());
+                    committed.drain(start..end);
+                }
+                Action::Commit(t) | Action::CommitNow(t) => {
+                    committed.extend(t.chars());
+                    preedit.clear();
+                }
+                Action::UpdatePreedit { text, .. } => preedit = text.clone(),
+                Action::HidePreedit => preedit.clear(),
+                _ => {}
+            }
+        }
+        if forwarded {
+            committed.push(c);
+            preedit.clear();
+        }
+        let mut report: String = committed.iter().collect();
+        report.push_str(&preedit);
+        let len = report.chars().count() as u32;
+        e.set_surrounding(report, len);
+    }
+    let mut out: String = committed.iter().collect();
+    out.push_str(&preedit);
+    out
+}
+
+/// Every mode must land the word the user reads, measured the way a client
+/// shows it: committed text plus the inline preedit, with the preedit updated
+/// by `UpdatePreedit` and cleared by `HidePreedit`/`Commit`. `type_replay`
+/// ignored `UpdatePreedit` and counted the raw keys instead, so a preedit test
+/// could pass while the screen showed something else.
+#[test]
+fn every_mode_lands_the_word_the_user_reads() {
+    let owner = Config {
+        experimental_features: true,
+        keep_composed_words: true,
+        keep_repeats_raw: true,
+        auto_correct: true,
+        modern_tone_style: true,
+        backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+        echo_apply_grace_ms: 20,
+        flow_per_key_delay_ms: 15,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    };
+    let rows = [
+        ("tieengs ", "tiếng "),
+        ("xin chaof ", "xin chào "),
+        ("vieejt ", "việt "),
+        ("dduowngf ", "đường "),
+        ("cacs ", "các "),
+        ("banj ", "bạn "),
+        ("nguowif ", "người "),
+        ("version ", "version "),
+        ("push ", "push "),
+        ("raww ", "raw "),
+        ("muaf ", "mùa "),
+        ("cuar ", "của "),
+        ("tuis ", "túi "),
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for (keys, want) in rows {
+            assert_eq!(
+                type_field(mode, Config::default(), keys),
+                want,
+                "{keys} {mode:?}"
+            );
+            assert_eq!(
+                type_field(mode, owner.clone(), keys),
+                want,
+                "{keys} {mode:?} with the owner's switches"
+            );
+        }
+    }
+}
