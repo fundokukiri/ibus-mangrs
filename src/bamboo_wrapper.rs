@@ -171,6 +171,9 @@ pub struct BambooWrapper {
     /// auto_correct reverted and the wrapper re-fixed (`ddc` → `đc`): not a
     /// valid syllable, so the word-end auto-restore must leave it alone.
     abbrev_fixed: bool,
+    /// Experimental `keep_composed_words`: refused plain letters append to a
+    /// complete valid syllable instead of reverting it. Off by default.
+    keep_composed_words: bool,
     /// Experimental `keep_repeats_raw`: detected autorepeats stay raw.
     keep_repeats_raw: bool,
     /// The autorepeat detector (`keep_repeats_raw`).
@@ -221,6 +224,7 @@ impl BambooWrapper {
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
+            keep_composed_words: false,
             keep_repeats_raw: false,
             repeat_watch: None,
             trail_live: false,
@@ -336,6 +340,13 @@ impl BambooWrapper {
         self.abbrev = on;
     }
 
+    /// Experimental `keep_composed_words`: after a complete valid syllable a
+    /// refused plain letter appends literally instead of reverting the word
+    /// to its raw keys. See the guard in `feed_compose`.
+    pub fn set_keep_composed_words(&mut self, on: bool) {
+        self.keep_composed_words = on;
+    }
+
     /// Experimental `keep_repeats_raw`: autorepeats of the just-typed key
     /// stay raw instead of composing.
     pub fn set_keep_repeats_raw(&mut self, on: bool) {
@@ -442,6 +453,47 @@ impl BambooWrapper {
             if new_output == self.raw {
                 new_output = format!("{prev}{c}");
             }
+            self.output_override = Some(new_output.clone());
+            self.kept_composition = true;
+        }
+        // Experimental `keep_composed_words`: a plain letter a complete valid
+        // syllable cannot extend (`tùng` + `g`) reverts the composition to
+        // the raw keys (`tungfg`); keep the word and land the key literally
+        // (`tùngg`) instead. Tone keys keep their undo/replace semantics and
+        // the horn `w` keeps the revert — both transform vowels. The revert
+        // signature is strict: output == raw AND output != prev + c — the
+        // second clause keeps plain passthrough (`tun` + `g` -> `tung`,
+        // output always == raw) out of the guard, or its keep would poison
+        // the word into the literal bypass and mute later tone keys.
+        // A final consonant after a vowel (`sỏ` + `t`) is left to the revert:
+        // English words like `sort`, `soft`, `cart` end in a Vietnamese final,
+        // and keeping them landed an invalid `sỏt` over what the user typed.
+        let final_after_vowel = matches!(c.to_ascii_lowercase(), 'c' | 'm' | 'n' | 'p' | 't')
+            && prev
+                .chars()
+                .last()
+                .map(base_letter)
+                .is_some_and(is_vowel_letter);
+        if !self.abbrev_fixed
+            && self.keep_composed_words
+            && !final_after_vowel
+            && prev_valid_word
+            && c.is_alphabetic()
+            && !tone_keys(self.method).contains(&c.to_ascii_lowercase())
+            && !(matches!(c.to_ascii_lowercase(), 'w')
+                && matches!(
+                    self.method,
+                    Method::Telex
+                        | Method::Telex2
+                        | Method::TelexW
+                        | Method::TelexVni
+                        | Method::TelexVniViqr
+                ))
+            && new_output == self.raw
+            && new_output != format!("{prev}{c}")
+        {
+            debug_log::log("buf exp=keep refused=1");
+            new_output = format!("{prev}{c}");
             self.output_override = Some(new_output.clone());
             self.kept_composition = true;
         }

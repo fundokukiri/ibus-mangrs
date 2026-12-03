@@ -1660,6 +1660,7 @@ fn refresh_round_trips_every_widget() {
         auto_correct: false,
         extended_finals: true,
         extended_onsets: true,
+        keep_composed_words: true,
         keep_repeats_raw: true,
         flow_atomic_rewrite: false,
         retone_committed: RetoneMode::Mark,
@@ -3160,6 +3161,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let saved = Config {
         experimental_features: true,
         suggest_words: true,
+        keep_composed_words: true,
         keep_repeats_raw: true,
         retone_committed: RetoneMode::Mark,
         echo_stale_enabled: true,
@@ -3180,6 +3182,10 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let closed = Config::load();
     assert!(!closed.experimental_features);
     assert!(closed.suggest_words, "off must not wipe suggest_words");
+    assert!(
+        closed.keep_composed_words,
+        "off must not wipe keep_composed"
+    );
     assert!(closed.keep_repeats_raw, "off must not wipe keep_repeats");
     assert_eq!(
         closed.retone_committed,
@@ -3195,7 +3201,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     assert!(ui.suggest_words.is_active(), "reopen restores the switch");
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
-    assert!(reopened.suggest_words && reopened.keep_repeats_raw);
+    assert!(reopened.suggest_words && reopened.keep_composed_words && reopened.keep_repeats_raw);
     assert_eq!(
         reopened.retone_committed,
         RetoneMode::Mark,

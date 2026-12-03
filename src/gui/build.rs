@@ -191,6 +191,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Khoá trùng từ thật vẫn mở",
         ),
     );
+    let keep_composed_words = switch_row(
+        &t("rows.keep_composed_words.title", "Giữ từ khi gõ thêm phím"),
+        &t(
+            "rows.keep_composed_words.subtitle",
+            "tùng + g → tùngg, không về tungfg",
+        ),
+    );
     let keep_repeats_raw = switch_row(
         &t(
             "rows.keep_repeats_raw.title",
@@ -629,6 +636,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản gõ. Bật thì gõ tắt thắng; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại."
     );
     tip!(
+        keep_composed_words,
+        "tips.keep_composed_words",
+        "Từ đã gõ xong, gõ thêm một phím chữ thì phím đó nối vào từ (tùng + g → tùngg) thay vì kéo cả từ về chuỗi phím gốc (tungfg). Phím dấu vẫn đổi dấu như thường. Mặc định tắt."
+    );
+    tip!(
         keep_repeats_raw,
         "tips.keep_repeats_raw",
         "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
@@ -725,6 +737,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         capitalize_macro,
         macro_in_off_mode,
         macro_valid_words,
+        keep_composed_words,
         keep_repeats_raw,
         flow_atomic_rewrite,
         retone_committed,
