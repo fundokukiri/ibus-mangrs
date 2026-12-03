@@ -191,6 +191,15 @@ pub struct BambooWrapper {
     /// word-end auto-restore cannot resurrect the consumed digits. Cleared
     /// with the other per-word flags on word end, reset, recomposition.
     kept_composition: bool,
+    /// The keep guard was refused for the rest of this word: a released word
+    /// (`version` -> raw) may not be kept a second time by its replay.
+    keep_refused: bool,
+    /// This word was held by the `keep_composed_words` switch, not by the VNI
+    /// digit guard. Such a word is exempt from the word-end raw restore while
+    /// it is being typed (the preedit must not flash the raw keys), but the
+    /// terminator still asks the restore question: the shield lost the stray
+    /// letters the switch ate (`push` -> `púh`, `isnt` -> `ínt`).
+    kept_by_stray: bool,
     /// True while a word is being composed (raw belongs to it).
     composing: bool,
     /// The composition output after the last operation (process, backspace,
@@ -229,6 +238,8 @@ impl BambooWrapper {
             repeat_watch: None,
             trail_live: false,
             kept_composition: false,
+            keep_refused: false,
+            kept_by_stray: false,
             composing: false,
             last_output: String::new(),
             pending_commit: None,
@@ -361,6 +372,19 @@ impl BambooWrapper {
     /// another (Backspace, the idle-commit re-entry). `timed` marks the
     /// real keystroke path — only it updates the autorepeat detector, so a
     /// replay's instant re-derivation never measures gaps.
+    /// The key that puts a horn/breve on a vowel in this method (`w` in the
+    /// Telex family), which is also a literal letter there.
+    fn method_horn_key(&self, c: char) -> bool {
+        matches!(
+            self.method,
+            Method::Telex
+                | Method::Telex2
+                | Method::TelexW
+                | Method::TelexVni
+                | Method::TelexVniViqr
+        ) && c.eq_ignore_ascii_case(&'w')
+    }
+
     fn feed_compose(&mut self, c: char, timed: bool) -> String {
         // The detector runs on real keystrokes only (timed): replays
         // re-feed chars instantly and must not measure gaps. Same char
@@ -401,6 +425,15 @@ impl BambooWrapper {
         // While a kept composition is live, bamboo-core sits in its raw
         // append bypass for this word: the key lands literally on the kept
         // word, and the engine only follows to stay in sync.
+        if self.kept_composition && is_vowel_letter(base_letter(c)) {
+            // A kept word may not take a vowel: the keep exists for a letter
+            // the syllable cannot extend (`tùng` + `g`), never for a second
+            // vowel (`cút` + `o` in `custom`). The word goes back to its raw
+            // keys and this key composes on top of them.
+            debug_log::log("buf exp=keep released=vowel");
+            self.release_kept_to_raw();
+            return self.output();
+        }
         if self.kept_composition {
             let prev = self.output();
             let _ = self.engine.process_key_edit(c, Mode::Vietnamese);
@@ -418,6 +451,23 @@ impl BambooWrapper {
             return self.resync_after_commit(c, prev);
         }
         let mut new_output = self.engine.output_str().to_string();
+        // The owner's `r a w w`: the second `w` undid the breve and the word
+        // fell back to `raw`, while Unikey's convention is that a doubled
+        // modifier key types itself (`ră` + `w` -> `răw`). bamboo-core undoes
+        // the mark for every repeated mark key, so the horn repeat is taken
+        // back here: the previous composition plus the literal key, and the
+        // word is marked intentional so the word end does not restore the raw
+        // keys over it.
+        let horn_repeat = self.method_horn_key(c)
+            && self.raw.chars().rev().nth(1).is_some_and(|p| p == c)
+            && !prev.is_empty()
+            && new_output == format!("{}{c}", prev.chars().map(base_letter).collect::<String>());
+        if horn_repeat {
+            debug_log::log("buf guard=horn_repeat key=literal");
+            new_output = format!("{prev}{c}");
+            self.output_override = Some(new_output.clone());
+            self.abbrev_fixed = true;
+        }
         // bamboo's auto_correct reverts a composition that is not a valid
         // Vietnamese syllable back to the raw keys — and the common
         // abbreviations are not syllables: typing `ddc` ("đc" for "được")
@@ -474,8 +524,16 @@ impl BambooWrapper {
                 .last()
                 .map(base_letter)
                 .is_some_and(is_vowel_letter);
+        // The log of the owner's own typing (`version`, `sensor`, `custom`):
+        // every stray run that mangled an English word started by gluing a
+        // VOWEL onto a finished syllable (`vé` + `i`), and the kept word then
+        // swallowed the rest. A Vietnamese syllable takes no second vowel, so
+        // a vowel stray is the user typing an English word: the raw revert
+        // stands, exactly as it does with the switch off.
         if !self.abbrev_fixed
             && self.keep_composed_words
+            && !self.keep_refused
+            && !is_vowel_letter(base_letter(c))
             && !final_after_vowel
             && prev_valid_word
             && c.is_alphabetic()
@@ -496,6 +554,7 @@ impl BambooWrapper {
             new_output = format!("{prev}{c}");
             self.output_override = Some(new_output.clone());
             self.kept_composition = true;
+            self.kept_by_stray = true;
         }
         // Experimental `keep_repeats_raw`: a detected autorepeat stays raw
         // — no composition, no rewrite, no injected delete — so the
@@ -510,6 +569,26 @@ impl BambooWrapper {
             self.output_override = Some(new_output.clone());
         }
         new_output
+    }
+
+    /// Give a kept word back to its raw keys. The engine is reset and the
+    /// raw keys replayed into it through the ordinary path, so what the screen
+    /// shows from here on is what the user would have seen with the switch
+    /// off. `last_output` is deliberately left alone: the caller diffs the new
+    /// text against it to emit the exact delete, and clearing it re-committed
+    /// the whole word (`version` came out `nversion`).
+    fn release_kept_to_raw(&mut self) {
+        let raw = std::mem::take(&mut self.raw);
+        self.kept_composition = false;
+        self.keep_refused = true;
+        self.output_override = None;
+        self.engine.reset();
+        for r in raw.chars() {
+            self.raw.push(r);
+            let _ = self.feed_compose(r, false);
+        }
+        self.keep_refused = false;
+        self.output_override = None;
     }
 
     /// The engine finalized the previous composition at the 32-slot overflow
@@ -1159,6 +1238,12 @@ impl BambooWrapper {
             && (self.abbrev_fixed || self.kept_composition || self.engine.is_valid_prefix())
     }
 
+    /// Whether the word on screen is one the `keep_composed_words` switch
+    /// held instead of letting bamboo revert it to the raw keys.
+    pub fn kept_by_stray(&self) -> bool {
+        self.kept_by_stray
+    }
+
     pub fn has_composition(&self) -> bool {
         !self.engine.output_str().is_empty()
     }
@@ -1308,6 +1393,46 @@ fn is_tone_marked(c: char) -> bool {
                 | 'ỵ'
         )
     )
+}
+
+/// Whether a tone mark sits on the `u` of a `uo`/`ue` cluster (`củo`, `ủe`).
+/// Vietnamese writes those clusters `uô`/`uơ`/`uê`, which carry the tone on
+/// the second vowel, so a mark on the `u` before an `o`/`e` is not a
+/// Vietnamese shape — yet bamboo's prefix check calls it extendable and the
+/// raw restore stayed off (`cursor` -> `củo`). The shape is narrow on
+/// purpose: a mark on the first vowel is right for `hòa`, `hoè`, `thuỷ`,
+/// `mùa` and `của`; `ư` before `o` is a real partial state (`ươi`); and the
+/// `oo` of an English word (`tool`) is a different cluster.
+pub(crate) fn has_misplaced_tone(word: &str) -> bool {
+    let chars: Vec<char> = word.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if !is_vowel_letter(base_letter(chars[i])) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && is_vowel_letter(base_letter(chars[i])) {
+            i += 1;
+        }
+        let cluster = &chars[start..i];
+        if cluster.len() < 2 {
+            continue;
+        }
+        let second = base_letter(cluster[1]);
+        // Only the PLAIN `u` takes this defect: `ư` + `o` is a real partial
+        // state (`wowi` -> `ươi`), plain `u` + `o` with the tone on the `u` is
+        // not, and plain `u` with no tone never reports.
+        let plain_u = matches!(
+            cluster[0].to_lowercase().next().unwrap_or(cluster[0]),
+            'u' | 'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ'
+        );
+        let toned = strip_tone_char(cluster[0]) != cluster[0];
+        if plain_u && matches!(second, 'e' | 'o') && toned {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether the character is a Vietnamese vowel letter — the arming mark of

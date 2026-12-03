@@ -5590,30 +5590,68 @@ fn keep_composed_words_off_keeps_today_s_revert() {
 
 #[test]
 fn keep_composed_words_keeps_a_refused_letter() {
-    // On: a plain letter a complete valid syllable cannot extend appends
-    // literally, marks intact (`tùng` + `g` -> `tùngg`). The undo behaviors
-    // bamboo-core handles itself (base-letter and same-tone repeats) stay
-    // correct, and the kept word survives the word-end auto-restore.
+    // The switch holds the word while it is being typed: a plain letter a
+    // complete valid syllable cannot extend appends literally, marks intact
+    // (`tùng` + `g` -> `tùngg`). At the word end the raw keys land — the
+    // switch may not decide what gets committed, or it silently loses the
+    // letters it ate (`push` -> `púh`, `isnt` -> `ínt`): see
+    // `keep_composed_words_agrees_with_the_switch_off_at_every_word_end`.
     let config = || Config {
         experimental_features: true,
         keep_composed_words: true,
         ..Config::default()
     };
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "tungfg "), "tùngg ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "haamk "), "hâmk ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "uocwsq "), "ướcq ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "isq "), "íq ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "huongwa "), "hươnga ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "haama "), "hama ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "tungff "), "tungf ", "{mode:?}");
+    for (keys, mid) in [
+        ("tungfg", "tùngg"),
+        ("haamk", "hâmk"),
+        ("uocwsq", "ướcq"),
+        ("isq", "íq"),
+        ("huongwa", "huongwa"),
+        ("haama", "hama"),
+        ("tungff", "tungf"),
+    ] {
+        let mut e = engine(Mode::Preedit, config());
+        let mut shown = String::new();
+        for c in keys.chars() {
+            let _ = e.process_char(c);
+            shown = e.wrapper.output();
+        }
+        assert_eq!(shown, mid, "{keys}");
+    }
+}
+
+#[test]
+fn keep_composed_words_agrees_with_the_switch_off_at_every_word_end() {
+    // The owner's rule for this switch: with it off the app is right, so with
+    // it on it may not change what a word lands as. Measured across English
+    // words, no-apostrophe contractions, Vietnamese words and typos in all
+    // four modes; `push`/`isnt`/`doesnt`/`hasnt`/`nhuwnng` are the ones that
+    // used to diverge.
+    let words = [
+        "push", "isnt", "doesnt", "hasnt", "couldnt", "wasnt", "tungfg", "isq", "saalt", "huongwa",
+        "version", "lesson", "sensor", "custom", "cursor", "user", "nhuwnng", "dduowngf",
+        "tieengs", "nguowif",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for w in words {
+            let keys = format!("{w} ");
+            let mut off = engine(mode, Config::default());
+            let want = type_replay(&mut off, &keys);
+            let mut on = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_composed_words: true,
+                    ..Config::default()
+                },
+            );
+            assert_eq!(type_replay(&mut on, &keys), want, "{w} {mode:?}");
+        }
     }
 }
 
@@ -5621,8 +5659,9 @@ fn keep_composed_words_keeps_a_refused_letter() {
 fn keep_composed_words_lets_a_final_consonant_revert_english_words() {
     // `sort`: `sor` composes to the valid `sỏ`, then `t` — a final consonant
     // Vietnamese accepts — reverted, and the keep guard held an invalid `sỏt`
-    // over the word the user typed. A final after a vowel now reverts; the
-    // keeps this switch exists for (`tùngg`, `íq`, `sâlt`) stay.
+    // over the word the user typed. A final after a vowel now reverts, and the
+    // keeps this switch exists for hold mid-word but land as the raw keys at
+    // the word end.
     let config = || Config {
         experimental_features: true,
         keep_composed_words: true,
@@ -5633,12 +5672,46 @@ fn keep_composed_words_lets_a_final_consonant_revert_english_words() {
             let mut e = engine(mode, config());
             assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
         }
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "tungfg "), "tùngg ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "isq "), "íq ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "saalt "), "sâlt ", "{mode:?}");
+        for keys in ["tungfg ", "isq ", "saalt "] {
+            let mut e = engine(mode, config());
+            assert_eq!(type_replay(&mut e, keys), keys, "{keys} {mode:?}");
+        }
+    }
+}
+
+#[test]
+fn keep_composed_words_never_glues_a_vowel_onto_a_finished_syllable() {
+    // The owner's own log: `v e r s i` composed `vé`, and the keep guard held
+    // it while `i`, `o`, `n` landed on top, so `version` came out `véion` with
+    // `r` and `s` eaten. A vowel stray after a finished syllable is the user
+    // typing an English word — a Vietnamese one takes no second vowel — so it
+    // reverts to the raw keys exactly as with the switch off. The same run
+    // that started on a consonant (`custom`: `cú` + `t` -> kept `cút`) is
+    // released to its raw keys by the vowel that follows.
+    let config = || Config {
+        experimental_features: true,
+        keep_composed_words: true,
+        ..Config::default()
+    };
+    let words = [
+        "version", "sensor", "custom", "sister", "master", "monster", "service", "server", "system",
+    ];
+    for mode in [Mode::Preedit, Mode::Surrounding] {
+        for w in words {
+            let keys = format!("{w} ");
+            let mut e = engine(mode, config());
+            assert_eq!(type_replay(&mut e, &keys), keys, "{w} {mode:?}");
+        }
+        // The keeps the switch exists for still hold mid-word; the word end
+        // is the raw keys.
+        for (keys, want) in [
+            ("tungfg ", "tungfg "),
+            ("isq ", "isq "),
+            ("saalt ", "saalt "),
+        ] {
+            let mut e = engine(mode, config());
+            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+        }
     }
 }
 
@@ -8514,4 +8587,297 @@ fn a_report_behind_our_flush_is_no_base() {
         !e.report_trails_our_flush(1, 4),
         "too old to prove anything: the client's own edit must win"
     );
+}
+
+/// A by-hand tool, not a test: type an English corpus in every mode with the
+/// experimental switches on and off, and print what came out. Ignored so the
+/// gate stays honest while the shapes below are still wrong.
+///
+/// The `keep=true` lines are the real defect (`version` -> `véion`). The
+/// `keep=false` lines are NOT: the owner reports the app is normal there, so
+/// this harness misses something the application does between keys (the
+/// report-driven word-end restore is the likely seam). Fix the printer
+/// before quoting any `keep=false` number as a bug.
+#[test]
+#[ignore = "a corpus printer, not a test"]
+fn print_the_english_corpus() {
+    let words = [
+        "version",
+        "section",
+        "person",
+        "reason",
+        "season",
+        "lesson",
+        "sensor",
+        "cursor",
+        "custom",
+        "sister",
+        "master",
+        "monster",
+        "session",
+        "service",
+        "server",
+        "search",
+        "select",
+        "source",
+        "system",
+        "signal",
+        "screen",
+        "script",
+        "scroll",
+        "status",
+        "string",
+        "struct",
+        "syntax",
+        "simple",
+        "test",
+        "rest",
+        "best",
+        "next",
+        "text",
+        "sort",
+        "soft",
+        "cart",
+        "cast",
+        "cost",
+        "dust",
+        "fast",
+        "gist",
+        "host",
+        "just",
+        "sport",
+        "start",
+        "store",
+        "strong",
+        "first",
+        "user",
+        "users",
+        "christmas",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for keep in [false, true] {
+            let mut bad = Vec::new();
+            for w in words {
+                let keys = format!("{w} ");
+                let mut e = engine(
+                    mode,
+                    Config {
+                        mode: mode.into(),
+                        experimental_features: keep,
+                        keep_composed_words: keep,
+                        ..Config::default()
+                    },
+                );
+                let got = type_replay(&mut e, &keys);
+                if got != keys {
+                    bad.push(format!("{w} -> {got:?}"));
+                }
+            }
+            eprintln!(
+                "{mode:?} keep={keep}: {} / {} wrong",
+                bad.len(),
+                words.len()
+            );
+            for b in bad {
+                eprintln!("   {b}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tone_on_the_u_before_an_open_vowel_restores_the_english_word() {
+    // `cursor`: c u r s o r left `củo` — the mark sits on the `u` before an `o`,
+    // and bamboo's prefix verdict called that extendable, so the raw restore
+    // never ran. Vietnamese writes `uô`/`uơ`/`uê` with the tone on the second
+    // vowel, so this shape is not a word and cannot become one. Flow keeps the
+    // raw keys in the application, so only the rewrite modes were wrong.
+    let words = ["cursor", "user", "users"];
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+        for w in words {
+            let keys = format!("{w} ");
+            let mut e = engine(mode, Config::default());
+            assert_eq!(type_replay(&mut e, &keys), keys, "{w} {mode:?}");
+        }
+        // A legal word of the same letters still composes: `mùa`, `của`, `túi`.
+        for (keys, want) in [("muaf ", "mùa "), ("cuar ", "của "), ("tuis ", "túi ")] {
+            let mut e = engine(mode, Config::default());
+            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+        }
+    }
+}
+
+/// A by-hand tool, not a test: every word this switch changes is a word it
+/// breaks. Measured 03/12: four divergences in all four modes — `push` ->
+/// `púh`, `isnt` -> `ínt`, `doesnt` -> `doént`, `hasnt` -> `hánt` — plus the
+/// one keep it exists for (`nhuwnng` -> `nhưnng`). The mechanism is one line:
+/// `is_valid_prefix()` answers true for any kept word, so the word-end raw
+/// restore never runs.
+///
+///   cargo test --lib print_keep_switch_divergences -- --ignored --nocapture
+#[test]
+#[ignore = "a divergence printer, not a test"]
+fn print_keep_switch_divergences() {
+    let words = [
+        // English
+        "version", "section", "person", "reason", "season", "lesson", "sensor", "cursor", "custom",
+        "sister", "master", "monster", "session", "service", "server", "search", "select",
+        "source", "system", "signal", "screen", "script", "scroll", "status", "string", "struct",
+        "syntax", "simple", "test", "rest", "best", "next", "text", "sort", "soft", "cart", "cast",
+        "cost", "dust", "fast", "gist", "host", "just", "sport", "start", "store", "strong",
+        "first", "user", "users", "push", "pull", "shift", "shout", "shop", "show", "short",
+        "share", "shell", "ssh", "isnt", "doesnt", "wasnt", "hasnt", "couldnt", "ping", "pump",
+        "puff", "pitch", "patch", "put", "pub", "purse", "purpose", "type", "paste", "pilot",
+        "pixel", "plan", // Vietnamese
+        "tung", "tùng", "tungf", "xin", "chao", "chaof", "nguoi", "nguowif", "dduowngf", "tieengs",
+        "vieejt", "hieenj", "giair", "cacs", "banj", "khoong", "ddwowcj", "hocj", "sinh",
+        "truowngf", "haf", "nooij", "ddaay", "nhuwng", "cuxng", "dduwowc", "khong", "phair",
+        "dduwowcj", "ddaayf", "thees", "nayf", "lamf", "dduwowcj", "viejc", "moojt", "cachs",
+        "nhanh", "chongs", "nhuwnng",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut n = 0;
+        for w in words {
+            let keys = format!("{w} ");
+            let mut off = engine(mode, Config::default());
+            let off_text = type_replay(&mut off, &keys);
+            let mut on = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_composed_words: true,
+                    ..Config::default()
+                },
+            );
+            let on_text = type_replay(&mut on, &keys);
+            if off_text != on_text {
+                n += 1;
+                eprintln!("{mode:?} {w:?}: keep=off {off_text:?}  keep=on {on_text:?}");
+            }
+        }
+        eprintln!("{mode:?}: {n} of {} diverge", words.len());
+    }
+}
+
+/// Feed `keys` into a fresh engine of the same mode/config and return the
+/// display, so a state can be compared with the composition its raw keys
+/// describe.
+fn compose_only(mode: Mode, config: &Config, keys: &str) -> String {
+    let mut e = engine(mode, config.clone());
+    for c in keys.chars() {
+        let _ = e.process_char(c);
+    }
+    e.wrapper.output()
+}
+
+/// A by-hand tool: after every key, what the screen shows must equal the
+/// composition the raw keys describe. A state that drifts from its own raw
+/// keys is where a later Backspace or tone key turns into garbage. Measured
+/// 03/12: no drift on 30 scripts in any mode, with the keep switch on or off
+/// — so the composition state is sound and a Backspace surprise is a
+/// screen-model decision, not a lost state.
+///
+///   cargo test --lib print_composition_state_drift -- --ignored --nocapture
+#[test]
+#[ignore = "a self-consistency printer, not a gate"]
+fn print_composition_state_drift() {
+    let scripts = [
+        "ues", "uesr", "uers", "raww", "raw", "as", "ass", "of", "off", "us", "use", "uer", "uers",
+        "tieengs", "vieejt", "dduowngf", "nguowif", "aas", "aaw", "uow", "uoww", "uo", "qu", "gi",
+        "gia", "nghieem", "khuyu", "uyeer", "dead", "deaf", "fea", "sear", "sure", "suers",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for keep in [false, true] {
+            let config = Config {
+                experimental_features: true,
+                keep_composed_words: keep,
+                ..Config::default()
+            };
+            for script in scripts {
+                let mut e = engine(mode, config.clone());
+                let mut raw = String::new();
+                for c in script.chars() {
+                    let _ = e.process_char(c);
+                    raw.push(c);
+                    let shown = e.wrapper.output();
+                    let composed = compose_only(mode, &config, &raw);
+                    if shown != composed {
+                        eprintln!(
+                            "{mode:?} keep={keep} {script:?} after {raw:?}: shown {shown:?} vs recompose {composed:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What each Backspace model does to the same key sequence. `ues` is the
+/// owner's case: the word shows `úe`, and the four models answer differently
+/// — two undo the tone key that just ran, two delete the last visible letter.
+#[test]
+#[ignore = "a backspace model printer, not a gate"]
+fn print_backspace_models() {
+    use crate::config::BackspaceToneConfig as Bs;
+    let models = [
+        ("unikey_walk", Bs::UnikeyWalk),
+        ("tone_first", Bs::ToneFirst),
+        ("wholechar", Bs::WholeChar),
+        ("wholechar_restore", Bs::WholeCharRestore),
+    ];
+    for (name, bs) in models {
+        for mode in [Mode::Surrounding, Mode::Flow, Mode::ForwardBackspace] {
+            for keys in [
+                "ues\u{8}",
+                "tieengs\u{8}",
+                "vieejt\u{8}",
+                "dduowngf\u{8}",
+                "ass\u{8}",
+                "cuar\u{8}",
+            ] {
+                let config = Config {
+                    backspace_tone: bs,
+                    ..Config::default()
+                };
+                let (text, oor) = type_replay_backspaces(&mut engine(mode, config), keys);
+                eprintln!("{name:18} {mode:?} {keys:22} -> {text:?} oor={oor}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_doubled_horn_key_types_itself() {
+    // The owner's `r a w w`: the second `w` undid the breve and the word fell
+    // back to `raw`, while the doubled modifier is meant to type the letter
+    // (`ră` + `w` -> `răw`). Same for a horn (`u` + `ww` -> `ưw`).
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for (keys, want) in [("raww ", "răw "), ("uww ", "ưw "), ("aww ", "ăw ")] {
+            let mut e = engine(mode, Config::default());
+            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+        }
+        // The single `w` still makes the horn, and the word end keeps it.
+        let mut e = engine(mode, Config::default());
+        assert_eq!(type_replay(&mut e, "raw "), "ră ", "{mode:?}");
+    }
 }
