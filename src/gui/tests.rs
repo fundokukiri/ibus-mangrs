@@ -185,10 +185,10 @@ fn labels_follow_the_language() {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xóa dấu trước");
+    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xoá dấu trước");
     assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Tone first");
+    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Remove mark first");
     assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.
