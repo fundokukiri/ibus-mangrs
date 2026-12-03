@@ -339,6 +339,16 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
         set: |c, on| c.suggest_words = on,
     },
     QuickToggle {
+        key: "keep_composed_words",
+        label: ("Giữ từ đã ghép", "Keep composed words"),
+        tooltip: (
+            "Phím mới nối vào từ đã hoàn chỉnh",
+            "New keys append to a finished word",
+        ),
+        get: |c| c.keep_composed_words,
+        set: |c, on| c.keep_composed_words = on,
+    },
+    QuickToggle {
         key: "keep_repeats_raw",
         label: ("Giữ phím lặp như bàn phím", "Keep raw key repeats"),
         tooltip: ("Phím lặp lại như bàn phím thường", "Repeats stay raw"),

@@ -211,12 +211,18 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
     if !ui.experimental_features.is_active() {
         return out;
     }
-    let experimental: [(&'static str, &str, &str, bool); 5] = [
+    let experimental: [(&'static str, &str, &str, bool); 6] = [
         (
             "suggest_words",
             "rows.suggest_words.title",
             "Gợi ý từ khi gõ",
             ui.suggest_words.is_active(),
+        ),
+        (
+            "keep_composed_words",
+            "rows.keep_composed_words.title",
+            "Giữ từ khi gõ thêm phím",
+            ui.keep_composed_words.is_active(),
         ),
         (
             "keep_repeats_raw",

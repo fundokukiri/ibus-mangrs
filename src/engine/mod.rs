@@ -897,6 +897,8 @@ impl Engine {
         // closed, whatever the row says (same bake-in as the other
         // experimental features).
         self.wrapper
+            .set_keep_composed_words(experimental && config.keep_composed_words);
+        self.wrapper
             .set_keep_repeats_raw(experimental && config.keep_repeats_raw);
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
@@ -1693,6 +1695,8 @@ impl Engine {
                 experimental && value
             }
         };
+        self.wrapper
+            .set_keep_composed_words(gated("keep_composed_words", effective.keep_composed_words));
         self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_correct;

@@ -55,6 +55,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .title(t("groups.experimental.typing.title", "Dấu &amp; gõ tắt"))
         .build();
     typing.add(&ui.macro_valid_words);
+    typing.add(&ui.keep_composed_words);
     typing.add(&ui.keep_repeats_raw);
     typing.add(&ui.flow_atomic_rewrite);
     typing.add(&ui.suggest_words);
@@ -70,6 +71,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     // The badge marks each feature's one row — the merged rows carry it
     // ahead of their own switch, the standalone rows on themselves.
     decorate_experimental(&ui.macro_valid_words);
+    decorate_experimental(&ui.keep_composed_words);
     decorate_experimental(&ui.keep_repeats_raw);
     decorate_experimental(&ui.flow_atomic_rewrite);
     decorate_experimental(&ui.retone_committed);
