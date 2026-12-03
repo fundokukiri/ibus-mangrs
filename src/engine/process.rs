@@ -952,8 +952,8 @@ impl Engine {
         // happened on (the narrow shape, still tracked), or — for the setting
         // that returns the mark by itself — the one-shot flag the wrapper
         // consumes. Flow's per-key rewrite clears the first pair, which is why
-        // "Xóa cả chữ, hoàn dấu" lost the mark there while Preedit kept it.
-        // "Xóa cả chữ" deletes a visible character on purpose, so it is the one
+        // "Trả lại dấu" lost the mark there while Preedit kept it.
+        // "Xoá cả chữ" deletes a visible character on purpose, so it is the one
         // model where an undone mark must not bring the mark back.
         let restore_by_flag = self.wrapper.undid_mark()
             && !matches!(self.backspace_tone, BackspaceToneConfig::WholeChar);
@@ -1048,7 +1048,7 @@ impl Engine {
             actions.push(Action::Forward);
             return actions;
         }
-        // "Xóa dấu trước" (ToneFirst) on a live tracked word. The
+        // "Xoá dấu trước" (ToneFirst) on a live tracked word. The
         // inline modes drop the tone (`tùng` -> `tung`) while a plain
         // Backspace would lose the last screen character (`tùn`), so the
         // screen rewrite is deferred past the key release like the restore

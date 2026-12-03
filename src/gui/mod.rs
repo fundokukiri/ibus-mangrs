@@ -188,10 +188,10 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
 pub(crate) const BACKSPACE_TONE_VALUES: &[&str] =
     &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
 pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
-    ("Xóa dấu trước", "Tone first"),
-    ("Xóa cả dấu và chữ", "Whole character"),
-    ("Unikey (lùi từng phím)", "Unikey (walk back)"),
-    ("Xóa cả chữ, hoàn dấu", "Whole character, mark returns"),
+    ("Xoá dấu trước", "Remove mark first"),
+    ("Xoá cả chữ", "Delete whole character"),
+    ("Lùi từng phím", "Unikey walk back"),
+    ("Trả lại dấu", "Mark comes back"),
 ];
 /// The experimental retone's three choices, in `RetoneMode` order.
 pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
