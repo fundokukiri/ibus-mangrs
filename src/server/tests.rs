@@ -2679,7 +2679,10 @@ fn delete_dropped_engine() -> Engine {
                                  // The second `a` is a rewrite: delete 1 + commit "â" — this arms
                                  // the delete-delivery proof.
     let _ = e.process_char('a');
-    e.set_surrounding("aâ".into(), 2); // swallowed shape → delete_dropped
+    // The swallowed shape has to repeat: one report can be a frame of
+    // latency (the commit landed, the delete still pending).
+    e.set_surrounding("aâ".into(), 2);
+    e.set_surrounding("aâ".into(), 2);
     assert!(e.delete_dropped());
     e
 }

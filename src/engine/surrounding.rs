@@ -68,11 +68,26 @@ impl Engine {
         // serves the following words through the forwarded-Backspace
         // transport. A stale report shows neither delete nor insert, so it
         // never matches the swallowed shape.
-        if let Some((healthy, swallowed)) = self.awaiting_delete_proof.take() {
-            if swallowed != healthy && cursor.min(len) == swallowed {
-                self.delete_dropped = true;
-                self.note_delete_verdict(true);
-                debug_log::log("del mode=swallowed why=report_proof");
+        if let Some((healthy, swallowed)) = self.awaiting_delete_proof {
+            let shape = cursor.min(len);
+            if swallowed != healthy && shape == swallowed {
+                self.delete_proof_seen += 1;
+                if self.delete_proof_seen >= 2 {
+                    self.awaiting_delete_proof = None;
+                    self.delete_proof_seen = 0;
+                    self.delete_dropped = true;
+                    self.note_delete_verdict(true);
+                    debug_log::log("del mode=swallowed why=report_proof n=2");
+                } else {
+                    // Keep the proof armed: the next report either repeats
+                    // this shape (a client that really drops it) or carries
+                    // the deleted text (a client that was one frame late).
+                    debug_log::log("del mode=proof pending n=1");
+                }
+            } else if shape == healthy {
+                self.awaiting_delete_proof = None;
+                self.delete_proof_seen = 0;
+                debug_log::log("del mode=proof kept=delete_landed");
             }
         }
         // Does this report describe the word we committed, or the shorter one
