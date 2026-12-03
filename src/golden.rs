@@ -643,8 +643,14 @@ impl FakeClient {
         } else {
             current.clone()
         };
-        self.last_report = Some(current);
-        e.set_surrounding(text, cursor);
+        self.last_report = Some(current.clone());
+        e.set_surrounding(text.clone(), cursor);
+        if self.faults.drop_delete && self.deletes_swallowed > 0 {
+            // A client that swallows the delete keeps the same text, and the
+            // engine needs to see that shape twice before it calls this
+            // context delete-dropped (one report can be a frame of latency).
+            e.set_surrounding(text, cursor);
+        }
     }
 
     /// One text keystroke through the engine, then the buffer update and
