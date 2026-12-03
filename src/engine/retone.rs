@@ -64,6 +64,17 @@ impl Engine {
     /// presets the re-encoder does not cover (MsLayout, VniFrench) keep
     /// plain typing.
     fn retoned_word(&self, word: &str, c: char) -> Option<String> {
+        // The remove-mark key takes the mark off the word as it stands. The
+        // untoned base below has no mark for it to remove, so the probe would
+        // type the letter instead (`chao` + `z` -> `chaoz`).
+        if crate::bamboo_wrapper::remove_mark_keys(self.wrapper.method())
+            .contains(&c.to_ascii_lowercase())
+        {
+            if !crate::bamboo_wrapper::has_tone_marker(word) {
+                return None;
+            }
+            return Some(crate::bamboo_wrapper::without_tone(word));
+        }
         let base = crate::bamboo_wrapper::without_tone(word);
         let mut probe = BambooWrapper::new(self.wrapper.method(), self.base_config.bamboo_config());
         if !probe.retrack_from_screen(&base) {
@@ -117,7 +128,12 @@ impl Engine {
             return None;
         }
         let key = c.to_ascii_lowercase();
-        if !crate::bamboo_wrapper::tone_keys(self.wrapper.method()).contains(&key) {
+        // The remove-mark key rides along: taking a mark off a finished word is
+        // this feature's job too (`chào` + `z` -> `chao`), and it is the one
+        // way left to do it — a tone key over its own mark keeps the mark.
+        if !crate::bamboo_wrapper::tone_keys(self.wrapper.method()).contains(&key)
+            && !crate::bamboo_wrapper::remove_mark_keys(self.wrapper.method()).contains(&key)
+        {
             return None;
         }
         if !click {
@@ -196,13 +212,26 @@ impl Engine {
         {
             return Vec::new();
         }
+        // The owner's rule: a tone key over the mark the word already has no
+        // longer takes it off (`chào` + `f` must stay `chào`). The rewrite puts
+        // the word back exactly as it was and the key is gone; only the
+        // remove-mark key (`z` for the Telex family, `0` for VNI/VIQR) drops a
+        // mark. Both caret choices share this — "Sửa, về cuối" only walks the
+        // caret afterwards.
+        let remover = crate::bamboo_wrapper::remove_mark_keys(self.wrapper.method())
+            .contains(&pending.key.to_ascii_lowercase());
+        let mut landed = toned.clone();
+        if toned == crate::bamboo_wrapper::without_tone(&word) && !remover {
+            debug_log::log("buf retone keep=mark why=same_mark");
+            landed = word.clone();
+        }
         let n = handled as u32;
         debug_log::log(&format!("buf retone len={n} mode=confirmed"));
-        self.tail = toned.clone();
-        if let Some(last) = toned.chars().last() {
+        self.tail = landed.clone();
+        if let Some(last) = landed.chars().last() {
             self.note_char(last);
         }
-        self.last_committed_word = Some(toned.clone());
+        self.last_committed_word = Some(landed.clone());
         // Another tone key fixes the mark again, as it does inside a word: the
         // report behind this rewrite is its evidence, so no cursor to compare.
         self.retone_armed_at = Some(Instant::now());
@@ -216,7 +245,7 @@ impl Engine {
         // see it. The key transports press Backspace at the caret, which this
         // feature leaves alone rather than eat the wrong characters.
         let delete = if offset == -(n as i32) {
-            self.delete_action(mode, n, toned.chars().count())
+            self.delete_action(mode, n, landed.chars().count())
         } else if self.protocol_delete_ok() && !self.drops_deletes() {
             Action::DeleteSurrounding {
                 offset,
@@ -226,7 +255,7 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_reaching_delete");
             return Vec::new();
         };
-        let mut actions = vec![delete, Action::Commit(encode(self.charset, &toned))];
+        let mut actions = vec![delete, Action::Commit(encode(self.charset, &landed))];
         // "Sửa dấu + đưa caret về cuối dòng": the commit leaves the caret at
         // the end of the repaired word, so the rest of the line is walked with
         // Right presses — the only transport that can move a caret. A line
