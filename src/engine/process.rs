@@ -471,6 +471,7 @@ impl Engine {
         let swallowed = prefix + insert_len;
         if swallowed != healthy {
             self.awaiting_delete_proof = Some((healthy, swallowed));
+            self.delete_proof_seen = 0;
         }
         Action::DeleteBefore(n)
     }

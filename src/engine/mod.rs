@@ -257,6 +257,13 @@ pub struct Engine {
     /// words leave delete-based rewriting. Skipped for pure deletions,
     /// where a stale report is indistinguishable from a swallowed one.
     awaiting_delete_proof: Option<(usize, usize)>,
+    /// How many reports have shown the swallowed shape for the pending
+    /// proof. One is not enough: GTK reports the intermediate state (the
+    /// commit landed, the delete still pending) and the next report carries
+    /// the real text, so a single report made the engine declare a healthy
+    /// client delete-dropped — and the cached verdict then stopped every
+    /// protocol delete until the process restarted (`tungf` for every word).
+    delete_proof_seen: u8,
     /// Whether /dev/uinput is usable — deletions for clients without
     /// surrounding-text data go through key injection instead.
     uinput_available: bool,
@@ -721,6 +728,7 @@ impl Engine {
             report_tracks_tail: false,
             delete_verdicts: std::collections::HashMap::new(),
             awaiting_delete_proof: None,
+            delete_proof_seen: 0,
             uinput_available: false,
             flow_needs_backend: false,
             flow_fallback_logged: false,

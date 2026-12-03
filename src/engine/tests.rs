@@ -1415,9 +1415,13 @@ fn a_proven_delete_dropper_is_remembered_across_focus_changes() {
     e.set_surrounding("tie".into(), 3);
     let actions = e.process_char('e').into_iter().collect::<Vec<_>>();
     assert!(actions.contains(&Action::Commit("ê".into())), "{actions:?}");
-    // The client shows `tieê`: the delete missing, the insert landed.
+    // The client shows `tieê`: the delete missing, the insert landed. One
+    // report is not proof — GTK often reports the intermediate state and the
+    // next report carries the real text — so the shape has to repeat.
     e.set_surrounding("tieê".into(), 4);
-    assert!(e.delete_dropped(), "the report proved the drop");
+    assert!(!e.delete_dropped(), "one report is not proof");
+    e.set_surrounding("tieê".into(), 4);
+    assert!(e.delete_dropped(), "the repeated report proved the drop");
 
     // Another app is unmeasured; the first one is remembered.
     e.set_app_name(Some("wayland:org.example.Other".into()));
@@ -2377,10 +2381,11 @@ fn surrounding_repairs_swallowed_delete() {
 
     // The client's next SetSurroundingText reveals the drift — and the
     // swallowed rewrite delete itself (report proof): the client showed
-    // `tieê`, exactly the delete-missing shape. The engine therefore
-    // skips the doomed protocol repair and presses real Backspace keys
-    // right away: delete the extra `e` plus the common suffix `ê`, then
+    // `tieê`, exactly the delete-missing shape, twice in a row. The engine
+    // therefore skips the doomed protocol repair and presses real Backspace
+    // keys right away: delete the extra `e` plus the common suffix `ê`, then
     // re-type `ê`.
+    e.set_surrounding("tieê".into(), 4);
     e.set_surrounding("tieê".into(), 4);
     let actions = e.process_char('n');
     assert_eq!(
@@ -2407,6 +2412,7 @@ fn swallowed_repairs_switch_to_backspace_injection() {
     type_str(&mut e, "tie");
     e.set_surrounding("tie".into(), 3);
     let _ = e.process_char('e'); // delete 1 + commit ê; client swallows the delete
+    e.set_surrounding("tieê".into(), 4);
     e.set_surrounding("tieê".into(), 4);
     // The swallowed rewrite delete is already proven by the report
     // (`tieê` is exactly the delete-missing shape), so the first repair
@@ -2436,6 +2442,49 @@ fn swallowed_repairs_switch_to_backspace_injection() {
             .iter()
             .any(|a| matches!(a, Action::DeleteSurrounding { .. })),
         "no more protocol deletes: {second:?}"
+    );
+}
+
+#[test]
+fn one_late_report_does_not_condemn_the_client() {
+    // The owner's log: the app reported the intermediate state after a
+    // rewrite (the commit landed, the delete still pending — `púh` -> `push`
+    // showed cursor 25 where the healthy length is 22), and one report was
+    // enough to call the context delete-dropped. That verdict is cached per
+    // app, so from then on every protocol delete was refused and every word
+    // landed as raw keys until the process restarted. The shape now has to
+    // repeat: a client that was one frame late is judged healthy.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_client(Some("gtk4-im:matrix".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let _ = type_str(&mut e, "tie");
+    e.set_surrounding("tie".into(), 3);
+    let actions: Vec<Action> = e.process_char('e').into_iter().collect();
+    assert!(actions.contains(&Action::Commit("ê".into())), "{actions:?}");
+    // One frame late: the commit is there, the delete is not yet.
+    e.set_surrounding("tieê".into(), 4);
+    assert!(!e.delete_dropped(), "one report is not proof");
+    // The next report carries the text the delete produced.
+    e.set_surrounding("tiê".into(), 3);
+    assert!(!e.delete_dropped(), "the delete landed after all");
+    assert!(!e.drops_deletes(), "no verdict was cached");
+    // The following word still rewrites through the protocol delete: `a` +
+    // `a` needs delete 1 and commit `â`.
+    let _ = type_str(&mut e, " a");
+    e.set_surrounding("tiê a".into(), 5);
+    let next: Vec<Action> = e.process_char('a').into_iter().collect();
+    assert!(
+        next.iter().any(|a| matches!(
+            a,
+            Action::DeleteSurrounding { .. } | Action::DeleteBefore(_)
+        )),
+        "{next:?}"
+    );
+    assert!(
+        !next
+            .iter()
+            .any(|a| matches!(a, Action::RewriteByBackspace { .. })),
+        "{next:?}"
     );
 }
 
