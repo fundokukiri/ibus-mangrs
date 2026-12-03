@@ -77,8 +77,10 @@ word's characters (`chịu t` + two Backspaces keeps `chịu`).
 Turn it on in the *Trials* page. Put the caret in or right after a finished word — with an arrow
 key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
 `Xin chao|`) — then press a tone key: the whole word takes the mark in place (`chao` + `f` gives
-`chào`), and the same key again takes it off. Three choices: *Off*, *Fix in place* (the caret stays
-put), *Fix, line end* (the caret moves to the end of the line). Only the mark changes, never the
+`chào`). Three choices: *Off*, *Fix in place* (the caret stays put), *Fix, line end* (the caret moves
+to the end of the line). Pressing the mark the word already has takes it off: *Fix in place* keeps
+that key too (`chào` + `f` gives `chaof`, caret behind the `f`), while *Fix, line end* only drops the
+mark (`chào` + `f` gives `chao`). Only the mark changes, never the
 letters, and only when the app reports the text around the caret.
 
 ## Per-key marks in Flow
