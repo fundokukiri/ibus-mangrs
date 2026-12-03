@@ -7578,9 +7578,8 @@ fn retone_needs_a_surrounding_report() {
 
 #[test]
 fn retone_chains_tone_keys_on_the_same_word() {
-    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and a
-    // key over the mark the word already has keeps the mark — `z` is the way a
-    // mark comes off.
+    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and
+    // the tone key twice takes the mark off, as it does inside a word.
     let mut e = retone_setup("chào", Mode::Preedit, true, true);
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     assert_eq!(
@@ -7599,7 +7598,7 @@ fn retone_chains_tone_keys_on_the_same_word() {
     assert_eq!(e.process_char('r'), vec![Action::Forward]);
     assert_eq!(
         land_key(&mut e, "chảo", 'r'),
-        vec![Action::DeleteBefore(5), Action::Commit("chảo".into())]
+        vec![Action::DeleteBefore(5), Action::Commit("chao".into())]
     );
 }
 
@@ -7653,50 +7652,6 @@ fn retone_line_end_choice_does_not_walk_past_a_newline() {
     assert!(
         !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
         "the caret is already at the line end: {actions:?}"
-    );
-}
-
-#[test]
-fn retone_same_mark_keeps_it_in_both_choices() {
-    // The owner's rule covers both working choices: a tone key over the mark
-    // the word already has leaves the mark alone (`chào` + `f` stays `chào`)
-    // instead of taking it off. "Sửa, về cuối" only walks the caret after.
-    let mut e = retone_setup("chào", Mode::Preedit, true, false);
-    e.apply_config(&Config {
-        mode: Mode::Preedit.into(),
-        retone_committed: RetoneMode::MarkLineEnd,
-        experimental_features: true,
-        ..Config::default()
-    });
-    e.note_caret_click();
-    e.set_surrounding("chào".into(), 4);
-    assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    let actions = e.set_surrounding("chàof".into(), 5);
-    assert_eq!(
-        actions.first(),
-        Some(&Action::DeleteBefore(5)),
-        "{actions:?}"
-    );
-    assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::Commit(t) if t == "chào")),
-        "the mark stays in \"về cuối\" too: {actions:?}"
-    );
-}
-
-#[test]
-fn retone_z_takes_the_mark_off() {
-    // `z` is the way a mark comes off a finished word now: the key is eaten
-    // and the word keeps its letters (`chào` + `z` -> `chao`).
-    let mut e = retone_setup("chào", Mode::Preedit, true, false);
-    e.note_caret_click();
-    assert_eq!(e.process_char('z'), vec![Action::Forward]);
-    let actions = land_key(&mut e, "chào", 'z');
-    assert_eq!(
-        actions,
-        vec![Action::DeleteBefore(5), Action::Commit("chao".into())],
-        "{actions:?}"
     );
 }
 

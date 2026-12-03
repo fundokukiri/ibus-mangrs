@@ -1258,7 +1258,7 @@ impl BambooWrapper {
 /// The unmarked base letter of a Vietnamese vowel (`ô` → `o`, `ạ` → `a`).
 /// Whether the text carries a tone diacritic — horn, circumflex and breve
 /// alone do not count (`hôm` counts as tone-free).
-pub(crate) fn has_tone_marker(text: &str) -> bool {
+fn has_tone_marker(text: &str) -> bool {
     text.chars().any(is_tone_marked)
 }
 
@@ -1384,19 +1384,6 @@ pub(crate) fn tone_keys(method: Method) -> &'static [char] {
         Method::TelexVniViqr => &[
             's', 'f', 'x', 'j', 'r', '1', '2', '3', '4', '5', '\'', '`', '?', '~', '.',
         ],
-    }
-}
-
-/// The key that takes a tone off instead of typing it: `z` for every Telex
-/// family preset, `0` for VNI, VIQR and the MS layout. The retone accepts it
-/// beside the tone keys — the owner's rule is that a tone key over the mark a
-/// word already has leaves the mark alone, and this key is how the mark comes
-/// off.
-pub(crate) fn remove_mark_keys(method: Method) -> &'static [char] {
-    match method {
-        Method::Telex | Method::Telex2 | Method::TelexW | Method::TelexVni => &['z'],
-        Method::Vni | Method::VniFrench | Method::MsLayout | Method::Viqr => &['0'],
-        Method::TelexVniViqr => &['z', '0'],
     }
 }
 
