@@ -8615,14 +8615,16 @@ fn a_report_behind_our_flush_is_no_base() {
 }
 
 /// A by-hand tool, not a test: type an English corpus in every mode with the
-/// experimental switches on and off, and print what came out. Ignored so the
-/// gate stays honest while the shapes below are still wrong.
+/// experimental switches on and off, and print what came out.
 ///
-/// The `keep=true` lines are the real defect (`version` -> `véion`). The
-/// `keep=false` lines are NOT: the owner reports the app is normal there, so
-/// this harness misses something the application does between keys (the
-/// report-driven word-end restore is the likely seam). Fix the printer
-/// before quoting any `keep=false` number as a bug.
+/// Ten of the 51 words come out as Vietnamese words: `lesson` -> `leson`,
+/// `test` -> `tét`, `rest` -> `rét`, `best` -> `bét`, `cast` -> `cát`,
+/// `cost` -> `cót`, `dust` -> `dút`, `gist` -> `gít`, `host` -> `hót`,
+/// `session` -> `sesion`. That is the owner's ruling (03/12): the composed
+/// form is a legal Vietnamese word (`té`, `cát`, `hót`), so the mark stands
+/// and the word stays composed — do not "fix" these and do not quote them as
+/// defects. `should_auto_restore` exempts a word with an undone mark for the
+/// same reason.
 #[test]
 #[ignore = "a corpus printer, not a test"]
 fn print_the_english_corpus() {
