@@ -102,13 +102,15 @@ model khoảng **100 MB**, đặt vào một trong hai chỗ:
 nghiệm). Model phát hành dưới dạng nhiều phần 7 MB trong `data/model/` cho vừa giới hạn file của
 GitHub, và việc nối phần do script có sẵn trong đó lo: `data/model/merge_chunks.sh`.
 `sudo ./scripts/install.sh` gọi script này trên một bản sao tạm rồi đặt file vào
-`~/.config/ibus-mangrs/mangrs-predict-v1.bin` của bạn; chạy lại thì bỏ qua nếu file đã đủ
-kích thước. Nối tay, hoặc cho một tài khoản khác:
+`/usr/share/ibus-mangrs/model/` — model là **dữ liệu của gói**, nên `sudo ./scripts/uninstall.sh`
+xoá nó cùng bộ gõ và mọi tài khoản dùng chung một bản; chạy lại thì bỏ qua nếu file đã đủ
+kích thước. Muốn một bản riêng (thử nghiệm, hoặc model mới hơn) thì đặt vào
+`~/.config/ibus-mangrs/` — bản đó được ưu tiên và `uninstall.sh` để nguyên. Nối tay:
 
 ```sh
 cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # script xoá các phần sau khi nối
 data/model/merge_chunks.sh /tmp/model
-cp /tmp/model/mangrs-predict-v1.bin ~/.config/ibus-mangrs/
+sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
 Gói `makepkg -si` trên Arch không kèm model. File model chỉ được đọc lại khi cấu hình nạp lại,
