@@ -72,6 +72,15 @@ unchanged, **tone included**, for further editing; the next Backspace drops the 
 dropdown. Erasing a mistyped word in front of a finished one no longer eats the finished
 word's characters (`chịu t` + two Backspaces keeps `chịu`).
 
+## Fix the mark of a typed word (trial)
+
+Turn it on in the *Trials* page. Put the caret in or right after a finished word — with an arrow
+key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
+`Xin chao|`) — then press a tone key: the whole word takes the mark in place (`chao` + `f` gives
+`chào`), and the same key again takes it off. Three choices: *Off*, *Fix in place* (the caret stays
+put), *Fix, line end* (the caret moves to the end of the line). Only the mark changes, never the
+letters, and only when the app reports the text around the caret.
+
 ## Per-key marks in Flow
 
 Always on (the switch is gone): `ee` shows `ê` the moment it lands instead of holding raw keys
