@@ -7457,24 +7457,24 @@ fn retone_repairs_a_word_from_a_caret_inside_it() {
     // before the caret (offset -3, five characters) and the word lands whole.
     let actions = e.set_surrounding("chsào".into(), 3);
     // The rewrite lands the word whole, so the commit leaves the caret behind
-    // it; "Sửa, giữ chỗ" walks it back over the `o` the user still had ahead
-    // of them, one Left press per letter.
+    // it; "Sửa, giữ chỗ" walks it back to the key's own index — the place the
+    // caret held when the key was pressed — one Left press per letter.
     assert_eq!(
         actions,
         vec![
             Action::DeleteSurrounding { offset: -3, n: 5 },
             Action::Commit("cháo".into()),
-            Action::ForwardLeft(1)
+            Action::ForwardLeft(2)
         ]
     );
 }
 
 #[test]
 fn retone_keeps_the_caret_where_the_user_typed() {
-    // The owner's case: the caret sits in the middle of a long word, so the
-    // three letters after it must stay behind the caret after the repair.
-    // Before, the commit left the caret at the word's end and the rest of the
-    // word jumped back in front of it.
+    // The owner's case: the caret sits in the middle of a long word and the
+    // commit leaves it behind the whole rewrite, so the letters from the key's
+    // index on are walked back. Measured live: `n=1` too few left the caret one
+    // character past the place (`cursor=7` where it was 6).
     let mut e = retone_setup_mid("nghiêng", 3);
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     let actions = e.set_surrounding("nghsiêng".into(), 4);
@@ -7483,9 +7483,22 @@ fn retone_keeps_the_caret_where_the_user_typed() {
         vec![
             Action::DeleteSurrounding { offset: -4, n: 8 },
             Action::Commit("nghiếng".into()),
-            Action::ForwardLeft(3)
+            Action::ForwardLeft(4)
         ],
         "{actions:?}"
+    );
+    // The same place, measured from the owner's log: `xin ch|ao` + `s` left
+    // `cursor=7` inside `xin chào` (one past the spot, because one Left was
+    // missing), so the walk has to be two.
+    let mut e = retone_setup_mid("xin chao các bạn", 6);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("xin chfao các bạn".into(), 7),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("chào".into()),
+            Action::ForwardLeft(2)
+        ]
     );
 }
 
