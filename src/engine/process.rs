@@ -593,6 +593,16 @@ impl Engine {
             return false;
         }
         if valid_prefix {
+            // The prefix verdict is lenient, and it is what keeps an
+            // extendable `đuo` composed — but it also calls a mark on a vowel
+            // that a LATER vowel of the same cluster takes over a valid prefix
+            // (`củo`, `ủe`): Vietnamese puts the tone on the cluster's own
+            // vowel, never on `u` before an `o`. That shape is not a word and
+            // cannot become one, so it restores; a valid word like `mùa` or
+            // `của` keeps the verdict.
+            if !self.wrapper.is_valid() && crate::bamboo_wrapper::has_misplaced_tone(word) {
+                return !self.wrapper.undo_in_word();
+            }
             return false;
         }
         !self.wrapper.undo_in_word()
@@ -1381,8 +1391,15 @@ impl Engine {
         // and differs from the raw keys -> put the raw keys back (see
         // `should_auto_restore`; the prefix verdict keeps `đuo` composed).
         // `force_raw` (a shortcode close that matched nothing) restores the
-        // raw keys regardless of validity.
-        if (force_raw || self.should_auto_restore(&word, &raw, valid_prefix))
+        // raw keys regardless of validity. A word the `keep_composed_words`
+        // switch kept never counts as an extendable prefix HERE: that shield
+        // exists so the preedit does not flash the raw keys mid-word, and at
+        // the word end it silently lost the stray letters the switch ate
+        // (`push` -> `púh`, `isnt` -> `ínt`, `doesnt` -> `doént`, `hasnt` ->
+        // `hánt`). The kept word still shows while it is being typed; at the
+        // terminator the raw keys land, exactly as with the switch off.
+        let kept_prefix = valid_prefix && !self.wrapper.kept_by_stray();
+        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
             // nothing to restore.
