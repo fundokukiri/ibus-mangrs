@@ -196,8 +196,8 @@ pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
 /// The experimental retone's three choices, in `RetoneMode` order.
 pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
-    ("Sửa dấu", "Fix the mark"),
-    ("Sửa dấu + về cuối dòng", "Fix the mark, caret to line end"),
+    ("Sửa, giữ chỗ", "Fix in place"),
+    ("Sửa, về cuối", "Fix, line end"),
 ];
 /// The values behind `RETONE_MODES`, in the same order.
 pub(crate) const RETONE_VALUES: &[&str] = &["off", "mark", "mark_line_end"];
