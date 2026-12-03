@@ -171,9 +171,6 @@ pub struct BambooWrapper {
     /// auto_correct reverted and the wrapper re-fixed (`ddc` → `đc`): not a
     /// valid syllable, so the word-end auto-restore must leave it alone.
     abbrev_fixed: bool,
-    /// Experimental `keep_composed_words`: refused plain letters append to a
-    /// complete valid syllable instead of reverting it. Off by default.
-    keep_composed_words: bool,
     /// Experimental `keep_repeats_raw`: detected autorepeats stay raw.
     keep_repeats_raw: bool,
     /// The autorepeat detector (`keep_repeats_raw`).
@@ -191,15 +188,6 @@ pub struct BambooWrapper {
     /// word-end auto-restore cannot resurrect the consumed digits. Cleared
     /// with the other per-word flags on word end, reset, recomposition.
     kept_composition: bool,
-    /// The keep guard was refused for the rest of this word: a released word
-    /// (`version` -> raw) may not be kept a second time by its replay.
-    keep_refused: bool,
-    /// This word was held by the `keep_composed_words` switch, not by the VNI
-    /// digit guard. Such a word is exempt from the word-end raw restore while
-    /// it is being typed (the preedit must not flash the raw keys), but the
-    /// terminator still asks the restore question: the shield lost the stray
-    /// letters the switch ate (`push` -> `púh`, `isnt` -> `ínt`).
-    kept_by_stray: bool,
     /// True while a word is being composed (raw belongs to it).
     composing: bool,
     /// The composition output after the last operation (process, backspace,
@@ -233,13 +221,10 @@ impl BambooWrapper {
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
-            keep_composed_words: false,
             keep_repeats_raw: false,
             repeat_watch: None,
             trail_live: false,
             kept_composition: false,
-            keep_refused: false,
-            kept_by_stray: false,
             composing: false,
             last_output: String::new(),
             pending_commit: None,
@@ -349,13 +334,6 @@ impl BambooWrapper {
     /// compositions (`ddc` → `đc`). See the reversion fix in `process_char`.
     pub fn set_abbreviations(&mut self, on: bool) {
         self.abbrev = on;
-    }
-
-    /// Experimental `keep_composed_words`: after a complete valid syllable a
-    /// refused plain letter appends literally instead of reverting the word
-    /// to its raw keys. See the guard in `feed_compose`.
-    pub fn set_keep_composed_words(&mut self, on: bool) {
-        self.keep_composed_words = on;
     }
 
     /// Experimental `keep_repeats_raw`: autorepeats of the just-typed key
@@ -491,56 +469,6 @@ impl BambooWrapper {
             self.output_override = Some(new_output.clone());
             self.kept_composition = true;
         }
-        // Experimental `keep_composed_words`: a plain letter a complete valid
-        // syllable cannot extend (`tùng` + `g`) reverts the composition to
-        // the raw keys (`tungfg`); keep the word and land the key literally
-        // (`tùngg`) instead. Tone keys keep their undo/replace semantics and
-        // the horn `w` keeps the revert — both transform vowels. The revert
-        // signature is strict: output == raw AND output != prev + c — the
-        // second clause keeps plain passthrough (`tun` + `g` -> `tung`,
-        // output always == raw) out of the guard, or its keep would poison
-        // the word into the literal bypass and mute later tone keys.
-        // A final consonant after a vowel (`sỏ` + `t`) is left to the revert:
-        // English words like `sort`, `soft`, `cart` end in a Vietnamese final,
-        // and keeping them landed an invalid `sỏt` over what the user typed.
-        let final_after_vowel = matches!(c.to_ascii_lowercase(), 'c' | 'm' | 'n' | 'p' | 't')
-            && prev
-                .chars()
-                .last()
-                .map(base_letter)
-                .is_some_and(is_vowel_letter);
-        // The log of the owner's own typing (`version`, `sensor`, `custom`):
-        // every stray run that mangled an English word started by gluing a
-        // VOWEL onto a finished syllable (`vé` + `i`), and the kept word then
-        // swallowed the rest. A Vietnamese syllable takes no second vowel, so
-        // a vowel stray is the user typing an English word: the raw revert
-        // stands, exactly as it does with the switch off.
-        if !self.abbrev_fixed
-            && self.keep_composed_words
-            && !self.keep_refused
-            && !is_vowel_letter(base_letter(c))
-            && !final_after_vowel
-            && prev_valid_word
-            && c.is_alphabetic()
-            && !tone_keys(self.method).contains(&c.to_ascii_lowercase())
-            && !(matches!(c.to_ascii_lowercase(), 'w')
-                && matches!(
-                    self.method,
-                    Method::Telex
-                        | Method::Telex2
-                        | Method::TelexW
-                        | Method::TelexVni
-                        | Method::TelexVniViqr
-                ))
-            && new_output == self.raw
-            && new_output != format!("{prev}{c}")
-        {
-            debug_log::log("buf exp=keep refused=1");
-            new_output = format!("{prev}{c}");
-            self.output_override = Some(new_output.clone());
-            self.kept_composition = true;
-            self.kept_by_stray = true;
-        }
         // Experimental `keep_repeats_raw`: a detected autorepeat stays raw
         // — no composition, no rewrite, no injected delete — so the
         // compositor's repeat timer keeps running and the hold streams
@@ -558,21 +486,18 @@ impl BambooWrapper {
 
     /// Give a kept word back to its raw keys. The engine is reset and the
     /// raw keys replayed into it through the ordinary path, so what the screen
-    /// shows from here on is what the user would have seen with the switch
-    /// off. `last_output` is deliberately left alone: the caller diffs the new
+    /// shows from here on is the plain composition. `last_output` is deliberately left alone: the caller diffs the new
     /// text against it to emit the exact delete, and clearing it re-committed
     /// the whole word (`version` came out `nversion`).
     fn release_kept_to_raw(&mut self) {
         let raw = std::mem::take(&mut self.raw);
         self.kept_composition = false;
-        self.keep_refused = true;
         self.output_override = None;
         self.engine.reset();
         for r in raw.chars() {
             self.raw.push(r);
             let _ = self.feed_compose(r, false);
         }
-        self.keep_refused = false;
         self.output_override = None;
     }
 
@@ -1246,12 +1171,6 @@ impl BambooWrapper {
     /// back instead of reverting it (the keep switch or the VNI digit guard).
     pub fn kept_composition(&self) -> bool {
         self.kept_composition
-    }
-
-    /// Whether the word on screen is one the `keep_composed_words` switch
-    /// held instead of letting bamboo revert it to the raw keys.
-    pub fn kept_by_stray(&self) -> bool {
-        self.kept_by_stray
     }
 
     pub fn has_composition(&self) -> bool {
