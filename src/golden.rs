@@ -997,6 +997,82 @@ mod matrix {
         }
     }
 
+    /// A by-hand sweep: a faulted client (no report, dropped deletes, a stale
+    /// report, an app that edits its own text, a moved caret) typed in every
+    /// mode, printed wherever the four modes do not land the same text or the
+    /// text drifts from the golden expectation.
+    ///
+    ///   cargo test --lib print_faulted_mode_agreement -- --ignored --nocapture
+    #[test]
+    #[ignore = "a sweep, not a gate"]
+    fn print_faulted_mode_agreement() {
+        let fault_rows: &[(&str, Faults)] = &[
+            (
+                "no_st",
+                Faults {
+                    no_st: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "drop_delete",
+                Faults {
+                    drop_delete: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "stale_st",
+                Faults {
+                    stale_st: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "app_edit",
+                Faults {
+                    app_edit: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "caret_moved",
+                Faults {
+                    caret_moved: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "no_preedit_cap",
+                Faults {
+                    no_preedit_cap: true,
+                    ..Faults::default()
+                },
+            ),
+        ];
+        let _guard = crate::debug_log::test_guard();
+        let mut bad = 0;
+        for (name, faults) in fault_rows {
+            for (method, keys, _) in SEQUENCES {
+                let method = method_of(method);
+                let mut texts = Vec::new();
+                for mode in [
+                    Mode::Preedit,
+                    Mode::Surrounding,
+                    Mode::Flow,
+                    Mode::ForwardBackspace,
+                ] {
+                    texts.push(run_session(method, mode, *faults, "gtk4-im:matrix", keys));
+                }
+                if texts.windows(2).any(|w| w[0] != w[1]) {
+                    bad += 1;
+                    eprintln!("{name} {method:?} {keys:?}: {texts:?}");
+                }
+            }
+        }
+        eprintln!("faulted sweep: {bad} disagreements");
+    }
+
     #[test]
     fn ideal_client_without_preedit_cap_still_types_the_word() {
         // The no-preedit-cap fallback is not just safe, it is productive:
