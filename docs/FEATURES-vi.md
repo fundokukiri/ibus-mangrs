@@ -71,6 +71,14 @@ trạng, **kể cả dấu**, để sửa tiếp; Backspace tiếp theo mới b�
 gõ sai phía trước từ đã xong không còn làm mất chữ của từ đó (`chịu t` + 2 Backspace giữ
 nguyên `chịu`).
 
+## Sửa dấu từ đã gõ (thử nghiệm)
+
+Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã chốt — bằng phím mũi tên,
+bấm chuột, hoặc **Backspace lùi về sau từ đó** (`Xin chao các bạn nhé` + Backspace về `Xin chao|`)
+— rồi gõ phím dấu: cả từ được sửa dấu tại chỗ (`chao` + `f` → `chào`), gõ lại đúng dấu đó thì
+dấu được gỡ. Ba lựa chọn: *Tắt*, *Sửa, giữ chỗ* (con trỏ đứng yên), *Sửa, về cuối* (con trỏ tới
+cuối dòng). Chỉ đổi dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh con trỏ.
+
 ## Chữ hiện từng phím ở Flow
 
 Luôn bật (không còn công tắc): gõ `ee` thấy ngay `ê` thay vì đợi hết từ; độ trễ chỉnh được ở

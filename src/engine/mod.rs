@@ -2206,6 +2206,10 @@ impl Engine {
             }
             self.tail = replace_tail(&self.tail, 1, "");
             self.note_backspace_forwarded();
+            // Experimental retone: the caret was backed out of the text after
+            // a word, so a tone key typed now fixes that word instead of
+            // starting a new one (`Xin chao` + `f` -> `Xin chào`).
+            self.note_retone_after_backspace();
             // The user is erasing an idle-committed word — re-entering it
             // would resurrect text they are deleting.
             self.idle_committed = None;

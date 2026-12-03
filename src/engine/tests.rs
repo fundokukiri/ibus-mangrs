@@ -7466,6 +7466,59 @@ fn retone_repairs_a_word_from_a_caret_inside_it() {
 }
 
 #[test]
+fn backspace_back_to_a_word_lets_the_mark_land_again() {
+    // The owner's wish: `Xin chao các bạn nhé` with `chao` still unmarked,
+    // then Backspace deletes the text after it until the caret sits right
+    // behind `chao`. Pressing a tone key there must fix that word, exactly as
+    // an arrow key does after a real caret move — today it typed a bare `f`.
+    let mut e = retone_setup("Xin chao các bạn nhé", Mode::Preedit, true, false);
+    let mut text: Vec<char> = "Xin chao các bạn nhé".chars().collect();
+    for _ in 0.." các bạn nhé".chars().count() {
+        let _ = e.backspace();
+        text.pop();
+        let seen: String = text.iter().collect();
+        let len = seen.chars().count() as u32;
+        e.set_surrounding(seen, len);
+    }
+    // The caret is behind `chao` and the word is committed text.
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "Xin chao", 'f'),
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn backspace_inside_a_live_word_is_not_a_retone() {
+    // A Backspace that the composition itself consumed (`việt` loses its `t`)
+    // belongs to the word being typed: the next tone key edits that word, it
+    // does not go looking for the word before it.
+    let mut e = retone_setup("việt", Mode::Preedit, true, false);
+    let actions = e.backspace();
+    assert!(
+        actions.is_none() || actions.as_deref() == Some(&[Action::Forward][..]),
+        "the composition handled the key: {actions:?}"
+    );
+    e.set_surrounding("viê".into(), 3);
+    let next = e.process_char('s');
+    assert!(!next.is_empty(), "the live word still transforms: {next:?}");
+}
+
+#[test]
+fn retone_off_after_backspace_types_raw() {
+    // With the switch off the Backspace arms nothing: the tone key does exactly
+    // what it does after any other caret move, measured against a twin engine
+    // that never pressed Backspace.
+    let mut twin = retone_setup("Xin chao", Mode::Preedit, false, false);
+    let want = twin.process_char('f');
+    let mut e = retone_setup("Xin chao", Mode::Preedit, false, false);
+    e.set_surrounding("Xin cha".into(), 7);
+    let _ = e.backspace();
+    e.set_surrounding("Xin chao".into(), 8);
+    assert_eq!(e.process_char('f'), want, "the key is the user's own");
+}
+
+#[test]
 fn retone_leaves_a_non_vietnamese_word_alone() {
     let mut e = retone_setup("hello", Mode::Preedit, true, true);
     assert!(!e.process_char('s').contains(&Action::Forward));
