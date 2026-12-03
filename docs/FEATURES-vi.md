@@ -75,9 +75,10 @@ nguyên `chịu`).
 
 Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã chốt — bằng phím mũi tên,
 bấm chuột, hoặc **Backspace lùi về sau từ đó** (`Xin chao các bạn nhé` + Backspace về `Xin chao|`)
-— rồi gõ phím dấu: cả từ được sửa dấu tại chỗ (`chao` + `f` → `chào`), gõ lại đúng dấu đó thì
-dấu được gỡ. Ba lựa chọn: *Tắt*, *Sửa, giữ chỗ* (con trỏ đứng yên), *Sửa, về cuối* (con trỏ tới
-cuối dòng). Chỉ đổi dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh con trỏ.
+— rồi gõ phím dấu: cả từ được sửa dấu tại chỗ (`chao` + `f` → `chào`). Ba lựa chọn: *Tắt*,
+*Sửa, giữ chỗ* (con trỏ đứng yên), *Sửa, về cuối* (con trỏ tới cuối dòng). Gõ lại đúng dấu đang có
+thì dấu được gỡ: *Sửa, giữ chỗ* giữ luôn phím đó (`chào` + `f` → `chaof`, con trỏ sau `f`), còn
+*Sửa, về cuối* chỉ gỡ dấu (`chào` + `f` → `chao`). Chỉ đổi dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh con trỏ.
 
 ## Chữ hiện từng phím ở Flow
 
