@@ -1242,6 +1242,12 @@ impl BambooWrapper {
             && (self.abbrev_fixed || self.kept_composition || self.engine.is_valid_prefix())
     }
 
+    /// Whether the word on screen is a composition bamboo was told to hold
+    /// back instead of reverting it (the keep switch or the VNI digit guard).
+    pub fn kept_composition(&self) -> bool {
+        self.kept_composition
+    }
+
     /// Whether the word on screen is one the `keep_composed_words` switch
     /// held instead of letting bamboo revert it to the raw keys.
     pub fn kept_by_stray(&self) -> bool {

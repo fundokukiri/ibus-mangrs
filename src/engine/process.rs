@@ -1252,6 +1252,15 @@ impl Engine {
         }
 
         let word = if cap { capitalize_first(&word) } else { word };
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "buf end mode=flow word={word:?} raw={raw:?} valid={} undo={} kept={} restore={}",
+                u8::from(valid),
+                u8::from(self.wrapper.undo_in_word()),
+                u8::from(self.wrapper.kept_composition()),
+                u8::from(self.auto_restore && !valid && !self.wrapper.undo_in_word()),
+            ));
+        }
         if word == raw || word.is_empty() {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
@@ -1399,6 +1408,15 @@ impl Engine {
         // `hánt`). The kept word still shows while it is being typed; at the
         // terminator the raw keys land, exactly as with the switch off.
         let kept_prefix = valid_prefix && !self.wrapper.kept_by_stray();
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "buf end mode={mode:?} word={word:?} raw={raw:?} valid={} prefix={kept_prefix} undo={} kept={} restore={}",
+                u8::from(valid),
+                u8::from(self.wrapper.undo_in_word()),
+                u8::from(self.wrapper.kept_composition()),
+                u8::from(force_raw || self.should_auto_restore(&word, &raw, kept_prefix)),
+            ));
+        }
         if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
