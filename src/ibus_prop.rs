@@ -28,7 +28,7 @@ pub const TYPE_SEPARATOR: u32 = 4;
 pub const STATE_UNCHECKED: u32 = 0;
 pub const STATE_CHECKED: u32 = 1;
 
-/// Project homepage — must match `data/system/ibus-mangrs.xml`.
+/// Project homepage — must match `data/system/mangrs.xml`.
 pub const HOMEPAGE: &str = "https://github.com/fundokukiri/ibus-mangrs";
 
 pub const KEY_ABOUT: &str = "about";
@@ -1117,6 +1117,38 @@ mod tests {
             .map(|v| crate::ibus_text::text_from_variant(v).expect("IBusText"))
             .collect();
         assert_eq!(sent, labels);
+    }
+
+    #[test]
+    fn the_component_and_icon_carry_the_package_name_only() {
+        // The installed names lost their `ibus-` prefix: a leftover
+        // `ibus-mangrs.xml` next to the new `mangrs.xml` would register the
+        // engine twice, and a leftover PNG would keep the old icon in menus.
+        // Pin the places that must agree — component file name, the XML icon,
+        // the desktop icon, the settings window's theme name, and both scripts.
+        let xml = std::fs::read_to_string("data/system/mangrs.xml").expect("component XML");
+        assert!(xml.contains("<icon>mangrs</icon>"), "{xml}");
+        assert!(!xml.contains("<icon>ibus-mangrs</icon>"), "{xml}");
+        let desktop = std::fs::read_to_string("data/system/org.freedesktop.IBus.mangrs.desktop")
+            .expect("desktop entry");
+        assert!(desktop.contains("Icon=mangrs\n"), "{desktop}");
+        let content = std::fs::read_to_string("src/gui/content.rs").expect("content.rs");
+        assert!(
+            content.contains(r#"set_icon_name(Some("mangrs"))"#),
+            "the settings window still asks for the old icon"
+        );
+        let install = std::fs::read_to_string("scripts/install.sh").expect("install.sh");
+        assert!(install.contains("$COMPONENT_DIR/mangrs.xml"));
+        assert!(install.contains("apps/mangrs.png"));
+        assert!(
+            install.contains(r#"rm -f "$COMPONENT_DIR/ibus-mangrs.xml""#),
+            "install.sh must sweep the old component name"
+        );
+        let uninstall = std::fs::read_to_string("scripts/uninstall.sh").expect("uninstall.sh");
+        assert!(uninstall.contains("/component/mangrs.xml"));
+        assert!(uninstall.contains("/component/ibus-mangrs.xml"));
+        assert!(uninstall.contains("apps/mangrs.png"));
+        assert!(uninstall.contains("apps/ibus-mangrs.png"));
     }
 
     #[test]

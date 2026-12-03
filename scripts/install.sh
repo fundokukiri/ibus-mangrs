@@ -29,17 +29,23 @@ if [ ! -f "$model_src" ]; then
     model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
 fi
 
+# The component XML and the icon were named ibus-mangrs before round 19/20; a
+# leftover under the old name registers the engine twice, and it has to go
+# before the cache is rebuilt or the stale entry survives.
+rm -f "$COMPONENT_DIR/ibus-mangrs.xml" \
+      "$PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png"
+
 # IBus runs engines as the logged-in user, not as root, so the binary must be
 # world-readable and executable.
 install -Dm755 "$bin" "$LIBDIR/ibus-engine-mangrs"
-install -Dm644 "$here/data/system/ibus-mangrs.xml" "$COMPONENT_DIR/ibus-mangrs.xml"
+install -Dm644 "$here/data/system/mangrs.xml" "$COMPONENT_DIR/mangrs.xml"
 
 # Rebuild the registry cache; without -t refresh the daemon serves the old list.
 ibus write-cache --system 2>/dev/null || true
 
 # App icon + desktop entry for the settings window (the Wayland window icon
 # comes from the desktop file matching the app id, not from the binary).
-install -Dm644 "$here/data/icons/logo.png"     "$PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png"
+install -Dm644 "$here/data/icons/logo.png"     "$PREFIX/share/icons/hicolor/512x512/apps/mangrs.png"
 install -Dm644 "$here/data/system/org.freedesktop.IBus.mangrs.desktop"     "$PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
 # GTK4 ships the tool as gtk4-update-icon-cache; the GTK3 name only exists
 # where GTK3 is installed, so try both instead of silently skipping the cache.
@@ -135,9 +141,9 @@ fi
 
 echo "installed:"
 echo "  $LIBDIR/ibus-engine-mangrs"
-echo "  $COMPONENT_DIR/ibus-mangrs.xml"
+echo "  $COMPONENT_DIR/mangrs.xml"
 [ -f "$model_dst" ] && echo "  $model_dst"
-echo "  $PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png"
+echo "  $PREFIX/share/icons/hicolor/512x512/apps/mangrs.png"
 echo "  $PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
 echo
 echo "next:"

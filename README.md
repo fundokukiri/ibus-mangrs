@@ -191,7 +191,7 @@ Những điều nên biết trước khi gửi:
 ## Lỗi thường gặp
 
 - **Không thấy bộ gõ trong danh sách Input Sources**: chạy `ibus write-cache --system` rồi
-  `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/ibus-mangrs.xml` có tồn tại.
+  `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/mangrs.xml` có tồn tại.
 - **Gõ không ra dấu trong vài app** (Sublime, app XWayland): `/dev/uinput` thiếu hoặc không
   ghi được — xem phần cấp quyền ở trên. Kiểm tra ACL bằng `getfacl -p /dev/uinput`.
 - **Vừa cài/nâng cấp xong vẫn hành xử như bản cũ**: engine đang chạy vẫn là code cũ —

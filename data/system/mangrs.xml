@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   IBus component for MăngRS.
-  Installed by scripts/install.sh to /usr/share/ibus/component/ibus-mangrs.xml,
+  Installed by scripts/install.sh to /usr/share/ibus/component/mangrs.xml,
   with the binary at /usr/lib/ibus-mangrs/ibus-engine-mangrs.
 -->
 <component>
     <name>org.freedesktop.IBus.mangrs</name>
     <description>MăngRS - Vietnamese input engine</description>
     <exec>/usr/lib/ibus-mangrs/ibus-engine-mangrs --ibus</exec>
-    <icon>ibus-mangrs</icon>
+    <icon>mangrs</icon>
     <version>1.3.1</version>
     <author>fundoku</author>
     <license>GPL-3.0</license>
@@ -17,7 +17,7 @@
     <engines>
         <engine>
             <symbol>vi</symbol>
-            <icon>ibus-mangrs</icon>
+            <icon>mangrs</icon>
             <name>ibus-mangrs</name>
             <language>vi</language>
             <license>GPL-3.0</license>

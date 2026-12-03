@@ -11,7 +11,7 @@
     ├── rules/                     udev rule installed to /etc/udev/rules.d/
     │   └── 70-uinput.rules
     ├── system/                    files installed to /usr/share/
-    │   ├── ibus-mangrs.xml        IBus component registration
+    │   ├── mangrs.xml             IBus component registration
     │   └── org.freedesktop.IBus.mangrs.desktop  desktop entry
     └── extension/                 the companion GNOME Shell extension
         ├── README.md
@@ -38,7 +38,7 @@ this table.
 ## `icons/logo.png`
 
 The MăngRS logo: embedded into the About page at build time, installed to
-`/usr/share/icons/hicolor/512x512/apps/ibus-mangrs.png` and embedded by the
+`/usr/share/icons/hicolor/512x512/apps/mangrs.png` and embedded by the
 READMEs as an image. Replacing the file changes the logo everywhere.
 
 ## `rules/70-uinput.rules`
@@ -52,7 +52,7 @@ file in the directory, so the installer deletes the old name when it
 recognizes it as an older MăngRS rule. See the "`/dev/uinput` permissions"
 section of the README.
 
-## `system/ibus-mangrs.xml`
+## `system/mangrs.xml`
 
 IBus component registration, installed to `/usr/share/ibus/component/` by
 `scripts/install.sh`. The bus name, engine name and component paths must
