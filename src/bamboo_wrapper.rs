@@ -929,6 +929,25 @@ impl BambooWrapper {
             return None;
         }
         let old = self.output();
+        // A trailing tone key that is still ACTING is what the screen models
+        // undo first, whatever the last visible letter is: the owner's `u e s`
+        // shows `úe`, and deleting the last visible letter took the `e` off
+        // and left a bare `ú` — as if the mark had always been there. The key
+        // is only still acting while no undo happened (`ass` keeps the letter
+        // delete) and the word carries the tone it produced.
+        let screen_model = matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+        );
+        let tone_tail = self
+            .raw
+            .chars()
+            .last()
+            .is_some_and(|last| tone_keys(self.method).contains(&last.to_ascii_lowercase()));
+        if screen_model && tone_tail && has_tone_marker(&old) && !self.undid_mark {
+            self.pop_one();
+            return Some(Self::edit_between(&old, &self.output()));
+        }
         // ToneFirst engages only on a word that visibly carries a tone; a
         // kept composition (`hạo6`) stays with the unikey undo — its digits
         // are literal text, not tone keys. WholeChar is the screen model and
