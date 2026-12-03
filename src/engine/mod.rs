@@ -979,6 +979,18 @@ impl Engine {
             self.emojis = UserEmoji::load();
             self.emoji_mtime = emoji_time;
         }
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "cfg applied mode={mode:?} exp={} del={} keyonly={} st={} relay={} uinput={} auto_restore={}",
+                u8::from(config.experimental_features),
+                u8::from(self.deletes_allowed()),
+                u8::from(self.key_delete_only()),
+                u8::from(self.surrounding_data_ok()),
+                u8::from(self.relay_context()),
+                u8::from(self.uinput_available),
+                u8::from(self.auto_restore),
+            ));
+        }
         self.set_mode(mode);
         self.set_charset(config.charset.into());
         // A reload can close the strip's gate (switch off, a mode without a
