@@ -5098,13 +5098,14 @@ fn backspace_tone_first_strips_the_tone_in_one_step() {
 
 #[test]
 fn backspace_whole_char_deletes_the_marked_letter() {
-    // `hạ` -> `h`: the marked character goes with its tone, one step.
+    // `hả` -> `hạ`: the last key was the `r` that put the hỏi on, so Backspace
+    // takes that tone off and the nặng under it shows through.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "h");
+    assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "hạ");
 }
 
 /// The wrapper's output after typing `keys` and four Backspaces, under
@@ -5134,17 +5135,17 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
     // key of a modifier are all undos.
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
-        ["chaof", "chào", "chà", "ch", "c"],
+        ["chaof", "chào", "chao", "cha", "ch"],
         "chào + f"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
-        ["câuj", "cậu", "cậ", "c", ""],
+        ["câuj", "cậu", "câu", "câ", "c"],
         "cậu + j"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "aasma"),
-        ["áma", "ấm", "ấ", "", ""],
+        ["áma", "ấm", "ấ", "â", ""],
         "ấm + a"
     );
     // The other two choices on the same keys, for contrast: WholeChar loses
@@ -5160,7 +5161,7 @@ fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
     // A word that never lost its mark deletes exactly like WholeChar: one
     // visible character per Backspace.
     let restore = backspace_steps(BackspaceToneConfig::WholeCharRestore, "vieetj");
-    assert_eq!(restore, ["việt", "việ", "vi", "v", ""]);
+    assert_eq!(restore, ["việt", "viêt", "viê", "vi", "v"]);
     assert_eq!(
         restore,
         backspace_steps(BackspaceToneConfig::WholeChar, "vieetj")
@@ -5206,29 +5207,27 @@ fn backspace_tone_first_keeps_the_final_consonant() {
 
 #[test]
 fn backspace_whole_char_rebuilds_uncomposable_text() {
-    // `hần` minus its last character (`hầ`) is composable by no raw
-    // prefix — the tone would have to survive its own key. The shortened
-    // text is rebuilt from the screen instead: the deletion still takes
-    // exactly one character.
+    // `hần` + `2`: the `2` is the tone key that put the huyền on, so Backspace
+    // takes that key back first (the mũ from `6` stays) — one whole key, not a
+    // character that would leave a tone with no key behind it.
     let mut e = tone_engine(
         MethodConfig::Vni,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "ha6n2\u{8}").0, "hầ");
+    assert_eq!(type_replay_backspaces(&mut e, "ha6n2\u{8}").0, "hân");
 }
 
 #[test]
 fn backspace_whole_char_deletes_the_screen_character() {
-    // The owner's case: `hùng` -> `hùn` -> `hù` -> `h` — each Backspace
-    // deletes one screen character; the tone survives until its own
-    // character is deleted, then goes with it.
+    // `hùng` -> `hung` -> `hun` -> `hu`: the first Backspace takes off the
+    // `f` tone key that just ran, then each one deletes a visible letter.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hùn");
+    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hung");
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
@@ -5236,14 +5235,14 @@ fn backspace_whole_char_deletes_the_screen_character() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "hungf\u{8}\u{8}\u{8}").0,
-        "h"
+        "hu"
     );
 }
 
 #[test]
 fn backspace_whole_char_works_on_long_words() {
-    // `việt` -> `việ` -> `vi` -> `v`: one screen character per Backspace,
-    // no tone-cycle walk on long words.
+    // `việt` -> `viê` -> `vi` -> `v`: the last key is a letter, so it goes
+    // first; no tone-cycle walk on long words.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
@@ -5257,7 +5256,7 @@ fn backspace_whole_char_works_on_long_words() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "vieejt\u{8}\u{8}\u{8}").0,
-        "v"
+        "vi"
     );
 }
 
@@ -5287,7 +5286,7 @@ fn backspace_whole_char_updates_the_preedit() {
     assert!(
         actions
             .iter()
-            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hùn")),
+            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hung")),
         "{actions:?}"
     );
 }
