@@ -196,30 +196,13 @@ impl Engine {
         {
             return Vec::new();
         }
-        // "Sửa, giữ chỗ": the same tone key landed on its own mark, and the
-        // rewrite below would take the mark off and eat the key (`chào` + `f`
-        // -> `chao`, caret behind the `o`). The owner wants the letter they
-        // typed to stay: the word keeps its letters, loses the mark, and the
-        // key lands where the application put it — `chào` + `f` -> `chaof`,
-        // caret behind the `f`; a caret inside the word keeps its place
-        // (`ch|ào` + `f` -> `chf|ao`). "Sửa, về cuối" and "Tắt" keep the plain
-        // toggle, and fixing a different mark is untouched.
-        let mut landed = toned.clone();
-        if self.retone == crate::config::RetoneMode::Mark
-            && toned == crate::bamboo_wrapper::without_tone(&word)
-        {
-            let mut chars: Vec<char> = toned.chars().collect();
-            chars.insert(at - start, pending.key);
-            landed = chars.into_iter().collect();
-            debug_log::log("buf retone keep=letter why=same_mark");
-        }
         let n = handled as u32;
         debug_log::log(&format!("buf retone len={n} mode=confirmed"));
-        self.tail = landed.clone();
-        if let Some(last) = landed.chars().last() {
+        self.tail = toned.clone();
+        if let Some(last) = toned.chars().last() {
             self.note_char(last);
         }
-        self.last_committed_word = Some(landed.clone());
+        self.last_committed_word = Some(toned.clone());
         // Another tone key fixes the mark again, as it does inside a word: the
         // report behind this rewrite is its evidence, so no cursor to compare.
         self.retone_armed_at = Some(Instant::now());
@@ -233,7 +216,7 @@ impl Engine {
         // see it. The key transports press Backspace at the caret, which this
         // feature leaves alone rather than eat the wrong characters.
         let delete = if offset == -(n as i32) {
-            self.delete_action(mode, n, landed.chars().count())
+            self.delete_action(mode, n, toned.chars().count())
         } else if self.protocol_delete_ok() && !self.drops_deletes() {
             Action::DeleteSurrounding {
                 offset,
@@ -243,7 +226,7 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_reaching_delete");
             return Vec::new();
         };
-        let mut actions = vec![delete, Action::Commit(encode(self.charset, &landed))];
+        let mut actions = vec![delete, Action::Commit(encode(self.charset, &toned))];
         // "Sửa dấu + đưa caret về cuối dòng": the commit leaves the caret at
         // the end of the repaired word, so the rest of the line is walked with
         // Right presses — the only transport that can move a caret. A line

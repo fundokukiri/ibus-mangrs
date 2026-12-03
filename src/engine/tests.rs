@@ -7556,60 +7556,6 @@ fn retone_off_after_backspace_types_raw() {
 }
 
 #[test]
-fn retone_same_key_lands_its_letter_in_place() {
-    // The owner's wish for "Sửa, giữ chỗ": the same tone key again must not
-    // take the mark off and eat the key (`chào` + `f` -> `chao`). The letter
-    // stays where the application typed it and the caret sits behind it.
-    let mut e = retone_setup("chào", Mode::Preedit, true, false);
-    e.note_caret_click();
-    assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    assert_eq!(
-        land_key(&mut e, "chào", 'f'),
-        vec![Action::DeleteBefore(5), Action::Commit("chaof".into())],
-        "the mark goes, the letter stays, the caret is behind it"
-    );
-}
-
-#[test]
-fn retone_same_key_keeps_the_caret_inside_the_word() {
-    // A caret inside the word keeps its place too: the letter lands where it
-    // was typed, the mark goes, and the letters after it stay behind.
-    let mut e = retone_setup_mid("chào", 2);
-    assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    assert_eq!(
-        e.set_surrounding("chfào".into(), 3),
-        vec![
-            Action::DeleteSurrounding { offset: -3, n: 5 },
-            Action::Commit("chfao".into()),
-            Action::ForwardLeft(2)
-        ]
-    );
-}
-
-#[test]
-fn retone_line_end_keeps_the_toggle() {
-    // "Sửa, về cuối" still takes the mark off without the letter: the owner
-    // asked for the letter only in "giữ chỗ", so that is where it happens.
-    let mut e = retone_setup("chào", Mode::Preedit, true, false);
-    e.apply_config(&Config {
-        mode: Mode::Preedit.into(),
-        retone_committed: RetoneMode::MarkLineEnd,
-        experimental_features: true,
-        ..Config::default()
-    });
-    e.note_caret_click();
-    e.set_surrounding("chào".into(), 4);
-    assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    let actions = e.set_surrounding("chàof".into(), 5);
-    assert!(
-        !actions
-            .iter()
-            .any(|a| matches!(a, Action::Commit(t) if t == "chaof")),
-        "{actions:?}"
-    );
-}
-
-#[test]
 fn retone_leaves_a_non_vietnamese_word_alone() {
     let mut e = retone_setup("hello", Mode::Preedit, true, true);
     assert!(!e.process_char('s').contains(&Action::Forward));
@@ -7632,10 +7578,8 @@ fn retone_needs_a_surrounding_report() {
 
 #[test]
 fn retone_chains_tone_keys_on_the_same_word() {
-    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and the
-    // key over its own mark takes the mark off while its letter stays — that is
-    // "Sửa, giữ chỗ"'s rule (`chảo` + `r` -> `chaor`), not the key-eaten toggle
-    // the other choices keep.
+    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and
+    // the tone key twice takes the mark off, as it does inside a word.
     let mut e = retone_setup("chào", Mode::Preedit, true, true);
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     assert_eq!(
@@ -7654,7 +7598,7 @@ fn retone_chains_tone_keys_on_the_same_word() {
     assert_eq!(e.process_char('r'), vec![Action::Forward]);
     assert_eq!(
         land_key(&mut e, "chảo", 'r'),
-        vec![Action::DeleteBefore(5), Action::Commit("chaor".into())]
+        vec![Action::DeleteBefore(5), Action::Commit("chao".into())]
     );
 }
 
