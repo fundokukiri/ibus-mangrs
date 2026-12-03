@@ -105,14 +105,16 @@ keyword. Vietnamese and English word suggestions (the "Gợi ý từ (n-gram)" s
 `MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments). The
 model ships as 7 MB parts under `data/model/` to stay under GitHub's file limit, and the join is
 the script that lives there: `data/model/merge_chunks.sh`. `sudo ./scripts/install.sh` runs it
-on a temp copy and puts the file in your own `~/.config/ibus-mangrs/mangrs-predict-v1.bin`;
-re-running it skips the join when the file already has the right size. For another account, or
-by hand:
+on a temp copy and puts the file in `/usr/share/ibus-mangrs/model/` — the model is **package
+data**, so `sudo ./scripts/uninstall.sh` removes it with the engine and every account shares one
+copy; re-running skips the join when the file already has the right size. For a private copy
+(experiments, or a newer model) place it in `~/.config/ibus-mangrs/` — that one takes precedence
+and `uninstall.sh` leaves it alone. By hand:
 
 ```sh
 cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # the script deletes the parts after joining
 data/model/merge_chunks.sh /tmp/model
-cp /tmp/model/mangrs-predict-v1.bin ~/.config/ibus-mangrs/
+sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
 The Arch package (`makepkg -si`) ships no model. The model is only re-read when the

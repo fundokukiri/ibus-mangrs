@@ -53,10 +53,15 @@ step "Removing engine files"
 if [ -n "$DEMO" ]; then
     echo "(demo) nothing is removed"
 else
+    # The prediction model is package data, so it goes with the package; a
+    # user's own copy in ~/.config/ibus-mangrs is theirs and stays.
     $SUDO rm -f "$PREFIX/lib/ibus-mangrs/ibus-engine-mangrs" \
           "$PREFIX/share/ibus/component/ibus-mangrs.xml" \
+          "$PREFIX/share/ibus-mangrs/model/mangrs-predict-v1.bin" \
+          "$PREFIX/share/ibus-mangrs/model/mangrs-predict-v2.bin" \
           "$PREFIX/share/ibus-mangrs/vn-words.txt"
     # vn-words.txt shipped with 0.1.3 and earlier; the engine never read it
+    rmdir "$PREFIX/share/ibus-mangrs/model" 2>/dev/null || true
     rmdir "$PREFIX/share/ibus-mangrs" 2>/dev/null || true
     rmdir "$PREFIX/lib/ibus-mangrs" 2>/dev/null || true
 fi

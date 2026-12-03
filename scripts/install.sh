@@ -16,20 +16,17 @@ bin="$here/target/release/ibus-engine-mangrs"
     exit 1
 }
 
-# Prediction model: the engine prefers the user's own copy, so the chunks in
-# data/model/ are joined straight into the invoking user's config dir. Root
-# cannot guess a home when SUDO_USER is unset (su -, a root login).
+# Prediction model: package data, so it lives beside the engine under
+# /usr/share/ibus-mangrs and an uninstall takes it with the package. The engine
+# still prefers a user's own copy in ~/.config/ibus-mangrs (see README).
 model_dir="$here/data/model"
 model_name=mangrs-predict-v1.bin
 model_src="$model_dir/$model_name"
 model_parts=
-model_user_home=
+model_dst="$PREFIX/share/ibus-mangrs/model/$model_name"
 if [ ! -f "$model_src" ]; then
     model_src=
     model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
-fi
-if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
-    model_user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 fi
 
 # IBus runs engines as the logged-in user, not as root, so the binary must be
@@ -57,17 +54,11 @@ update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 # which deletes its inputs, so it runs on a temp copy and never touches the checkout.
 if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
     echo "no prediction model in data/model/; the strip will offer emoji only"
-elif [ -z "$model_user_home" ]; then
-    echo "model found, but no target user (run the installer with sudo); join it by hand:"
-    echo "  cp data/model/$model_name.part* /tmp/model/ && data/model/merge_chunks.sh /tmp/model"
-    echo "  cp /tmp/model/$model_name ~/.config/ibus-mangrs/"
 else
     model_bytes=0
     for part in $model_parts "$model_src"; do
         [ -n "$part" ] && model_bytes=$((model_bytes + $(stat -c%s "$part")))
     done
-    model_conf="$model_user_home/.config/ibus-mangrs"
-    model_dst="$model_conf/$model_name"
     if [ "$(stat -c%s "$model_dst" 2>/dev/null || echo -1)" = "$model_bytes" ]; then
         echo "prediction model already installed: $model_dst"
     else
@@ -79,9 +70,7 @@ else
             bash "$model_dir/merge_chunks.sh" "$model_tmp" >/dev/null
             model_file="$model_tmp/$model_name"
         fi
-        install -d -o "$SUDO_USER" "$model_conf"
-        install -m644 "$model_file" "$model_dst"
-        chown "$SUDO_USER" "$model_dst"
+        install -Dm644 "$model_file" "$model_dst"
         echo "prediction model installed: $model_dst"
     fi
 fi
@@ -147,6 +136,7 @@ fi
 echo "installed:"
 echo "  $LIBDIR/ibus-engine-mangrs"
 echo "  $COMPONENT_DIR/ibus-mangrs.xml"
+[ -f "$model_dst" ] && echo "  $model_dst"
 echo "  $PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png"
 echo "  $PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
 echo
