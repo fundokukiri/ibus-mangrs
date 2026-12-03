@@ -61,9 +61,10 @@ tone-marked word:
 
 | Mode | Behavior | Example |
 | --- | --- | --- |
-| **Tone first** | one Backspace drops the whole tone | `hạ` → `ha` → `h` |
-| **Whole screen character** (default) | deletes the screen's last character | `việt` → `việ` → `vi` |
-| **Unikey walk** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Remove mark first** | one Backspace drops the whole tone | `hạ` → `ha` → `h` |
+| **Delete whole character** (default) | deletes the screen's last character, mark included | `việt` → `việ` → `vi` |
+| **Unikey walk back** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Mark comes back** | like *Delete whole character*, but a mark just taken off returns | `as` `ass` + Backspace → `á` |
 
 In **Flow**, erasing into a finished word is a plain delete — **one Backspace deletes exactly
 one character**, nothing injected. Deleting the space after `chào ` brings the word back

@@ -796,7 +796,7 @@ nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên chạy ngay
 hotkey_app_rule = "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt."
 show_toasts = "Bong bóng nhỏ khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại."
 learn_clear = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Xoá xong bộ gõ học lại từ đầu."
-backspace_tone = "Xoá dấu trước: hạ thành ha rồi h. Xoá cả dấu và chữ: hạ thành h, mỗi Backspace xoá đúng một ký tự trên màn hình. Unikey: lùi qua từng phím đã gõ."
+backspace_tone = "Xoá dấu trước: hạ thành ha rồi h. Xoá cả chữ: hạ thành h, mỗi Backspace xoá đúng một ký tự trên màn hình. Lùi từng phím: lùi qua từng phím đã gõ. Trả lại dấu: như xoá cả chữ, nhưng dấu vừa gỡ được bật lại."
 
 [groups.experimental.gate]
 title = "Bật thử nghiệm"

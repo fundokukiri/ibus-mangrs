@@ -7718,8 +7718,8 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
 
 #[test]
 fn flow_restores_the_mark_where_preedit_does() {
-    // Owner: in Flow ("Xóa cả chữ, hoàn dấu") the mark sometimes did not come
-    // back, while "Xóa dấu trước" worked. Flow's per-key rewrite clears
+    // Owner: in Flow ("Trả lại dấu") the mark sometimes did not come
+    // back, while "Xoá dấu trước" worked. Flow's per-key rewrite clears
     // `undo_in_word`/`undo_key_at`, so the undone-mark branch never ran and the
     // plain delete ate both the tone key and the mark. Every Backspace model
     // must land what Preedit lands.
