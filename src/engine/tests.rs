@@ -9147,3 +9147,45 @@ fn every_mode_lands_the_word_the_user_reads() {
         }
     }
 }
+
+#[test]
+fn zz_scratch_toggle() {
+    let on = Config {
+        experimental_features: true,
+        keep_repeats_raw: true,
+        keep_composed_words: true,
+        ..Config::default()
+    };
+    let off = Config {
+        experimental_features: false,
+        keep_repeats_raw: true,
+        keep_composed_words: true,
+        ..Config::default()
+    };
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::Flow] {
+        // Toggle between words: on -> off -> on.
+        let mut e = engine(mode, on.clone());
+        let a = type_replay(&mut e, "chaof ");
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..off.clone()
+        });
+        let b = type_replay(&mut e, "chaof ");
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..on.clone()
+        });
+        let c = type_replay(&mut e, "chaof ");
+        // Toggle mid-word.
+        let mut e2 = engine(mode, on.clone());
+        for ch in "chao".chars() {
+            let _ = e2.process_char(ch);
+        }
+        e2.apply_config(&Config {
+            mode: mode.into(),
+            ..off.clone()
+        });
+        let d = type_replay(&mut e2, "f ");
+        eprintln!("{mode:?} on={a:?} off={b:?} on_again={c:?} midword={d:?}");
+    }
+}
