@@ -198,7 +198,7 @@ Worth knowing before you send:
 ## Troubleshooting
 
 - **Engine not listed in Input Sources**: run `ibus write-cache --system` then `ibus-daemon -drx`;
-  make sure `/usr/share/ibus/component/ibus-mangrs.xml` exists.
+  make sure `/usr/share/ibus/component/mangrs.xml` exists.
 - **Marks do not appear in some apps** (Sublime, XWayland clients): `/dev/uinput` is missing or
   not writable — see the permissions section above. Check the session ACL with
   `getfacl -p /dev/uinput`.

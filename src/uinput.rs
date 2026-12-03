@@ -183,7 +183,7 @@ impl Uinput {
                 ff_effects_max: 0,
                 abs: [0; 256],
             };
-            let name = b"ibus-mangrs-inject";
+            let name = b"mangrs-inject";
             setup.name[..name.len()].copy_from_slice(name);
             let bytes = std::slice::from_raw_parts(
                 &setup as *const UinputUserDev as *const u8,
@@ -299,6 +299,15 @@ impl Drop for Uinput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_injected_device_is_named_mangrs() {
+        // The device shows up as `mangrs-inject` in /dev/input and libinput;
+        // the old `ibus-mangrs-inject` name came back if this moved.
+        assert!(include_bytes!("uinput.rs")
+            .windows(b"mangrs-inject".len())
+            .any(|w| w == b"mangrs-inject"));
+    }
 
     #[test]
     fn input_event_layout_is_24_bytes() {

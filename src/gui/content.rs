@@ -681,7 +681,7 @@ fn build_inner(
         .build();
     // X11/XWayland reads the icon from the window; Wayland derives it from
     // the app id and the installed desktop file instead.
-    window.set_icon_name(Some("ibus-mangrs"));
+    window.set_icon_name(Some("mangrs"));
 
     // Collapse the sidebar into an overlay pattern on narrow widths: the
     // toggle button (visible only while collapsed) flips between the page

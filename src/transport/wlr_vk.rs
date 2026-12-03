@@ -93,7 +93,7 @@ fn text_keymap(text: &str) -> Option<String> {
         ));
     }
     Some(format!(
-        "xkb_keymap {{\n xkb_keycodes \"ibus-mangrs-vk\" {{\n  minimum = 8;\n  maximum = {max};\n\
+        "xkb_keymap {{\n xkb_keycodes \"mangrs-vk\" {{\n  minimum = 8;\n  maximum = {max};\n\
          {keycodes} }};\n xkb_types \"complete\" {{ include \"complete\" }};\n \
          xkb_compatibility \"complete\" {{ include \"complete\" }};\n \
          xkb_symbols \"mangrs_vk\" {{\n  name[Group1] = \"ibus-mangrs\";\n{symbols} }};\n}};\n"
@@ -232,7 +232,7 @@ impl WlrVkBackend {
 fn keymap_fd(keymap: &str) -> Option<(OwnedFd, u32)> {
     // SAFETY: memfd_create returns -1 or a fresh fd we then own; nothing else
     // holds it.
-    let raw = unsafe { libc::memfd_create(c"ibus-mangrs-keymap".as_ptr(), libc::MFD_CLOEXEC) };
+    let raw = unsafe { libc::memfd_create(c"mangrs-keymap".as_ptr(), libc::MFD_CLOEXEC) };
     if raw < 0 {
         return None;
     }
