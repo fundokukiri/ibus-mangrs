@@ -7456,12 +7456,36 @@ fn retone_repairs_a_word_from_a_caret_inside_it() {
     // The letters after the caret belong to the word, so the delete starts
     // before the caret (offset -3, five characters) and the word lands whole.
     let actions = e.set_surrounding("chsào".into(), 3);
+    // The rewrite lands the word whole, so the commit leaves the caret behind
+    // it; "Sửa, giữ chỗ" walks it back over the `o` the user still had ahead
+    // of them, one Left press per letter.
     assert_eq!(
         actions,
         vec![
             Action::DeleteSurrounding { offset: -3, n: 5 },
-            Action::Commit("cháo".into())
+            Action::Commit("cháo".into()),
+            Action::ForwardLeft(1)
         ]
+    );
+}
+
+#[test]
+fn retone_keeps_the_caret_where_the_user_typed() {
+    // The owner's case: the caret sits in the middle of a long word, so the
+    // three letters after it must stay behind the caret after the repair.
+    // Before, the commit left the caret at the word's end and the rest of the
+    // word jumped back in front of it.
+    let mut e = retone_setup_mid("nghiêng", 3);
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("nghsiêng".into(), 4);
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteSurrounding { offset: -4, n: 8 },
+            Action::Commit("nghiếng".into()),
+            Action::ForwardLeft(3)
+        ],
+        "{actions:?}"
     );
 }
 

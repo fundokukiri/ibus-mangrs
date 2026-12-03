@@ -231,6 +231,19 @@ impl Engine {
         // the end of the repaired word, so the rest of the line is walked with
         // Right presses — the only transport that can move a caret. A line
         // end the report window hides (or a soft wrap) still stops there.
+        // "Sửa, giữ chỗ": the commit leaves the caret behind the whole word
+        // (the word was typed as one run), while the user was typing inside
+        // it — `ch|ào` + `s` must keep the caret after the `s` it replaced,
+        // not jump to the word's end. The letters after the key stay behind
+        // the caret, so it is walked back Left by exactly those, one real key
+        // event each, the only transport that moves a caret.
+        if self.retone == crate::config::RetoneMode::Mark {
+            let left = end.saturating_sub(at + 2);
+            if left > 0 {
+                debug_log::log(&format!("buf retone caret=kept n={left}"));
+                actions.push(Action::ForwardLeft(left as u32));
+            }
+        }
         if self.retone == crate::config::RetoneMode::MarkLineEnd {
             // The rewritten run occupies [start, end) on screen; the caret
             // sits right behind it, so the line's tail is what follows it.
