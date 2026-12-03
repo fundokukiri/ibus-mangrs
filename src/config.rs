@@ -41,7 +41,6 @@ pub struct Config {
     /// literally (`tùngg`). A kept word is exempt from the word-end
     /// auto-restore, so the cost when on is English words whose prefix
     /// composes a marked syllable (`soft` -> `sòt`). Off by default.
-    pub keep_composed_words: bool,
     /// Experimental: an autorepeat of the key just typed (same char, a gap
     /// of 400 ms or more) streams raw letters instead of composing —
     /// holding a vowel yields `oooo…` like a plain keyboard and never
@@ -414,7 +413,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
 /// the experimental gate is closed.
 pub const EXPERIMENTAL_HOTKEY_ACTIONS: &[&str] = &[
     "suggest_words",
-    "keep_composed_words",
     "keep_repeats_raw",
     "macro_expand_valid_words",
     "echo_stale_enabled",
@@ -1026,7 +1024,6 @@ impl Default for Config {
             auto_correct: true,
             extended_finals: false,
             extended_onsets: false,
-            keep_composed_words: false,
             keep_repeats_raw: false,
             flow_atomic_rewrite: false,
             retone_committed: RetoneMode::Off,
@@ -2104,6 +2101,18 @@ children = ["preedit", "flow"]
         assert!(!c.suggest_words);
         let c: Config = toml::from_str("suggest_predict = true\nsuggest_words = true").unwrap();
         assert!(c.suggest_words);
+    }
+
+    #[test]
+    fn a_config_that_still_carries_keep_composed_words_loads() {
+        // The switch is gone (it put stray letters into English words); a file
+        // written by an older build still has the key and must load, with the
+        // key simply saying nothing.
+        let c: Config = toml::from_str("keep_composed_words = true").unwrap();
+        assert!(!c.keep_repeats_raw);
+        let c: Config =
+            toml::from_str("keep_composed_words = true\nkeep_repeats_raw = true").unwrap();
+        assert!(c.keep_repeats_raw);
     }
 
     #[test]

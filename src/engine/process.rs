@@ -1405,14 +1405,8 @@ impl Engine {
         // and differs from the raw keys -> put the raw keys back (see
         // `should_auto_restore`; the prefix verdict keeps `đuo` composed).
         // `force_raw` (a shortcode close that matched nothing) restores the
-        // raw keys regardless of validity. A word the `keep_composed_words`
-        // switch kept never counts as an extendable prefix HERE: that shield
-        // exists so the preedit does not flash the raw keys mid-word, and at
-        // the word end it silently lost the stray letters the switch ate
-        // (`push` -> `púh`, `isnt` -> `ínt`, `doesnt` -> `doént`, `hasnt` ->
-        // `hánt`). The kept word still shows while it is being typed; at the
-        // terminator the raw keys land, exactly as with the switch off.
-        let kept_prefix = valid_prefix && !self.wrapper.kept_by_stray();
+        // raw keys regardless of validity.
+        let kept_prefix = valid_prefix;
         if debug_log::enabled() {
             debug_log::log(&format!(
                 "buf end mode={mode:?} word={word:?} raw={raw:?} valid={} prefix={kept_prefix} undo={} kept={} restore={} del={} keyonly={} st={} relay={}",

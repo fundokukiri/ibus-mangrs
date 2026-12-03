@@ -1051,7 +1051,6 @@ const REPORT_CONFIG_KEYS: &[&str] = &[
     "auto_correct",
     "extended_finals",
     "extended_onsets",
-    "keep_composed_words",
     "keep_repeats_raw",
     "flow_atomic_rewrite",
     "retone_committed",

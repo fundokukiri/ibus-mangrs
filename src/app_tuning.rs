@@ -48,8 +48,6 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bypass_url: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub keep_composed_words: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_repeats_raw: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dodge_inline_autocomplete: Option<bool>,
@@ -116,7 +114,6 @@ impl Tuning {
             extended_onsets,
             extended_finals,
             bypass_url,
-            keep_composed_words,
             keep_repeats_raw,
             dodge_inline_autocomplete,
             auto_capitalize,
@@ -164,7 +161,6 @@ impl Tuning {
             "extended_onsets" => &mut self.extended_onsets,
             "extended_finals" => &mut self.extended_finals,
             "bypass_url" => &mut self.bypass_url,
-            "keep_composed_words" => &mut self.keep_composed_words,
             "keep_repeats_raw" => &mut self.keep_repeats_raw,
             "dodge_inline_autocomplete" => &mut self.dodge_inline_autocomplete,
             "auto_capitalize" => &mut self.auto_capitalize,
@@ -219,7 +215,6 @@ impl Tuning {
             extended_onsets: Some(c.extended_onsets),
             extended_finals: Some(c.extended_finals),
             bypass_url: Some(c.bypass_url),
-            keep_composed_words: Some(c.keep_composed_words),
             keep_repeats_raw: Some(c.keep_repeats_raw),
             dodge_inline_autocomplete: Some(c.dodge_inline_autocomplete),
             auto_capitalize: Some(c.auto_capitalize),
@@ -259,7 +254,6 @@ impl Tuning {
             extended_onsets,
             extended_finals,
             bypass_url,
-            keep_composed_words,
             keep_repeats_raw,
             dodge_inline_autocomplete,
             auto_capitalize,

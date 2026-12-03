@@ -5622,215 +5622,6 @@ fn w2u_everywhere_composes_a_word_start_w() {
     assert_eq!(type_replay(&mut e, "wos "), "ứo ");
 }
 
-// --- experimental keep_composed_words ---
-
-#[test]
-fn keep_composed_words_off_keeps_today_s_revert() {
-    // Default off: the refused letter still reverts the word to its raw
-    // keys, and the English revert is untouched — the flag changes nothing.
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        assert_eq!(typed(mode, "tungfg "), "tungfg ", "{mode:?}");
-        assert_eq!(typed(mode, "isq "), "isq ", "{mode:?}");
-        assert_eq!(typed(mode, "soft "), "soft ", "{mode:?}");
-        assert_eq!(typed(mode, "sort "), "sort ", "{mode:?}");
-    }
-}
-
-#[test]
-fn keep_composed_words_keeps_a_refused_letter() {
-    // The switch holds the word while it is being typed: a plain letter a
-    // complete valid syllable cannot extend appends literally, marks intact
-    // (`tùng` + `g` -> `tùngg`). At the word end the raw keys land — the
-    // switch may not decide what gets committed, or it silently loses the
-    // letters it ate (`push` -> `púh`, `isnt` -> `ínt`): see
-    // `keep_composed_words_agrees_with_the_switch_off_at_every_word_end`.
-    let config = || Config {
-        experimental_features: true,
-        keep_composed_words: true,
-        ..Config::default()
-    };
-    for (keys, mid) in [
-        ("tungfg", "tùngg"),
-        ("haamk", "hâmk"),
-        ("uocwsq", "ướcq"),
-        ("isq", "íq"),
-        ("huongwa", "huongwa"),
-        ("haama", "hama"),
-        ("tungff", "tungf"),
-    ] {
-        let mut e = engine(Mode::Preedit, config());
-        let mut shown = String::new();
-        for c in keys.chars() {
-            let _ = e.process_char(c);
-            shown = e.wrapper.output();
-        }
-        assert_eq!(shown, mid, "{keys}");
-    }
-}
-
-#[test]
-fn keep_composed_words_agrees_with_the_switch_off_at_every_word_end() {
-    // The owner's rule for this switch: with it off the app is right, so with
-    // it on it may not change what a word lands as. Measured across English
-    // words, no-apostrophe contractions, Vietnamese words and typos in all
-    // four modes; `push`/`isnt`/`doesnt`/`hasnt`/`nhuwnng` are the ones that
-    // used to diverge.
-    let words = [
-        "push", "isnt", "doesnt", "hasnt", "couldnt", "wasnt", "tungfg", "isq", "saalt", "huongwa",
-        "version", "lesson", "sensor", "custom", "cursor", "user", "nhuwnng", "dduowngf",
-        "tieengs", "nguowif",
-    ];
-    for mode in [
-        Mode::Preedit,
-        Mode::Surrounding,
-        Mode::Flow,
-        Mode::ForwardBackspace,
-    ] {
-        for w in words {
-            let keys = format!("{w} ");
-            let mut off = engine(mode, Config::default());
-            let want = type_replay(&mut off, &keys);
-            let mut on = engine(
-                mode,
-                Config {
-                    experimental_features: true,
-                    keep_composed_words: true,
-                    ..Config::default()
-                },
-            );
-            assert_eq!(type_replay(&mut on, &keys), want, "{w} {mode:?}");
-        }
-    }
-}
-
-#[test]
-fn keep_composed_words_lets_a_final_consonant_revert_english_words() {
-    // `sort`: `sor` composes to the valid `sỏ`, then `t` — a final consonant
-    // Vietnamese accepts — reverted, and the keep guard held an invalid `sỏt`
-    // over the word the user typed. A final after a vowel now reverts, and the
-    // keeps this switch exists for hold mid-word but land as the raw keys at
-    // the word end.
-    let config = || Config {
-        experimental_features: true,
-        keep_composed_words: true,
-        ..Config::default()
-    };
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        for (keys, want) in [("sort ", "sort "), ("soft ", "soft "), ("cart ", "cart ")] {
-            let mut e = engine(mode, config());
-            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
-        }
-        for keys in ["tungfg ", "isq ", "saalt "] {
-            let mut e = engine(mode, config());
-            assert_eq!(type_replay(&mut e, keys), keys, "{keys} {mode:?}");
-        }
-    }
-}
-
-#[test]
-fn keep_composed_words_never_glues_a_vowel_onto_a_finished_syllable() {
-    // The owner's own log: `v e r s i` composed `vé`, and the keep guard held
-    // it while `i`, `o`, `n` landed on top, so `version` came out `véion` with
-    // `r` and `s` eaten. A vowel stray after a finished syllable is the user
-    // typing an English word — a Vietnamese one takes no second vowel — so it
-    // reverts to the raw keys exactly as with the switch off. The same run
-    // that started on a consonant (`custom`: `cú` + `t` -> kept `cút`) is
-    // released to its raw keys by the vowel that follows.
-    let config = || Config {
-        experimental_features: true,
-        keep_composed_words: true,
-        ..Config::default()
-    };
-    let words = [
-        "version", "sensor", "custom", "sister", "master", "monster", "service", "server", "system",
-    ];
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        for w in words {
-            let keys = format!("{w} ");
-            let mut e = engine(mode, config());
-            assert_eq!(type_replay(&mut e, &keys), keys, "{w} {mode:?}");
-        }
-        // The keeps the switch exists for still hold mid-word; the word end
-        // is the raw keys.
-        for (keys, want) in [
-            ("tungfg ", "tungfg "),
-            ("isq ", "isq "),
-            ("saalt ", "saalt "),
-        ] {
-            let mut e = engine(mode, config());
-            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
-        }
-    }
-}
-
-#[test]
-fn keep_composed_words_survives_backspace_and_the_word_end() {
-    // Backspace after a keep pops the stray key and the mark returns
-    // (`tùngg` + BS -> `tùng`), and the kept word is exempt from the
-    // word-end auto-restore (`tungfg` must not come back at the space).
-    let (text, oor) = type_replay_backspaces(
-        &mut engine(
-            Mode::Surrounding,
-            Config {
-                experimental_features: true,
-                keep_composed_words: true,
-                ..Config::default()
-            },
-        ),
-        "tungfg\u{8}",
-    );
-    assert!(!oor, "a delete reached past the buffer");
-    assert_eq!(text, "tùng");
-}
-
-#[test]
-fn keep_composed_words_is_baked_off_without_the_gate() {
-    // The experimental master gate forces the keep off: with the gate
-    // closed the row's value is inert, exactly like the other features.
-    let mut e = engine(
-        Mode::Surrounding,
-        Config {
-            experimental_features: false,
-            keep_composed_words: true,
-            ..Config::default()
-        },
-    );
-    assert_eq!(type_replay(&mut e, "tungfg "), "tungfg ");
-}
-
-#[test]
-fn keep_composed_words_keeps_in_flow() {
-    let mut e = engine(
-        Mode::Flow,
-        Config {
-            experimental_features: true,
-            keep_composed_words: true,
-            ..Config::default()
-        },
-    );
-    e.set_uinput_available(true);
-    let mut buf = String::new();
-    for c in "tungfg ".chars() {
-        for a in e.process_char(c) {
-            match a {
-                Action::InjectBackspaces(n) => {
-                    let keep = buf.chars().count().saturating_sub(n as usize);
-                    buf = buf.chars().take(keep).collect();
-                }
-                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
-                Action::Forward => buf.push(c),
-                _ => {}
-            }
-        }
-        for a in flush_per_key(&mut e) {
-            if let Action::Commit(t) | Action::CommitNow(t) = a {
-                buf.push_str(&t);
-            }
-        }
-    }
-    assert_eq!(buf, "tùngg ");
-}
-
 // --- experimental keep_repeats_raw ---
 
 #[test]
@@ -8744,7 +8535,6 @@ fn print_the_english_corpus() {
                     Config {
                         mode: mode.into(),
                         experimental_features: keep,
-                        keep_composed_words: keep,
                         ..Config::default()
                     },
                 );
@@ -8787,63 +8577,6 @@ fn a_tone_on_the_u_before_an_open_vowel_restores_the_english_word() {
     }
 }
 
-/// A by-hand tool, not a test: every word this switch changes is a word it
-/// breaks. Measured 03/12: four divergences in all four modes — `push` ->
-/// `púh`, `isnt` -> `ínt`, `doesnt` -> `doént`, `hasnt` -> `hánt` — plus the
-/// one keep it exists for (`nhuwnng` -> `nhưnng`). The mechanism is one line:
-/// `is_valid_prefix()` answers true for any kept word, so the word-end raw
-/// restore never runs.
-///
-///   cargo test --lib print_keep_switch_divergences -- --ignored --nocapture
-#[test]
-#[ignore = "a divergence printer, not a test"]
-fn print_keep_switch_divergences() {
-    let words = [
-        // English
-        "version", "section", "person", "reason", "season", "lesson", "sensor", "cursor", "custom",
-        "sister", "master", "monster", "session", "service", "server", "search", "select",
-        "source", "system", "signal", "screen", "script", "scroll", "status", "string", "struct",
-        "syntax", "simple", "test", "rest", "best", "next", "text", "sort", "soft", "cart", "cast",
-        "cost", "dust", "fast", "gist", "host", "just", "sport", "start", "store", "strong",
-        "first", "user", "users", "push", "pull", "shift", "shout", "shop", "show", "short",
-        "share", "shell", "ssh", "isnt", "doesnt", "wasnt", "hasnt", "couldnt", "ping", "pump",
-        "puff", "pitch", "patch", "put", "pub", "purse", "purpose", "type", "paste", "pilot",
-        "pixel", "plan", // Vietnamese
-        "tung", "tùng", "tungf", "xin", "chao", "chaof", "nguoi", "nguowif", "dduowngf", "tieengs",
-        "vieejt", "hieenj", "giair", "cacs", "banj", "khoong", "ddwowcj", "hocj", "sinh",
-        "truowngf", "haf", "nooij", "ddaay", "nhuwng", "cuxng", "dduwowc", "khong", "phair",
-        "dduwowcj", "ddaayf", "thees", "nayf", "lamf", "dduwowcj", "viejc", "moojt", "cachs",
-        "nhanh", "chongs", "nhuwnng",
-    ];
-    for mode in [
-        Mode::Preedit,
-        Mode::Surrounding,
-        Mode::Flow,
-        Mode::ForwardBackspace,
-    ] {
-        let mut n = 0;
-        for w in words {
-            let keys = format!("{w} ");
-            let mut off = engine(mode, Config::default());
-            let off_text = type_replay(&mut off, &keys);
-            let mut on = engine(
-                mode,
-                Config {
-                    experimental_features: true,
-                    keep_composed_words: true,
-                    ..Config::default()
-                },
-            );
-            let on_text = type_replay(&mut on, &keys);
-            if off_text != on_text {
-                n += 1;
-                eprintln!("{mode:?} {w:?}: keep=off {off_text:?}  keep=on {on_text:?}");
-            }
-        }
-        eprintln!("{mode:?}: {n} of {} diverge", words.len());
-    }
-}
-
 /// Feed `keys` into a fresh engine of the same mode/config and return the
 /// display, so a state can be compared with the composition its raw keys
 /// describe.
@@ -8877,10 +8610,9 @@ fn print_composition_state_drift() {
         Mode::Flow,
         Mode::ForwardBackspace,
     ] {
-        for keep in [false, true] {
+        {
             let config = Config {
                 experimental_features: true,
-                keep_composed_words: keep,
                 ..Config::default()
             };
             for script in scripts {
@@ -8893,7 +8625,7 @@ fn print_composition_state_drift() {
                     let composed = compose_only(mode, &config, &raw);
                     if shown != composed {
                         eprintln!(
-                            "{mode:?} keep={keep} {script:?} after {raw:?}: shown {shown:?} vs recompose {composed:?}"
+                            "{mode:?} {script:?} after {raw:?}: shown {shown:?} vs recompose {composed:?}"
                         );
                     }
                 }
@@ -9151,7 +8883,6 @@ fn type_field(mode: Mode, config: Config, keys: &str) -> String {
 fn every_mode_lands_the_word_the_user_reads() {
     let owner = Config {
         experimental_features: true,
-        keep_composed_words: true,
         keep_repeats_raw: true,
         auto_correct: true,
         modern_tone_style: true,
@@ -9202,13 +8933,11 @@ fn zz_scratch_toggle() {
     let on = Config {
         experimental_features: true,
         keep_repeats_raw: true,
-        keep_composed_words: true,
         ..Config::default()
     };
     let off = Config {
         experimental_features: false,
         keep_repeats_raw: true,
-        keep_composed_words: true,
         ..Config::default()
     };
     for mode in [Mode::Preedit, Mode::Surrounding, Mode::Flow] {
