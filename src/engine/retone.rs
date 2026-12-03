@@ -18,6 +18,21 @@ impl Engine {
         }
     }
 
+    /// The user backed the caret out of the text after a word (the owner's
+    /// `Xin chao các bạn nhé`, Backspace until `Xin chao|`) and wants to fix
+    /// that word's mark: arm the next tone key, the way an arrow key does.
+    /// Only a Backspace that left no composition arms — one our own word
+    /// consumed belongs to that word, not to the word before it.
+    pub(super) fn note_retone_after_backspace(&mut self) {
+        if self.retone.is_on() && !self.wrapper.has_composition() {
+            self.retone_armed_at = Some(Instant::now());
+            // The report the caret is read from arrives after the key lands,
+            // so the pre-delete cursor is only the "it moved" baseline.
+            self.retone_armed_cursor = self.surrounding.as_ref().map(|(_, cursor)| *cursor);
+            self.retone_armed_click = false;
+        }
+    }
+
     /// The client's `Reset`: GTK fires it on a click. Its report still shows
     /// the caret from before the click, so nothing about the caret may be read
     /// from it — the report after the key is the only evidence.

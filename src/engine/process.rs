@@ -1196,6 +1196,9 @@ impl Engine {
             return actions;
         }
         self.note_backspace_forwarded();
+        // Experimental retone: the same arming the inline modes get — the
+        // caret now sits behind a committed word.
+        self.note_retone_after_backspace();
         actions.push(Action::Forward);
         actions
     }
