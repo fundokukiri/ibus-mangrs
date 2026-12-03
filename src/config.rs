@@ -2109,7 +2109,7 @@ children = ["preedit", "flow"]
         // written by an older build still has the key and must load, with the
         // key simply saying nothing.
         let c: Config = toml::from_str("keep_composed_words = true").unwrap();
-        assert!(!c.keep_repeats_raw);
+        assert!(c.keep_repeats_raw == false);
         let c: Config =
             toml::from_str("keep_composed_words = true\nkeep_repeats_raw = true").unwrap();
         assert!(c.keep_repeats_raw);
