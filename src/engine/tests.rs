@@ -6179,6 +6179,31 @@ fn a_held_key_streams_the_same_text_in_every_mode() {
 }
 
 #[test]
+fn keep_repeats_raw_a_horn_key_press_is_a_mark_not_a_hold() {
+    // The owner's `raw` + `w`: the second `w` has to take the breve off
+    // (`raww` -> `raw`), and the repeat detector treated a slow double tap as
+    // a hold and landed the literal instead (`raww`). A mark key that can
+    // still act is not a hold — the same arming rule as the tone keys.
+    let mut e = engine(
+        Mode::Preedit,
+        Config {
+            experimental_features: true,
+            keep_repeats_raw: true,
+            ..Config::default()
+        },
+    );
+    let mut shown = String::new();
+    for c in "raww".chars() {
+        // A gap past the repeat threshold is what a slow double tap looks
+        // like to the detector.
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        let _ = e.process_char(c);
+        shown = e.wrapper.output();
+    }
+    assert_eq!(shown, "raw");
+}
+
+#[test]
 fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
     // The owner's live table: `xín`, then `s` half a second later, came out
     // `xinss` in Preedit and `xíns` → `xinss` at the space in Surrounding
@@ -8861,23 +8886,160 @@ fn print_backspace_models() {
     }
 }
 
+/// One sweep over the display modes and the experimental switches, asserting
+/// the invariants below (about a second, so it is a gate).
+///
+/// 1. agreement — the four modes land the same text for the same keys,
+/// 2. drift — what the screen shows equals the composition of its own raw
+///    keys after every key,
+/// 3. no invented characters — the word never holds more characters than the
+///    keys typed into it,
+/// 4. switch quiet — `keep_repeats_raw` and `experimental_features` change
+///    nothing for typing that is not a held key,
+/// 5. no out-of-range delete — a Backspace never asks for more characters
+///    than the field holds.
 #[test]
-fn a_doubled_horn_key_types_itself() {
-    // The owner's `r a w w`: the second `w` undid the breve and the word fell
-    // back to `raw`, while the doubled modifier is meant to type the letter
-    // (`ră` + `w` -> `răw`). Same for a horn (`u` + `ww` -> `ưw`).
-    for mode in [
+fn every_switch_state_keeps_the_modes_in_agreement_and_the_state_sound() {
+    let scripts = [
+        "xin chaof",
+        "tieengs vieejt",
+        "dduowngf phoos",
+        "cacs banj",
+        "nguowif dungf",
+        "raww",
+        "raw",
+        "aw",
+        "aww",
+        "uww",
+        "tieeng",
+        "vieejt",
+        "muwowif",
+        "thuowng",
+        "quar",
+        "quas",
+        "gia",
+        "gias",
+        "nghieem",
+        "khuyu",
+        "uyeer",
+        "hoaf",
+        "hoa",
+        "version",
+        "push",
+        "isnt",
+        "doesnt",
+        "hasnt",
+        "cursor",
+        "users",
+        "lesson",
+        "tungfg",
+        "isq",
+        "saalt",
+        "cauj",
+        "caaujj",
+        "pussh",
+        "nexxt",
+        "aaaa",
+        "ooo",
+        "khong ong",
+        "moojt hai ba",
+        "11234",
+        "hahi",
+        "ddc",
+        "ddc nhe",
+    ];
+    let modes = [
         Mode::Preedit,
         Mode::Surrounding,
         Mode::Flow,
         Mode::ForwardBackspace,
-    ] {
-        for (keys, want) in [("raww ", "răw "), ("uww ", "ưw "), ("aww ", "ăw ")] {
-            let mut e = engine(mode, Config::default());
-            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+    ];
+    let states: [(&str, Config); 4] = [
+        ("default", Config::default()),
+        (
+            "experiments",
+            Config {
+                experimental_features: true,
+                keep_repeats_raw: true,
+                ..Config::default()
+            },
+        ),
+        (
+            "keep off, gate on",
+            Config {
+                experimental_features: true,
+                keep_repeats_raw: false,
+                ..Config::default()
+            },
+        ),
+        (
+            "wholechar restore",
+            Config {
+                backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+                ..Config::default()
+            },
+        ),
+    ];
+    let mut fails: Vec<String> = Vec::new();
+    // Typing that is not a held key and never presses Backspace must land the
+    // same text whatever the switches say: the switches are opt-in and change
+    // behaviour, not the words.
+    let mut by_state: std::collections::BTreeMap<(usize, &str), String> =
+        std::collections::BTreeMap::new();
+    for (name, config) in &states {
+        for script in scripts {
+            let keys = format!("{script} ");
+            // 1. the modes must agree
+            let mut texts = Vec::new();
+            for (i, mode) in modes.iter().enumerate() {
+                let mut e = engine(*mode, config.clone());
+                let text = type_replay(&mut e, &keys);
+                if let Some(before) = by_state.get(&(i, script)) {
+                    if before != &text {
+                        fails.push(format!(
+                            "SWITCH {script:?} in {mode:?}: {before:?} with one state, {text:?} with {name}"
+                        ));
+                    }
+                } else {
+                    by_state.insert((i, script), text.clone());
+                }
+                texts.push(text);
+            }
+            if texts.windows(2).any(|w| w[0] != w[1]) {
+                fails.push(format!("AGREE {name} {script:?}: {texts:?}"));
+            }
+            // 2/3. state and length, key by key
+            let mut e = engine(Mode::Preedit, config.clone());
+            let mut raw = String::new();
+            for c in script.chars() {
+                let _ = e.process_char(c);
+                raw.push(c);
+                let shown = e.wrapper.output();
+                let composed = compose_only(Mode::Preedit, config, &raw);
+                if shown != composed {
+                    fails.push(format!(
+                        "DRIFT {name} {script:?} after {raw:?}: {shown:?} vs {composed:?}"
+                    ));
+                }
+                if shown.chars().count() > raw.chars().count() + 1 {
+                    fails.push(format!("LENGTH {name} {script:?} after {raw:?}: {shown:?}"));
+                }
+            }
+            // 5. no delete reaches past the field
+            let (_, oor) = type_replay_backspaces(
+                &mut engine(Mode::Surrounding, config.clone()),
+                &format!("{script}\u{8}\u{8}"),
+            );
+            if oor {
+                fails.push(format!("OOR {name} {script:?}"));
+            }
         }
-        // The single `w` still makes the horn, and the word end keeps it.
-        let mut e = engine(mode, Config::default());
-        assert_eq!(type_replay(&mut e, "raw "), "ră ", "{mode:?}");
     }
+    assert!(
+        fails.is_empty(),
+        "{} of {} scripts x 4 states broke an invariant:\n{}",
+        fails.len(),
+        scripts.len(),
+        fails.join("\n")
+    );
 }

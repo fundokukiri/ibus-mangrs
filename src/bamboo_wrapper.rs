@@ -372,34 +372,29 @@ impl BambooWrapper {
     /// another (Backspace, the idle-commit re-entry). `timed` marks the
     /// real keystroke path — only it updates the autorepeat detector, so a
     /// replay's instant re-derivation never measures gaps.
-    /// The key that puts a horn/breve on a vowel in this method (`w` in the
-    /// Telex family), which is also a literal letter there.
-    fn method_horn_key(&self, c: char) -> bool {
-        matches!(
-            self.method,
-            Method::Telex
-                | Method::Telex2
-                | Method::TelexW
-                | Method::TelexVni
-                | Method::TelexVniViqr
-        ) && c.eq_ignore_ascii_case(&'w')
-    }
-
     fn feed_compose(&mut self, c: char, timed: bool) -> String {
         // The detector runs on real keystrokes only (timed): replays
         // re-feed chars instantly and must not measure gaps. Same char
         // past the threshold is a fresh hold; while latched, the ~30 ms
         // repeat cadence keeps it raw; a same-char gap under the
         // threshold without a latch is a deliberate double press.
-        // A tone key that can still act is a mark, not a letter to repeat:
-        // a second `s` on "xín" undoes the mark, and latching it as a hold
-        // restored the whole word to raw keys (`xinss`). Same arming rule
-        // as `strip_tone_keys`: a tone key only acts after a vowel.
-        let armed_tone = tone_keys(self.method).contains(&c)
-            && self
-                .output()
-                .chars()
-                .any(|w| is_vowel_letter(base_letter(w)));
+        // A mark key that can still act is a mark, never a hold: `s` twice
+        // undoes the tone, `w` twice takes the horn/breve off (`raw` + `w` ->
+        // `ră` + `w` -> `raw`). Latching either as an autorepeat landed the
+        // literal instead (`xinss`, `raww`) — the owner's slow double tap.
+        let acts_on_a_vowel = self
+            .output()
+            .chars()
+            .any(|w| is_vowel_letter(base_letter(w)));
+        let horn_key = matches!(
+            self.method,
+            Method::Telex
+                | Method::Telex2
+                | Method::TelexW
+                | Method::TelexVni
+                | Method::TelexVniViqr
+        ) && c.eq_ignore_ascii_case(&'w');
+        let armed_tone = acts_on_a_vowel && (tone_keys(self.method).contains(&c) || horn_key);
         let mut repeat_raw = false;
         if timed && self.keep_repeats_raw && c.is_alphabetic() && !armed_tone {
             let now = Instant::now();
@@ -458,16 +453,6 @@ impl BambooWrapper {
         // back here: the previous composition plus the literal key, and the
         // word is marked intentional so the word end does not restore the raw
         // keys over it.
-        let horn_repeat = self.method_horn_key(c)
-            && self.raw.chars().rev().nth(1).is_some_and(|p| p == c)
-            && !prev.is_empty()
-            && new_output == format!("{}{c}", prev.chars().map(base_letter).collect::<String>());
-        if horn_repeat {
-            debug_log::log("buf guard=horn_repeat key=literal");
-            new_output = format!("{prev}{c}");
-            self.output_override = Some(new_output.clone());
-            self.abbrev_fixed = true;
-        }
         // bamboo's auto_correct reverts a composition that is not a valid
         // Vietnamese syllable back to the raw keys — and the common
         // abbreviations are not syllables: typing `ddc` ("đc" for "được")
