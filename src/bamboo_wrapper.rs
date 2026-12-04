@@ -20,6 +20,13 @@ const REPEAT_GAP_THRESHOLD: Duration = Duration::from_millis(400);
 /// a key let go while a window lost focus.
 const REPEAT_HOLD_CEILING: Duration = Duration::from_secs(1);
 
+/// A release this soon after the press it belongs to is not a finger: it is
+/// the key the engine injected itself coming back through `ProcessKeyEvent`
+/// (Flow injects one key per letter, and the log shows those echoes arriving
+/// 0-2 ms after the press while a human release is 30 ms or later). Counting
+/// it would end the hold on every repeat the engine draws.
+const INJECTED_RELEASE_WINDOW: Duration = Duration::from_millis(10);
+
 /// One keystroke's effect on the text already on screen.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Edit {
@@ -357,8 +364,19 @@ impl BambooWrapper {
     /// A key went up: the next press of the same key is a new press, not the
     /// keyboard repeating it. Cheap on purpose — every release calls it.
     pub fn note_key_released(&mut self) {
-        self.key_released = true;
+        // Any release proves this client reports them, so the stopwatch
+        // fallback can retire — even the echo of an injected key proves it.
         self.release_seen = true;
+        // The engine's own injected key echoing back arrives while the finger
+        // is still down: a hold must not read it as the user letting go.
+        let echo = self
+            .repeat_watch
+            .as_ref()
+            .is_some_and(|w| w.at.elapsed() <= INJECTED_RELEASE_WINDOW);
+        if echo {
+            return;
+        }
+        self.key_released = true;
     }
 
     pub fn set_keep_repeats_raw(&mut self, on: bool) {

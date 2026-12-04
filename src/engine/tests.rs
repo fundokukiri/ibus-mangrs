@@ -6324,6 +6324,9 @@ fn keep_repeats_raw_a_released_double_still_composes() {
             apply_to_field(&mut buf, &mut injected, actions, Some(c));
             let flushed = flush_per_key(&mut e);
             apply_to_field(&mut buf, &mut injected, flushed, None);
+            // A finger needs tens of milliseconds to come up; anything
+            // faster is the engine's own injected key echoing back.
+            std::thread::sleep(std::time::Duration::from_millis(40));
             e.note_key_released();
         }
         assert_eq!(buf, "ô", "a released double composes at {gap_ms} ms");
@@ -6381,6 +6384,57 @@ fn keep_repeats_raw_a_hold_without_release_events_uses_the_stopwatch() {
 }
 
 #[test]
+fn keep_repeats_raw_the_engines_own_injected_key_is_not_a_release() {
+    // Flow injects one key per letter, and that injected key comes back
+    // through ProcessKeyEvent as a press plus an immediate release (the
+    // owner's log shows those 0-2 ms apart, while a finger takes 30 ms or
+    // more). Counting the echo as "the user let go" ended the hold on every
+    // repeat the engine drew.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    for i in 0..8 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        // The echo of whatever the engine just drew, 1 ms later.
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        e.note_key_released();
+    }
+    assert_eq!(injected, 0, "an echo must not fire a rewrite");
+    assert_eq!(buf, "o".repeat(8), "the hold keeps streaming raw");
+}
+
+#[test]
+fn keep_repeats_raw_a_slow_release_still_ends_the_hold() {
+    // A finger takes tens of milliseconds to come up: that release is real,
+    // so the next press composes.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    e.note_key_released();
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    assert_eq!(buf, "ô", "a real release lets a double compose");
+}
+
+#[test]
 fn keep_repeats_raw_a_lost_release_expires_after_a_second() {
     // A release the engine never sees — the key went up while another window
     // had focus. A press that long after the last one is a new press, not a
@@ -6420,6 +6474,7 @@ fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
         apply_to_field(&mut buf, &mut injected, flushed, None);
     }
     assert_eq!(buf, "oooo", "the hold itself is raw");
+    std::thread::sleep(std::time::Duration::from_millis(40));
     e.note_key_released();
     for c in [' ', 'o', 'o'] {
         std::thread::sleep(std::time::Duration::from_millis(30));
@@ -6427,6 +6482,7 @@ fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
         apply_to_field(&mut buf, &mut injected, actions, Some(c));
         let flushed = flush_per_key(&mut e);
         apply_to_field(&mut buf, &mut injected, flushed, None);
+        std::thread::sleep(std::time::Duration::from_millis(40));
         e.note_key_released();
     }
     assert_eq!(buf, "oooo ô", "typing after the hold composes again");
