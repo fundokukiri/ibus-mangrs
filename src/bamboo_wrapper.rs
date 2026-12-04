@@ -193,6 +193,9 @@ pub struct BambooWrapper {
     /// autorepeat never sends one, so this — not a stopwatch — is what tells
     /// a held key from a deliberate double press.
     key_released: bool,
+    /// `keep_repeats_raw`: a held key ended the word on this keystroke, so the
+    /// screen must keep exactly what the hold streamed.
+    hold_at_word_end: bool,
     /// `keep_repeats_raw`: any release has been seen. Clients that never
     /// forward a release (some XIM paths) keep the timing fallback.
     release_seen: bool,
@@ -245,6 +248,7 @@ impl BambooWrapper {
             keep_repeats_raw: false,
             repeat_watch: None,
             key_released: false,
+            hold_at_word_end: false,
             release_seen: false,
             trail_live: false,
             kept_composition: false,
@@ -377,6 +381,18 @@ impl BambooWrapper {
             return;
         }
         self.key_released = true;
+    }
+
+    /// Whether a detected key hold is streaming raw right now. The screen
+    /// already shows those letters; a word-end restore would rewrite them
+    /// under the finger, so it must wait until the hold ends.
+    /// The word just ended on a keystroke that arrived while a key was held.
+    pub fn hold_at_word_end(&self) -> bool {
+        self.hold_at_word_end
+    }
+
+    pub fn hold_is_live(&self) -> bool {
+        self.keep_repeats_raw && matches!(&self.repeat_watch, Some(w) if w.latched)
     }
 
     pub fn set_keep_repeats_raw(&mut self, on: bool) {
@@ -606,6 +622,8 @@ impl BambooWrapper {
     /// Feed one character. The returned `Edit` describes how to rewrite the
     /// text already committed to the application.
     pub fn process_char(&mut self, c: char) -> Outcome {
+        // One keystroke's answer; the terminator branch below sets it again.
+        self.hold_at_word_end = false;
         // Characters that never take part in Vietnamese words end the word.
         // bamboo-core would keep them in its buffer, which would make the
         // next edit delete them from the application. With a bracket mode on,
@@ -669,6 +687,12 @@ impl BambooWrapper {
             self.output_override = None;
             self.abbrev_fixed = false;
             self.kept_composition = false;
+            // A terminator ends the word but not the key: mid-hold the finger
+            // is still down, so the word-end restore must not rewrite the
+            // letters already on screen (`ôooooooo` + space became
+            // `ooooooooo`). The latch itself dies with the word — the next
+            // word starts clean — but this key's answer is remembered.
+            self.hold_at_word_end = self.hold_is_live();
             self.repeat_watch = None;
             return Outcome::Finish {
                 word,
@@ -977,10 +1001,15 @@ impl BambooWrapper {
             && self.output() == self.raw;
         self.raw.pop();
         self.engine.reset();
-        // The recomposition re-derives every guard from scratch.
+        // The recomposition re-derives every guard from scratch — except the
+        // hold detector: the finger may still be down, and a second Backspace
+        // must keep popping the raw trail instead of recomposing it (`ooo`
+        // recomposed to `ôo` and ate an extra visible character).
         self.output_override = None;
         self.kept_composition = false;
-        self.repeat_watch = None;
+        if !self.keep_repeats_raw {
+            self.repeat_watch = None;
+        }
         let mut new = String::new();
         let raw_chars: Vec<char> = self.raw.chars().collect();
         for c in raw_chars {

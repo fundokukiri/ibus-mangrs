@@ -6294,11 +6294,15 @@ fn apply_to_field(
                 *buf = out;
             }
             Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
-            Action::Forward => {
-                if let Some(c) = typed {
-                    buf.push(c);
+            Action::Forward => match typed {
+                Some(c) => buf.push(c),
+                // A forwarded key with no character is the real Backspace
+                // handed back: the application deletes one itself.
+                None => {
+                    let keep = buf.chars().count().saturating_sub(1);
+                    *buf = buf.chars().take(keep).collect();
                 }
-            }
+            },
             _ => {}
         }
     }
@@ -6432,6 +6436,98 @@ fn keep_repeats_raw_a_slow_release_still_ends_the_hold() {
     let flushed = flush_per_key(&mut e);
     apply_to_field(&mut buf, &mut injected, flushed, None);
     assert_eq!(buf, "ô", "a real release lets a double compose");
+}
+
+#[test]
+fn keep_repeats_raw_a_space_does_not_rewrite_the_held_letters() {
+    // The owner's report: one `o`, then a hold, showed `ôooooooo`; pressing
+    // space turned it into `ooooooooo` — the word-end restore rewrote letters
+    // already on screen while the key was still down.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        e.note_key_released();
+        // One deliberate press, then its release.
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        e.note_key_released();
+        // The hold itself: no release between the repeats.
+        for i in 0..8 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        assert_eq!(
+            buf, "ôooooooo",
+            "{mode:?}: the hold shows the composed head"
+        );
+        let actions = e.process_char(' ');
+        apply_to_field(&mut buf, &mut injected, actions, Some(' '));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        assert_eq!(
+            buf, "ôooooooo ",
+            "{mode:?}: the space must not rewrite the held letters"
+        );
+    }
+}
+
+#[test]
+fn keep_repeats_raw_backspace_after_a_hold_deletes_one_letter() {
+    // The owner's report: after five repeats the first Backspace deleted
+    // nothing and the next one ate two. Every press must take exactly one
+    // letter, in every mode.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        e.note_key_released();
+        for i in 0..6 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        assert_eq!(buf, "oooooo", "{mode:?}: the hold is raw");
+        for left in ["ooooo", "oooo", "ooo"] {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            e.note_key_released();
+            match e.backspace() {
+                // The engine handed the key back: the application deletes one.
+                None => {
+                    let keep = buf.chars().count().saturating_sub(1);
+                    buf = buf.chars().take(keep).collect();
+                }
+                Some(actions) => apply_to_field(&mut buf, &mut injected, actions, None),
+            }
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            assert_eq!(buf, left, "{mode:?}: one Backspace, one letter");
+        }
+    }
 }
 
 #[test]
