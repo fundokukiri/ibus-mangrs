@@ -6086,6 +6086,147 @@ fn keep_repeats_raw_is_baked_off_without_the_gate() {
     assert_eq!(preedit, "ô");
 }
 
+/// Drive a real hold: the OS delay before the first repeat, then the
+/// user's repeat interval. Returns (text on screen, injected deletes).
+fn hold_letter(
+    e: &mut Engine,
+    c: char,
+    repeats: usize,
+    interval_ms: u64,
+    reset_at: Option<usize>,
+) -> (String, u32) {
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..repeats {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            interval_ms
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        if reset_at == Some(i) {
+            // A reset mid-hold: the echo/report path drops a composition it
+            // can no longer trust. The physical key is still down.
+            let _ = e.reset();
+        }
+        for a in e.process_char(c) {
+            match a {
+                Action::InjectBackspaces(n) => injected += n,
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push(c),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    (buf, injected)
+}
+
+fn hold_config() -> Config {
+    Config {
+        experimental_features: true,
+        keep_repeats_raw: true,
+        auto_correct: true,
+        flow_per_key_delay_ms: 15,
+        echo_apply_grace_ms: 20,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_long_flow_hold_stays_raw_to_the_end() {
+    // A hold of 120 repeats at the owner's 30 ms interval: every repeat must
+    // stream raw and the engine must never fire an injected rewrite, at any
+    // length and after a word typed before it.
+    for prefix in ["", "abc ", "tieengs "] {
+        for c in ['o', 'a'] {
+            let mut e = engine(Mode::Flow, hold_config());
+            e.set_uinput_available(true);
+            let mut buf = String::new();
+            for p in prefix.chars() {
+                for a in e.process_char(p) {
+                    match a {
+                        Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                        Action::Forward => buf.push(p),
+                        _ => {}
+                    }
+                }
+                for a in flush_per_key(&mut e) {
+                    if let Action::Commit(t) | Action::CommitNow(t) = a {
+                        buf.push_str(&t);
+                    }
+                }
+            }
+            let baseline = buf.chars().count();
+            let (tail, injected) = hold_letter(&mut e, c, 120, 30, None);
+            buf.push_str(&tail);
+            assert_eq!(injected, 0, "prefix {prefix:?} '{c}' hold fired a rewrite");
+            let held: String = buf.chars().skip(baseline).collect();
+            assert_eq!(
+                held,
+                c.to_string().repeat(120),
+                "prefix {prefix:?} '{c}' hold did not stream raw"
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "reproduces the mid-hold reset bug: the fix awaits the owner's approval"]
+fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
+    // The owner's live report: in Flow the hold stops and the word commits by
+    // itself. Anything that resets the composition during a hold — the echo
+    // path dropping a report it cannot trust, a focus bounce, a config
+    // reload — used to forget the detector, so the next repeat composed the
+    // pair (`oo` -> `ô`) and fired an injected rewrite that killed the
+    // compositor's repeat for the rest of the hold.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let (buf, injected) = hold_letter(&mut e, 'o', 12, 30, Some(4));
+    assert_eq!(
+        (buf.as_str(), injected),
+        ("o".repeat(12).as_str(), 0),
+        "a reset mid-hold must not fire a rewrite and must keep streaming raw"
+    );
+}
+
+#[test]
+fn keep_repeats_raw_a_fresh_letter_after_the_hold_composes() {
+    // The detector belongs to the held key: once the word ends, another
+    // letter starts its own answer, so a fast `aa` still composes to `â`.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let (mut buf, injected) = hold_letter(&mut e, 'o', 6, 30, None);
+    assert_eq!(injected, 0);
+    assert_eq!(buf, "o".repeat(6), "the hold is raw");
+    for c in [' ', 'a', 'a'] {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        for a in e.process_char(c) {
+            match a {
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push(c),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(&mut e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    assert!(
+        buf.starts_with("oooooo ") && buf.ends_with('â'),
+        "a word after the hold composes as usual: {buf:?}"
+    );
+}
+
 #[test]
 fn keep_repeats_raw_backspace_after_a_hold_pops_one_raw_char() {
     // Recomposition would collapse the trailing pair ("oo" → "ô") and eat
