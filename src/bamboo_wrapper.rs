@@ -796,8 +796,7 @@ impl BambooWrapper {
             // display back to bamboo's composed form mid-hold. trail_live
             // is a fact about THIS keystroke — a non-alphabetic mark key
             // never re-derives the detector and must still clear.
-            && !(self.keep_repeats_raw
-                && matches!(&self.repeat_watch, Some(w) if w.latched))
+            && !(self.keep_repeats_raw && self.trail_live)
         {
             self.output_override = None;
         }
