@@ -6088,6 +6088,45 @@ fn keep_repeats_raw_is_baked_off_without_the_gate() {
 
 /// Drive a real hold: the OS delay before the first repeat, then the
 /// user's repeat interval. Returns (text on screen, injected deletes).
+fn apply_to_field(
+    buf: &mut String,
+    injected: &mut u32,
+    actions: impl IntoIterator<Item = Action>,
+    typed: Option<char>,
+) {
+    for a in actions {
+        match a {
+            Action::InjectBackspaces(n)
+            | Action::DeleteBefore(n)
+            | Action::ForwardBackspaces(n) => {
+                *injected += n;
+                let keep = buf.chars().count().saturating_sub(n as usize);
+                *buf = buf.chars().take(keep).collect();
+            }
+            Action::DeleteSurrounding { offset, n } => {
+                let len = buf.chars().count() as i64;
+                let start = (len + offset as i64).max(0) as usize;
+                let chars: Vec<char> = buf.chars().collect();
+                let end = (start + n as usize).min(chars.len());
+                let mut out: String = chars[..start].iter().collect();
+                out.extend(chars[end..].iter());
+                *buf = out;
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+            Action::Forward => match typed {
+                Some(c) => buf.push(c),
+                // A forwarded key with no character is the real Backspace
+                // handed back: the application deletes one itself.
+                None => {
+                    let keep = buf.chars().count().saturating_sub(1);
+                    *buf = buf.chars().take(keep).collect();
+                }
+            },
+            _ => {}
+        }
+    }
+}
+
 fn hold_letter(
     e: &mut Engine,
     c: char,
@@ -6197,9 +6236,9 @@ fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
 }
 
 /// One Flow hold with a reset in the middle, at the given switches.
-fn reset_hold_session(gate: bool, switch: bool) -> (String, u32) {
+fn reset_hold_session(mode: Mode, gate: bool, switch: bool) -> (String, u32) {
     let mut e = engine(
-        Mode::Flow,
+        mode,
         Config {
             experimental_features: gate,
             keep_repeats_raw: switch,
@@ -6241,69 +6280,41 @@ fn reset_hold_session(gate: bool, switch: bool) -> (String, u32) {
 #[test]
 fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
     // The promise this feature ships with: switched off — or baked off by the
-    // experimental gate — a hold behaves exactly as it always did, reset in
-    // the middle or not. The detector is never even armed, so the text and
-    // the injected rewrites must be identical for both ways of being off.
-    let (off_text, off_injected) = reset_hold_session(true, false);
-    let (gated_text, gated_injected) = reset_hold_session(false, true);
-    assert_eq!(
-        (off_text.as_str(), off_injected),
-        (gated_text.as_str(), gated_injected),
-        "the gate and the switch must be the same off"
-    );
-    assert_eq!(
-        (off_text.as_str(), off_injected),
-        ("oôooooôooo", 4),
-        "off keeps the old composition and the old rewrites"
-    );
-    // And with it on, that same session must not rewrite at all.
-    let (on_text, on_injected) = reset_hold_session(true, true);
-    assert_eq!(
-        (on_text.as_str(), on_injected),
-        ("oooooooo", 0),
-        "on streams the hold raw"
-    );
-}
-
-/// Apply one action batch the way the application does: an injected or
-/// protocol delete removes that many characters in front of the caret, a
-/// commit or a forwarded key appends. Counting an injection without applying
-/// it makes a rewrite read as a doubled letter.
-fn apply_to_field(
-    buf: &mut String,
-    injected: &mut u32,
-    actions: impl IntoIterator<Item = Action>,
-    typed: Option<char>,
-) {
-    for a in actions {
-        match a {
-            Action::InjectBackspaces(n)
-            | Action::DeleteBefore(n)
-            | Action::ForwardBackspaces(n) => {
-                *injected += n;
-                let keep = buf.chars().count().saturating_sub(n as usize);
-                *buf = buf.chars().take(keep).collect();
-            }
-            Action::DeleteSurrounding { offset, n } => {
-                let len = buf.chars().count() as i64;
-                let start = (len + offset as i64).max(0) as usize;
-                let chars: Vec<char> = buf.chars().collect();
-                let end = (start + n as usize).min(chars.len());
-                let mut out: String = chars[..start].iter().collect();
-                out.extend(chars[end..].iter());
-                *buf = out;
-            }
-            Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
-            Action::Forward => match typed {
-                Some(c) => buf.push(c),
-                // A forwarded key with no character is the real Backspace
-                // handed back: the application deletes one itself.
-                None => {
-                    let keep = buf.chars().count().saturating_sub(1);
-                    *buf = buf.chars().take(keep).collect();
-                }
-            },
-            _ => {}
+    // experimental gate — a hold behaves exactly as it always did, in every
+    // display mode, reset in the middle or not. The detector is never even
+    // armed, so the text and the injected rewrites must be identical for both
+    // ways of being off. Flow is the mode the rule was measured on, so its
+    // old answer is pinned by value; the other three must simply agree with
+    // the two off paths and stay off the raw path altogether.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (off_text, off_injected) = reset_hold_session(mode, true, false);
+        let (gated_text, gated_injected) = reset_hold_session(mode, false, true);
+        assert_eq!(
+            (off_text.as_str(), off_injected),
+            (gated_text.as_str(), gated_injected),
+            "{mode:?}: the gate and the switch must be the same off"
+        );
+        let (on_text, on_injected) = reset_hold_session(mode, true, true);
+        assert_eq!(
+            on_injected, 0,
+            "{mode:?}: on streams the hold raw, never a rewrite"
+        );
+        assert_ne!(
+            on_text, off_text,
+            "{mode:?}: off must keep the old composition the switch removes"
+        );
+        if mode == Mode::Flow {
+            assert_eq!(
+                (off_text.as_str(), off_injected),
+                ("oôooooôooo", 4),
+                "off keeps Flow's old composition and the old rewrites"
+            );
+            assert_eq!(on_text, "oooooooo", "on streams the hold raw");
         }
     }
 }
