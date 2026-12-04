@@ -6171,6 +6171,7 @@ fn hold_config() -> Config {
     Config {
         experimental_features: true,
         keep_repeats_raw: true,
+        modern_tone_style: true,
         auto_correct: true,
         flow_per_key_delay_ms: 15,
         echo_apply_grace_ms: 20,
@@ -9761,5 +9762,75 @@ fn zz_scratch_toggle() {
         });
         let d = type_replay(&mut e2, "f ");
         eprintln!("{mode:?} on={a:?} off={b:?} on_again={c:?} midword={d:?}");
+    }
+}
+
+/// The tone-key session after a hold: the letters on screen and the wrapper's
+/// own view must be the same text. A tone key used to rewrite the held word
+/// (`tooo` + `s` showed `tóo`) while the wrapper kept reporting the raw trail,
+/// so the next key composed from something the user could not see.
+fn hold_then_tone(mode: Mode, switch: bool) -> (String, String) {
+    let mut cfg = hold_config();
+    cfg.keep_repeats_raw = switch;
+    let mut e = engine(mode, cfg);
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    for c in ['t', 'o'] {
+        let actions = e.process_char(c);
+        apply_to_field(&mut buf, &mut injected, actions, Some(c));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    for _ in 0..2 {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    e.note_key_released();
+    let actions = e.process_char('s');
+    apply_to_field(&mut buf, &mut injected, actions, Some('s'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    (buf, e.wrapper.output())
+}
+
+#[test]
+fn keep_repeats_raw_a_tone_key_after_a_hold_leaves_no_gap_with_the_screen() {
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (screen, engine_sees) = hold_then_tone(mode, true);
+        assert_eq!(
+            (screen.as_str(), engine_sees.as_str()),
+            ("tóo", "tóo"),
+            "{mode:?}: the tone on a held word must land for both sides"
+        );
+    }
+}
+
+#[test]
+fn keep_repeats_raw_off_still_applies_the_tone_after_a_hold() {
+    // The switch must never change the off path: the same session with it off
+    // keeps the pair it always gave.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (screen, engine_sees) = hold_then_tone(mode, false);
+        assert_eq!(
+            (screen.as_str(), engine_sees.as_str()),
+            ("tóo", "tóo"),
+            "{mode:?}: off keeps the tone and the raw pairing"
+        );
     }
 }
