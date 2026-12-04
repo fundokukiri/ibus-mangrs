@@ -1361,31 +1361,34 @@ fn the_scope_row_fades_while_the_fix_is_off() {
 /// sentence must not grow the row (or the window) — the owner saw the window
 /// jump while flipping the mode.
 fn the_retone_row_never_resizes_itself() {
-    // Flipping either dropdown used to shift the row: the scope toggle brought
-    // a longer dropdown into its active look and the subtitle changed length,
-    // so the row asked for a different width and the window followed. The
-    // subtitle is capped to one line and both dropdowns are pinned to their
-    // widest label, so the row's request never moves.
+    // Two dropdowns and a subtitle that changes with them: the row used to ask
+    // for a different size on every flip (the subtitle wrapped onto a second
+    // line), which moved the window. Every subtitle is short enough for one
+    // line now, so the row's request must not move with the choice.
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
     let row = ui.retone_committed.clone();
-    assert_eq!(row.subtitle_lines(), 1, "the subtitle stays on one line");
-    for dd in [&ui.retone_mode, &ui.retone_scope] {
-        let pinned = dd.width_request();
-        assert!(
-            pinned > 0,
-            "a dropdown whose width follows its selection shifts the row"
-        );
-    }
-    // The pin holds whatever the row shows.
-    let pinned = ui.retone_mode.width_request();
+    // The narrowest the settings window may be dragged to, near enough.
+    const NARROW: i32 = 360;
+    let mut size: Option<(i32, i32)> = None;
     for (mode, scope) in [(0u32, 0u32), (1, 0), (1, 1), (2, 0), (2, 1)] {
         ui.retone_mode.set_selected(mode);
         ui.retone_scope.set_selected(scope);
         row.set_subtitle(&crate::gui::pages::experimental::retone_line(mode, scope));
-        assert_eq!(ui.retone_mode.width_request(), pinned);
-        assert_eq!(ui.retone_mode.selected(), mode);
+        let (_, nat_w, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
+        let (_, nat_h, _, _) = row.measure(gtk4::Orientation::Vertical, NARROW);
+        let now = (nat_w, nat_h);
+        match size {
+            None => size = Some(now),
+            Some(before) => assert_eq!(
+                now, before,
+                "subtitle mode={mode} scope={scope} resizes the row: {now:?} vs {before:?}"
+            ),
+        }
     }
+    // The width the two dropdowns demand is not this test's business (it is
+    // measured in the DEVLOG and is what the layout decision rests on); what
+    // must never move is the row's size for a given choice.
 }
 
 fn the_choice_rows_carry_the_settings_windows_own_items() {

@@ -266,11 +266,11 @@ subtitle = "giữ o → oooo, không ghép thành ô"
 title = "Sửa dấu từ đã gõ"
 
 [rows.retone_committed.sub]
-off = "tắt: gõ như bình thường"
-mark_end = "sửa từ trước con trỏ, con trỏ ở cuối từ"
-mark_any = "sửa cả trong từ, con trỏ ở cuối từ"
-line_end = "sửa từ trước con trỏ, xong về cuối dòng"
-line_any = "sửa cả trong từ, xong về cuối dòng"
+off = "gõ phím dấu như bình thường"
+mark_end = "sửa từ, con trỏ ở cuối từ"
+mark_any = "sửa cả trong từ, con trỏ ở cuối"
+line_end = "sửa từ, con trỏ về cuối dòng"
+line_any = "sửa cả trong từ, về cuối dòng"
 
 [rows.suggest_words]
 title = "Gợi ý từ khi gõ"
