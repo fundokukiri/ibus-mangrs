@@ -193,17 +193,52 @@ pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Lùi từng phím", "Unikey walk back"),
     ("Trả lại dấu", "Mark comes back"),
 ];
-/// The experimental retone's three choices, in `RetoneMode` order.
+/// The retone fix's three modes, in `RetoneMode` order — what a per-app rule
+/// stores (the row itself pairs a mode with a scope).
 pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Giữ chỗ", "In place"),
     ("Về cuối", "Line end"),
 ];
-/// The experimental retone's two scopes, in `RetoneScope` order.
-pub(crate) const RETONE_SCOPES: &[(&str, &str)] =
-    &[("Cuối từ", "Word end"), ("Cả trong từ", "Inside too")];
 /// The values behind `RETONE_MODES`, in the same order.
 pub(crate) const RETONE_VALUES: &[&str] = &["off", "mark", "mark_line_end"];
+/// The merged retone row's choices: a fix mode and its scope read as one
+/// answer, so one dropdown carries both. The scope means nothing while the
+/// fix is off, which is why "Tắt" has none.
+pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Cuối từ, giữ chỗ", "Word end, in place"),
+    ("Trong từ, giữ chỗ", "Inside too, in place"),
+    ("Cuối từ, về cuối", "Word end, line end"),
+    ("Trong từ, về cuối", "Inside, line end"),
+];
+/// The two config values behind each entry of `RETONE_CHOICES`.
+pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
+    ("off", "word_end"),
+    ("mark", "word_end"),
+    ("mark", "anywhere"),
+    ("mark_line_end", "word_end"),
+    ("mark_line_end", "anywhere"),
+];
+/// Two config keys, one dropdown: the stored pair maps back to its choice.
+pub(crate) fn retone_choice_index(
+    mode: crate::config::RetoneMode,
+    scope: crate::config::RetoneScope,
+) -> u32 {
+    let mode = match mode {
+        crate::config::RetoneMode::Off => "off",
+        crate::config::RetoneMode::Mark => "mark",
+        crate::config::RetoneMode::MarkLineEnd => "mark_line_end",
+    };
+    let scope = match scope {
+        crate::config::RetoneScope::WordEnd => "word_end",
+        crate::config::RetoneScope::Anywhere => "anywhere",
+    };
+    RETONE_CHOICE_VALUES
+        .iter()
+        .position(|pair| *pair == (mode, scope))
+        .unwrap_or(0) as u32
+}
 /// The nav-key behaviors while a preedit commit is pending, in
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default
@@ -350,14 +385,11 @@ struct Ui {
     /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
     /// protocol delete plus one commit.
     flow_atomic_rewrite: adw::SwitchRow,
-    /// Experimental "Sửa dấu từ đã gõ": one merged row — the fix's choice,
-    /// then its scope, side by side (see `engine::retone`).
+    /// Experimental "Sửa dấu từ đã gõ": one row, one dropdown — the fix and
+    /// its scope chosen together (see `engine::retone`).
     retone_committed: adw::ActionRow,
-    /// The fix's own dropdown inside that row.
-    retone_mode: gtk4::DropDown,
-    /// The scope dropdown: the word's end only (default) or the caret inside
-    /// the word too. Dimmed while the fix is off.
-    retone_scope: gtk4::DropDown,
+    /// That dropdown: `RETONE_CHOICES`.
+    retone_choice: gtk4::DropDown,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -516,16 +548,6 @@ type SharedSave = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 type PageJump = Rc<dyn Fn(&str)>;
 /// Shows or removes the debug row from the sidebar.
 type TabHook = Rc<dyn Fn(bool)>;
-
-/// The combo-row index for a `nav_key_while_preedit` value — shared by
-/// refresh.
-fn retone_selected(mode: RetoneMode) -> u32 {
-    match mode {
-        RetoneMode::Mark => 1,
-        RetoneMode::MarkLineEnd => 2,
-        RetoneMode::Off => 0,
-    }
-}
 
 fn nav_key_selected(v: &str) -> u32 {
     match v {
@@ -766,16 +788,10 @@ impl Ui {
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
         self.flow_atomic_rewrite
             .set_active(config.flow_atomic_rewrite);
-        let retone_mode = retone_selected(config.retone_committed);
-        self.retone_mode.set_selected(retone_mode);
-        self.retone_scope.set_selected(config.retone_scope.index());
+        let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
         self.retone_committed
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(
-                retone_mode,
-                config.retone_scope.index(),
-            ));
-        self.retone_scope
-            .set_sensitive(config.retone_committed.is_on());
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(config.suggest_words);
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
@@ -956,12 +972,18 @@ impl Ui {
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
-        config.retone_committed = match self.retone_mode.selected() {
-            1 => RetoneMode::Mark,
-            2 => RetoneMode::MarkLineEnd,
+        let (mode, scope) = RETONE_CHOICE_VALUES
+            [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
+        config.retone_committed = match mode {
+            "mark" => RetoneMode::Mark,
+            "mark_line_end" => RetoneMode::MarkLineEnd,
             _ => RetoneMode::Off,
         };
-        config.retone_scope = crate::config::RetoneScope::from_index(self.retone_scope.selected());
+        config.retone_scope = if scope == "anywhere" {
+            crate::config::RetoneScope::Anywhere
+        } else {
+            crate::config::RetoneScope::WordEnd
+        };
         config.suggest_words = self.suggest_words.is_active();
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
@@ -1046,22 +1068,17 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 7] = [
+        let rows: [&gtk4::Widget; 6] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.retone_committed.upcast_ref(),
-            self.retone_scope.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
             row.set_sensitive(on);
         }
-        // The scope row also rides the fix's own switch: opening the gate
-        // must not bring it back while "Sửa dấu từ đã gõ" is off.
-        self.retone_scope
-            .set_sensitive(on && self.retone_mode.selected() != 0);
     }
 
     /// Display the shipped defaults on the experimental rows while the gate
@@ -1076,15 +1093,10 @@ impl Ui {
             .set_active(d.macro_expand_valid_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
-        let retone_mode = retone_selected(d.retone_committed);
-        self.retone_mode.set_selected(retone_mode);
-        self.retone_scope.set_selected(d.retone_scope.index());
+        let retone_choice = retone_choice_index(d.retone_committed, d.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
         self.retone_committed
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(
-                retone_mode,
-                d.retone_scope.index(),
-            ));
-        self.retone_scope.set_sensitive(d.retone_committed.is_on());
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
@@ -1103,15 +1115,10 @@ impl Ui {
             .set_active(c.macro_expand_valid_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
-        let retone_mode = retone_selected(c.retone_committed);
-        self.retone_mode.set_selected(retone_mode);
-        self.retone_scope.set_selected(c.retone_scope.index());
+        let retone_choice = retone_choice_index(c.retone_committed, c.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
         self.retone_committed
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(
-                retone_mode,
-                c.retone_scope.index(),
-            ));
-        self.retone_scope.set_sensitive(c.retone_committed.is_on());
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend

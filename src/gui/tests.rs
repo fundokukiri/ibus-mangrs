@@ -91,7 +91,7 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
-    the_scope_row_fades_while_the_fix_is_off();
+    the_retone_row_carries_one_choice_for_the_pair();
     the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
@@ -1274,10 +1274,9 @@ fn the_trial_rows_follow_the_trial_gate() {
 /// Every choice row lists the settings window's own items, and every value it
 /// carries is a spelling `config.toml` accepts — a typo here would silently
 /// pick nothing.
-/// The scope row only means something while the fix itself runs: with
-/// "Sửa dấu từ đã gõ" on Tắt it is greyed out, and the choice it carries
-/// round-trips through the window's own read.
-fn the_scope_row_fades_while_the_fix_is_off() {
+/// The retone row carries the fix and its scope as one choice, so the stored
+/// pair has to come back as the same entry and go out as the same pair.
+fn the_retone_row_carries_one_choice_for_the_pair() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
     let off = crate::config::Config {
@@ -1287,49 +1286,55 @@ fn the_scope_row_fades_while_the_fix_is_off() {
         ..crate::config::Config::default()
     };
     ui.refresh(&off, &macros);
+    assert_eq!(ui.retone_choice.selected(), 0, "off is the first choice");
     assert!(
-        !ui.retone_scope.is_sensitive(),
-        "the scope row waits while the fix is off"
-    );
-    assert_eq!(ui.retone_scope.selected(), 0, "and shows word end");
-
-    let on = crate::config::Config {
-        retone_committed: crate::config::RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
-        experimental_features: true,
-        ..crate::config::Config::default()
-    };
-    ui.refresh(&on, &macros);
-    assert!(
-        ui.retone_scope.is_sensitive(),
-        "the fix on makes the scope row live"
-    );
-    assert_eq!(
-        ui.retone_scope.selected(),
-        1,
-        "anywhere shows as the second"
-    );
-    assert_eq!(
-        ui.read().retone_scope,
-        crate::config::RetoneScope::Anywhere,
-        "the choice round-trips through read"
+        ui.retone_committed
+            .subtitle()
+            .is_some_and(|line| line.contains("bình thường")),
+        "and the row says the keys type as usual"
     );
 
-    // The row follows the switch as the user flips it: no reload involved,
-    // which is what the owner saw still live after choosing Tắt.
-    ui.retone_mode.set_selected(0);
-    assert!(
-        !ui.retone_scope.is_sensitive(),
-        "choosing Tắt dims the scope row at once"
-    );
-    ui.retone_mode.set_selected(1);
-    assert!(
-        ui.retone_scope.is_sensitive(),
-        "and picking the fix back makes it live"
-    );
+    for (index, mode, scope) in [
+        (
+            1u32,
+            crate::config::RetoneMode::Mark,
+            crate::config::RetoneScope::WordEnd,
+        ),
+        (
+            2,
+            crate::config::RetoneMode::Mark,
+            crate::config::RetoneScope::Anywhere,
+        ),
+        (
+            3,
+            crate::config::RetoneMode::MarkLineEnd,
+            crate::config::RetoneScope::WordEnd,
+        ),
+        (
+            4,
+            crate::config::RetoneMode::MarkLineEnd,
+            crate::config::RetoneScope::Anywhere,
+        ),
+    ] {
+        let config = crate::config::Config {
+            retone_committed: mode,
+            retone_scope: scope,
+            experimental_features: true,
+            ..crate::config::Config::default()
+        };
+        ui.refresh(&config, &macros);
+        assert_eq!(
+            ui.retone_choice.selected(),
+            index,
+            "the pair shows as one choice"
+        );
+        let back = ui.read();
+        assert_eq!(back.retone_committed, mode, "the mode round-trips");
+        assert_eq!(back.retone_scope, scope, "the scope round-trips");
+    }
 
-    // The trial master gate: closed locks everything, and reopening it brings
-    // this row back with the fix's saved value, not with the displayed default.
+    // The trial master gate: closed locks the row, and reopening it brings the
+    // saved choice back, not the displayed default.
     crate::config::Config {
         retone_committed: crate::config::RetoneMode::Mark,
         retone_scope: crate::config::RetoneScope::Anywhere,
@@ -1341,54 +1346,62 @@ fn the_scope_row_fades_while_the_fix_is_off() {
     ui.set_experimental_sensitive(false);
     ui.show_experimental_defaults();
     assert!(
-        !ui.retone_scope.is_sensitive(),
-        "the closed gate locks the scope row"
+        !ui.retone_committed.is_sensitive(),
+        "the closed gate locks the row"
     );
     ui.restore_experimental_saved();
     ui.set_experimental_sensitive(true);
     assert!(
-        ui.retone_scope.is_sensitive(),
-        "the reopened gate gives the scope row back"
+        ui.retone_committed.is_sensitive(),
+        "the reopened gate gives the row back"
     );
     assert_eq!(
-        ui.retone_mode.selected(),
-        1,
-        "with the fix's saved choice showing"
+        ui.retone_choice.selected(),
+        2,
+        "with the saved pair showing"
     );
+    crate::config::Config::default()
+        .save()
+        .expect("config back off");
 }
 
 /// The merged retone row's subtitle changes with both dropdowns. A longer
 /// sentence must not grow the row (or the window) — the owner saw the window
 /// jump while flipping the mode.
 fn the_retone_row_never_resizes_itself() {
-    // Two dropdowns and a subtitle that changes with them: the row used to ask
-    // for a different size on every flip (the subtitle wrapped onto a second
-    // line), which moved the window. Every subtitle is short enough for one
-    // line now, so the row's request must not move with the choice.
+    // One dropdown whose subtitle changes: the row must measure the same for
+    // every choice, or flipping it moves the window.
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
     let row = ui.retone_committed.clone();
-    // The narrowest the settings window may be dragged to, near enough.
+    // Near the narrowest the settings window may be dragged to.
     const NARROW: i32 = 360;
     let mut size: Option<(i32, i32)> = None;
-    for (mode, scope) in [(0u32, 0u32), (1, 0), (1, 1), (2, 0), (2, 1)] {
-        ui.retone_mode.set_selected(mode);
-        ui.retone_scope.set_selected(scope);
-        row.set_subtitle(&crate::gui::pages::experimental::retone_line(mode, scope));
-        let (_, nat_w, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
+    for choice in 0..crate::gui::RETONE_CHOICES.len() as u32 {
+        ui.retone_choice.set_selected(choice);
+        row.set_subtitle(&crate::gui::pages::experimental::retone_line(choice));
+        let (nat_w, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
         let (_, nat_h, _, _) = row.measure(gtk4::Orientation::Vertical, NARROW);
         let now = (nat_w, nat_h);
         match size {
             None => size = Some(now),
             Some(before) => assert_eq!(
                 now, before,
-                "subtitle mode={mode} scope={scope} resizes the row: {now:?} vs {before:?}"
+                "choice {choice} resizes the row: {now:?} vs {before:?}"
             ),
         }
     }
-    // The width the two dropdowns demand is not this test's business (it is
-    // measured in the DEVLOG and is what the layout decision rests on); what
-    // must never move is the row's size for a given choice.
+    // One dropdown is still wider than a plain row's switch: 475 px against
+    // 394 measured, where two side-by-side dropdowns asked for 505. The bound
+    // keeps a second control from creeping back in.
+    let (plain, _, _, _) = ui
+        .flow_atomic_rewrite
+        .measure(gtk4::Orientation::Horizontal, -1);
+    let (min, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
+    assert!(
+        min <= plain + 90,
+        "the merged row is {min} px against a plain row's {plain}: a second control is back"
+    );
 }
 
 fn the_choice_rows_carry_the_settings_windows_own_items() {
@@ -3290,7 +3303,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let on = Config::load();
     ui.refresh(&on, &macros);
     assert!(ui.suggest_words.is_active());
-    assert_eq!(ui.retone_mode.selected(), 1);
+    assert_eq!(ui.retone_choice.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
     // swap, so one save here used to wipe the file.
@@ -3847,18 +3860,31 @@ fn the_restore_switch_saves_its_key() {
     assert!(ui.read().auto_correct, "on lands in the file");
 }
 
-/// The committed-word retone row sits on the experimental page, offers three
-/// choices, and lands its key in the config through the same funnel as the
-/// other combos.
+/// The committed-word retone row sits on the experimental page, offers five
+/// choices, and lands both config keys through the same funnel as the other
+/// combos.
 fn the_retone_switch_saves_its_key() {
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
-    assert_eq!(ui.retone_mode.selected(), 0, "the feature ships off");
+    assert_eq!(ui.retone_choice.selected(), 0, "the feature ships off");
     // `read()` reports the file's experimental fields while the gate is off.
     ui.experimental_features.set_active(true);
-    ui.retone_mode.set_selected(1);
+    ui.retone_choice.set_selected(1);
     assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
-    ui.retone_mode.set_selected(2);
+    assert_eq!(
+        ui.read().retone_scope,
+        crate::config::RetoneScope::WordEnd,
+        "the in-place choice keeps the word-end scope"
+    );
+    ui.retone_choice.set_selected(2);
+    assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
+    assert_eq!(
+        ui.read().retone_scope,
+        crate::config::RetoneScope::Anywhere,
+        "the inside choice carries its own scope"
+    );
+    ui.retone_choice.set_selected(4);
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
+    assert_eq!(ui.read().retone_scope, crate::config::RetoneScope::Anywhere);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }

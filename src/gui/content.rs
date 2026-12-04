@@ -1045,14 +1045,10 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.keep_repeats_raw);
     on_change!(ui.flow_atomic_rewrite);
     {
-        // The subtitle and the scope's dimming are wired with the row itself
-        // (build.rs); this is only the write.
+        // The subtitle is wired with the row itself (build.rs); this is only
+        // the write.
         let s = save.clone();
-        ui.retone_mode.connect_selected_notify(move |_| s());
-    }
-    {
-        let s = save.clone();
-        ui.retone_scope.connect_selected_notify(move |_| s());
+        ui.retone_choice.connect_selected_notify(move |_| s());
     }
     on_change!(ui.suggest_words);
     on_change!(ui.forward_repeat);
