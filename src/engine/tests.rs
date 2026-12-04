@@ -6439,10 +6439,56 @@ fn keep_repeats_raw_a_slow_release_still_ends_the_hold() {
 }
 
 #[test]
+fn keep_repeats_raw_a_hold_drops_the_mark_from_its_first_repeat() {
+    // The owner's rule: `o`, `o` gives `ô`, and the third `o` — the first one
+    // that arrives with the finger still down — must take the circumflex off
+    // again, so the hold reads `ooo` and not `ôo`.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        // A deliberate double press: `ô`.
+        for i in 0..2 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            e.note_key_released();
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        assert_eq!(buf, "ô", "{mode:?}: a released double composes");
+        // The third press has no release before it: the hold starts here.
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        assert_eq!(buf, "ooo", "{mode:?}: the hold takes the mark off");
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        assert_eq!(buf, "oooooooo", "{mode:?}: the rest streams raw");
+    }
+}
+
+#[test]
 fn keep_repeats_raw_a_space_does_not_rewrite_the_held_letters() {
     // The owner's report: one `o`, then a hold, showed `ôooooooo`; pressing
     // space turned it into `ooooooooo` — the word-end restore rewrote letters
-    // already on screen while the key was still down.
+    // already on screen while the key was still down. The hold itself now
+    // drops the mark at its first repeat, so what the screen shows is raw.
     for mode in [
         Mode::Preedit,
         Mode::Surrounding,
@@ -6471,16 +6517,15 @@ fn keep_repeats_raw_a_space_does_not_rewrite_the_held_letters() {
             let flushed = flush_per_key(&mut e);
             apply_to_field(&mut buf, &mut injected, flushed, None);
         }
-        assert_eq!(
-            buf, "ôooooooo",
-            "{mode:?}: the hold shows the composed head"
-        );
+        // The hold's first repeat drops the `ô` the deliberate double built:
+        // the held word is the raw keys, exactly what the screen shows.
+        assert_eq!(buf, "ooooooooo", "{mode:?}: the hold is raw");
         let actions = e.process_char(' ');
         apply_to_field(&mut buf, &mut injected, actions, Some(' '));
         let flushed = flush_per_key(&mut e);
         apply_to_field(&mut buf, &mut injected, flushed, None);
         assert_eq!(
-            buf, "ôooooooo ",
+            buf, "ooooooooo ",
             "{mode:?}: the space must not rewrite the held letters"
         );
     }
