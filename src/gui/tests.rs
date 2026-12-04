@@ -1313,6 +1313,47 @@ fn the_scope_row_fades_while_the_fix_is_off() {
         crate::config::RetoneScope::Anywhere,
         "the choice round-trips through read"
     );
+
+    // The row follows the switch as the user flips it: no reload involved,
+    // which is what the owner saw still live after choosing Tắt.
+    ui.retone_committed.set_selected(0);
+    assert!(
+        !ui.retone_scope.is_sensitive(),
+        "choosing Tắt dims the scope row at once"
+    );
+    ui.retone_committed.set_selected(1);
+    assert!(
+        ui.retone_scope.is_sensitive(),
+        "and picking the fix back makes it live"
+    );
+
+    // The trial master gate: closed locks everything, and reopening it brings
+    // this row back with the fix's saved value, not with the displayed default.
+    crate::config::Config {
+        retone_committed: crate::config::RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("seed the gate-on state");
+    ui.set_experimental_sensitive(false);
+    ui.show_experimental_defaults();
+    assert!(
+        !ui.retone_scope.is_sensitive(),
+        "the closed gate locks the scope row"
+    );
+    ui.restore_experimental_saved();
+    ui.set_experimental_sensitive(true);
+    assert!(
+        ui.retone_scope.is_sensitive(),
+        "the reopened gate gives the scope row back"
+    );
+    assert_eq!(
+        ui.retone_committed.selected(),
+        1,
+        "with the fix's saved choice showing"
+    );
 }
 
 fn the_choice_rows_carry_the_settings_windows_own_items() {
