@@ -92,6 +92,7 @@ fn gtk_widget_scenarios() {
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
     the_scope_row_fades_while_the_fix_is_off();
+    the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
     the_marker_pause_follows_the_address_bar_style();
@@ -1354,6 +1355,37 @@ fn the_scope_row_fades_while_the_fix_is_off() {
         1,
         "with the fix's saved choice showing"
     );
+}
+
+/// The merged retone row's subtitle changes with both dropdowns. A longer
+/// sentence must not grow the row (or the window) — the owner saw the window
+/// jump while flipping the mode.
+fn the_retone_row_never_resizes_itself() {
+    // Flipping either dropdown used to shift the row: the scope toggle brought
+    // a longer dropdown into its active look and the subtitle changed length,
+    // so the row asked for a different width and the window followed. The
+    // subtitle is capped to one line and both dropdowns are pinned to their
+    // widest label, so the row's request never moves.
+    let ui = widgets();
+    let _page = crate::gui::pages::experimental::build(&ui);
+    let row = ui.retone_committed.clone();
+    assert_eq!(row.subtitle_lines(), 1, "the subtitle stays on one line");
+    for dd in [&ui.retone_mode, &ui.retone_scope] {
+        let pinned = dd.width_request();
+        assert!(
+            pinned > 0,
+            "a dropdown whose width follows its selection shifts the row"
+        );
+    }
+    // The pin holds whatever the row shows.
+    let pinned = ui.retone_mode.width_request();
+    for (mode, scope) in [(0u32, 0u32), (1, 0), (1, 1), (2, 0), (2, 1)] {
+        ui.retone_mode.set_selected(mode);
+        ui.retone_scope.set_selected(scope);
+        row.set_subtitle(&crate::gui::pages::experimental::retone_line(mode, scope));
+        assert_eq!(ui.retone_mode.width_request(), pinned);
+        assert_eq!(ui.retone_mode.selected(), mode);
+    }
 }
 
 fn the_choice_rows_carry_the_settings_windows_own_items() {
