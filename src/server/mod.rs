@@ -1032,6 +1032,7 @@ fn process_key(
         if keyval == keymap::BACKSPACE {
             engine.note_backspace_released();
         }
+        engine.note_key_released();
         // alt+digit, the pick waits for the modifier it was asked with to go
         // up: the Backspaces it injects otherwise arrive at the application
         // as Alt+Backspace, which deletes nothing ("xin chao" plus an Alt+1

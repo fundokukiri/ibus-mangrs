@@ -6265,6 +6265,151 @@ fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
     );
 }
 
+/// Apply one action batch the way the application does: an injected or
+/// protocol delete removes that many characters in front of the caret, a
+/// commit or a forwarded key appends. Counting an injection without applying
+/// it makes a rewrite read as a doubled letter.
+fn apply_to_field(
+    buf: &mut String,
+    injected: &mut u32,
+    actions: impl IntoIterator<Item = Action>,
+    typed: Option<char>,
+) {
+    for a in actions {
+        match a {
+            Action::InjectBackspaces(n)
+            | Action::DeleteBefore(n)
+            | Action::ForwardBackspaces(n) => {
+                *injected += n;
+                let keep = buf.chars().count().saturating_sub(n as usize);
+                *buf = buf.chars().take(keep).collect();
+            }
+            Action::DeleteSurrounding { offset, n } => {
+                let len = buf.chars().count() as i64;
+                let start = (len + offset as i64).max(0) as usize;
+                let chars: Vec<char> = buf.chars().collect();
+                let end = (start + n as usize).min(chars.len());
+                let mut out: String = chars[..start].iter().collect();
+                out.extend(chars[end..].iter());
+                *buf = out;
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+            Action::Forward => {
+                if let Some(c) = typed {
+                    buf.push(c);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_released_double_still_composes() {
+    // The owner's complaint: `oo` typed deliberately came out raw because the
+    // detector only had a stopwatch. The keyboard tells us itself — a press
+    // with a release before it is a new press — so a deliberate double
+    // composes to `ô` again, and the gap between the two presses stops
+    // mattering.
+    for gap_ms in [30u64, 200, 450, 800] {
+        let mut e = engine(Mode::Flow, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        for (i, c) in ['o', 'o'].into_iter().enumerate() {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(gap_ms));
+            }
+            let actions = e.process_char(c);
+            apply_to_field(&mut buf, &mut injected, actions, Some(c));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            e.note_key_released();
+        }
+        assert_eq!(buf, "ô", "a released double composes at {gap_ms} ms");
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_press_with_no_release_is_a_hold() {
+    // A hold is a run of presses with no release between them. Once any
+    // release has been seen the detector knows that, so the hold is raw from
+    // its second press however fast it repeats.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    // The user typed something before, so the engine has seen a release.
+    e.note_key_released();
+    for i in 0..6 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(injected, 0, "a hold never fires a rewrite");
+    assert_eq!(buf, "oooooo", "a hold streams raw from its second press");
+}
+
+#[test]
+fn keep_repeats_raw_a_hold_without_release_events_uses_the_stopwatch() {
+    // Some clients never forward a release; only then does the timer decide,
+    // and a real hold's 500 ms OS delay is what latches it.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..6 {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            30
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(injected, 0, "a hold never fires a rewrite");
+    assert_eq!(buf, "oooooo", "a hold streams raw");
+}
+
+#[test]
+fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
+    // Hold, release, then a deliberate double: the double must compose again.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    for i in 0..4 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(buf, "oooo", "the hold itself is raw");
+    e.note_key_released();
+    for c in [' ', 'o', 'o'] {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let actions = e.process_char(c);
+        apply_to_field(&mut buf, &mut injected, actions, Some(c));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        e.note_key_released();
+    }
+    assert_eq!(buf, "oooo ô", "typing after the hold composes again");
+}
+
 #[test]
 fn keep_repeats_raw_a_fresh_letter_after_the_hold_composes() {
     // The detector belongs to the held key: once the word ends, another

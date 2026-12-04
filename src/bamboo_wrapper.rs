@@ -175,6 +175,13 @@ pub struct BambooWrapper {
     keep_repeats_raw: bool,
     /// The autorepeat detector (`keep_repeats_raw`).
     repeat_watch: Option<RepeatWatch>,
+    /// `keep_repeats_raw`: a key release arrived since the last press. An
+    /// autorepeat never sends one, so this — not a stopwatch — is what tells
+    /// a held key from a deliberate double press.
+    key_released: bool,
+    /// `keep_repeats_raw`: any release has been seen. Clients that never
+    /// forward a release (some XIM paths) keep the timing fallback.
+    release_seen: bool,
     /// `keep_repeats_raw`: this keystroke re-established the raw trail —
     /// the trail override must survive the per-key clear only then.
     trail_live: bool,
@@ -223,6 +230,8 @@ impl BambooWrapper {
             abbrev: true,
             keep_repeats_raw: false,
             repeat_watch: None,
+            key_released: false,
+            release_seen: false,
             trail_live: false,
             kept_composition: false,
             composing: false,
@@ -338,6 +347,13 @@ impl BambooWrapper {
 
     /// Experimental `keep_repeats_raw`: autorepeats of the just-typed key
     /// stay raw instead of composing.
+    /// A key went up: the next press of the same key is a new press, not the
+    /// keyboard repeating it. Cheap on purpose — every release calls it.
+    pub fn note_key_released(&mut self) {
+        self.key_released = true;
+        self.release_seen = true;
+    }
+
     pub fn set_keep_repeats_raw(&mut self, on: bool) {
         self.keep_repeats_raw = on;
     }
@@ -378,8 +394,17 @@ impl BambooWrapper {
             let now = Instant::now();
             let latched = match &self.repeat_watch {
                 Some(w) if w.char == c => {
-                    let gap = now.duration_since(w.at);
-                    (w.latched && gap < REPEAT_GAP_THRESHOLD) || gap >= REPEAT_GAP_THRESHOLD
+                    if self.release_seen {
+                        // The keyboard's own answer: a press with no release
+                        // since the last one is the key still being held, and
+                        // a release in between is a deliberate double press —
+                        // so `oo` composes as usual however slowly it is
+                        // typed, and a hold stays raw however fast it repeats.
+                        !self.key_released
+                    } else {
+                        let gap = now.duration_since(w.at);
+                        (w.latched && gap < REPEAT_GAP_THRESHOLD) || gap >= REPEAT_GAP_THRESHOLD
+                    }
                 }
                 _ => false,
             };
@@ -390,6 +415,7 @@ impl BambooWrapper {
             });
             repeat_raw = latched;
         }
+        self.key_released = false;
         // A fact about THIS keystroke, not the watch's latch: a non-
         // alphabetic mark key (VNI digits, Viqr punctuation) never
         // re-derives the detector, so keying the trail clear off the latch
