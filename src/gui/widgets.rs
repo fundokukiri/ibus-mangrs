@@ -156,7 +156,7 @@ pub(super) fn plain_dropdown(labels: &[&str]) -> gtk4::DropDown {
 
 /// The arrow and padding a dropdown adds around its label, generous on
 /// purpose: the pin only has to stop the row moving.
-const DROPDOWN_CHROME_PX: i32 = 44;
+const DROPDOWN_CHROME_PX: i32 = 12;
 
 pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::ComboRow {
     let row = adw::ComboRow::new();

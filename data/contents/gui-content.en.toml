@@ -264,7 +264,7 @@ subtitle = "hold o → oooo, not ô"
 title = "Fix the mark of a typed word"
 
 [rows.retone_committed.sub]
-off = "off: tone keys type as usual"
+off = "tone keys type as usual"
 mark_end = "fixes the word, caret at its end"
 mark_any = "fixes inside too, caret at the end"
 line_end = "fixes the word, caret to line end"
