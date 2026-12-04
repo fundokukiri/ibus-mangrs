@@ -634,7 +634,14 @@ impl BambooWrapper {
             self.undid_mark = false;
             self.abbrev_fixed = false;
             self.kept_composition = false;
-            self.repeat_watch = None;
+            // A new word is not a new key: mid-hold every repeat opens one,
+            // and dropping the detector here composed the pair and fired the
+            // rewrite that kills the compositor's repeat. The latch is only
+            // ever set after a real hold pause, and with the switch off this
+            // field is never set at all.
+            if !self.keep_repeats_raw {
+                self.repeat_watch = None;
+            }
         }
         self.raw.push(c);
 
@@ -1243,7 +1250,16 @@ impl BambooWrapper {
         self.undo_in_word = false;
         self.undid_mark = false;
         self.kept_composition = false;
-        self.repeat_watch = None;
+        // The repeat detector describes the physical key, not the
+        // composition: a reset mid-hold (an untrusted echo report, a focus
+        // bounce, a reload) must not turn the next repeat into a fresh word,
+        // or the pair composes and the injected rewrite kills the
+        // compositor's own repeat. Its 400 ms gap test still ends a stale
+        // hold. With the switch off the watch is never set, so nothing here
+        // changes for a user who leaves it off.
+        if !self.keep_repeats_raw {
+            self.repeat_watch = None;
+        }
         self.composing = false;
         self.pending_commit = None;
     }
