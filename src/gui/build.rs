@@ -211,20 +211,19 @@ pub(super) fn widgets() -> Rc<Ui> {
             "gửi một lượt, không thấy chữ bị xoá dở",
         ),
     );
-    // One row, one dropdown: each choice pairs a fix mode with its scope, so
-    // the row reads as one answer ("Cuối từ, giữ chỗ") instead of two
-    // controls the user has to combine.
-    let retone_choice = plain_dropdown(&labels(RETONE_CHOICES));
-    let retone_committed = action_row(
+    // One row, one choice: each entry pairs a fix mode with its scope, so the
+    // row reads as one answer instead of two controls to combine. A combo row
+    // like every other choice in the window, so the picked value sits where
+    // the others do.
+    let retone_choice = combo_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
         &pages::experimental::retone_line(0),
+        &labels(RETONE_CHOICES),
     );
-    // The subtitle changes with the choice, so every sentence stays short
-    // enough for one line: a wrapped one made the row (and the window) jump.
     {
-        retone_choice.set_valign(gtk4::Align::Center);
-        retone_committed.add_suffix(&retone_choice);
-        let row = retone_committed.clone();
+        // The subtitle changes with the choice, and every sentence stays short
+        // enough for one line: a wrapped one made the row jump.
+        let row = retone_choice.clone();
         retone_choice.connect_selected_notify(move |choice| {
             row.set_subtitle(&pages::experimental::retone_line(choice.selected()));
         });
@@ -649,7 +648,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
     );
     tip!(
-        retone_committed,
+        retone_choice,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
     );
@@ -737,7 +736,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         macro_valid_words,
         keep_repeats_raw,
         flow_atomic_rewrite,
-        retone_committed,
         retone_choice,
         suggest_words,
         forward_repeat,

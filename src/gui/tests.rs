@@ -1288,7 +1288,7 @@ fn the_retone_row_carries_one_choice_for_the_pair() {
     ui.refresh(&off, &macros);
     assert_eq!(ui.retone_choice.selected(), 0, "off is the first choice");
     assert!(
-        ui.retone_committed
+        ui.retone_choice
             .subtitle()
             .is_some_and(|line| line.contains("bình thường")),
         "and the row says the keys type as usual"
@@ -1346,13 +1346,13 @@ fn the_retone_row_carries_one_choice_for_the_pair() {
     ui.set_experimental_sensitive(false);
     ui.show_experimental_defaults();
     assert!(
-        !ui.retone_committed.is_sensitive(),
+        !ui.retone_choice.is_sensitive(),
         "the closed gate locks the row"
     );
     ui.restore_experimental_saved();
     ui.set_experimental_sensitive(true);
     assert!(
-        ui.retone_committed.is_sensitive(),
+        ui.retone_choice.is_sensitive(),
         "the reopened gate gives the row back"
     );
     assert_eq!(
@@ -1373,7 +1373,7 @@ fn the_retone_row_never_resizes_itself() {
     // every choice, or flipping it moves the window.
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
-    let row = ui.retone_committed.clone();
+    let row = ui.retone_choice.clone();
     // Near the narrowest the settings window may be dragged to.
     const NARROW: i32 = 360;
     let mut size: Option<(i32, i32)> = None;
