@@ -6179,7 +6179,6 @@ fn keep_repeats_raw_a_long_flow_hold_stays_raw_to_the_end() {
 }
 
 #[test]
-#[ignore = "reproduces the mid-hold reset bug: the fix awaits the owner's approval"]
 fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
     // The owner's live report: in Flow the hold stops and the word commits by
     // itself. Anything that resets the composition during a hold — the echo
@@ -6194,6 +6193,75 @@ fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
         (buf.as_str(), injected),
         ("o".repeat(12).as_str(), 0),
         "a reset mid-hold must not fire a rewrite and must keep streaming raw"
+    );
+}
+
+/// One Flow hold with a reset in the middle, at the given switches.
+fn reset_hold_session(gate: bool, switch: bool) -> (String, u32) {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: gate,
+            keep_repeats_raw: switch,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..8 {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            30
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        if i == 4 {
+            let _ = e.reset();
+        }
+        for a in e.process_char('o') {
+            match a {
+                Action::InjectBackspaces(n) => injected += n,
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push('o'),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(&mut e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    (buf, injected)
+}
+
+#[test]
+fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
+    // The promise this feature ships with: switched off — or baked off by the
+    // experimental gate — a hold behaves exactly as it always did, reset in
+    // the middle or not. The detector is never even armed, so the text and
+    // the injected rewrites must be identical for both ways of being off.
+    let (off_text, off_injected) = reset_hold_session(true, false);
+    let (gated_text, gated_injected) = reset_hold_session(false, true);
+    assert_eq!(
+        (off_text.as_str(), off_injected),
+        (gated_text.as_str(), gated_injected),
+        "the gate and the switch must be the same off"
+    );
+    assert_eq!(
+        (off_text.as_str(), off_injected),
+        ("oôooooôooo", 4),
+        "off keeps the old composition and the old rewrites"
+    );
+    // And with it on, that same session must not rewrite at all.
+    let (on_text, on_injected) = reset_hold_session(true, true);
+    assert_eq!(
+        (on_text.as_str(), on_injected),
+        ("oooooooo", 0),
+        "on streams the hold raw"
     );
 }
 
