@@ -2107,6 +2107,13 @@ impl Engine {
         self.backspace_down = false;
     }
 
+    /// Any key went up. `keep_repeats_raw` tells a held key from a deliberate
+    /// double press with this, not with a stopwatch: an autorepeat arrives as
+    /// a press with no release in between.
+    pub fn note_key_released(&mut self) {
+        self.wrapper.note_key_released();
+    }
+
     /// The Backspace was forwarded: the application's buffer lost its last
     /// character. The per-key features keyed on `last_char` (em-dash,
     /// double space, the emoji/URL arms) must not fire on the deleted
