@@ -138,8 +138,25 @@ pub(super) fn list_button(label: &str) -> gtk4::Button {
 /// shape the time/date row uses, where two choices share one line.
 pub(super) fn plain_dropdown(labels: &[&str]) -> gtk4::DropDown {
     let refs: Vec<&str> = labels.to_vec();
-    gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE)
+    let dd = gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE);
+    // GtkDropDown sizes its button from the selected label, which shifts the
+    // row (and the window's width request) every time the choice changes. Pin
+    // the widest label instead, plus room for the drop arrow and padding.
+    let widest = labels
+        .iter()
+        .map(|label| {
+            let probe = gtk4::Label::new(Some(label));
+            probe.measure(gtk4::Orientation::Horizontal, -1).0
+        })
+        .max()
+        .unwrap_or(0);
+    dd.set_size_request(widest + DROPDOWN_CHROME_PX, -1);
+    dd
 }
+
+/// The arrow and padding a dropdown adds around its label, generous on
+/// purpose: the pin only has to stop the row moving.
+const DROPDOWN_CHROME_PX: i32 = 44;
 
 pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::ComboRow {
     let row = adw::ComboRow::new();

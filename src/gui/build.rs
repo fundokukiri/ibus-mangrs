@@ -220,6 +220,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
         &pages::experimental::retone_line(0, 0),
     );
+    // The subtitle changes with the two dropdowns: one line, ellipsized, so a
+    // longer sentence never re-wraps the row or widens the window.
+    retone_committed.set_subtitle_lines(1);
     {
         let dot = gtk4::Label::new(Some("·"));
         dot.add_css_class("dim-label");
