@@ -546,9 +546,15 @@ impl BambooWrapper {
         // composed key and Backspace stay exact. Last of the guards: its
         // override wins, a hold is always raw.
         if repeat_raw {
+            // The hold's own answer is the raw keys — not what the first two
+            // presses composed. A hold that starts on top of a mark (`o`,
+            // `o` -> `ô`, then the third `o` arrives with the finger still
+            // down) drops that mark here, so the screen shows `ooo` and the
+            // rest of the hold streams beside it.
             debug_log::log("buf exp=raw_repeat held=1");
-            new_output = format!("{prev}{c}");
+            new_output = self.raw.clone();
             self.output_override = Some(new_output.clone());
+            self.kept_composition = false;
         }
         new_output
     }
