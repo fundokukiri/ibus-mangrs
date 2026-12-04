@@ -6381,6 +6381,28 @@ fn keep_repeats_raw_a_hold_without_release_events_uses_the_stopwatch() {
 }
 
 #[test]
+fn keep_repeats_raw_a_lost_release_expires_after_a_second() {
+    // A release the engine never sees — the key went up while another window
+    // had focus. A press that long after the last one is a new press, not a
+    // hold, so the double composes instead of streaming raw forever.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    assert_eq!(buf, "ô", "a new press after the ceiling composes");
+}
+
+#[test]
 fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
     // Hold, release, then a deliberate double: the double must compose again.
     let mut e = engine(Mode::Flow, hold_config());
