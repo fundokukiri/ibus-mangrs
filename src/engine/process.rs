@@ -593,6 +593,12 @@ impl Engine {
         if !self.auto_restore || word.is_empty() || word == raw {
             return false;
         }
+        // A key is being held: the screen carries the raw trail the hold
+        // streams, and rewriting it at a word break changes letters under the
+        // user's finger (`ôooooooo` + space used to become `ooooooooo`).
+        if self.wrapper.hold_at_word_end() {
+            return false;
+        }
         if valid_prefix {
             // The prefix verdict is lenient, and it is what keeps an
             // extendable `đuo` composed — but it also calls a mark on a vowel
@@ -1280,7 +1286,14 @@ impl Engine {
         // Vietnamese syllable (English typing). The raw keys already sit in
         // the application — keep them instead of rewriting the word into a
         // syllable the user never meant (same gate as the inline modes).
-        if self.auto_restore && !valid && !self.wrapper.undo_in_word() {
+        // A held key's letters are already on screen and must not be
+        // rewritten at a word break (`ôooooooo` + space used to turn into
+        // `ooooooooo` under the finger).
+        if self.auto_restore
+            && !valid
+            && !self.wrapper.undo_in_word()
+            && !self.wrapper.hold_at_word_end()
+        {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
