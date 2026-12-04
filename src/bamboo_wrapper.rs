@@ -13,6 +13,13 @@ use std::time::{Duration, Instant};
 /// first-repeat delay: the gap that makes a repeated char an autorepeat.
 const REPEAT_GAP_THRESHOLD: Duration = Duration::from_millis(400);
 
+/// `keep_repeats_raw` release path: how long a press may follow the last one
+/// and still count as the same hold. A real repeat comes at the keyboard's
+/// rate (tens of ms, first one at the OS delay, under a second); a press that
+/// long after the last one is a new press whose release the engine missed —
+/// a key let go while a window lost focus.
+const REPEAT_HOLD_CEILING: Duration = Duration::from_secs(1);
+
 /// One keystroke's effect on the text already on screen.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Edit {
@@ -400,7 +407,9 @@ impl BambooWrapper {
                         // a release in between is a deliberate double press —
                         // so `oo` composes as usual however slowly it is
                         // typed, and a hold stays raw however fast it repeats.
-                        !self.key_released
+                        // The ceiling only bounds a release the engine never
+                        // saw (the key went up while another window had focus).
+                        !self.key_released && now.duration_since(w.at) <= REPEAT_HOLD_CEILING
                     } else {
                         let gap = now.duration_since(w.at);
                         (w.latched && gap < REPEAT_GAP_THRESHOLD) || gap >= REPEAT_GAP_THRESHOLD
