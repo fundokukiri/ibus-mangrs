@@ -7456,25 +7456,22 @@ fn retone_repairs_a_word_from_a_caret_inside_it() {
     // The letters after the caret belong to the word, so the delete starts
     // before the caret (offset -3, five characters) and the word lands whole.
     let actions = e.set_surrounding("chsào".into(), 3);
-    // The rewrite lands the word whole, so the commit leaves the caret behind
-    // it; "Sửa, giữ chỗ" walks it back to the key's own index — the place the
-    // caret held when the key was pressed — one Left press per letter.
+    // The rewrite lands the word whole, so the commit leaves the caret right
+    // after it — the word's end, wherever the key landed.
     assert_eq!(
         actions,
         vec![
             Action::DeleteSurrounding { offset: -3, n: 5 },
-            Action::Commit("cháo".into()),
-            Action::ForwardLeft(2)
+            Action::Commit("cháo".into())
         ]
     );
 }
 
 #[test]
-fn retone_keeps_the_caret_where_the_user_typed() {
-    // The owner's case: the caret sits in the middle of a long word and the
-    // commit leaves it behind the whole rewrite, so the letters from the key's
-    // index on are walked back. Measured live: `n=1` too few left the caret one
-    // character past the place (`cursor=7` where it was 6).
+fn retone_mark_choice_leaves_the_caret_after_the_word() {
+    // The repair is one commit, so the caret sits right after the rewritten
+    // word however deep inside it the key landed: `nghiêng` with the caret
+    // before `iê` still ends up behind the whole word, ready to type on.
     let mut e = retone_setup_mid("nghiêng", 3);
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     let actions = e.set_surrounding("nghsiêng".into(), 4);
@@ -7482,23 +7479,13 @@ fn retone_keeps_the_caret_where_the_user_typed() {
         actions,
         vec![
             Action::DeleteSurrounding { offset: -4, n: 8 },
-            Action::Commit("nghiếng".into()),
-            Action::ForwardLeft(4)
+            Action::Commit("nghiếng".into())
         ],
         "{actions:?}"
     );
-    // The same place, measured from the owner's log: `xin ch|ao` + `s` left
-    // `cursor=7` inside `xin chào` (one past the spot, because one Left was
-    // missing), so the walk has to be two.
-    let mut e = retone_setup_mid("xin chao các bạn", 6);
-    assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    assert_eq!(
-        e.set_surrounding("xin chfao các bạn".into(), 7),
-        vec![
-            Action::DeleteSurrounding { offset: -3, n: 5 },
-            Action::Commit("chào".into()),
-            Action::ForwardLeft(2)
-        ]
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
+        "the default choice never moves the caret: {actions:?}"
     );
 }
 
@@ -7597,9 +7584,11 @@ fn retone_chains_tone_keys_on_the_same_word() {
     );
     e.set_surrounding("chảo".into(), 4);
     assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    // A key over the mark the word already has drops the mark and keeps the
+    // letter, exactly as it does inside a live word.
     assert_eq!(
         land_key(&mut e, "chảo", 'r'),
-        vec![Action::DeleteBefore(5), Action::Commit("chảo".into())]
+        vec![Action::DeleteBefore(5), Action::Commit("chaor".into())]
     );
 }
 
@@ -7657,10 +7646,40 @@ fn retone_line_end_choice_does_not_walk_past_a_newline() {
 }
 
 #[test]
-fn retone_same_mark_keeps_it_in_both_choices() {
-    // The owner's rule covers both working choices: a tone key over the mark
-    // the word already has leaves the mark alone (`chào` + `f` stays `chào`)
-    // instead of taking it off. "Sửa, về cuối" only walks the caret after.
+fn retone_same_key_keeps_its_letter_like_typing_in_the_word() {
+    // The in-word rule, applied to a committed word: a tone key over the mark
+    // the word already has drops the mark and keeps the letter the
+    // application typed (`chào` + `f` -> `chaof`, the same shape
+    // `buf mark=undone` reports inside a live word).
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 'f'),
+        vec![Action::DeleteBefore(5), Action::Commit("chaof".into())],
+        "the mark goes, the letter stays, the caret is behind it"
+    );
+}
+
+#[test]
+fn retone_same_key_inside_the_word_keeps_its_letter() {
+    // A caret inside the word: the letter lands where it was typed and the
+    // mark goes; the commit leaves the caret behind the whole word, where a
+    // repair starts and where typing continues.
+    let mut e = retone_setup_mid("chào", 2);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("chfào".into(), 3),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("chfao".into())
+        ]
+    );
+}
+
+#[test]
+fn retone_line_end_keeps_its_letter_too() {
+    // "Sửa, về cuối" shares the in-word rule; only the caret walk differs.
     let mut e = retone_setup("chào", Mode::Preedit, true, false);
     e.apply_config(&Config {
         mode: Mode::Preedit.into(),
@@ -7671,17 +7690,9 @@ fn retone_same_mark_keeps_it_in_both_choices() {
     e.note_caret_click();
     e.set_surrounding("chào".into(), 4);
     assert_eq!(e.process_char('f'), vec![Action::Forward]);
-    let actions = e.set_surrounding("chàof".into(), 5);
     assert_eq!(
-        actions.first(),
-        Some(&Action::DeleteBefore(5)),
-        "{actions:?}"
-    );
-    assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::Commit(t) if t == "chào")),
-        "the mark stays in \"về cuối\" too: {actions:?}"
+        e.set_surrounding("chàof".into(), 5),
+        vec![Action::DeleteBefore(5), Action::Commit("chaof".into())]
     );
 }
 

@@ -212,18 +212,21 @@ impl Engine {
         {
             return Vec::new();
         }
-        // The owner's rule: a tone key over the mark the word already has no
-        // longer takes it off (`chào` + `f` must stay `chào`). The rewrite puts
-        // the word back exactly as it was and the key is gone; only the
-        // remove-mark key (`z` for the Telex family, `0` for VNI/VIQR) drops a
-        // mark. Both caret choices share this — "Sửa, về cuối" only walks the
-        // caret afterwards.
+        // The in-word rule, kept identical here: a tone key over the mark the
+        // word already has drops the mark and keeps the letter the
+        // application typed (`chào` + `f` -> `chaof`, the `buf mark=undone`
+        // shape), so the caret sits where the user put the key. Both caret
+        // choices share it — "Sửa, về cuối" only walks the caret afterwards.
+        // The remove-mark key is the one exception: it drops the mark without
+        // leaving its letter.
         let remover = crate::bamboo_wrapper::remove_mark_keys(self.wrapper.method())
             .contains(&pending.key.to_ascii_lowercase());
         let mut landed = toned.clone();
         if toned == crate::bamboo_wrapper::without_tone(&word) && !remover {
-            debug_log::log("buf retone keep=mark why=same_mark");
-            landed = word.clone();
+            let mut chars: Vec<char> = toned.chars().collect();
+            chars.insert(at - start, pending.key);
+            landed = chars.into_iter().collect();
+            debug_log::log("buf retone keep=letter why=same_mark");
         }
         let n = handled as u32;
         debug_log::log(&format!("buf retone len={n} mode=confirmed"));
@@ -256,26 +259,11 @@ impl Engine {
             return Vec::new();
         };
         let mut actions = vec![delete, Action::Commit(encode(self.charset, &landed))];
-        // "Sửa dấu + đưa caret về cuối dòng": the commit leaves the caret at
-        // the end of the repaired word, so the rest of the line is walked with
-        // Right presses — the only transport that can move a caret. A line
-        // end the report window hides (or a soft wrap) still stops there.
-        // "Sửa, giữ chỗ": the commit leaves the caret behind the whole word
-        // (the word was typed as one run), while the user was typing inside
-        // it — the caret must land back where it was when the key was pressed,
-        // which is the key's own index: `xin ch|ao` + `s` puts the caret at
-        // `xin ch|ào`, not after the `à` and not at the word's end (the
-        // owner's log measured `cursor=7`, one character past the place).
-        // The letters from the key's index on are what the commit pushed in
-        // front of it, so exactly those are walked back Left, one real key
-        // event each — the only transport that moves a caret.
-        if self.retone == crate::config::RetoneMode::Mark {
-            let left = end.saturating_sub(at + 1);
-            if left > 0 {
-                debug_log::log(&format!("buf retone caret=kept n={left}"));
-                actions.push(Action::ForwardLeft(left as u32));
-            }
-        }
+        // The word is rewritten as one commit, which leaves the caret right
+        // after it — the word's end, where a repair starts and where the user
+        // keeps typing. "Sửa, về cuối" walks the rest of the line with Right
+        // presses, the only transport that can move a caret; a line end the
+        // report window hides (or a soft wrap) still stops there.
         if self.retone == crate::config::RetoneMode::MarkLineEnd {
             // The rewritten run occupies [start, end) on screen; the caret
             // sits right behind it, so the line's tail is what follows it.
