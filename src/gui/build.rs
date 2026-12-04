@@ -227,6 +227,14 @@ pub(super) fn widgets() -> Rc<Ui> {
         ),
         &labels(RETONE_SCOPES),
     );
+    {
+        // The scope means nothing while the fix is off, so the row follows
+        // that combo as the user flips it — not only on a config reload.
+        let scope = retone_scope.clone();
+        retone_committed.connect_selected_notify(move |row| {
+            scope.set_sensitive(row.selected() != 0);
+        });
+    }
     let forward_repeat = switch_row(
         &t(
             "rows.forward_repeat.title",
