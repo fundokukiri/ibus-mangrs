@@ -81,6 +81,8 @@ pub struct Tuning {
     pub flow_atomic_rewrite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_committed: Option<crate::config::RetoneMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retone_scope: Option<crate::config::RetoneScope>,
     // --- choices ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<crate::config::MethodConfig>,
@@ -133,6 +135,9 @@ impl Tuning {
         );
         if let Some(v) = self.retone_committed {
             c.retone_committed = v;
+        }
+        if let Some(v) = self.retone_scope {
+            c.retone_scope = v;
         }
         if let Some(v) = self.method {
             c.method = v;
@@ -200,6 +205,7 @@ impl Tuning {
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
             "retone_committed" => is!(self.retone_committed),
+            "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             _ => false,
         }
@@ -232,6 +238,7 @@ impl Tuning {
             suggest_words: Some(c.suggest_words),
             flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
             retone_committed: Some(c.retone_committed),
+            retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
             ..Self::default()
         }
@@ -282,6 +289,7 @@ impl Tuning {
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
             "retone_committed" => self.retone_committed = value.and_then(from_value),
+            "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }
@@ -365,6 +373,26 @@ pub fn matched_pattern<'a>(rules: &'a [AppRule], target: Option<&str>) -> Option
 mod tests {
     use super::*;
     use crate::config::{AppRule, ModeConfig};
+
+    /// The retone fix and its scope are one answer for the user, so an app's
+    /// block has to carry both keys and hand them back together.
+    #[test]
+    fn the_retone_pair_travels_together() {
+        let mut t = Tuning::default();
+        assert!(t.set_choice("retone_committed", Some("mark_line_end")));
+        assert!(t.set_choice("retone_scope", Some("anywhere")));
+        let mut c = crate::config::Config::default();
+        t.apply_to(&mut c);
+        assert_eq!(c.retone_committed, crate::config::RetoneMode::MarkLineEnd);
+        assert_eq!(c.retone_scope, crate::config::RetoneScope::Anywhere);
+        let back = Tuning::from_config(&c);
+        assert!(back.choice_is("retone_committed", "mark_line_end"));
+        assert!(back.choice_is("retone_scope", "anywhere"));
+        // The block's own spelling, as config.toml stores it.
+        let parsed: Tuning = toml::from_str("retone_scope = \"word_end\"").expect("a block");
+        assert!(parsed.choice_is("retone_scope", "word_end"));
+        assert!(!parsed.choice_is("retone_scope", "anywhere"));
+    }
 
     fn rule(pattern: &str) -> AppRule {
         AppRule {
