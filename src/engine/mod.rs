@@ -359,6 +359,9 @@ pub struct Engine {
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
+    /// Where `retone` may act: the word's end only (the shipped default) or
+    /// inside the word too. Read per key; no effect while `retone` is off.
+    retone_scope: crate::config::RetoneScope,
     /// The caret move waiting for a tone key: when it happened, and the caret
     /// the engine believed then. Both only written while the feature is on.
     retone_armed_at: Option<Instant>,
@@ -720,6 +723,7 @@ impl Engine {
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
             retone: crate::config::RetoneMode::Off,
+            retone_scope: crate::config::RetoneScope::WordEnd,
             retone_armed_at: None,
             retone_armed_cursor: None,
             retone_armed_click: false,
@@ -913,6 +917,11 @@ impl Engine {
             config.retone_committed
         } else {
             crate::config::RetoneMode::Off
+        };
+        self.retone_scope = if experimental {
+            config.retone_scope
+        } else {
+            crate::config::RetoneScope::WordEnd
         };
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;

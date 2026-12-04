@@ -78,7 +78,10 @@ Turn it on in the *Trials* page. Put the caret in or right after a finished word
 key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
 `Xin chao|`) — then press a tone key: the whole word takes the mark in place (`chao` + `f` gives
 `chào`). Three choices: *Off*, *Fix in place* (the caret stops at the word's end after the fix),
-*Fix, line end* (the caret moves to the end of the line). The rule is the typing rule itself:
+*Fix, line end* (the caret moves to the end of the line). The *Where the fix applies* row decides
+where the caret may sit: *Word end* (the default — a tone key inside a word only inserts a letter) or
+*Inside too* (a word is repaired from the middle as well); that row is greyed out while the feature is
+*Off*. The rule is the typing rule itself:
 pressing the mark the word already has **drops the mark and keeps the letter** (`chào` + `f` gives
 `chaof`), a different tone key changes the mark (`chào` + `s` gives `cháo`), and a mark comes off
 without a letter with the remove-mark key — `z` for Telex, `0` for VNI/VIQR (`chào` + `z` gives
