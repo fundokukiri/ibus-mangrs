@@ -1316,12 +1316,12 @@ fn the_scope_row_fades_while_the_fix_is_off() {
 
     // The row follows the switch as the user flips it: no reload involved,
     // which is what the owner saw still live after choosing Tắt.
-    ui.retone_committed.set_selected(0);
+    ui.retone_mode.set_selected(0);
     assert!(
         !ui.retone_scope.is_sensitive(),
         "choosing Tắt dims the scope row at once"
     );
-    ui.retone_committed.set_selected(1);
+    ui.retone_mode.set_selected(1);
     assert!(
         ui.retone_scope.is_sensitive(),
         "and picking the fix back makes it live"
@@ -1350,7 +1350,7 @@ fn the_scope_row_fades_while_the_fix_is_off() {
         "the reopened gate gives the scope row back"
     );
     assert_eq!(
-        ui.retone_committed.selected(),
+        ui.retone_mode.selected(),
         1,
         "with the fix's saved choice showing"
     );
@@ -3255,7 +3255,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let on = Config::load();
     ui.refresh(&on, &macros);
     assert!(ui.suggest_words.is_active());
-    assert_eq!(ui.retone_committed.selected(), 1);
+    assert_eq!(ui.retone_mode.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
     // swap, so one save here used to wipe the file.
@@ -3818,12 +3818,12 @@ fn the_restore_switch_saves_its_key() {
 fn the_retone_switch_saves_its_key() {
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
-    assert_eq!(ui.retone_committed.selected(), 0, "the feature ships off");
+    assert_eq!(ui.retone_mode.selected(), 0, "the feature ships off");
     // `read()` reports the file's experimental fields while the gate is off.
     ui.experimental_features.set_active(true);
-    ui.retone_committed.set_selected(1);
+    ui.retone_mode.set_selected(1);
     assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
-    ui.retone_committed.set_selected(2);
+    ui.retone_mode.set_selected(2);
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }

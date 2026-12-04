@@ -264,11 +264,13 @@ title = "Giữ phím lặp như bàn phím thường"
 subtitle = "giữ o → oooo, không ghép thành ô"
 [rows.retone_committed]
 title = "Sửa dấu từ đã gõ"
-subtitle = "Đưa con trỏ vào từ, gõ dấu mới"
 
-[rows.retone_scope]
-title = "Phạm vi sửa dấu"
-subtitle = "chỉ cuối từ, hoặc cả trong từ"
+[rows.retone_committed.sub]
+off = "tắt: gõ như bình thường"
+mark_end = "sửa từ trước con trỏ, con trỏ ở cuối từ"
+mark_any = "sửa cả trong từ, con trỏ ở cuối từ"
+line_end = "sửa từ trước con trỏ, xong về cuối dòng"
+line_any = "sửa cả trong từ, xong về cuối dòng"
 
 [rows.suggest_words]
 title = "Gợi ý từ khi gõ"
@@ -740,7 +742,6 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở Cài đặt"
 
 [tips]
-retone_scope = "Chỉ sửa khi con trỏ nằm ngay sau từ (mặc định), hoặc cho phép cả khi con trỏ ở giữa từ. Không có tác dụng khi Sửa dấu từ đã gõ đang tắt."
 adaptive_wait = "Khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tùy chỉnh gõ vẫn là mức tối thiểu."
 debug_buffer = "Chữ đang có trong ô thử, lấy ngay từ ô chứ không phải từ bộ gõ."
 debug_log_pause = "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại."
@@ -761,7 +762,7 @@ free = "Cho dấu đứng tự do trong từ, không buộc phải nằm ở ngu
 auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello.'
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
-retone_committed = "Đặt con trỏ trong hoặc sau một từ đã gõ (mũi tên hoặc bấm chuột) rồi gõ phím dấu: chao + f → chào. Gõ lại đúng dấu đó thì bỏ dấu và giữ chữ; z gỡ dấu. Về cuối dòng: con trỏ tới cuối dòng sau khi sửa. Cần app báo chữ quanh con trỏ."
+retone_committed = "Đặt con trỏ trong hoặc sau một từ đã gõ rồi gõ phím dấu: chao + f → chào. Gõ lại đúng dấu đó thì bỏ dấu và giữ chữ; z gỡ dấu. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hay cả khi con trỏ ở giữa từ. Cần app báo chữ quanh con trỏ."
 flow_atomic_rewrite = "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần, nên ứng dụng hiện đúng từ ngay và không thấy chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
