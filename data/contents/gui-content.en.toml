@@ -264,6 +264,10 @@ subtitle = "hold o → oooo, not ô"
 title = "Fix the mark of a typed word"
 subtitle = "Caret in a word, press a tone key"
 
+[rows.retone_scope]
+title = "Where the fix applies"
+subtitle = "at the word's end, or inside it too"
+
 [rows.suggest_words]
 title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
@@ -734,6 +738,7 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
+retone_scope = "Fix with the caret right after the word (the default), or inside the word as well. No effect while Fix the mark of a typed word is off."
 adaptive_wait = "When an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Typing tuning stays the floor."
 debug_buffer = "The text currently in the test box, read from the box itself rather than from the IME."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."

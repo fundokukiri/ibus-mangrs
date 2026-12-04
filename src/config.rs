@@ -62,6 +62,11 @@ pub struct Config {
     /// Needs a client that reports its surrounding text. Off by default.
     #[serde(default, deserialize_with = "retone_mode_from_toml")]
     pub retone_committed: RetoneMode,
+    /// Experimental: where that fix may act — only at the word's end (the
+    /// default) or with the caret inside the word too. No effect while
+    /// `retone_committed` is off.
+    #[serde(default)]
+    pub retone_scope: RetoneScope,
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
@@ -691,6 +696,36 @@ impl RetoneMode {
     }
 }
 
+/// Where the experimental retone may act: only with the caret right after the
+/// word (the shipped default — a key typed inside a word is an edit, not a
+/// mark), or with the caret anywhere in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RetoneScope {
+    /// The caret must sit at the word's end.
+    #[default]
+    WordEnd,
+    /// The caret may sit inside the word too: it repairs the whole word.
+    Anywhere,
+}
+
+impl RetoneScope {
+    /// The combo index order in the settings window, the read/save contract.
+    pub fn index(self) -> u32 {
+        match self {
+            RetoneScope::WordEnd => 0,
+            RetoneScope::Anywhere => 1,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => RetoneScope::Anywhere,
+            _ => RetoneScope::WordEnd,
+        }
+    }
+}
+
 /// TOML reads the switch as a name (`off`, `mark`, `mark_line_end`); a file
 /// written while it was an on/off switch still holds `true`/`false`, which
 /// must not reset the rest of the config.
@@ -1027,6 +1062,7 @@ impl Default for Config {
             keep_repeats_raw: false,
             flow_atomic_rewrite: false,
             retone_committed: RetoneMode::Off,
+            retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
@@ -1381,6 +1417,16 @@ mod tests {
         assert_eq!(c.retone_committed, RetoneMode::Mark);
         let c = Config::from_toml("retone_committed = \"mark_line_end\"\n");
         assert_eq!(c.retone_committed, RetoneMode::MarkLineEnd);
+        // The scope row: the word's end is the shipped default, so a file
+        // written before the row existed keeps today's behavior.
+        let c = Config::from_toml("retone_scope = \"anywhere\"\n");
+        assert_eq!(c.retone_scope, RetoneScope::Anywhere);
+        let c = Config::from_toml("retone_scope = \"word_end\"\n");
+        assert_eq!(c.retone_scope, RetoneScope::WordEnd);
+        assert_eq!(
+            Config::from_toml("mode = \"telex\"\n").retone_scope,
+            RetoneScope::WordEnd
+        );
         // Round trip: what the settings window saves reads back the same.
         for mode in [RetoneMode::Off, RetoneMode::Mark, RetoneMode::MarkLineEnd] {
             let text = toml::to_string(&Config {

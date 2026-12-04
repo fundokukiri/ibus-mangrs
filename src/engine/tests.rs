@@ -7449,9 +7449,16 @@ fn retone_needs_the_experimental_gate() {
 #[test]
 fn retone_repairs_a_word_from_a_caret_inside_it() {
     // A caret inside the word (a click or an arrow key between two letters)
-    // repairs the whole word: the key lands in the middle, and the letters
-    // after it belong to the word as much as the ones before.
+    // repairs the whole word, with the scope that allows it: the key lands in
+    // the middle, and the letters after it belong to the word as much as the
+    // ones before.
     let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     // The letters after the caret belong to the word, so the delete starts
     // before the caret (offset -3, five characters) and the word lands whole.
@@ -7473,6 +7480,12 @@ fn retone_mark_choice_leaves_the_caret_after_the_word() {
     // word however deep inside it the key landed: `nghiêng` with the caret
     // before `iê` still ends up behind the whole word, ready to type on.
     let mut e = retone_setup_mid("nghiêng", 3);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     let actions = e.set_surrounding("nghsiêng".into(), 4);
     assert_eq!(
@@ -7486,6 +7499,53 @@ fn retone_mark_choice_leaves_the_caret_after_the_word() {
     assert!(
         !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
         "the default choice never moves the caret: {actions:?}"
+    );
+}
+
+#[test]
+fn retone_word_end_scope_leaves_a_key_typed_inside_the_word_alone() {
+    // The shipped scope: the caret must sit right after the word, so a key
+    // typed inside it is an edit. The word keeps its mark and the letter
+    // stays where the application put it (`chà|o` + `f` -> `chàfo`) instead of
+    // the whole word being rewritten without its mark (`chafo`).
+    let mut e = retone_setup_mid("chào", 2);
+    assert_eq!(e.retone_scope, crate::config::RetoneScope::WordEnd);
+    let actions = e.process_char('f');
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
+        )),
+        "the key types as a plain letter: {actions:?}"
+    );
+    assert!(
+        e.pending_retone.is_none(),
+        "nothing was armed for a rewrite"
+    );
+    assert!(
+        e.set_surrounding("chfào".into(), 3).is_empty(),
+        "the word must stay exactly as the application shows it"
+    );
+}
+
+#[test]
+fn retone_anywhere_scope_rewrites_from_inside_the_word() {
+    // The opt-in scope keeps the old reach: the same key inside the word
+    // repairs it (`chà|o` + `s` -> `cháo`).
+    let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("chsào".into(), 3),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("cháo".into())
+        ]
     );
 }
 
@@ -7663,10 +7723,16 @@ fn retone_same_key_keeps_its_letter_like_typing_in_the_word() {
 
 #[test]
 fn retone_same_key_inside_the_word_keeps_its_letter() {
-    // A caret inside the word: the letter lands where it was typed and the
-    // mark goes; the commit leaves the caret behind the whole word, where a
-    // repair starts and where typing continues.
+    // A caret inside the word, with the scope that allows it: the letter
+    // lands where it was typed and the mark goes; the commit leaves the caret
+    // behind the whole word, where a repair starts and where typing continues.
     let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
     assert_eq!(e.process_char('f'), vec![Action::Forward]);
     assert_eq!(
         e.set_surrounding("chfào".into(), 3),

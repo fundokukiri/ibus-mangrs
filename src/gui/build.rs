@@ -219,6 +219,14 @@ pub(super) fn widgets() -> Rc<Ui> {
         ),
         &labels(RETONE_MODES),
     );
+    let retone_scope = combo_row(
+        &t("rows.retone_scope.title", "Phạm vi sửa dấu"),
+        &t(
+            "rows.retone_scope.subtitle",
+            "chỉ cuối từ, hoặc cả trong từ",
+        ),
+        &labels(RETONE_SCOPES),
+    );
     let forward_repeat = switch_row(
         &t(
             "rows.forward_repeat.title",
@@ -644,6 +652,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
     );
     tip!(
+        retone_scope,
+        "tips.retone_scope",
+        "Chỉ sửa khi con trỏ nằm ngay sau từ (mặc định), hoặc cho phép cả khi con trỏ ở giữa từ. Không có tác dụng khi Sửa dấu từ đã gõ đang tắt."
+    );
+    tip!(
         suggest_words,
         "tips.suggest_words",
         "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
@@ -728,6 +741,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         flow_atomic_rewrite,
         retone_committed,
+        retone_scope,
         suggest_words,
         forward_repeat,
         dodge_fix,
