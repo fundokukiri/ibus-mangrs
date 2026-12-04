@@ -199,6 +199,9 @@ pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
     ("Sửa, giữ chỗ", "Fix in place"),
     ("Sửa, về cuối", "Fix, line end"),
 ];
+/// The experimental retone's two scopes, in `RetoneScope` order.
+pub(crate) const RETONE_SCOPES: &[(&str, &str)] =
+    &[("Cuối từ", "Word end"), ("Cả trong từ", "Inside too")];
 /// The values behind `RETONE_MODES`, in the same order.
 pub(crate) const RETONE_VALUES: &[&str] = &["off", "mark", "mark_line_end"];
 /// The nav-key behaviors while a preedit commit is pending, in
@@ -350,6 +353,9 @@ struct Ui {
     /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
     /// committed word repairs its mark (see `engine::retone`).
     retone_committed: adw::ComboRow,
+    /// Experimental "Phạm vi sửa dấu": the word's end only (default) or the
+    /// caret inside the word too. Dimmed while the fix is off.
+    retone_scope: adw::ComboRow,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -760,6 +766,9 @@ impl Ui {
             .set_active(config.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(config.retone_committed));
+        self.retone_scope.set_selected(config.retone_scope.index());
+        self.retone_scope
+            .set_sensitive(config.retone_committed.is_on());
         self.suggest_words.set_active(config.suggest_words);
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
@@ -945,6 +954,7 @@ impl Ui {
             2 => RetoneMode::MarkLineEnd,
             _ => RetoneMode::Off,
         };
+        config.retone_scope = crate::config::RetoneScope::from_index(self.retone_scope.selected());
         config.suggest_words = self.suggest_words.is_active();
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
@@ -1006,6 +1016,7 @@ impl Ui {
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
             config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.retone_committed = saved_experimental.retone_committed;
+            config.retone_scope = saved_experimental.retone_scope;
             config.suggest_words = saved_experimental.suggest_words;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
@@ -1028,17 +1039,22 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 6] = [
+        let rows: [&gtk4::Widget; 7] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.retone_committed.upcast_ref(),
+            self.retone_scope.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
             row.set_sensitive(on);
         }
+        // The scope row also rides the fix's own switch: opening the gate
+        // must not bring it back while "Sửa dấu từ đã gõ" is off.
+        self.retone_scope
+            .set_sensitive(on && self.retone_committed.selected() != 0);
     }
 
     /// Display the shipped defaults on the experimental rows while the gate
@@ -1055,6 +1071,8 @@ impl Ui {
         self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(d.retone_committed));
+        self.retone_scope.set_selected(d.retone_scope.index());
+        self.retone_scope.set_sensitive(d.retone_committed.is_on());
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
@@ -1075,6 +1093,8 @@ impl Ui {
         self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
         self.retone_committed
             .set_selected(retone_selected(c.retone_committed));
+        self.retone_scope.set_selected(c.retone_scope.index());
+        self.retone_scope.set_sensitive(c.retone_committed.is_on());
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend

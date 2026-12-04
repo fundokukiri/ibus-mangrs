@@ -266,6 +266,10 @@ subtitle = "giữ o → oooo, không ghép thành ô"
 title = "Sửa dấu từ đã gõ"
 subtitle = "Đưa con trỏ vào từ, gõ dấu mới"
 
+[rows.retone_scope]
+title = "Phạm vi sửa dấu"
+subtitle = "chỉ cuối từ, hoặc cả trong từ"
+
 [rows.suggest_words]
 title = "Gợi ý từ khi gõ"
 subtitle = "Dải gợi ý cạnh con trỏ"
@@ -736,6 +740,7 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở Cài đặt"
 
 [tips]
+retone_scope = "Chỉ sửa khi con trỏ nằm ngay sau từ (mặc định), hoặc cho phép cả khi con trỏ ở giữa từ. Không có tác dụng khi Sửa dấu từ đã gõ đang tắt."
 adaptive_wait = "Khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tùy chỉnh gõ vẫn là mức tối thiểu."
 debug_buffer = "Chữ đang có trong ô thử, lấy ngay từ ô chứ không phải từ bộ gõ."
 debug_log_pause = "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại."

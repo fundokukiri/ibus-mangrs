@@ -55,6 +55,20 @@ impl Engine {
         (!start.eq(&end)).then(|| chars[start..end].iter().collect())
     }
 
+    /// Whether the caret sits between the word's letters rather than right
+    /// after them. The "word end only" scope refuses to rewrite from inside:
+    /// a key typed there is an edit, and rewriting the word would drop the
+    /// mark of a word the user still needs (`chà|o` + `f` -> `chafo`).
+    fn caret_is_inside_word(&self) -> bool {
+        let Some((text, cursor)) = self.surrounding.as_ref() else {
+            return false;
+        };
+        let chars: Vec<char> = text.chars().collect();
+        let at = (*cursor as usize).min(chars.len());
+        let (start, end) = run_bounds(&chars, at);
+        start < at && at < end
+    }
+
     /// The word `word` with tone key `c` applied. Its own wrapper, so the
     /// composition in flight keeps whatever the user does next. The word is
     /// rebuilt from its *untoned* base — rebuilt from the toned screen the
@@ -116,6 +130,17 @@ impl Engine {
             if armed_cursor == Some(cursor) {
                 return None;
             }
+        }
+        // The caret's place decides for the shipped scope: a key typed
+        // inside the word is an edit, not a repair. A click's report is
+        // stale, so the landing report (`settle_pending_retone`) is the one
+        // that can still refuse below.
+        if !click
+            && self.retone_scope == crate::config::RetoneScope::WordEnd
+            && self.caret_is_inside_word()
+        {
+            debug_log::log("buf retone skipped why=inside_word ok=0");
+            return None;
         }
         if !self.wrapper.is_enabled()
             || self.wrapper.has_composition()
@@ -191,6 +216,14 @@ impl Engine {
         // The word the key landed in, key included: inside a word the letters
         // after the caret belong to it as well.
         let (start, end) = run_bounds(&chars, at);
+        // Letters after the key mean it landed inside the word: the
+        // "word end only" scope leaves the text exactly as the user sees it
+        // (their letter stays where the application put it) instead of
+        // rewriting the whole word.
+        if self.retone_scope == crate::config::RetoneScope::WordEnd && end > at + 1 {
+            debug_log::log("buf retone skipped why=inside_word ok=0");
+            return Vec::new();
+        }
         let handled = end - start;
         let word: String = chars[start..start + handled]
             .iter()

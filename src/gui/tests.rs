@@ -91,6 +91,7 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
+    the_scope_row_fades_while_the_fix_is_off();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
     the_marker_pause_follows_the_address_bar_style();
@@ -1272,6 +1273,48 @@ fn the_trial_rows_follow_the_trial_gate() {
 /// Every choice row lists the settings window's own items, and every value it
 /// carries is a spelling `config.toml` accepts — a typo here would silently
 /// pick nothing.
+/// The scope row only means something while the fix itself runs: with
+/// "Sửa dấu từ đã gõ" on Tắt it is greyed out, and the choice it carries
+/// round-trips through the window's own read.
+fn the_scope_row_fades_while_the_fix_is_off() {
+    let ui = widgets();
+    let macros = crate::gui::Macros::load();
+    let off = crate::config::Config {
+        retone_committed: crate::config::RetoneMode::Off,
+        retone_scope: crate::config::RetoneScope::WordEnd,
+        experimental_features: true,
+        ..crate::config::Config::default()
+    };
+    ui.refresh(&off, &macros);
+    assert!(
+        !ui.retone_scope.is_sensitive(),
+        "the scope row waits while the fix is off"
+    );
+    assert_eq!(ui.retone_scope.selected(), 0, "and shows word end");
+
+    let on = crate::config::Config {
+        retone_committed: crate::config::RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..crate::config::Config::default()
+    };
+    ui.refresh(&on, &macros);
+    assert!(
+        ui.retone_scope.is_sensitive(),
+        "the fix on makes the scope row live"
+    );
+    assert_eq!(
+        ui.retone_scope.selected(),
+        1,
+        "anywhere shows as the second"
+    );
+    assert_eq!(
+        ui.read().retone_scope,
+        crate::config::RetoneScope::Anywhere,
+        "the choice round-trips through read"
+    );
+}
+
 fn the_choice_rows_carry_the_settings_windows_own_items() {
     use crate::gui::pages::app_tuning_dialog::{Row, GROUPS};
     for group in GROUPS {
@@ -1654,6 +1697,7 @@ fn refresh_round_trips_every_widget() {
         enabled: false,
         method: MethodConfig::Vni,
         mode: ModeConfig::ForwardBackspace,
+        retone_scope: crate::config::RetoneScope::Anywhere,
         charset: CharsetConfig::Tcvn3,
         modern_tone_style: false,
         free_tone_marking: true,
