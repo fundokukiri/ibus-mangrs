@@ -614,11 +614,6 @@ impl FakeClient {
                         self.caret += 1;
                     }
                 }
-                // "Sửa, giữ chỗ": Left presses walk the caret back over the
-                // rewritten word.
-                Action::ForwardLeft(n) => {
-                    self.caret = self.caret.saturating_sub(*n as usize);
-                }
                 // The per-key batch's parked commit: delivered as text.
                 Action::CommitNow(t) => {
                     self.buf

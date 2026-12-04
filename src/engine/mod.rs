@@ -148,11 +148,6 @@ pub enum Action {
     /// the experimental retone's "caret to end of line", which only the
     /// protocol can move (nothing else can set a caret position).
     ForwardRight(u32),
-    /// Walk the caret `n` characters left through IBus `ForwardKeyEvent` —
-    /// the "Sửa, giữ chỗ" retone: the word is rewritten as one commit, which
-    /// leaves the caret behind the whole word, so it is walked back to where
-    /// the user typed. Only the protocol can move a caret.
-    ForwardLeft(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
