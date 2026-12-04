@@ -20,22 +20,25 @@ pub(crate) const EXPERIMENTAL_CSS: &str = "
 /// `RETONE_SCOPES`).
 pub(crate) fn retone_line(mode: u32, scope: u32) -> String {
     let (key, vi) = match (mode, scope) {
-        (0, _) => ("rows.retone_committed.sub.off", "tắt: gõ như bình thường"),
+        (0, _) => (
+            "rows.retone_committed.sub.off",
+            "gõ phím dấu như bình thường",
+        ),
         (1, 0) => (
             "rows.retone_committed.sub.mark_end",
-            "sửa từ trước con trỏ, con trỏ ở cuối từ",
+            "sửa từ, con trỏ ở cuối từ",
         ),
         (1, _) => (
             "rows.retone_committed.sub.mark_any",
-            "sửa cả trong từ, con trỏ ở cuối từ",
+            "sửa cả trong từ, con trỏ ở cuối",
         ),
         (_, 0) => (
             "rows.retone_committed.sub.line_end",
-            "sửa từ trước con trỏ, xong về cuối dòng",
+            "sửa từ, con trỏ về cuối dòng",
         ),
         (_, _) => (
             "rows.retone_committed.sub.line_any",
-            "sửa cả trong từ, xong về cuối dòng",
+            "sửa cả trong từ, về cuối dòng",
         ),
     };
     t(key, vi)
