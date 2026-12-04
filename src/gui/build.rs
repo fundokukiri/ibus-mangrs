@@ -211,48 +211,22 @@ pub(super) fn widgets() -> Rc<Ui> {
             "gửi một lượt, không thấy chữ bị xoá dở",
         ),
     );
-    // One row for the fix and its scope: two dropdowns with a dot between
-    // them, like the time/date row. The fix decides whether the scope means
-    // anything, so the scope greys out with it.
-    let retone_mode = plain_dropdown(&labels(RETONE_MODES));
-    let retone_scope = plain_dropdown(&labels(RETONE_SCOPES));
+    // One row, one dropdown: each choice pairs a fix mode with its scope, so
+    // the row reads as one answer ("Cuối từ, giữ chỗ") instead of two
+    // controls the user has to combine.
+    let retone_choice = plain_dropdown(&labels(RETONE_CHOICES));
     let retone_committed = action_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
-        &pages::experimental::retone_line(0, 0),
+        &pages::experimental::retone_line(0),
     );
-    // The subtitle changes with the two dropdowns, so every sentence is kept
-    // short enough for one line: a wrapped one made the row (and the window)
-    // jump.
+    // The subtitle changes with the choice, so every sentence stays short
+    // enough for one line: a wrapped one made the row (and the window) jump.
     {
-        let dot = gtk4::Label::new(Some("·"));
-        dot.add_css_class("dim-label");
-        for widget in [
-            retone_mode.upcast_ref::<gtk4::Widget>(),
-            dot.upcast_ref(),
-            retone_scope.upcast_ref(),
-        ] {
-            widget.set_valign(gtk4::Align::Center);
-            retone_committed.add_suffix(widget);
-        }
-        retone_scope.set_sensitive(false);
+        retone_choice.set_valign(gtk4::Align::Center);
+        retone_committed.add_suffix(&retone_choice);
         let row = retone_committed.clone();
-        let scope = retone_scope.clone();
-        retone_mode.connect_selected_notify(move |mode| {
-            // The scope means nothing while the fix is off: it follows the
-            // dropdown the user is touching, not only a config reload.
-            scope.set_sensitive(mode.selected() != 0);
-            row.set_subtitle(&pages::experimental::retone_line(
-                mode.selected(),
-                scope.selected(),
-            ));
-        });
-        let row = retone_committed.clone();
-        let mode = retone_mode.clone();
-        retone_scope.connect_selected_notify(move |scope| {
-            row.set_subtitle(&pages::experimental::retone_line(
-                mode.selected(),
-                scope.selected(),
-            ));
+        retone_choice.connect_selected_notify(move |choice| {
+            row.set_subtitle(&pages::experimental::retone_line(choice.selected()));
         });
     }
     let forward_repeat = switch_row(
@@ -764,8 +738,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         flow_atomic_rewrite,
         retone_committed,
-        retone_mode,
-        retone_scope,
+        retone_choice,
         suggest_words,
         forward_repeat,
         dodge_fix,
