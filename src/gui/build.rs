@@ -211,28 +211,45 @@ pub(super) fn widgets() -> Rc<Ui> {
             "gửi một lượt, không thấy chữ bị xoá dở",
         ),
     );
-    let retone_committed = combo_row(
+    // One row for the fix and its scope: two dropdowns with a dot between
+    // them, like the time/date row. The fix decides whether the scope means
+    // anything, so the scope greys out with it.
+    let retone_mode = plain_dropdown(&labels(RETONE_MODES));
+    let retone_scope = plain_dropdown(&labels(RETONE_SCOPES));
+    let retone_committed = action_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
-        &t(
-            "rows.retone_committed.subtitle",
-            "đặt con trỏ cuối từ rồi gõ dấu: chao + f → chào",
-        ),
-        &labels(RETONE_MODES),
-    );
-    let retone_scope = combo_row(
-        &t("rows.retone_scope.title", "Phạm vi sửa dấu"),
-        &t(
-            "rows.retone_scope.subtitle",
-            "chỉ cuối từ, hoặc cả trong từ",
-        ),
-        &labels(RETONE_SCOPES),
+        &pages::experimental::retone_line(0, 0),
     );
     {
-        // The scope means nothing while the fix is off, so the row follows
-        // that combo as the user flips it — not only on a config reload.
+        let dot = gtk4::Label::new(Some("·"));
+        dot.add_css_class("dim-label");
+        for widget in [
+            retone_mode.upcast_ref::<gtk4::Widget>(),
+            dot.upcast_ref(),
+            retone_scope.upcast_ref(),
+        ] {
+            widget.set_valign(gtk4::Align::Center);
+            retone_committed.add_suffix(widget);
+        }
+        retone_scope.set_sensitive(false);
+        let row = retone_committed.clone();
         let scope = retone_scope.clone();
-        retone_committed.connect_selected_notify(move |row| {
-            scope.set_sensitive(row.selected() != 0);
+        retone_mode.connect_selected_notify(move |mode| {
+            // The scope means nothing while the fix is off: it follows the
+            // dropdown the user is touching, not only a config reload.
+            scope.set_sensitive(mode.selected() != 0);
+            row.set_subtitle(&pages::experimental::retone_line(
+                mode.selected(),
+                scope.selected(),
+            ));
+        });
+        let row = retone_committed.clone();
+        let mode = retone_mode.clone();
+        retone_scope.connect_selected_notify(move |scope| {
+            row.set_subtitle(&pages::experimental::retone_line(
+                mode.selected(),
+                scope.selected(),
+            ));
         });
     }
     let forward_repeat = switch_row(
@@ -657,12 +674,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         retone_committed,
         "tips.retone_committed",
-        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
-    );
-    tip!(
-        retone_scope,
-        "tips.retone_scope",
-        "Chỉ sửa khi con trỏ nằm ngay sau từ (mặc định), hoặc cho phép cả khi con trỏ ở giữa từ. Không có tác dụng khi Sửa dấu từ đã gõ đang tắt."
+        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
     );
     tip!(
         suggest_words,
@@ -749,6 +761,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         flow_atomic_rewrite,
         retone_committed,
+        retone_mode,
         retone_scope,
         suggest_words,
         forward_repeat,

@@ -1045,9 +1045,10 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.keep_repeats_raw);
     on_change!(ui.flow_atomic_rewrite);
     {
-        // The dimming hook is wired with the rows themselves (build.rs).
+        // The subtitle and the scope's dimming are wired with the row itself
+        // (build.rs); this is only the write.
         let s = save.clone();
-        ui.retone_committed.connect_selected_notify(move |_| s());
+        ui.retone_mode.connect_selected_notify(move |_| s());
     }
     {
         let s = save.clone();

@@ -15,6 +15,32 @@ pub(crate) const EXPERIMENTAL_CSS: &str = "
 .experimental-page .experimental-badge { font-weight: 700; }
 ";
 
+/// The merged retone row's subtitle: what its two dropdowns add up to, in the
+/// window's language. The indexes are the combo orders (`RETONE_MODES`,
+/// `RETONE_SCOPES`).
+pub(crate) fn retone_line(mode: u32, scope: u32) -> String {
+    let (key, vi) = match (mode, scope) {
+        (0, _) => ("rows.retone_committed.sub.off", "tắt: gõ như bình thường"),
+        (1, 0) => (
+            "rows.retone_committed.sub.mark_end",
+            "sửa từ trước con trỏ, con trỏ ở cuối từ",
+        ),
+        (1, _) => (
+            "rows.retone_committed.sub.mark_any",
+            "sửa cả trong từ, con trỏ ở cuối từ",
+        ),
+        (_, 0) => (
+            "rows.retone_committed.sub.line_end",
+            "sửa từ trước con trỏ, xong về cuối dòng",
+        ),
+        (_, _) => (
+            "rows.retone_committed.sub.line_any",
+            "sửa cả trong từ, xong về cuối dòng",
+        ),
+    };
+    t(key, vi)
+}
+
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
     // One class for the whole tab: the amber trough, the badge and the tab
@@ -59,7 +85,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     typing.add(&ui.flow_atomic_rewrite);
     typing.add(&ui.suggest_words);
     typing.add(&ui.retone_committed);
-    typing.add(&ui.retone_scope);
     page.add(&typing);
 
     let tuning = adw::PreferencesGroup::builder()
@@ -74,7 +99,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     decorate_experimental(&ui.keep_repeats_raw);
     decorate_experimental(&ui.flow_atomic_rewrite);
     decorate_experimental(&ui.retone_committed);
-    decorate_experimental(&ui.retone_scope);
     decorate_experimental(&ui.suggest_words);
     decorate_experimental(&ui.preferred_backend);
     // The amber trough cannot be expressed with built-in classes; load the
