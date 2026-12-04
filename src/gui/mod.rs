@@ -350,12 +350,14 @@ struct Ui {
     /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
     /// protocol delete plus one commit.
     flow_atomic_rewrite: adw::SwitchRow,
-    /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
-    /// committed word repairs its mark (see `engine::retone`).
-    retone_committed: adw::ComboRow,
-    /// Experimental "Phạm vi sửa dấu": the word's end only (default) or the
-    /// caret inside the word too. Dimmed while the fix is off.
-    retone_scope: adw::ComboRow,
+    /// Experimental "Sửa dấu từ đã gõ": one merged row — the fix's choice,
+    /// then its scope, side by side (see `engine::retone`).
+    retone_committed: adw::ActionRow,
+    /// The fix's own dropdown inside that row.
+    retone_mode: gtk4::DropDown,
+    /// The scope dropdown: the word's end only (default) or the caret inside
+    /// the word too. Dimmed while the fix is off.
+    retone_scope: gtk4::DropDown,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -764,9 +766,14 @@ impl Ui {
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
         self.flow_atomic_rewrite
             .set_active(config.flow_atomic_rewrite);
-        self.retone_committed
-            .set_selected(retone_selected(config.retone_committed));
+        let retone_mode = retone_selected(config.retone_committed);
+        self.retone_mode.set_selected(retone_mode);
         self.retone_scope.set_selected(config.retone_scope.index());
+        self.retone_committed
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(
+                retone_mode,
+                config.retone_scope.index(),
+            ));
         self.retone_scope
             .set_sensitive(config.retone_committed.is_on());
         self.suggest_words.set_active(config.suggest_words);
@@ -949,7 +956,7 @@ impl Ui {
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
-        config.retone_committed = match self.retone_committed.selected() {
+        config.retone_committed = match self.retone_mode.selected() {
             1 => RetoneMode::Mark,
             2 => RetoneMode::MarkLineEnd,
             _ => RetoneMode::Off,
@@ -1054,7 +1061,7 @@ impl Ui {
         // The scope row also rides the fix's own switch: opening the gate
         // must not bring it back while "Sửa dấu từ đã gõ" is off.
         self.retone_scope
-            .set_sensitive(on && self.retone_committed.selected() != 0);
+            .set_sensitive(on && self.retone_mode.selected() != 0);
     }
 
     /// Display the shipped defaults on the experimental rows while the gate
@@ -1069,9 +1076,14 @@ impl Ui {
             .set_active(d.macro_expand_valid_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
-        self.retone_committed
-            .set_selected(retone_selected(d.retone_committed));
+        let retone_mode = retone_selected(d.retone_committed);
+        self.retone_mode.set_selected(retone_mode);
         self.retone_scope.set_selected(d.retone_scope.index());
+        self.retone_committed
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(
+                retone_mode,
+                d.retone_scope.index(),
+            ));
         self.retone_scope.set_sensitive(d.retone_committed.is_on());
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
@@ -1091,9 +1103,14 @@ impl Ui {
             .set_active(c.macro_expand_valid_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
-        self.retone_committed
-            .set_selected(retone_selected(c.retone_committed));
+        let retone_mode = retone_selected(c.retone_committed);
+        self.retone_mode.set_selected(retone_mode);
         self.retone_scope.set_selected(c.retone_scope.index());
+        self.retone_committed
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(
+                retone_mode,
+                c.retone_scope.index(),
+            ));
         self.retone_scope.set_sensitive(c.retone_committed.is_on());
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);

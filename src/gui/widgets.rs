@@ -134,6 +134,13 @@ pub(super) fn list_button(label: &str) -> gtk4::Button {
 /// A boxed-list choice row; `selected` indexes into `items`. Every combo in
 /// the app goes through here so the popup interaction stays uniform: click
 /// picks, hover only highlights (see `combo_popup_factory`).
+/// A language-labelled dropdown for the suffix of a merged `ActionRow` — the
+/// shape the time/date row uses, where two choices share one line.
+pub(super) fn plain_dropdown(labels: &[&str]) -> gtk4::DropDown {
+    let refs: Vec<&str> = labels.to_vec();
+    gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE)
+}
+
 pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::ComboRow {
     let row = adw::ComboRow::new();
     row.set_use_markup(false);
