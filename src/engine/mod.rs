@@ -447,6 +447,9 @@ pub struct Engine {
     /// How Backspace treats a tone-marked word; pushed into the wrapper per
     /// keystroke because the uinput modes force the unikey undo.
     backspace_tone: BackspaceToneConfig,
+    /// Whether that rule also decides what a tone key typed last does, or the
+    /// key comes back first (`backspace_tone_follow_style`).
+    backspace_tone_follow_style: bool,
     /// When the last key reached the engine — the idle-commit clock. Only
     /// stamped while the feature is on, so the off path costs nothing.
     last_key_at: Option<Instant>,
@@ -805,6 +808,7 @@ impl Engine {
             undo_key_at: None,
             tail_ends_word: false,
             backspace_tone: BackspaceToneConfig::ToneFirst,
+            backspace_tone_follow_style: true,
             last_key_at: None,
             idle_committed: None,
             suggest_open: false,
@@ -991,6 +995,7 @@ impl Engine {
         self.fix_from_tone_key = false;
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
+        self.backspace_tone_follow_style = config.backspace_tone_follow_style;
         if !self.idle_commit_enabled {
             self.idle_committed = None;
         }
@@ -2197,6 +2202,8 @@ impl Engine {
         } else {
             self.backspace_tone
         });
+        self.wrapper
+            .set_take_tone_key_back(!self.backspace_tone_follow_style);
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped
         // raw buffer — the user's real key, the one transport the relay

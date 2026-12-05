@@ -135,11 +135,18 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.bracket.subtitle", "[ và ] ra ơ, ư theo vị trí"),
         &labels(ON_OFF_MODES),
     );
-    let backspace_tone = combo_row(
+    // Two dropdowns on one row: the tone model, and beside it whether that
+    // model also rules a tone key typed last.
+    let (backspace_tone_row, backspace_tone, backspace_tone_last_key) = two_dropdown_row(
         &t("rows.backspace_tone.title", "Xóa dấu bằng Backspace"),
         &t("rows.backspace_tone.subtitle", "Cách xoá dấu khi Backspace"),
         &labels(BACKSPACE_TONE_MODES),
+        &labels(BACKSPACE_TONE_LAST_KEY),
     );
+    backspace_tone_last_key.set_tooltip_text(Some(&t(
+        "tips.backspace_tone_last_key",
+        "Phím dấu gõ cuối từ: theo kiểu xoá bên cạnh (tiếng + Backspace → tiến), hay lấy lại phím dấu trước (tiếng + Backspace → tiêng).",
+    )));
     let nav_key_while_preedit = combo_row(
         &t(
             "rows.nav_key_while_preedit.title",
@@ -557,7 +564,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     );
     tip!(show_toasts, "tips.show_toasts", "Bong bóng nhỏ khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại.");
     tip!(
-        backspace_tone,
+        backspace_tone_row,
         "tips.backspace_tone",
         "Xoá dấu trước: hạ thành ha rồi h. Xoá cả dấu và chữ: hạ thành h, mỗi Backspace xoá đúng một ký tự trên màn hình. Unikey: lùi qua từng phím đã gõ."
     );
@@ -725,7 +732,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         bypass_url,
         w2u,
         bracket,
+        backspace_tone_row,
         backspace_tone,
+        backspace_tone_last_key,
         nav_key_while_preedit,
         em_dash,
         auto_capitalize,

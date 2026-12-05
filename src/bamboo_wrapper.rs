@@ -230,6 +230,9 @@ pub struct BambooWrapper {
     /// How Backspace treats a tone-marked word. Set per keystroke by the
     /// engine (the uinput modes force `Off`); `Off` is the unikey undo.
     backspace_tone: BackspaceToneConfig,
+    /// Whether a tone key typed last comes back before the delete model runs
+    /// (`backspace_tone_follow_style` off). On by default: the model runs.
+    take_tone_key_back: bool,
 }
 
 impl BambooWrapper {
@@ -256,6 +259,7 @@ impl BambooWrapper {
             last_output: String::new(),
             pending_commit: None,
             backspace_tone: BackspaceToneConfig::ToneFirst,
+            take_tone_key_back: false,
         }
     }
 
@@ -263,6 +267,12 @@ impl BambooWrapper {
     /// engine sets this per keystroke — the uinput modes force `Off`.
     pub fn set_backspace_tone(&mut self, tone: BackspaceToneConfig) {
         self.backspace_tone = tone;
+    }
+
+    /// Whether a trailing tone key is taken back before the delete model
+    /// runs. The engine sets this from `backspace_tone_follow_style`.
+    pub fn set_take_tone_key_back(&mut self, on: bool) {
+        self.take_tone_key_back = on;
     }
 
     /// Returns whether the engine was rebuilt (the composition was reset).
@@ -958,7 +968,12 @@ impl BambooWrapper {
             .chars()
             .last()
             .is_some_and(|last| tone_keys(self.method).contains(&last.to_ascii_lowercase()));
-        if screen_model && tone_tail && has_tone_marker(&old) && !self.undid_mark {
+        if self.take_tone_key_back
+            && screen_model
+            && tone_tail
+            && has_tone_marker(&old)
+            && !self.undid_mark
+        {
             self.pop_one();
             return Some(Self::edit_between(&old, &self.output()));
         }

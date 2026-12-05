@@ -13,7 +13,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let marks = adw::PreferencesGroup::builder()
         .title(t("groups.tune.marks.title", "Dấu &amp; điều hướng"))
         .build();
-    marks.add(&ui.backspace_tone);
+    marks.add(&ui.backspace_tone_row);
     // The address-bar fix and the navigation choice change the typing feel
     // too, so they sit with the two caret edits instead of in the table.
     marks.add(&ui.dodge_fix);

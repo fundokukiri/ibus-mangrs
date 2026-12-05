@@ -3556,6 +3556,21 @@ fn per_key_engine(mode: Mode) -> Engine {
     e
 }
 
+/// `per_key_engine` with the Backspace row's second dropdown on "Lấy lại phím
+/// dấu": a tone key typed last comes back before the delete model runs.
+fn per_key_engine_taking_the_key_back(mode: Mode) -> Engine {
+    let mut e = engine(
+        mode,
+        Config {
+            experimental_features: true,
+            backspace_tone_follow_style: false,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e
+}
+
 /// Backdate the per-key batch's deadline and run the tick — the parked
 /// commit becomes deliverable exactly as the main loop would deliver it.
 fn flush_per_key(e: &mut Engine) -> Vec<Action> {
@@ -4014,7 +4029,7 @@ fn flow_per_key_backspace_keeps_tracking_across_mark_keys() {
     // `việt` = raw `vieejt`. The Backspace deletes the screen's `t`; the
     // reverse-map pops raw keys until the recomposition matches, so the
     // retype restores the word and a further delete stays tracked too.
-    let mut e = per_key_engine(Mode::Flow);
+    let mut e = per_key_engine_taking_the_key_back(Mode::Flow);
     e.set_client(Some("gtk4-im:test".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
     type_str(&mut e, "vieejt");
@@ -5178,6 +5193,26 @@ fn tone_engine(method: MethodConfig, mode: Mode, tone: BackspaceToneConfig) -> E
     e
 }
 
+/// `tone_engine` with the row's second dropdown on "Lấy lại phím dấu": a tone
+/// key typed last comes back before the delete model runs.
+fn tone_engine_taking_the_key_back(
+    method: MethodConfig,
+    mode: Mode,
+    tone: BackspaceToneConfig,
+) -> Engine {
+    let mut e = tone_engine(method, mode, tone);
+    e.apply_config(&Config {
+        mode: mode.into(),
+        method,
+        backspace_tone: tone,
+        backspace_tone_follow_style: false,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e
+}
+
 #[test]
 fn backspace_tone_first_strips_the_tone_in_one_step() {
     // `hạ` = raw `hasfxjr` (the tone cycled through every key): one
@@ -5200,9 +5235,16 @@ fn backspace_tone_first_strips_the_tone_in_one_step() {
 
 #[test]
 fn backspace_whole_char_deletes_the_marked_letter() {
-    // `hả` -> `hạ`: the last key was the `r` that put the hỏi on, so Backspace
-    // takes that tone off and the nặng under it shows through.
+    // `hạ`: the last key was a tone key, and the model decides — "Xoá cả chữ"
+    // deletes the marked letter whole (`h`), while "Lấy lại phím dấu" hands
+    // the key back first (`hạ`, the tone the `j` put on).
     let mut e = tone_engine(
+        MethodConfig::Telex,
+        Mode::Surrounding,
+        BackspaceToneConfig::WholeChar,
+    );
+    assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "h");
+    let mut e = tone_engine_taking_the_key_back(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
@@ -5210,9 +5252,34 @@ fn backspace_whole_char_deletes_the_marked_letter() {
     assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "hạ");
 }
 
+#[test]
+fn backspace_taking_the_tone_key_back_keeps_the_v1_3_2_screens() {
+    // The second dropdown's other answer, on the scripts the old behaviour was
+    // reported for: the tone key goes first and the letter stays. Flow keeps its
+    // own coverage in `mode_audit` (that path needs the parked-batch walk).
+    for (keys, want) in [
+        ("ues\u{8}", "ue"),
+        ("tieengs\u{8}", "tiêng"),
+        ("hungf\u{8}", "hung"),
+    ] {
+        let mut e = tone_engine_taking_the_key_back(
+            MethodConfig::Telex,
+            Mode::Surrounding,
+            BackspaceToneConfig::WholeChar,
+        );
+        assert_eq!(type_replay_backspaces(&mut e, keys).0, want, "{keys:?}");
+    }
+}
+
 /// The wrapper's output after typing `keys` and four Backspaces, under
 /// `tone` — the exact screen sequence the wrapper decides.
 fn backspace_steps(tone: BackspaceToneConfig, keys: &str) -> Vec<String> {
+    backspace_steps_with(tone, keys, false)
+}
+
+/// The same, with the Backspace row's second dropdown chosen: `take_back`
+/// hands a tone key typed last back before the delete model runs.
+fn backspace_steps_with(tone: BackspaceToneConfig, keys: &str, take_back: bool) -> Vec<String> {
     let mut w = crate::bamboo_wrapper::BambooWrapper::new(
         crate::bamboo_wrapper::Method::Telex,
         bamboo_core::Config::default(),
@@ -5221,6 +5288,7 @@ fn backspace_steps(tone: BackspaceToneConfig, keys: &str) -> Vec<String> {
         w.process_char(c);
     }
     w.set_backspace_tone(tone);
+    w.set_take_tone_key_back(take_back);
     let mut out = vec![w.output()];
     for _ in 0..4 {
         let _ = w.backspace();
@@ -5237,17 +5305,17 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
     // key of a modifier are all undos.
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
-        ["chaof", "chào", "chao", "cha", "ch"],
+        ["chaof", "chào", "chà", "ch", "c"],
         "chào + f"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
-        ["câuj", "cậu", "câu", "câ", "c"],
+        ["câuj", "cậu", "cậ", "c", ""],
         "cậu + j"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "aasma"),
-        ["áma", "ấm", "ấ", "â", ""],
+        ["áma", "ấm", "ấ", "", ""],
         "ấm + a"
     );
     // The other two choices on the same keys, for contrast: WholeChar loses
@@ -5259,11 +5327,33 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
 }
 
 #[test]
+fn backspace_restore_chains_with_the_tone_key_handed_back() {
+    // The second dropdown on "Lấy lại phím dấu": the tone key typed last comes
+    // back first, the restore still works, and from there the model walks the
+    // raw keys instead of the screen characters.
+    assert_eq!(
+        backspace_steps_with(BackspaceToneConfig::WholeCharRestore, "chaoff", true),
+        ["chaof", "chào", "chao", "cha", "ch"],
+        "chào + f"
+    );
+    assert_eq!(
+        backspace_steps_with(BackspaceToneConfig::WholeCharRestore, "caaujj", true),
+        ["câuj", "cậu", "câu", "câ", "c"],
+        "cậu + j"
+    );
+    assert_eq!(
+        backspace_steps_with(BackspaceToneConfig::WholeCharRestore, "aasma", true),
+        ["áma", "ấm", "ấ", "â", ""],
+        "ấm + a"
+    );
+}
+
+#[test]
 fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
     // A word that never lost its mark deletes exactly like WholeChar: one
     // visible character per Backspace.
     let restore = backspace_steps(BackspaceToneConfig::WholeCharRestore, "vieetj");
-    assert_eq!(restore, ["việt", "viêt", "viê", "vi", "v"]);
+    assert_eq!(restore, ["việt", "việ", "vi", "v", ""]);
     assert_eq!(
         restore,
         backspace_steps(BackspaceToneConfig::WholeChar, "vieetj")
@@ -5309,10 +5399,16 @@ fn backspace_tone_first_keeps_the_final_consonant() {
 
 #[test]
 fn backspace_whole_char_rebuilds_uncomposable_text() {
-    // `hần` + `2`: the `2` is the tone key that put the huyền on, so Backspace
-    // takes that key back first (the mũ from `6` stays) — one whole key, not a
-    // character that would leave a tone with no key behind it.
+    // `hần` + `2`: the `2` put the huyền on, and the model still decides —
+    // "Xoá cả chữ" takes the last screen character (`n`) and keeps the tone on
+    // the vowel it moved to; "Lấy lại phím dấu" hands the `2` back first.
     let mut e = tone_engine(
+        MethodConfig::Vni,
+        Mode::Surrounding,
+        BackspaceToneConfig::WholeChar,
+    );
+    assert_eq!(type_replay_backspaces(&mut e, "ha6n2\u{8}").0, "hầ");
+    let mut e = tone_engine_taking_the_key_back(
         MethodConfig::Vni,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
@@ -5322,14 +5418,14 @@ fn backspace_whole_char_rebuilds_uncomposable_text() {
 
 #[test]
 fn backspace_whole_char_deletes_the_screen_character() {
-    // `hùng` -> `hung` -> `hun` -> `hu`: the first Backspace takes off the
-    // `f` tone key that just ran, then each one deletes a visible letter.
+    // `hùng` -> `hùn` -> `hù` -> `h`: every press deletes one visible
+    // character, the tone moving with the letter it sits on.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hung");
+    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hùn");
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
@@ -5337,7 +5433,7 @@ fn backspace_whole_char_deletes_the_screen_character() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "hungf\u{8}\u{8}\u{8}").0,
-        "hu"
+        "h"
     );
 }
 
@@ -5358,7 +5454,7 @@ fn backspace_whole_char_works_on_long_words() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "vieejt\u{8}\u{8}\u{8}").0,
-        "vi"
+        "v"
     );
 }
 
@@ -5388,7 +5484,7 @@ fn backspace_whole_char_updates_the_preedit() {
     assert!(
         actions
             .iter()
-            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hung")),
+            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hùn")),
         "{actions:?}"
     );
 }
@@ -5422,6 +5518,7 @@ fn per_key_backspace_takes_a_tone_key_back() {
         mode: Mode::Flow.into(),
         experimental_features: true,
         backspace_tone: BackspaceToneConfig::WholeChar,
+        backspace_tone_follow_style: false,
         ..Config::default()
     });
     type_str(&mut e, "hasfxjr");
@@ -5433,7 +5530,7 @@ fn per_key_backspace_takes_a_tone_key_back() {
     );
     flush_per_key(&mut e);
     // The other modes' answer for the same script is the contract.
-    let mut preedit = tone_engine(
+    let mut preedit = tone_engine_taking_the_key_back(
         MethodConfig::Telex,
         Mode::Preedit,
         BackspaceToneConfig::WholeChar,
@@ -8572,7 +8669,7 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
         "the recomposition must land after the key's release"
     );
     // The tone key under the caret is taken back, so this one does rewrite.
-    let mut e = per_key_engine(Mode::Flow);
+    let mut e = per_key_engine_taking_the_key_back(Mode::Flow);
     let _ = type_str(&mut e, "vieetj");
     let _ = flush_per_key(&mut e);
     let _ = e.backspace();

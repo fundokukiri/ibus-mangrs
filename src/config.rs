@@ -99,6 +99,10 @@ pub struct Config {
     /// How Backspace treats a tone-marked word — default: the tone goes
     /// first. Never applies to the uinput modes.
     pub backspace_tone: BackspaceToneConfig,
+    /// A tone key typed last is deleted by `backspace_tone`'s own rule
+    /// (`tiếng` + Backspace -> `tiến`) instead of coming back first
+    /// (`tiêng`). Off: the key always comes back, whatever the rule says.
+    pub backspace_tone_follow_style: bool,
     /// Keep raw typing inside a real URL (`://` scheme or `www.` — the
     /// whole address until a sentence boundary) — no Vietnamese marks, no
     /// macros. No built-in character starts a bypass: prose punctuation
@@ -1068,6 +1072,7 @@ impl Default for Config {
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
             backspace_tone: BackspaceToneConfig::WholeChar,
+            backspace_tone_follow_style: true,
             bypass_url: true,
             w2u: W2uConfig::Disabled,
             bracket: BracketConfig::Disabled,
@@ -2116,6 +2121,14 @@ children = ["preedit", "flow"]
         assert!(!Config::default().flow_atomic_rewrite);
         let c: Config = toml::from_str("flow_atomic_rewrite = true").unwrap();
         assert!(c.flow_atomic_rewrite);
+    }
+
+    #[test]
+    fn backspace_tone_follow_style_defaults_on_and_round_trips() {
+        // Ships on: the dropdown beside it rules a tone key typed last.
+        assert!(Config::default().backspace_tone_follow_style);
+        let c: Config = toml::from_str("backspace_tone_follow_style = false").unwrap();
+        assert!(!c.backspace_tone_follow_style);
     }
 
     #[test]

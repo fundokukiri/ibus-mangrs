@@ -156,7 +156,7 @@ pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::Com
 /// click gesture selects the clicked item before firing the activate action
 /// upstream commits from. The inline value view is walked too; its flag was
 /// already off, so this is a no-op there.
-fn unset_hover_select(w: &gtk4::Widget) {
+pub(super) fn unset_hover_select(w: &gtk4::Widget) {
     if let Some(view) = w.downcast_ref::<gtk4::ListView>() {
         view.set_single_click_activate(false);
     }
@@ -331,6 +331,30 @@ pub(super) fn action_row(title: &str, subtitle: &str) -> adw::ActionRow {
     row.set_subtitle(subtitle);
     row.set_activatable(false);
     row
+}
+
+/// A row whose suffix carries two dropdowns side by side: one question with
+/// two answers about the same thing, so they read as one line.
+pub(super) fn two_dropdown_row(
+    title: &str,
+    subtitle: &str,
+    first: &[&str],
+    second: &[&str],
+) -> (adw::ActionRow, gtk4::DropDown, gtk4::DropDown) {
+    let row = action_row(title, subtitle);
+    let make = |items: &[&str]| {
+        let dd = gtk4::DropDown::new(Some(StringList::new(items)), gtk4::Expression::NONE);
+        dd.set_valign(gtk4::Align::Center);
+        dd.set_hexpand(false);
+        // Same popup rule as the combos: a press picks, hovering does not.
+        unset_hover_select(dd.upcast_ref());
+        dd
+    };
+    let left = make(first);
+    let right = make(second);
+    row.add_suffix(&left);
+    row.add_suffix(&right);
+    (row, left, right)
 }
 
 /// One width for every merged-row value control: the rows must read as a

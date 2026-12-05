@@ -161,10 +161,17 @@ static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 /// One configuration of the stand-in: `tone` is the "Xoá dấu bằng Backspace"
 /// choice, the one setting that changes what a script with a Backspace shows.
 fn new_app(mode: Mode, client: Client, tone: BackspaceToneConfig) -> App {
+    new_app_with(mode, client, tone, false)
+}
+
+/// The same, with the Backspace row's second dropdown chosen: `take_back`
+/// hands a tone key typed last back before the delete model runs.
+fn new_app_with(mode: Mode, client: Client, tone: BackspaceToneConfig, take_back: bool) -> App {
     let mut e = Engine::new(Method::Telex, mode);
     e.apply_config(&Config {
         mode: mode.into(),
         backspace_tone: tone,
+        backspace_tone_follow_style: !take_back,
         ..Config::default()
     });
     e.set_client(Some(
@@ -436,7 +443,7 @@ impl App {
 }
 
 fn type_script(cfg: Config0, script: &str) -> App {
-    let mut app = new_app(cfg.mode, cfg.client, cfg.tone);
+    let mut app = new_app_with(cfg.mode, cfg.client, cfg.tone, cfg.take_back);
     for c in script.chars() {
         app.key(script_key(c));
         // A fast typist's keys land inside one parked batch; the batch
@@ -465,6 +472,8 @@ struct Config0 {
     client: Client,
     pace: Pace,
     tone: BackspaceToneConfig,
+    /// "Lấy lại phím dấu": a tone key typed last comes back first.
+    take_back: bool,
 }
 
 /// Every configuration: the modes, clients, paces and Backspace choices
@@ -480,6 +489,7 @@ fn configs(clients: &[Client], tones: &[BackspaceToneConfig]) -> Vec<Config0> {
                         client: *client,
                         pace,
                         tone: *tone,
+                        take_back: false,
                     });
                 }
             }
@@ -1028,12 +1038,22 @@ fn audit_probe_scenarios() {
 /// One script through one mode on a direct client with the default Backspace
 /// choice: the screen it leaves.
 fn screen_of(mode: Mode, pace: Pace, script: &str) -> String {
+    screen_of_with(mode, pace, script, false)
+}
+
+/// The same, with the Backspace row's second dropdown on "Lấy lại phím dấu".
+fn screen_of_taking_the_key_back(mode: Mode, pace: Pace, script: &str) -> String {
+    screen_of_with(mode, pace, script, true)
+}
+
+fn screen_of_with(mode: Mode, pace: Pace, script: &str, take_back: bool) -> String {
     type_script(
         Config0 {
             mode,
             client: Client::Direct,
             pace,
             tone: BackspaceToneConfig::WholeChar,
+            take_back,
         },
         script,
     )
@@ -1067,6 +1087,38 @@ fn flow_word_end_keeps_an_extendable_word_composed() {
     }
 }
 
+/// The Backspace row's second dropdown decides what a tone key typed last does.
+#[test]
+fn the_backspace_row_second_dropdown_decides_the_tone_key() {
+    // The two answers, every mode, on the scripts the v1.3.2 fix was reported
+    // for. "Theo kiểu xoá dấu" (the default) lets the model above run, so
+    // "Xoá cả chữ" takes a screen character; "Lấy lại phím dấu" hands the tone
+    // key back first.
+    for (keys, follow, take_back) in [
+        ("tieengs\u{8} ", "tiến ", "tiêng "),
+        ("ues\u{8} ", "ú ", "ue "),
+        ("hungf\u{8} ", "hùn ", "hung "),
+    ] {
+        for mode in [
+            Mode::Preedit,
+            Mode::Surrounding,
+            Mode::Flow,
+            Mode::ForwardBackspace,
+        ] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                follow,
+                "{keys:?} in {mode:?} following the style"
+            );
+            assert_eq!(
+                screen_of_taking_the_key_back(mode, Pace::Slow, keys),
+                take_back,
+                "{keys:?} in {mode:?} handing the key back"
+            );
+        }
+    }
+}
+
 /// Backspace right after a tone key deletes the letter in Flow.
 #[test]
 fn flow_backspace_after_a_tone_key_takes_the_key_back() {
@@ -1085,12 +1137,12 @@ fn flow_backspace_after_a_tone_key_takes_the_key_back() {
         ("toanf\u{8}\u{8} ", "toa "),
     ] {
         assert_eq!(
-            screen_of(Mode::Preedit, Pace::Slow, keys),
+            screen_of_taking_the_key_back(Mode::Preedit, Pace::Slow, keys),
             want,
             "{keys:?} in Preedit"
         );
         assert_eq!(
-            screen_of(Mode::Flow, Pace::Slow, keys),
+            screen_of_taking_the_key_back(Mode::Flow, Pace::Slow, keys),
             want,
             "{keys:?} in Flow"
         );
@@ -1111,7 +1163,7 @@ fn flow_backspace_after_a_tone_key_at_a_fast_pace_loses_a_letter() {
     ] {
         for mode in [Mode::Preedit, Mode::Flow] {
             assert_eq!(
-                screen_of(mode, Pace::Fast, keys),
+                screen_of_taking_the_key_back(mode, Pace::Fast, keys),
                 want,
                 "{keys:?} in {mode:?} at a fast pace"
             );
@@ -1180,6 +1232,7 @@ fn surrounding_swallower_repair_loses_a_letter() {
         client: Client::Swallower,
         pace: Pace::Slow,
         tone: BackspaceToneConfig::WholeChar,
+        take_back: false,
     };
     assert_eq!(
         type_script(surrounding, "toool\u{8} ").screen(),
