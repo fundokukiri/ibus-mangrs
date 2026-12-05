@@ -13,7 +13,7 @@ pub struct Macros {
 
 impl Macros {
     pub(crate) fn path() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("ibus-mangrs").join("macros.toml"))
+        crate::user_dirs::config_dir().map(|d| d.join("ibus-mangrs").join("macros.toml"))
     }
 
     pub fn load() -> Self {

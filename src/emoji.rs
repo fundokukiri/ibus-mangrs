@@ -246,7 +246,7 @@ pub const RECENT_CAP: usize = 10;
 
 impl RecentEmoji {
     pub(crate) fn path() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("ibus-mangrs").join("emoji_recent.txt"))
+        crate::user_dirs::config_dir().map(|d| d.join("ibus-mangrs").join("emoji_recent.txt"))
     }
 
     pub fn load() -> Self {
@@ -298,7 +298,7 @@ pub struct UserEmoji {
 
 impl UserEmoji {
     pub(crate) fn path() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("ibus-mangrs").join("emoji.toml"))
+        crate::user_dirs::config_dir().map(|d| d.join("ibus-mangrs").join("emoji.toml"))
     }
 
     pub fn load() -> Self {

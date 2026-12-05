@@ -407,7 +407,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             dialog.add_response("delete", &t("learn_clear.delete", "Xoá"));
             dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
             dialog.connect_response(Some("delete"), |_, _| {
-                if let Some(dir) = dirs::config_dir().map(|d| d.join("ibus-mangrs")) {
+                if let Some(dir) = crate::user_dirs::config_dir().map(|d| d.join("ibus-mangrs")) {
                     crate::learn::clear_dir(&dir);
                 }
             });

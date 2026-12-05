@@ -1013,7 +1013,7 @@ impl ModeConfig {
 /// `~/.cache/ibus-mangrs/clients`), newest first — offered by the GUI as App
 /// Rules targets.
 pub fn recent_clients() -> Vec<String> {
-    dirs::cache_dir()
+    crate::user_dirs::cache_dir()
         .map(|d| d.join("ibus-mangrs").join("clients"))
         .and_then(|p| std::fs::read_to_string(p).ok())
         .map(|t| {
@@ -1125,14 +1125,14 @@ impl Default for Config {
 
 impl Config {
     pub fn path() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("ibus-mangrs").join("config.toml"))
+        crate::user_dirs::config_dir().map(|d| d.join("ibus-mangrs").join("config.toml"))
     }
 
     /// Copy a pre-rename `unikey`/`r-unikey` config.toml next to the new
     /// file, once. The old file is left alone so a downgrade still finds
     /// its settings.
     fn migrate_old_config() {
-        let Some(dir) = dirs::config_dir() else {
+        let Some(dir) = crate::user_dirs::config_dir() else {
             return;
         };
         let new = dir.join("ibus-mangrs").join("config.toml");

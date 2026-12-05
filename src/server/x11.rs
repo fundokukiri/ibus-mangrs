@@ -67,7 +67,7 @@ pub(super) fn note_prgname(prgname: &str) {
     if prgname == "fake" || prgname.is_empty() {
         return;
     }
-    let Some(dir) = dirs::cache_dir().map(|d| d.join("ibus-mangrs")) else {
+    let Some(dir) = crate::user_dirs::cache_dir().map(|d| d.join("ibus-mangrs")) else {
         return;
     };
     let _ = std::fs::create_dir_all(&dir);

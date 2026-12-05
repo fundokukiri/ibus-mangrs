@@ -33,3 +33,4 @@ mod suggest;
 mod test_support;
 pub mod transport;
 pub mod uinput;
+mod user_dirs;
