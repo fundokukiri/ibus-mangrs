@@ -3189,12 +3189,49 @@ fn hotkey_registry_maps_assigned_specs_in_page_order() {
     );
 }
 
+const RETRY_CHILD_ENV: &str = "MANGRS_PICKER_RETRY_CHILD_PROBE";
+/// A unix socket nothing listens on, the libei deny probe's: the host's shell
+/// hands the test binary the desktop's live session bus, where the installed
+/// focus extension answers with the real focused window.
+const DEAD_BUS_ADDRESS: &str = "unix:path=/tmp/ibus-mangrs-test-no-bus";
+
 /// A shell that answers late is not a shell without the extension: the picker
 /// tries once more before it gives up on naming the app, and both attempts are
 /// logged so a report can tell the two apart. Without a name the menu opens on
 /// the global mode rather than refusing to open at all.
+///
+/// The scenario needs a process without a session bus: libdbus caches the
+/// well-known bus address for the process lifetime (see the libei deny probe),
+/// and on the host the test binary inherits the desktop's live bus.
 #[test]
 fn the_picker_retries_the_extension_before_falling_back_to_the_global_mode() {
+    let exe = std::env::current_exe().expect("test binary path");
+    let output = std::process::Command::new(exe)
+        .args([
+            "--quiet",
+            "--exact",
+            "server::tests::picker_retry_child_probe",
+        ])
+        .env(RETRY_CHILD_ENV, "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", DEAD_BUS_ADDRESS)
+        .output()
+        .expect("spawn picker retry child");
+    assert!(
+        output.status.success(),
+        "picker retry child failed: {}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The scenario of the test above, in a fresh process against the dead bus
+/// address. Skipped in the normal suite (no marker), exactly like the libei
+/// deny probe: run directly it passes vacuously.
+#[test]
+fn picker_retry_child_probe() {
+    if std::env::var_os(RETRY_CHILD_ENV).is_none() {
+        return;
+    }
     let _guard = crate::debug_log::test_guard();
     let dir = crate::debug_log::TempLogDir::new("picker-ext-retry");
     let path = dir.dir().join("debug.log");
@@ -3216,8 +3253,8 @@ fn the_picker_retries_the_extension_before_falling_back_to_the_global_mode() {
         burst_buffer: BurstBuffer::default(),
         bounce_deadline: None,
         stash: None,
-        // No session bus in the test process: the call cannot be answered,
-        // which is the timeout path without waiting for one.
+        // The child runs against the dead bus address: the call cannot be
+        // answered, which is the timeout path without waiting for one.
         focus_ext: None,
         props: Vec::new(),
     };
