@@ -302,7 +302,7 @@ pub fn log_path() -> Option<PathBuf> {
     {
         return Some(path);
     }
-    dirs::cache_dir().map(|d| d.join("ibus-mangrs").join("debug.log"))
+    crate::user_dirs::cache_dir().map(|d| d.join("ibus-mangrs").join("debug.log"))
 }
 
 /// Truncate a string for logging (surrounding text can be a whole paragraph).

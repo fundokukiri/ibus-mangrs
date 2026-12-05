@@ -1547,7 +1547,7 @@ const DESKTOP_ENTRY: &str = include_str!("../../data/system/org.freedesktop.IBus
 
 /// The user-level override that hides the settings app from the grid.
 fn desktop_override_path() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join("applications/org.freedesktop.IBus.mangrs.desktop"))
+    crate::user_dirs::data_dir().map(|d| d.join("applications/org.freedesktop.IBus.mangrs.desktop"))
 }
 
 fn desktop_icon_hidden() -> bool {

@@ -929,7 +929,7 @@ impl Engine {
         // so an open strip always personalizes and a closed one touches
         // nothing.
         self.suggest_learn = self.suggest_words;
-        self.learn_dir = dirs::config_dir()
+        self.learn_dir = crate::user_dirs::config_dir()
             .map(|d| d.join("ibus-mangrs"))
             .unwrap_or_default();
         if self.suggest_learn {

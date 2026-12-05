@@ -3648,9 +3648,10 @@ fn a_reload_pushes_only_the_properties_a_change_touched() {
 #[test]
 fn config_reload_refreshes_the_panel_without_a_key_event() {
     let config_path = Config::path().expect("a config path");
+    // The scenario watches a file change: a missing file is written, not
+    // skipped — the fenced config dir starts empty on a fresh machine.
     if !config_path.exists() {
-        eprintln!("server: SKIP (no config.toml to watch)");
-        return;
+        Config::default().save().expect("a config.toml to watch");
     }
     // maybe_reload_config flips the process-wide debug-log state (it
     // mirrors the config): hold the same guard the log-asserting tests
