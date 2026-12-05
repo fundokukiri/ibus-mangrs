@@ -1166,16 +1166,18 @@ impl Engine {
                 }
             }
         }
-        // A tone key is the last raw key: the unikey walk gives the word back
-        // without it, so the screen edit is more than the one character the
-        // application's own Backspace deletes (`tiếng` + Backspace gives
+        // A tone key is the last raw key and the user asked for the key back
+        // (`backspace_tone_follow_style` off): the unikey walk gives the word
+        // back without it, so the screen edit is more than the one character
+        // the application's own Backspace deletes (`tiếng` + Backspace gives
         // `tiêng`, not `tiến`). Deferred past the key release like the undone
         // mark: injected deletes sent while the key is down never arrive.
         let last_key_is_tone = self.wrapper.raw().chars().last().is_some_and(|k| {
             crate::bamboo_wrapper::tone_keys(self.wrapper.method())
                 .contains(&k.to_ascii_lowercase())
         });
-        if self.wrapper.has_composition()
+        if !self.backspace_tone_follow_style
+            && self.wrapper.has_composition()
             && !(self.url_word || self.emoji_word)
             && !self.tail_ends_word
             && last_key_is_tone

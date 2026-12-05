@@ -1549,7 +1549,11 @@ mod matrix {
                 Mode::Flow,
                 Mode::ForwardBackspace,
             ] {
-                for (keys, want) in [("ues\u{8}", "ue"), ("tieengs\u{8}", "tiêng")] {
+                // The Backspace row's second dropdown is on "Theo kiểu xoá
+                // dấu" by default: the tone key typed last is deleted by the
+                // model ("Xoá cả chữ" here), not handed back. The other answer
+                // is pinned in `engine::tests`.
+                for (keys, want) in [("ues\u{8}", "ú"), ("tieengs\u{8}", "tiến")] {
                     assert_eq!(
                         run_session(Method::Telex, mode, faults, "gtk4-im:matrix", keys),
                         want,

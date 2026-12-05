@@ -65,6 +65,14 @@ có dấu thế nào:
 | **Lùi từng phím** | hoàn tác phím gõ cuối | `hạ` `hã` `hả` `hà` `há` `ha` |
 | **Trả lại dấu** | như *Xoá cả chữ*, nhưng dấu vừa gỡ được bật lại | `as` `ass` + Backspace → `á` |
 
+Bên cạnh dropdown là lựa chọn thứ hai, chỉ dành cho **phím dấu gõ cuối từ** (mặc định
+*Theo kiểu xoá dấu*):
+
+| Lựa chọn | Hành vi | Ví dụ |
+| --- | --- | --- |
+| **Theo kiểu xoá dấu** (mặc định) | kiểu bên trái quyết định, phím dấu bị xoá như mọi ký tự | `tiếng` + Backspace → `tiến`, `hạ` + Backspace → `h` |
+| **Lấy lại phím dấu** | phím dấu gõ cuối được lấy lại trước, chữ cái còn nguyên | `tiếng` + Backspace → `tiêng`, `u e s` + Backspace → `ue` |
+
 Ở **Flow**, xóa vào phần kết thúc của từ đã hoàn thành là xoá thuần — **một Backspace xoá
 đúng một ký tự**, không bơm phím nào. Xoá dấu cách sau `chào ` thì `chào` quay lại nguyên
 trạng, **kể cả dấu**, để sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một từ

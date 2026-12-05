@@ -163,6 +163,7 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     language_row_round_trips();
     nav_key_row_round_trips();
+    the_backspace_row_carries_two_dropdowns();
     language_switch_rebuilds_the_window();
     language_handler_rebuilds_both_ways();
     save_round_skips_unchanged_files_and_stamps_self_writes();
@@ -259,6 +260,35 @@ fn combo_value_stays_right_after_a_pick() {
     assert_eq!(label.xalign(), 1.0, "a pick must not reset the alignment");
 }
 
+/// The Backspace row carries two dropdowns: the tone model and, beside it,
+/// whether that model also rules a tone key typed last.
+fn the_backspace_row_carries_two_dropdowns() {
+    let ui = widgets();
+    let dropdowns = descendants::<gtk4::DropDown>(ui.backspace_tone_row.upcast_ref());
+    assert_eq!(dropdowns.len(), 2, "one row, two dropdowns");
+    assert!(
+        dropdowns.iter().any(|d| *d == ui.backspace_tone_last_key),
+        "the second dropdown shares the row"
+    );
+    // The row's two answers round-trip through `read`.
+    let page = crate::gui::pages::tune::build(&ui);
+    let win = gtk4::Window::new();
+    win.set_child(Some(page.upcast_ref::<gtk4::Widget>()));
+    win.present();
+    for _ in 0..10 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    ui.backspace_tone.set_selected(1);
+    ui.backspace_tone_last_key.set_selected(1);
+    let read = ui.read();
+    assert_eq!(read.backspace_tone, BackspaceToneConfig::WholeChar);
+    assert!(!read.backspace_tone_follow_style, "1 hands the key back");
+    ui.backspace_tone_last_key.set_selected(0);
+    assert!(ui.read().backspace_tone_follow_style);
+    ui.backspace_tone_last_key.set_selected(1);
+    win.destroy();
+}
+
 /// The popup list marks the combo's selected item with a checkmark: the
 /// checkmark exists only in libadwaita's default factory, which the
 /// widened combos replace, so the popup factory rebuilds it. With the
@@ -305,7 +335,6 @@ fn combo_popups_do_not_select_on_hover() {
         &ui.mode,
         &ui.charset,
         &ui.w2u,
-        &ui.backspace_tone,
         &ui.nav_key_while_preedit,
         &ui.bracket,
         &ui.preferred_backend,
@@ -1794,6 +1823,7 @@ fn refresh_round_trips_every_widget() {
         extended_finals: true,
         extended_onsets: true,
         keep_repeats_raw: true,
+        backspace_tone_follow_style: false,
         flow_atomic_rewrite: false,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,

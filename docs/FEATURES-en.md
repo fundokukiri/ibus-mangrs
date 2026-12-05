@@ -66,6 +66,14 @@ tone-marked word:
 | **Unikey walk back** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
 | **Mark comes back** | like *Delete whole character*, but a mark just taken off returns | `as` `ass` + Backspace → `á` |
 
+Beside the dropdown sits a second choice, about a **tone key typed last** (default *Follow the
+style*):
+
+| Choice | Behavior | Example |
+| --- | --- | --- |
+| **Follow the style** (default) | the choice on the left rules; the tone key is deleted like any character | `tiếng` + Backspace → `tiến`, `hạ` + Backspace → `h` |
+| **Take the tone key back** | the tone key goes first and the letter stays | `tiếng` + Backspace → `tiêng`, `u e s` + Backspace → `ue` |
+
 In **Flow**, erasing into a finished word is a plain delete — **one Backspace deletes exactly
 one character**, nothing injected. Deleting the space after `chào ` brings the word back
 unchanged, **tone included**, for further editing; the next Backspace drops the tone per the

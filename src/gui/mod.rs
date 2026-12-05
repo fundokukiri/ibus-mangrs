@@ -193,6 +193,12 @@ pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
     ("Lùi từng phím", "Unikey walk back"),
     ("Trả lại dấu", "Mark comes back"),
 ];
+/// The second dropdown on the Backspace row: whether the choice above also
+/// decides what a tone key typed last does.
+pub(crate) const BACKSPACE_TONE_LAST_KEY: &[(&str, &str)] = &[
+    ("Theo kiểu xoá dấu", "Follow the style"),
+    ("Lấy lại phím dấu", "Take the tone key back"),
+];
 /// The merged retone row's choices: a fix mode and its scope read as one
 /// answer, so one dropdown carries both. The scope means nothing while the
 /// fix is off, which is why "Tắt" has none.
@@ -360,7 +366,12 @@ struct Ui {
     abbrev: adw::SwitchRow,
     bypass_url: adw::SwitchRow,
     w2u: adw::ComboRow,
-    backspace_tone: adw::ComboRow,
+    /// The Backspace row: two dropdowns side by side.
+    backspace_tone_row: adw::ActionRow,
+    backspace_tone: gtk4::DropDown,
+    /// The second one: does the choice beside it rule a tone key typed last
+    /// (`backspace_tone_follow_style`)?
+    backspace_tone_last_key: gtk4::DropDown,
     /// What the first navigation key does while a preedit commit is
     /// pending (the "Dấu & Chính tả" tab).
     nav_key_while_preedit: adw::ComboRow,
@@ -764,6 +775,12 @@ impl Ui {
                 BackspaceToneConfig::UnikeyWalk => 2,
                 BackspaceToneConfig::WholeCharRestore => 3,
             });
+        self.backspace_tone_last_key
+            .set_selected(if config.backspace_tone_follow_style {
+                0
+            } else {
+                1
+            });
         self.nav_key_while_preedit
             .set_selected(nav_key_selected(&config.nav_key_while_preedit));
         self.em_dash.set_active(config.em_dash);
@@ -942,6 +959,7 @@ impl Ui {
             3 => BackspaceToneConfig::WholeCharRestore,
             _ => BackspaceToneConfig::ToneFirst,
         };
+        config.backspace_tone_follow_style = self.backspace_tone_last_key.selected() == 0;
         config.nav_key_while_preedit = match self.nav_key_while_preedit.selected() {
             1 => "swallow".into(),
             2 => "replay".into(),
