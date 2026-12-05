@@ -1156,7 +1156,7 @@ impl Engine {
     }
 
     /// Record that `n` Backspace keys were injected; their echoes must be
-    /// forwarded, not processed.
+    /// forwarded, not processed. Called once the injection returned.
     pub fn add_injected(&mut self, n: u32) {
         if n > 0 {
             if self.pending_injected == 0 {
@@ -1168,6 +1168,16 @@ impl Engine {
             self.pending_injected += n;
             self.burst_count += n;
             self.last_inject = Some(Instant::now());
+            // The injection blocked this thread for its whole pacing, so the
+            // per-key batch waits from its last Backspace: counted from the
+            // key press, a four-key erase had no wait left and its commit
+            // reached the client before the echoes were answered — the
+            // compositor forwards a key only after that, so the keys erased
+            // the new text instead of the old.
+            let due = Instant::now() + self.per_key_delay();
+            if let Some((deadline, _)) = &mut self.per_key_park {
+                *deadline = (*deadline).max(due);
+            }
         }
     }
 
