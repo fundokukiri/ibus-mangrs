@@ -649,6 +649,10 @@ impl Engine {
                 self.landed_region = std::mem::take(&mut self.tail);
                 self.region_plain = true;
                 self.undo_key_at = None;
+            } else {
+                // The batch in flight carries an earlier word: a word end
+                // must rewrite the whole parked region, not just this word.
+                self.park_spans_word = true;
             }
         }
         // A key arriving before the deferred correction fires cancels it and
@@ -730,13 +734,16 @@ impl Engine {
                 actions
             }
             Outcome::Finish {
-                word, raw, valid, ..
+                word,
+                raw,
+                valid,
+                valid_prefix,
             } => {
                 // The per-key path lands its word here, not through
                 // `on_finish`: the strip's landed-word gate is set the same
                 // way — only a space keeps the next-word list.
                 self.strip_landing = !word.is_empty() && self.strip_key == Some(' ');
-                actions.extend(self.on_finish_uinput(mode, word, raw, valid, c));
+                actions.extend(self.on_finish_uinput(mode, word, raw, valid, valid_prefix, c));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
                 actions.extend(self.suggest_step());
@@ -916,7 +923,10 @@ impl Engine {
                     text.push_str(&insert);
                     *dl = deadline;
                 }
-                slot @ None => *slot = Some((deadline, insert)),
+                slot @ None => {
+                    *slot = Some((deadline, insert));
+                    self.park_spans_word = false;
+                }
             }
         }
         self.tail = want;
@@ -940,6 +950,11 @@ impl Engine {
     /// from there, the accepted cost of dropping the injection.
     pub(super) fn backspace_per_key(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
+        // A second Backspace before the first correction fired folds into it:
+        // the screen still shows the pre-correction text, so the application's
+        // own key deletes a character of that and the correction for the rest
+        // waits for the release (`tiếng` + two Backspaces at a hand that beats
+        // the correction gives `tiên`, not `tiế`).
         // A second Backspace before the first correction fired means the user
         // is deleting, not fixing: drop the pending rewrite (it would put back
         // the character this key removes).
@@ -1219,9 +1234,9 @@ impl Engine {
         word: String,
         raw: String,
         valid: bool,
+        valid_prefix: bool,
         c: char,
     ) -> Vec<Action> {
-        let _ = valid;
         // The key that just arrived closed the word and is the last character
         // of the tracked region: Backspace erases that key, not the word.
         self.tail_ends_word = true;
@@ -1242,7 +1257,7 @@ impl Engine {
             }
             // Miss: the shortcode stays as typed — the composed name is on
             // screen, so the raw keys + ':' go through the batch.
-            return self.uinput_rewrite(&raw, Some(c));
+            return self.uinput_rewrite(&raw, Some(c), 0);
         }
         // The word just ended on this terminator: record URL evidence
         // (`://` scheme, `www.`) before the state is cleared.
@@ -1257,7 +1272,7 @@ impl Engine {
         // key is the emoji path's own lookup.
         if !raw.is_empty() && !candidate {
             if let Some(exp) = self.expand_macro(&raw, valid) {
-                return self.uinput_rewrite(&exp, Some(c));
+                return self.uinput_rewrite(&exp, Some(c), word.chars().count());
             }
         }
 
@@ -1279,7 +1294,7 @@ impl Engine {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
             // the pending commit.
-            return self.uinput_rewrite(&word, Some(c));
+            return self.uinput_rewrite(&word, Some(c), word.chars().count());
         }
 
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
@@ -1289,11 +1304,9 @@ impl Engine {
         // A held key's letters are already on screen and must not be
         // rewritten at a word break (`ôooooooo` + space used to turn into
         // `ooooooooo` under the finger).
-        if self.auto_restore
-            && !valid
-            && !self.wrapper.undo_in_word()
-            && !self.wrapper.hold_at_word_end()
-        {
+        // Same gate as the inline modes, so an extendable word stays composed
+        // in every mode: `gièm` is not a syllable but is still a prefix.
+        if self.should_auto_restore(&word, &raw, valid_prefix) {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
@@ -1304,13 +1317,13 @@ impl Engine {
             } else {
                 raw.clone()
             };
-            return self.uinput_rewrite(&text, Some(c));
+            return self.uinput_rewrite(&text, Some(c), word.chars().count());
         }
 
         // No app-autofill hold-back here: the per-key rewrites are
         // backward-only (the suggestion sits after the caret), so a rewrite
         // cannot eat the text the app appended.
-        self.uinput_rewrite(&word, Some(c))
+        self.uinput_rewrite(&word, Some(c), word.chars().count())
     }
 
     /// The word-end delivery: coalesce `text` plus `terminator` (the key
@@ -1321,7 +1334,12 @@ impl Engine {
     /// one raw letter survived — and the terminator's own injected-key
     /// echo never returned through the relay's ibus path at all, so a
     /// key-event terminator is unusable there).
-    fn uinput_rewrite(&mut self, text: &str, terminator: Option<char>) -> Vec<Action> {
+    fn uinput_rewrite(
+        &mut self,
+        text: &str,
+        terminator: Option<char>,
+        word_chars: usize,
+    ) -> Vec<Action> {
         // The whole rewrite coalesces into the in-flight batch — the diff
         // against what the app certainly holds becomes extra Backspaces
         // and the pending commit's text is replaced.
@@ -1329,7 +1347,33 @@ impl Engine {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
         };
-        self.per_key_coalesce(want)
+        // A terminator typed inside the park window makes the parked insert
+        // span an earlier word end: its text is then the whole region, not
+        // this word alone, and a park built from the word would replace that
+        // earlier text. `pending == tail` proves none of the region landed.
+        let pending = self
+            .per_key_park
+            .as_ref()
+            .map_or(0, |(_, t)| t.chars().count());
+        let prefix: String = match &self.per_key_park {
+            Some((_, parked))
+                if self.park_spans_word
+                    && pending > word_chars
+                    && pending == self.tail.chars().count() =>
+            {
+                parked.chars().take(pending - word_chars).collect()
+            }
+            _ => String::new(),
+        };
+        let actions = self.per_key_coalesce(want);
+        // The prefix stays in the parked commit only: the tracked region is
+        // this word's, and the strip and the terminator erase read it.
+        if !prefix.is_empty() {
+            if let Some((_, parked)) = &mut self.per_key_park {
+                parked.insert_str(0, &prefix);
+            }
+        }
+        actions
     }
 
     /// Word end: macros and auto-restore replace the committed word, preedit
