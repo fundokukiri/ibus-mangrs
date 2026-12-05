@@ -1100,15 +1100,22 @@ fn flow_backspace_after_a_tone_key_takes_the_key_back() {
 /// The same Backspace, fast enough that the word end is still parked.
 #[test]
 fn flow_backspace_after_a_tone_key_at_a_fast_pace_loses_a_letter() {
-    // Two keys inside one parked batch: the batch commits the word as it
-    // stood before the Backspace (`toàn`), then the user's own Backspace
-    // deletes one more screen character — `toa` becomes `to` in Flow only.
-    for mode in [Mode::Preedit, Mode::Flow] {
-        assert_eq!(
-            screen_of(mode, Pace::Fast, "toanf\u{8}\u{8} "),
-            "toa ",
-            "{mode:?} at a fast pace"
-        );
+    // Two Backspaces inside one parked batch, before the first correction can
+    // land: the second is one more character off the corrected word, not a
+    // reason to drop the correction (`toàn` + two used to give `to `, and
+    // `tiếng` + two `tiến`).
+    for (keys, want) in [
+        ("toanf\u{8}\u{8} ", "toa "),
+        ("tieengs\u{8}\u{8} ", "tiên "),
+        ("tieengs\u{8}\u{8}\u{8} ", "tiê "),
+    ] {
+        for mode in [Mode::Preedit, Mode::Flow] {
+            assert_eq!(
+                screen_of(mode, Pace::Fast, keys),
+                want,
+                "{keys:?} in {mode:?} at a fast pace"
+            );
+        }
     }
 }
 
