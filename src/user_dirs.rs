@@ -85,4 +85,86 @@ mod tests {
             inside.join("\n")
         );
     }
+
+    /// The call sites that may keep `dirs::` directly, one entry each: they
+    /// only read files MăngRS never writes (`.desktop` entries, the
+    /// prediction model, the IBus registry, the focus extension).
+    const DIRECT_READERS: [(&str, &str); 5] = [
+        ("appname.rs", "dirs::data_dir()"),
+        ("appname.rs", "dirs::home_dir()"),
+        ("predict.rs", "dirs::config_dir()"),
+        ("server/mod.rs", "dirs::config_dir()"),
+        ("server/picker.rs", "dirs::data_dir()"),
+    ];
+
+    /// The fence holds only while every writer resolves its path through this
+    /// module: a `dirs::` call anywhere else, an import included, is a way
+    /// around it that the path test above cannot see.
+    #[test]
+    fn only_the_listed_readers_call_dirs_directly() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut calls = Vec::new();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|e| e != "rs")
+                    || path.file_name().is_some_and(|n| n == "user_dirs.rs")
+                {
+                    continue;
+                }
+                let file = path.strip_prefix(&root).unwrap_or(&path);
+                let Ok(source) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                for line in source.lines().map(str::trim) {
+                    if line.starts_with("//") {
+                        continue;
+                    }
+                    // `user_dirs::` ends with the same text, so `dirs::` counts
+                    // only where no identifier character precedes it; a bare
+                    // `use dirs;` hides every call behind a short name.
+                    let direct = line.starts_with("use dirs")
+                        || line.match_indices("dirs::").any(|(at, _)| {
+                            !line[..at].ends_with(char::is_alphanumeric)
+                                && !line[..at].ends_with('_')
+                        });
+                    if direct {
+                        calls.push((file.display().to_string(), line.to_string()));
+                    }
+                }
+            }
+        }
+        let mut listed = DIRECT_READERS.to_vec();
+        let mut bypasses = Vec::new();
+        for (file, line) in &calls {
+            match listed
+                .iter()
+                .position(|&(site, call)| site == file && line.contains(call))
+            {
+                Some(i) => {
+                    listed.swap_remove(i);
+                }
+                None => bypasses.push(format!("src/{file}: {line}")),
+            }
+        }
+        assert!(
+            bypasses.is_empty(),
+            "dirs:: called outside src/user_dirs.rs, around the fence:\n{}\n\
+             Resolve the path through user_dirs; a site that only reads a file \
+             MăngRS never writes belongs in DIRECT_READERS.",
+            bypasses.join("\n")
+        );
+        assert!(
+            listed.is_empty(),
+            "DIRECT_READERS names a call site that is gone: {listed:?}"
+        );
+    }
 }
