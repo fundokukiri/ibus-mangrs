@@ -6,6 +6,21 @@ set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 
+# On the host, `cargo` is often a distrobox shim: it would run the tests inside
+# the container while the broadway display below started outside, and GTK would
+# find nothing (`GTK could not start`). Re-run this script inside the container,
+# where the repository sits at the same path.
+if [ -z "${CONTAINER_ID:-}" ] && [ -z "${MANGRS_GUI_TESTS_LOCAL:-}" ]; then
+    shim=$(command -v cargo 2>/dev/null || true)
+    if [ -n "$shim" ] && grep -q distrobox "$shim" 2>/dev/null; then
+        box=$(sed -n 's/^# name: //p' "$shim" | head -1)
+        if [ -n "$box" ] && command -v distrobox-enter >/dev/null 2>&1; then
+            exec distrobox-enter -n "$box" -- \
+                env MANGRS_GUI_TESTS_LOCAL=1 "$here/scripts/gui-test.sh" "$@"
+        fi
+    fi
+fi
+
 command -v gtk4-broadwayd >/dev/null ||
     { echo "gtk4-broadwayd is missing: install gtk4" >&2; exit 1; }
 

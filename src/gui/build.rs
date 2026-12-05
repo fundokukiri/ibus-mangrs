@@ -191,34 +191,43 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Khoá trùng từ thật vẫn mở",
         ),
     );
-    let keep_composed_words = switch_row(
-        &t(
-            "rows.keep_composed_words.title",
-            "Giữ từ khi gõ thêm phím lạ",
-        ),
-        &t(
-            "rows.keep_composed_words.subtitle",
-            "tùng + g → tùngg thay vì tungfg",
-        ),
-    );
     let keep_repeats_raw = switch_row(
         &t(
             "rows.keep_repeats_raw.title",
-            "Giữ phím lặp nguyên bản (Flow)",
+            "Giữ phím lặp như bàn phím thường",
         ),
         &t(
             "rows.keep_repeats_raw.subtitle",
-            "giữ o → oooo… thay vì dừng ở ô",
+            "giữ o → oooo, không ghép thành ô",
         ),
     );
-    let retone_committed = combo_row(
-        &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
+    let flow_atomic_rewrite = switch_row(
         &t(
-            "rows.retone_committed.subtitle",
-            "đặt con trỏ cuối từ rồi gõ dấu: chao + f → chào",
+            "rows.flow_atomic_rewrite.title",
+            "Đổi dấu không nháy (Flow)",
         ),
-        &labels(RETONE_MODES),
+        &t(
+            "rows.flow_atomic_rewrite.subtitle",
+            "gửi một lượt, không thấy chữ bị xoá dở",
+        ),
     );
+    // One row, one choice: each entry pairs a fix mode with its scope, so the
+    // row reads as one answer instead of two controls to combine. A combo row
+    // like every other choice in the window, so the picked value sits where
+    // the others do.
+    let retone_choice = combo_row(
+        &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
+        &pages::experimental::retone_line(0),
+        &labels(RETONE_CHOICES),
+    );
+    {
+        // The subtitle changes with the choice, and every sentence stays short
+        // enough for one line: a wrapped one made the row jump.
+        let row = retone_choice.clone();
+        retone_choice.connect_selected_notify(move |choice| {
+            row.set_subtitle(&pages::experimental::retone_line(choice.selected()));
+        });
+    }
     let forward_repeat = switch_row(
         &t(
             "rows.forward_repeat.title",
@@ -318,29 +327,6 @@ pub(super) fn widgets() -> Rc<Ui> {
     custom_box.add_css_class("boxed-list");
     custom_box.set_selection_mode(gtk4::SelectionMode::None);
     let hotkey_overlay = adw::ToastOverlay::new();
-    let dictionary_enabled = switch_row(
-        &t("rows.dictionary_enabled.title", "Dùng từ điển cá nhân"),
-        &t(
-            "rows.dictionary_enabled.subtitle",
-            "~/.config/ibus-mangrs/dictionary.txt",
-        ),
-    );
-    // The subtitle is a file path: monospace caption reads as a path, not
-    // prose. The label is internal, so the classes go on via the helper;
-    // the old "(?)" marker's text became this row's tooltip.
-    if let Some(subtitle) = row_subtitle(&dictionary_enabled) {
-        subtitle.add_css_class("monospace");
-        subtitle.add_css_class("caption");
-        subtitle.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
-    }
-    dictionary_enabled.set_tooltip_text(Some(&t(
-        "tips.dictionary_enabled",
-        "Từ trong từ điển cá nhân không bị trả về chuỗi phím gốc.",
-    )));
-    let dictionary_text = text_view("");
-    // Fixed height so the list cannot stretch (or collapse) the page; the
-    // page's own scroll takes over beyond it.
-    dictionary_text.set_height_request(160);
     // App Rules editor widgets. The rows live in `rules_box`, rebuilt by
     // `fill_rules`; the rest are the fixed helpers around them.
     let rules_box = gtk4::ListBox::new();
@@ -652,19 +638,19 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản gõ. Bật thì gõ tắt thắng; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại."
     );
     tip!(
-        keep_composed_words,
-        "tips.keep_composed_words",
-        "Từ đã hoàn chỉnh thì phím mới nối vào từ chứ không kéo cả từ về chuỗi phím gốc. Mặc định tắt."
-    );
-    tip!(
         keep_repeats_raw,
         "tips.keep_repeats_raw",
-        "Dành cho Flow: bật để giữ phím lặp lại nguyên bản như bàn phím thường. Mặc định tắt."
+        "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
     );
     tip!(
-        retone_committed,
+        flow_atomic_rewrite,
+        "tips.flow_atomic_rewrite",
+        "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
+    );
+    tip!(
+        retone_choice,
         "tips.retone_committed",
-        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu. Chỉ đổi dấu, không đổi chữ. Chọn thêm \"về cuối dòng\" để sau khi sửa con trỏ nhảy tới cuối dòng, tiện gõ tiếp. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
     );
     tip!(
         suggest_words,
@@ -748,9 +734,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         capitalize_macro,
         macro_in_off_mode,
         macro_valid_words,
-        keep_composed_words,
         keep_repeats_raw,
-        retone_committed,
+        flow_atomic_rewrite,
+        retone_choice,
         suggest_words,
         forward_repeat,
         dodge_fix,
@@ -767,8 +753,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         custom: Rc::new(RefCell::new(Vec::new())),
         custom_box,
         hotkey_overlay,
-        dictionary_enabled,
-        dictionary_text,
         rules_box,
         rule_choices: Rc::new(RefCell::new(Vec::new())),
         rule_patterns: Rc::new(RefCell::new(Vec::new())),
@@ -782,7 +766,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         save_cb,
         suppress_save,
         saved_macros: RefCell::new(None),
-        saved_dictionary: RefCell::new(None),
         saved_emoji: RefCell::new(None),
         self_saved_mtime: Cell::new(None),
         sidebar_select: RefCell::new(None),

@@ -29,8 +29,7 @@ use crate::bamboo_wrapper::{encode, BambooWrapper, Charset, Method, Outcome};
 use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config};
 use crate::debug_log::{self, brief};
 use crate::emoji::UserEmoji;
-use crate::macros::{Dictionary, Macros};
-use crate::suggest::{merge_user_entries, SuggestTable};
+use crate::macros::Macros;
 
 mod adaptive;
 mod helpers;
@@ -258,6 +257,13 @@ pub struct Engine {
     /// words leave delete-based rewriting. Skipped for pure deletions,
     /// where a stale report is indistinguishable from a swallowed one.
     awaiting_delete_proof: Option<(usize, usize)>,
+    /// How many reports have shown the swallowed shape for the pending
+    /// proof. One is not enough: GTK reports the intermediate state (the
+    /// commit landed, the delete still pending) and the next report carries
+    /// the real text, so a single report made the engine declare a healthy
+    /// client delete-dropped — and the cached verdict then stopped every
+    /// protocol delete until the process restarted (`tungf` for every word).
+    delete_proof_seen: u8,
     /// Whether /dev/uinput is usable — deletions for clients without
     /// surrounding-text data go through key injection instead.
     uinput_available: bool,
@@ -307,6 +313,12 @@ pub struct Engine {
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
     per_key_park: Option<(Instant, String)>,
+    /// The last per-key batch handed to the application, with the moment it
+    /// went out. A report written before it landed must not shrink the base:
+    /// the batch is already on its way (both channels keep their order), so
+    /// counting from the shorter screen re-sends text the client will get
+    /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MAX_MS`.
+    in_flight_batch: Option<(Instant, String)>,
     /// What the application certainly holds while that batch is in flight:
     /// the tail minus the pending insert, as `per_key_coalesce` computed it
     /// when the batch armed (the screen state before the batch's deletes
@@ -316,6 +328,9 @@ pub struct Engine {
     // --- settings, mirrors of the config file ---
     app_rules: Vec<AppRule>,
     auto_restore: bool,
+    /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
+    /// delete in one dispatch (see `atomic_rewrite_to`).
+    flow_atomic_rewrite: bool,
     em_dash: bool,
     auto_capitalize: bool,
     double_space_period: bool,
@@ -326,12 +341,10 @@ pub struct Engine {
     time_format: String,
     date_format: String,
     macros: Macros,
-    dictionary: Option<Dictionary>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
     macros_mtime: Option<SystemTime>,
-    dictionary_mtime: Option<SystemTime>,
     /// Preedit shown without the underline attribute.
     hide_underline: bool,
     /// Opt-in: protocol deletes to direct clients that advertise
@@ -346,6 +359,9 @@ pub struct Engine {
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
+    /// Where `retone` may act: the word's end only (the shipped default) or
+    /// inside the word too. Read per key; no effect while `retone` is off.
+    retone_scope: crate::config::RetoneScope,
     /// The caret move waiting for a tone key: when it happened, and the caret
     /// the engine believed then. Both only written while the feature is on.
     retone_armed_at: Option<Instant>,
@@ -436,6 +452,10 @@ pub struct Engine {
     /// under the user's hands (duplicated or invisible text). Locked at the
     /// first key of a word, released when the word ends.
     word_mode: Option<Mode>,
+    /// The rewrite route this word started on (`flow_atomic_rewrite`): a word
+    /// never switches between the protocol delete and the per-key route, which
+    /// is how `các cậu` came out `cauậu` when Chrome's report flapped.
+    atomic_word: Option<bool>,
     /// The word being typed follows a URL/email/path character: keep it raw
     /// until the next terminator (URL/email/path bypass).
     url_word: bool,
@@ -528,7 +548,7 @@ pub struct Engine {
     prev_committed_word: Option<String>,
     /// The `suggest_words` switch, mirrored like the other settings — the
     /// one strip switch: the model's compounds, single words and next-word
-    /// lists all serve under it, the dictionary being out of the strip.
+    /// lists all serve under it.
     suggest_words: bool,
     /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
     /// the experimental features.
@@ -557,17 +577,6 @@ pub struct Engine {
     /// engines, and config reloads re-apply, so a fresh open per apply would
     /// rescan and resort the whole vocabulary every time.
     pub(crate) model: Option<std::sync::Arc<crate::predict::PredictModel>>,
-    /// The table the strip serves from: the builtin rows (model-harvested
-    /// or embedded) merged with the user dictionary at a weight that
-    /// outranks every builtin frequency. Rebuilt only when its two inputs
-    /// change: with a 20k-word dictionary the rebuild is 19 ms to load it,
-    /// 13 ms to merge and 26 ms to sort the table, and apply_config runs
-    /// from the synchronous key path after every settings change.
-    suggest_table: SuggestTable,
-    /// The inputs `suggest_table` was built from, for the reuse check above.
-    suggest_model: Option<std::sync::Arc<crate::predict::PredictModel>>,
-    suggest_dict_time: Option<SystemTime>,
-    suggest_ready: bool,
 }
 
 /// `IBUS_CAP_PREEDIT_TEXT` and `IBUS_CAP_SURROUNDING_TEXT` from ibustypes.h.
@@ -668,6 +677,17 @@ impl Engine {
     /// only the commit landed), so the rewrite must wait until the physical
     /// key is long gone. Also the engine-side default of the config knob.
     pub const DEFERRED_FIX_MS: u64 = 150;
+    /// How long a report that shows less of our word than we believe may
+    /// still be a report written before our own flush landed. The echo window
+    /// above covers the transport; this one covers the *client*, which in
+    /// Firefox's Facebook editor applied a commit 400 ms late and then
+    /// reported the pre-flush text. Past the echo window that stale report
+    /// became the rewrite's base — it matched only the word's last letter, so
+    /// the base was `c` and the insert `ác `, and the tail the screen already
+    /// held was typed a second time (the owner's `Xinn chào cácác`).
+    const REPORT_TRAILS_FLUSH_MS: u128 = 3_000;
+    /// How long a flushed batch is still assumed to be on its way.
+    const IN_FLIGHT_MS: u128 = 250;
 
     pub fn new(method: Method, mode: Mode) -> Self {
         let mut engine = Self {
@@ -686,6 +706,7 @@ impl Engine {
             extension_answered: false,
             app_rules: Vec::new(),
             auto_restore: true,
+            flow_atomic_rewrite: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
@@ -696,14 +717,13 @@ impl Engine {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
-            dictionary: None,
             macros_mtime: None,
-            dictionary_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
             retone: crate::config::RetoneMode::Off,
+            retone_scope: crate::config::RetoneScope::WordEnd,
             retone_armed_at: None,
             retone_armed_cursor: None,
             retone_armed_click: false,
@@ -712,6 +732,7 @@ impl Engine {
             report_tracks_tail: false,
             delete_verdicts: std::collections::HashMap::new(),
             awaiting_delete_proof: None,
+            delete_proof_seen: 0,
             uinput_available: false,
             flow_needs_backend: false,
             flow_fallback_logged: false,
@@ -724,8 +745,10 @@ impl Engine {
             last_inject: None,
             timed_commits: Vec::new(),
             per_key_park: None,
+            in_flight_batch: None,
             in_flight_landed: String::new(),
             word_mode: None,
+            atomic_word: None,
             url_word: false,
             url_span: false,
             scheme_pending: false,
@@ -786,12 +809,6 @@ impl Engine {
             picks: None,
             password_quiet: false,
             model: None,
-            // Empty until the apply_config below fills it: `suggest_ready`
-            // keeps that first build honest even when nothing else changed.
-            suggest_table: SuggestTable::from_rows(Vec::new()),
-            suggest_model: None,
-            suggest_dict_time: None,
-            suggest_ready: false,
         };
         engine.apply_config(&Config::default());
         // apply_config applies the config's method/mode; the caller wins here.
@@ -801,7 +818,7 @@ impl Engine {
     }
 
     /// Apply the on-disk config: input method, tone style, free marking,
-    /// display features, macros, dictionary and per-app rules. Returns the
+    /// display features, macros and per-app rules. Returns the
     /// actions needed to keep a visible composition alive: the rebuild and
     /// mode switch below swap the bamboo engine underneath it, so a pending
     /// word must be committed first or it silently disappears (config
@@ -860,6 +877,7 @@ impl Engine {
         let experimental = config.experimental_features;
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
+        self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -882,52 +900,14 @@ impl Engine {
             self.macros = Macros::load();
             self.macros_mtime = macros_time;
         }
-        if config.dictionary_enabled {
-            let t = file_time(Dictionary::path().as_deref());
-            if self.dictionary.is_none() || t != self.dictionary_mtime {
-                self.dictionary_mtime = t;
-                self.dictionary = Some(Dictionary::load());
-            }
-        } else {
-            self.dictionary = None;
-            self.dictionary_mtime = None;
-        };
-        // The strip's table merges the user dictionary at a weight that
-        // outranks every builtin frequency — independent of
-        // `dictionary_enabled` (owner decision: the strip learns from the
-        // same file even when the auto-restore whitelist is off). The
-        // model opens once per config apply — a fresh open here is the
-        // model's reload path (the file changes only at install) — and
-        // feeds both the builtin rows and the predict tier; `None` keeps
-        // the strip legacy-only. Rebuilt on every config apply, so a new
-        // model or dictionary needs no engine restart.
-        let model = crate::predict::locate_shared();
-        let dict_time = file_time(Dictionary::path().as_deref());
-        let same_model = match (self.suggest_model.as_ref(), model.as_ref()) {
-            (Some(have), Some(want)) => std::sync::Arc::ptr_eq(have, want),
-            (None, None) => true,
-            _ => false,
-        };
-        if !self.suggest_ready || !same_model || self.suggest_dict_time != dict_time {
-            let mut rows = crate::suggest::cached_builtin_rows(model.as_ref());
-            rows.extend(merge_user_entries(
-                Dictionary::load()
-                    .words()
-                    .map(|w| (w.to_string(), 0))
-                    .collect(),
-            ));
-            self.suggest_table = SuggestTable::from_rows(rows);
-            self.suggest_model = model.clone();
-            self.suggest_dict_time = dict_time;
-            self.suggest_ready = true;
-        }
-        self.model = model;
+        // The model opens once per config apply — a fresh open here is the
+        // model's reload path (the file changes only at install) — and feeds
+        // the strip's compounds and n-grams; `None` keeps it legacy-only.
+        self.model = crate::predict::locate_shared();
         self.wrapper.set_abbreviations(config.abbreviations);
         // Experimental master gate: the keep stays off while the gate is
         // closed, whatever the row says (same bake-in as the other
         // experimental features).
-        self.wrapper
-            .set_keep_composed_words(experimental && config.keep_composed_words);
         self.wrapper
             .set_keep_repeats_raw(experimental && config.keep_repeats_raw);
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
@@ -937,6 +917,11 @@ impl Engine {
             config.retone_committed
         } else {
             crate::config::RetoneMode::Off
+        };
+        self.retone_scope = if experimental {
+            config.retone_scope
+        } else {
+            crate::config::RetoneScope::WordEnd
         };
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
@@ -1008,6 +993,18 @@ impl Engine {
         if emoji_time != self.emoji_mtime {
             self.emojis = UserEmoji::load();
             self.emoji_mtime = emoji_time;
+        }
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "cfg applied mode={mode:?} exp={} del={} keyonly={} st={} relay={} uinput={} auto_restore={}",
+                u8::from(config.experimental_features),
+                u8::from(self.deletes_allowed()),
+                u8::from(self.key_delete_only()),
+                u8::from(self.surrounding_data_ok()),
+                u8::from(self.relay_context()),
+                u8::from(self.uinput_available),
+                u8::from(self.auto_restore),
+            ));
         }
         self.set_mode(mode);
         self.set_charset(config.charset.into());
@@ -1389,6 +1386,8 @@ impl Engine {
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
                 let (_, text) = self.per_key_park.take().unwrap();
+                debug_log::log_text(&format!("buf flush=per_key text={:?}", text));
+                self.in_flight_batch = Some((Instant::now(), text.clone()));
                 Some(Action::CommitNow(text))
             }
             _ => None,
@@ -1724,10 +1723,9 @@ impl Engine {
             }
         };
         self.wrapper
-            .set_keep_composed_words(gated("keep_composed_words", effective.keep_composed_words));
-        self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_correct;
+        self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
         self.double_space_period = effective.double_space_period;
@@ -1756,18 +1754,6 @@ impl Engine {
         }
         self.dodge_inline_autocomplete = effective.dodge_inline_autocomplete;
         self.autocomplete_fix = effective.autocomplete_fix;
-        // The personal dictionary follows the app too: opening the file is
-        // gated by its mtime, so this costs a stat per focus change.
-        if effective.dictionary_enabled {
-            let time = file_time(Dictionary::path().as_deref());
-            if self.dictionary.is_none() || time != self.dictionary_mtime {
-                self.dictionary_mtime = time;
-                self.dictionary = Some(Dictionary::load());
-            }
-        } else {
-            self.dictionary = None;
-            self.dictionary_mtime = None;
-        }
         self.hide_underline = effective.hide_underline;
         self.forward_repeat_delete = effective.forward_repeat_delete;
         self.bypass_url = effective.bypass_url;
@@ -1858,6 +1844,75 @@ impl Engine {
     /// `Xin chaoào`). The X11 session already deletes such a field with real
     /// key presses (no report at all there); on Wayland the relay ban and the
     /// foreign report were both satisfied, so nothing deleted.
+    /// True when the last report described our own word: the proof that a
+    /// protocol delete would reach the widget holding it.
+    pub(super) fn report_describes_our_word(&self) -> bool {
+        self.report_tracks_tail
+    }
+
+    /// The client's own report is the truth about the screen. When it shows
+    /// less of our word than we assume, a delete count taken from the
+    /// assumption eats characters the client has not applied yet: the
+    /// owner's `caua` lost the word's `c` to exactly that gap, because the
+    /// just-flushed `u` sat in the same dispatch as the rewrite.
+    /// A report that stops exactly one batch short of `assumed` was written
+    /// before that batch landed; the base stays at `assumed`.
+    pub(super) fn batch_still_in_flight(&self, reported: &str, assumed: &str) -> bool {
+        let Some((at, batch)) = self.in_flight_batch.as_ref() else {
+            return false;
+        };
+        if at.elapsed().as_millis() > Self::IN_FLIGHT_MS || batch.is_empty() {
+            return false;
+        }
+        let expected: String = assumed
+            .chars()
+            .take(
+                assumed
+                    .chars()
+                    .count()
+                    .saturating_sub(batch.chars().count()),
+            )
+            .collect();
+        reported == expected
+    }
+
+    /// Whether a report that shows less of our word than we believe is still
+    /// describing the screen from before our own last flush. While it is,
+    /// `reported_base` must not be trusted as the rewrite's base: the client
+    /// is behind us, not ahead, and rewriting from its text types a tail the
+    /// screen already holds (the owner's Facebook session: the space's
+    /// coalesce took the stale report's last letter as the base and appended
+    /// `ác ` to a word that already ended in `các`).
+    pub(super) fn report_trails_our_flush(&self, reported_len: usize, assumed_len: usize) -> bool {
+        let Some((at, _)) = self.in_flight_batch.as_ref() else {
+            return false;
+        };
+        reported_len < assumed_len && at.elapsed().as_millis() <= Self::REPORT_TRAILS_FLUSH_MS
+    }
+
+    pub(super) fn reported_base(&self, assumed: &str) -> Option<String> {
+        let (text, cursor) = self.surrounding.as_ref()?;
+        let end = text
+            .char_indices()
+            .nth(*cursor as usize)
+            .map_or(text.len(), |(byte, _)| byte);
+        let actual: Vec<char> = text[..end].chars().collect();
+        let tail: Vec<char> = self.tail.chars().collect();
+        let max = tail.len().min(actual.len());
+        // Longest suffix of the reported text that our word starts with: a
+        // report ending somewhere else (`...xabc`) says nothing about us.
+        for n in (1..=max).rev() {
+            let suffix = &actual[actual.len() - n..];
+            if tail.starts_with(suffix) {
+                let seen: String = suffix.iter().collect();
+                // Only a shorter report may shrink the base; a longer one
+                // counts a commit we have not sent yet.
+                return (seen.chars().count() < assumed.chars().count()).then_some(seen);
+            }
+        }
+        None
+    }
+
     pub(super) fn key_delete_only(&self) -> bool {
         self.client_cannot_delete_surrounding() && !self.report_tracks_tail
     }
@@ -2043,12 +2098,20 @@ impl Engine {
     /// Release the word-mode lock (word ended or state reset).
     fn release_word_mode(&mut self) {
         self.word_mode = None;
+        self.atomic_word = None;
     }
 
     /// The user's Backspace went up. Injected Backspaces are only delivered
     /// once this happened, so the deferred screen correction waits for it.
     pub fn note_backspace_released(&mut self) {
         self.backspace_down = false;
+    }
+
+    /// Any key went up. `keep_repeats_raw` tells a held key from a deliberate
+    /// double press with this, not with a stopwatch: an autorepeat arrives as
+    /// a press with no release in between.
+    pub fn note_key_released(&mut self) {
+        self.wrapper.note_key_released();
     }
 
     /// The Backspace was forwarded: the application's buffer lost its last
@@ -2159,6 +2222,10 @@ impl Engine {
             }
             self.tail = replace_tail(&self.tail, 1, "");
             self.note_backspace_forwarded();
+            // Experimental retone: the caret was backed out of the text after
+            // a word, so a tone key typed now fixes that word instead of
+            // starting a new one (`Xin chao` + `f` -> `Xin chào`).
+            self.note_retone_after_backspace();
             // The user is erasing an idle-committed word — re-entering it
             // would resurrect text they are deleting.
             self.idle_committed = None;
@@ -2463,9 +2530,7 @@ impl Engine {
     }
 
     /// The state-A candidate list for the in-flight word — the MODEL only,
-    /// the dictionary having left the suggestion business entirely (its
-    /// future home is spell-check): no table completions, no corrections,
-    /// on any path. Page 1 has a fixed shape, so the digits `1`-`5` always
+    /// no table completions and no corrections on any path. Page 1 has a fixed shape, so the digits `1`-`5` always
     /// mean the same thing:
     ///
     /// * slots 1-3 — single words: the model's VN syllables for the toneless
@@ -2749,7 +2814,7 @@ impl Engine {
         // The landed-word surface (nothing in flight) is the state-B
         // next-word list; from the FIRST typed letter on, the list is the
         // context+prefix fusion of state A. The old below-two-chars silence
-        // was the dictionary's full-table scan guard — the model's bounded
+        // was the old full-table scan guard — the model's bounded
         // range scan has no such degenerate case, and a frozen context list
         // that ignores the letter being typed reads as a hung strip.
         let word = self.current_word();
@@ -3060,6 +3125,7 @@ impl Engine {
         // the main loop woke for exactly this deadline (ms_until_tick).
         for text in self.take_due_commits() {
             debug_log::log(&format!("buf flush=timed len={}", text.chars().count()));
+            debug_log::log_text(&format!("buf flush=timed text={:?}", text));
             actions.push(Action::Commit(text));
         }
         if let Some(action) = self.take_due_per_key_commit() {

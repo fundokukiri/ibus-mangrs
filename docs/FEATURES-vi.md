@@ -60,15 +60,29 @@ có dấu thế nào:
 
 | Kiểu | Hành vi | Ví dụ |
 | --- | --- | --- |
-| **Xóa dấu trước** | một Backspace bỏ cả dấu | `hạ` → `ha` → `h` |
-| **Xóa cả dấu và chữ** (mặc định) | xoá ký tự cuối trên màn hình | `việt` → `việ` → `vi` |
-| **Unikey (lùi từng phím)** | hoàn tác phím gõ cuối | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Xoá dấu trước** | một Backspace bỏ cả dấu | `hạ` → `ha` → `h` |
+| **Xoá cả chữ** (mặc định) | xoá ký tự cuối trên màn hình, dấu đi cùng chữ | `việt` → `việ` → `vi` |
+| **Lùi từng phím** | hoàn tác phím gõ cuối | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Trả lại dấu** | như *Xoá cả chữ*, nhưng dấu vừa gỡ được bật lại | `as` `ass` + Backspace → `á` |
 
 Ở **Flow**, xóa vào phần kết thúc của từ đã hoàn thành là xoá thuần — **một Backspace xoá
 đúng một ký tự**, không bơm phím nào. Xoá dấu cách sau `chào ` thì `chào` quay lại nguyên
 trạng, **kể cả dấu**, để sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một từ
 gõ sai phía trước từ đã xong không còn làm mất chữ của từ đó (`chịu t` + 2 Backspace giữ
 nguyên `chịu`).
+
+## Sửa dấu từ đã gõ (thử nghiệm)
+
+Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã chốt — bằng phím mũi tên,
+bấm chuột, hoặc **Backspace lùi về sau từ đó** (`Xin chao các bạn nhé` + Backspace về `Xin chao|`)
+— rồi gõ phím dấu: cả từ được sửa dấu (`chao` + `f` → `chào`). Ba lựa chọn: *Tắt*,
+*Sửa, giữ chỗ* (con trỏ dừng ở cuối từ sau khi sửa), *Sửa, về cuối* (con trỏ tới cuối dòng). Nút thứ hai trong cùng hàng quyết định con trỏ
+được nằm đâu: *Cuối từ* (mặc định — gõ phím dấu ở giữa từ chỉ là chèn chữ) hay *Cả trong từ* (sửa
+được cả khi con trỏ nằm giữa từ); nút này mờ đi khi tính năng đang *Tắt*. Luật
+giống hệt lúc đang gõ trong từ: gõ lại đúng dấu đang có thì **dấu bị bỏ và chữ vẫn được gõ**
+(`chào` + `f` → `chaof`), gõ dấu khác thì dấu đổi (`chào` + `s` → `cháo`); còn muốn gỡ dấu mà không
+thêm chữ thì dùng phím xoá dấu — `z` với Telex, `0` với VNI/VIQR (`chào` + `z` → `chao`). Chỉ đổi
+dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh con trỏ.
 
 ## Chữ hiện từng phím ở Flow
 
@@ -81,7 +95,6 @@ dở — preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa
 - **Gõ tắt** (`macros.toml`): mỗi dòng `key=nội dung`, hỗ trợ `$TIME` / `$DATE` và viết hoa
   thông minh. Từ khoá trùng từ tiếng Việt thật chỉ nở khi bật *Gõ tắt nở cả trên từ hợp lệ*
   (trang *Thử nghiệm*).
-- **Từ điển cá nhân** (`dictionary.txt`): mỗi dòng một từ, không bao giờ bị tự buông về phím gốc.
 
 ## Emoji
 
@@ -125,7 +138,7 @@ cho chúng phải cài kèm GNOME Shell extension (`../data/extension/README.md`
 ## Phím tắt
 
 Cả bốn khe phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo app,
-bảng emoji) mặc định chưa gán phím — đặt trên trang *Phím tắt*. Ngoài ra **14 chức năng** gán
+bảng emoji) mặc định chưa gán phím — đặt trên trang *Phím tắt*. Ngoài ra **13 chức năng** gán
 phím được: đổi kiểu gõ, xoay bảng mã, mở cài đặt ở trang cụ thể, và các công tắc chữ
 (`--`, hai dấu cách, tự viết hoa...). `Super+Space` là phím đổi nguồn nhập của GNOME, không
 phải phím tắt của MăngRS.

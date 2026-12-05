@@ -13,6 +13,20 @@ use std::time::{Duration, Instant};
 /// first-repeat delay: the gap that makes a repeated char an autorepeat.
 const REPEAT_GAP_THRESHOLD: Duration = Duration::from_millis(400);
 
+/// `keep_repeats_raw` release path: how long a press may follow the last one
+/// and still count as the same hold. A real repeat comes at the keyboard's
+/// rate (tens of ms, first one at the OS delay, under a second); a press that
+/// long after the last one is a new press whose release the engine missed —
+/// a key let go while a window lost focus.
+const REPEAT_HOLD_CEILING: Duration = Duration::from_secs(1);
+
+/// A release this soon after the press it belongs to is not a finger: it is
+/// the key the engine injected itself coming back through `ProcessKeyEvent`
+/// (Flow injects one key per letter, and the log shows those echoes arriving
+/// 0-2 ms after the press while a human release is 30 ms or later). Counting
+/// it would end the hold on every repeat the engine draws.
+const INJECTED_RELEASE_WINDOW: Duration = Duration::from_millis(10);
+
 /// One keystroke's effect on the text already on screen.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Edit {
@@ -171,13 +185,20 @@ pub struct BambooWrapper {
     /// auto_correct reverted and the wrapper re-fixed (`ddc` → `đc`): not a
     /// valid syllable, so the word-end auto-restore must leave it alone.
     abbrev_fixed: bool,
-    /// Experimental `keep_composed_words`: refused plain letters append to a
-    /// complete valid syllable instead of reverting it. Off by default.
-    keep_composed_words: bool,
     /// Experimental `keep_repeats_raw`: detected autorepeats stay raw.
     keep_repeats_raw: bool,
     /// The autorepeat detector (`keep_repeats_raw`).
     repeat_watch: Option<RepeatWatch>,
+    /// `keep_repeats_raw`: a key release arrived since the last press. An
+    /// autorepeat never sends one, so this — not a stopwatch — is what tells
+    /// a held key from a deliberate double press.
+    key_released: bool,
+    /// `keep_repeats_raw`: a held key ended the word on this keystroke, so the
+    /// screen must keep exactly what the hold streamed.
+    hold_at_word_end: bool,
+    /// `keep_repeats_raw`: any release has been seen. Clients that never
+    /// forward a release (some XIM paths) keep the timing fallback.
+    release_seen: bool,
     /// `keep_repeats_raw`: this keystroke re-established the raw trail —
     /// the trail override must survive the per-key clear only then.
     trail_live: bool,
@@ -224,9 +245,11 @@ impl BambooWrapper {
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
-            keep_composed_words: false,
             keep_repeats_raw: false,
             repeat_watch: None,
+            key_released: false,
+            hold_at_word_end: false,
+            release_seen: false,
             trail_live: false,
             kept_composition: false,
             composing: false,
@@ -340,15 +363,38 @@ impl BambooWrapper {
         self.abbrev = on;
     }
 
-    /// Experimental `keep_composed_words`: after a complete valid syllable a
-    /// refused plain letter appends literally instead of reverting the word
-    /// to its raw keys. See the guard in `feed_compose`.
-    pub fn set_keep_composed_words(&mut self, on: bool) {
-        self.keep_composed_words = on;
-    }
-
     /// Experimental `keep_repeats_raw`: autorepeats of the just-typed key
     /// stay raw instead of composing.
+    /// A key went up: the next press of the same key is a new press, not the
+    /// keyboard repeating it. Cheap on purpose — every release calls it.
+    pub fn note_key_released(&mut self) {
+        // Any release proves this client reports them, so the stopwatch
+        // fallback can retire — even the echo of an injected key proves it.
+        self.release_seen = true;
+        // The engine's own injected key echoing back arrives while the finger
+        // is still down: a hold must not read it as the user letting go.
+        let echo = self
+            .repeat_watch
+            .as_ref()
+            .is_some_and(|w| w.at.elapsed() <= INJECTED_RELEASE_WINDOW);
+        if echo {
+            return;
+        }
+        self.key_released = true;
+    }
+
+    /// Whether a detected key hold is streaming raw right now. The screen
+    /// already shows those letters; a word-end restore would rewrite them
+    /// under the finger, so it must wait until the hold ends.
+    /// The word just ended on a keystroke that arrived while a key was held.
+    pub fn hold_at_word_end(&self) -> bool {
+        self.hold_at_word_end
+    }
+
+    pub fn hold_is_live(&self) -> bool {
+        self.keep_repeats_raw && matches!(&self.repeat_watch, Some(w) if w.latched)
+    }
+
     pub fn set_keep_repeats_raw(&mut self, on: bool) {
         self.keep_repeats_raw = on;
     }
@@ -367,13 +413,41 @@ impl BambooWrapper {
         // past the threshold is a fresh hold; while latched, the ~30 ms
         // repeat cadence keeps it raw; a same-char gap under the
         // threshold without a latch is a deliberate double press.
+        // A mark key that can still act is a mark, never a hold: `s` twice
+        // undoes the tone, `w` twice takes the horn/breve off (`raw` + `w` ->
+        // `ră` + `w` -> `raw`). Latching either as an autorepeat landed the
+        // literal instead (`xinss`, `raww`) — the owner's slow double tap.
+        let acts_on_a_vowel = self
+            .output()
+            .chars()
+            .any(|w| is_vowel_letter(base_letter(w)));
+        let horn_key = matches!(
+            self.method,
+            Method::Telex
+                | Method::Telex2
+                | Method::TelexW
+                | Method::TelexVni
+                | Method::TelexVniViqr
+        ) && c.eq_ignore_ascii_case(&'w');
+        let armed_tone = acts_on_a_vowel && (tone_keys(self.method).contains(&c) || horn_key);
         let mut repeat_raw = false;
-        if timed && self.keep_repeats_raw && c.is_alphabetic() {
+        if timed && self.keep_repeats_raw && c.is_alphabetic() && !armed_tone {
             let now = Instant::now();
             let latched = match &self.repeat_watch {
                 Some(w) if w.char == c => {
-                    let gap = now.duration_since(w.at);
-                    (w.latched && gap < REPEAT_GAP_THRESHOLD) || gap >= REPEAT_GAP_THRESHOLD
+                    if self.release_seen {
+                        // The keyboard's own answer: a press with no release
+                        // since the last one is the key still being held, and
+                        // a release in between is a deliberate double press —
+                        // so `oo` composes as usual however slowly it is
+                        // typed, and a hold stays raw however fast it repeats.
+                        // The ceiling only bounds a release the engine never
+                        // saw (the key went up while another window had focus).
+                        !self.key_released && now.duration_since(w.at) <= REPEAT_HOLD_CEILING
+                    } else {
+                        let gap = now.duration_since(w.at);
+                        (w.latched && gap < REPEAT_GAP_THRESHOLD) || gap >= REPEAT_GAP_THRESHOLD
+                    }
                 }
                 _ => false,
             };
@@ -384,6 +458,7 @@ impl BambooWrapper {
             });
             repeat_raw = latched;
         }
+        self.key_released = false;
         // A fact about THIS keystroke, not the watch's latch: a non-
         // alphabetic mark key (VNI digits, Viqr punctuation) never
         // re-derives the detector, so keying the trail clear off the latch
@@ -392,6 +467,15 @@ impl BambooWrapper {
         // While a kept composition is live, bamboo-core sits in its raw
         // append bypass for this word: the key lands literally on the kept
         // word, and the engine only follows to stay in sync.
+        if self.kept_composition && is_vowel_letter(base_letter(c)) {
+            // A kept word may not take a vowel: the keep exists for a letter
+            // the syllable cannot extend (`tùng` + `g`), never for a second
+            // vowel (`cút` + `o` in `custom`). The word goes back to its raw
+            // keys and this key composes on top of them.
+            debug_log::log("buf exp=keep released=vowel");
+            self.release_kept_to_raw();
+            return self.output();
+        }
         if self.kept_composition {
             let prev = self.output();
             let _ = self.engine.process_key_edit(c, Mode::Vietnamese);
@@ -409,6 +493,13 @@ impl BambooWrapper {
             return self.resync_after_commit(c, prev);
         }
         let mut new_output = self.engine.output_str().to_string();
+        // The owner's `r a w w`: the second `w` undid the breve and the word
+        // fell back to `raw`, while Unikey's convention is that a doubled
+        // modifier key types itself (`ră` + `w` -> `răw`). bamboo-core undoes
+        // the mark for every repeated mark key, so the horn repeat is taken
+        // back here: the previous composition plus the literal key, and the
+        // word is marked intentional so the word end does not restore the raw
+        // keys over it.
         // bamboo's auto_correct reverts a composition that is not a valid
         // Vietnamese syllable back to the raw keys — and the common
         // abbreviations are not syllables: typing `ddc` ("đc" for "được")
@@ -447,39 +538,6 @@ impl BambooWrapper {
             self.output_override = Some(new_output.clone());
             self.kept_composition = true;
         }
-        // Experimental `keep_composed_words`: a plain letter a complete valid
-        // syllable cannot extend (`tùng` + `g`) reverts the composition to
-        // the raw keys (`tungfg`); keep the word and land the key literally
-        // (`tùngg`) instead. Tone keys keep their undo/replace semantics and
-        // the horn `w` keeps the revert — both transform vowels, and a kept
-        // word is exempt from the word-end auto-restore, so this opt-in
-        // costs English words like `soft` their revert (`sòt` stays). The
-        // revert signature is strict: output == raw AND output != prev + c —
-        // the second clause keeps plain passthrough (`tun` + `g` -> `tung`,
-        // output always == raw) out of the guard, or its keep would poison
-        // the word into the literal bypass and mute later tone keys.
-        if !self.abbrev_fixed
-            && self.keep_composed_words
-            && prev_valid_word
-            && c.is_alphabetic()
-            && !tone_keys(self.method).contains(&c.to_ascii_lowercase())
-            && !(matches!(c.to_ascii_lowercase(), 'w')
-                && matches!(
-                    self.method,
-                    Method::Telex
-                        | Method::Telex2
-                        | Method::TelexW
-                        | Method::TelexVni
-                        | Method::TelexVniViqr
-                ))
-            && new_output == self.raw
-            && new_output != format!("{prev}{c}")
-        {
-            debug_log::log("buf exp=keep refused=1");
-            new_output = format!("{prev}{c}");
-            self.output_override = Some(new_output.clone());
-            self.kept_composition = true;
-        }
         // Experimental `keep_repeats_raw`: a detected autorepeat stays raw
         // — no composition, no rewrite, no injected delete — so the
         // compositor's repeat timer keeps running and the hold streams
@@ -488,11 +546,34 @@ impl BambooWrapper {
         // composed key and Backspace stay exact. Last of the guards: its
         // override wins, a hold is always raw.
         if repeat_raw {
+            // The hold's own answer is the raw keys — not what the first two
+            // presses composed. A hold that starts on top of a mark (`o`,
+            // `o` -> `ô`, then the third `o` arrives with the finger still
+            // down) drops that mark here, so the screen shows `ooo` and the
+            // rest of the hold streams beside it.
             debug_log::log("buf exp=raw_repeat held=1");
-            new_output = format!("{prev}{c}");
+            new_output = self.raw.clone();
             self.output_override = Some(new_output.clone());
+            self.kept_composition = false;
         }
         new_output
+    }
+
+    /// Give a kept word back to its raw keys. The engine is reset and the
+    /// raw keys replayed into it through the ordinary path, so what the screen
+    /// shows from here on is the plain composition. `last_output` is deliberately left alone: the caller diffs the new
+    /// text against it to emit the exact delete, and clearing it re-committed
+    /// the whole word (`version` came out `nversion`).
+    fn release_kept_to_raw(&mut self) {
+        let raw = std::mem::take(&mut self.raw);
+        self.kept_composition = false;
+        self.output_override = None;
+        self.engine.reset();
+        for r in raw.chars() {
+            self.raw.push(r);
+            let _ = self.feed_compose(r, false);
+        }
+        self.output_override = None;
     }
 
     /// The engine finalized the previous composition at the 32-slot overflow
@@ -547,6 +628,8 @@ impl BambooWrapper {
     /// Feed one character. The returned `Edit` describes how to rewrite the
     /// text already committed to the application.
     pub fn process_char(&mut self, c: char) -> Outcome {
+        // One keystroke's answer; the terminator branch below sets it again.
+        self.hold_at_word_end = false;
         // Characters that never take part in Vietnamese words end the word.
         // bamboo-core would keep them in its buffer, which would make the
         // next edit delete them from the application. With a bracket mode on,
@@ -610,6 +693,12 @@ impl BambooWrapper {
             self.output_override = None;
             self.abbrev_fixed = false;
             self.kept_composition = false;
+            // A terminator ends the word but not the key: mid-hold the finger
+            // is still down, so the word-end restore must not rewrite the
+            // letters already on screen (`ôooooooo` + space became
+            // `ooooooooo`). The latch itself dies with the word — the next
+            // word starts clean — but this key's answer is remembered.
+            self.hold_at_word_end = self.hold_is_live();
             self.repeat_watch = None;
             return Outcome::Finish {
                 word,
@@ -628,7 +717,14 @@ impl BambooWrapper {
             self.undid_mark = false;
             self.abbrev_fixed = false;
             self.kept_composition = false;
-            self.repeat_watch = None;
+            // A new word is not a new key: mid-hold every repeat opens one,
+            // and dropping the detector here composed the pair and fired the
+            // rewrite that kills the compositor's repeat. The latch is only
+            // ever set after a real hold pause, and with the switch off this
+            // field is never set at all.
+            if !self.keep_repeats_raw {
+                self.repeat_watch = None;
+            }
         }
         self.raw.push(c);
 
@@ -700,8 +796,7 @@ impl BambooWrapper {
             // display back to bamboo's composed form mid-hold. trail_live
             // is a fact about THIS keystroke — a non-alphabetic mark key
             // never re-derives the detector and must still clear.
-            && !(self.keep_repeats_raw
-                && matches!(&self.repeat_watch, Some(w) if w.latched))
+            && !(self.keep_repeats_raw && self.trail_live)
         {
             self.output_override = None;
         }
@@ -776,6 +871,19 @@ impl BambooWrapper {
                 {
                     debug_log::log("buf mark=undone shape=letters");
                     self.undid_mark = true;
+                    // A doubled key (`caaujj`, `nexxt`) is the `pussh` shape:
+                    // the word keeps bamboo's composition, so the word-end raw
+                    // restore must not rewrite it — that rewrite needs
+                    // injected deletes, which the input stack drops while the
+                    // terminator key is still down (owner: `câujaaujj`).
+                    // Ordinary mark moving (`dếp` + 'e' → `dépe`) is a
+                    // different key and stays restorable.
+                    let mut prev = self.raw.chars().rev();
+                    let repeats = prev.next().is_some_and(|last| last == c)
+                        && prev.next().is_some_and(|before| before == c);
+                    if repeats {
+                        self.undo_in_word = true;
+                    }
                 }
             }
         }
@@ -835,6 +943,25 @@ impl BambooWrapper {
             return None;
         }
         let old = self.output();
+        // A trailing tone key that is still ACTING is what the screen models
+        // undo first, whatever the last visible letter is: the owner's `u e s`
+        // shows `úe`, and deleting the last visible letter took the `e` off
+        // and left a bare `ú` — as if the mark had always been there. The key
+        // is only still acting while no undo happened (`ass` keeps the letter
+        // delete) and the word carries the tone it produced.
+        let screen_model = matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+        );
+        let tone_tail = self
+            .raw
+            .chars()
+            .last()
+            .is_some_and(|last| tone_keys(self.method).contains(&last.to_ascii_lowercase()));
+        if screen_model && tone_tail && has_tone_marker(&old) && !self.undid_mark {
+            self.pop_one();
+            return Some(Self::edit_between(&old, &self.output()));
+        }
         // ToneFirst engages only on a word that visibly carries a tone; a
         // kept composition (`hạo6`) stays with the unikey undo — its digits
         // are literal text, not tone keys. WholeChar is the screen model and
@@ -879,10 +1006,15 @@ impl BambooWrapper {
             && self.output() == self.raw;
         self.raw.pop();
         self.engine.reset();
-        // The recomposition re-derives every guard from scratch.
+        // The recomposition re-derives every guard from scratch — except the
+        // hold detector: the finger may still be down, and a second Backspace
+        // must keep popping the raw trail instead of recomposing it (`ooo`
+        // recomposed to `ôo` and ate an extra visible character).
         self.output_override = None;
         self.kept_composition = false;
-        self.repeat_watch = None;
+        if !self.keep_repeats_raw {
+            self.repeat_watch = None;
+        }
         let mut new = String::new();
         let raw_chars: Vec<char> = self.raw.chars().collect();
         for c in raw_chars {
@@ -1129,6 +1261,12 @@ impl BambooWrapper {
             && (self.abbrev_fixed || self.kept_composition || self.engine.is_valid_prefix())
     }
 
+    /// Whether the word on screen is a composition bamboo was told to hold
+    /// back instead of reverting it (the keep switch or the VNI digit guard).
+    pub fn kept_composition(&self) -> bool {
+        self.kept_composition
+    }
+
     pub fn has_composition(&self) -> bool {
         !self.engine.output_str().is_empty()
     }
@@ -1199,7 +1337,16 @@ impl BambooWrapper {
         self.undo_in_word = false;
         self.undid_mark = false;
         self.kept_composition = false;
-        self.repeat_watch = None;
+        // The repeat detector describes the physical key, not the
+        // composition: a reset mid-hold (an untrusted echo report, a focus
+        // bounce, a reload) must not turn the next repeat into a fresh word,
+        // or the pair composes and the injected rewrite kills the
+        // compositor's own repeat. Its 400 ms gap test still ends a stale
+        // hold. With the switch off the watch is never set, so nothing here
+        // changes for a user who leaves it off.
+        if !self.keep_repeats_raw {
+            self.repeat_watch = None;
+        }
         self.composing = false;
         self.pending_commit = None;
     }
@@ -1214,7 +1361,7 @@ impl BambooWrapper {
 /// The unmarked base letter of a Vietnamese vowel (`ô` → `o`, `ạ` → `a`).
 /// Whether the text carries a tone diacritic — horn, circumflex and breve
 /// alone do not count (`hôm` counts as tone-free).
-fn has_tone_marker(text: &str) -> bool {
+pub(crate) fn has_tone_marker(text: &str) -> bool {
     text.chars().any(is_tone_marked)
 }
 
@@ -1280,6 +1427,46 @@ fn is_tone_marked(c: char) -> bool {
     )
 }
 
+/// Whether a tone mark sits on the `u` of a `uo`/`ue` cluster (`củo`, `ủe`).
+/// Vietnamese writes those clusters `uô`/`uơ`/`uê`, which carry the tone on
+/// the second vowel, so a mark on the `u` before an `o`/`e` is not a
+/// Vietnamese shape — yet bamboo's prefix check calls it extendable and the
+/// raw restore stayed off (`cursor` -> `củo`). The shape is narrow on
+/// purpose: a mark on the first vowel is right for `hòa`, `hoè`, `thuỷ`,
+/// `mùa` and `của`; `ư` before `o` is a real partial state (`ươi`); and the
+/// `oo` of an English word (`tool`) is a different cluster.
+pub(crate) fn has_misplaced_tone(word: &str) -> bool {
+    let chars: Vec<char> = word.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if !is_vowel_letter(base_letter(chars[i])) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && is_vowel_letter(base_letter(chars[i])) {
+            i += 1;
+        }
+        let cluster = &chars[start..i];
+        if cluster.len() < 2 {
+            continue;
+        }
+        let second = base_letter(cluster[1]);
+        // Only the PLAIN `u` takes this defect: `ư` + `o` is a real partial
+        // state (`wowi` -> `ươi`), plain `u` + `o` with the tone on the `u` is
+        // not, and plain `u` with no tone never reports.
+        let plain_u = matches!(
+            cluster[0].to_lowercase().next().unwrap_or(cluster[0]),
+            'u' | 'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ'
+        );
+        let toned = strip_tone_char(cluster[0]) != cluster[0];
+        if plain_u && matches!(second, 'e' | 'o') && toned {
+            return true;
+        }
+    }
+    false
+}
+
 /// Whether the character is a Vietnamese vowel letter — the arming mark of
 /// `strip_tone_keys`: a tone key only acts after a vowel.
 fn is_vowel_letter(c: char) -> bool {
@@ -1300,6 +1487,19 @@ pub(crate) fn tone_keys(method: Method) -> &'static [char] {
         Method::TelexVniViqr => &[
             's', 'f', 'x', 'j', 'r', '1', '2', '3', '4', '5', '\'', '`', '?', '~', '.',
         ],
+    }
+}
+
+/// The key that takes a tone off instead of typing it: `z` for every Telex
+/// family preset, `0` for VNI, VIQR and the MS layout. The retone accepts it
+/// beside the tone keys — the owner's rule is that a tone key over the mark a
+/// word already has leaves the mark alone, and this key is how the mark comes
+/// off.
+pub(crate) fn remove_mark_keys(method: Method) -> &'static [char] {
+    match method {
+        Method::Telex | Method::Telex2 | Method::TelexW | Method::TelexVni => &['z'],
+        Method::Vni | Method::VniFrench | Method::MsLayout | Method::Viqr => &['0'],
+        Method::TelexVniViqr => &['z', '0'],
     }
 }
 

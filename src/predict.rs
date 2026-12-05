@@ -515,6 +515,29 @@ impl PredictModel {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_installer_puts_the_model_with_the_package() {
+        // The model is package data: an uninstall must take it with the engine,
+        // and every account shares one copy (owner's rule). A round that moves
+        // it back into a user's home would leave ~100 MB behind per account and
+        // outlive the package, so the destination is pinned here.
+        let install = std::fs::read_to_string("scripts/install.sh").expect("scripts/install.sh");
+        assert!(
+            install.contains(r#"model_dst="$PREFIX/share/ibus-mangrs/model/$model_name""#),
+            "install.sh must install the model under $PREFIX/share/ibus-mangrs/model"
+        );
+        assert!(
+            !install.contains(".config/ibus-mangrs/mangrs-predict"),
+            "install.sh still writes the model into a user's config dir"
+        );
+        let uninstall =
+            std::fs::read_to_string("scripts/uninstall.sh").expect("scripts/uninstall.sh");
+        assert!(
+            uninstall.contains("share/ibus-mangrs/model/mangrs-predict-v1.bin"),
+            "uninstall.sh must remove the model with the package"
+        );
+    }
+
     fn sample_path() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("data/model-sample.bin")
     }

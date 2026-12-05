@@ -24,6 +24,15 @@ pub(crate) enum Row {
         pairs: &'static [(&'static str, &'static str)],
         values: &'static [&'static str],
     },
+    /// One list behind two config keys: the retone fix and its scope are a
+    /// single answer, so the dialog offers the settings window's own five
+    /// choices and writes both keys.
+    PickPair {
+        keys: (&'static str, &'static str),
+        title: &'static str,
+        pairs: &'static [(&'static str, &'static str)],
+        values: &'static [(&'static str, &'static str)],
+    },
 }
 
 /// A group of rows, named and ordered like the settings window's own groups.
@@ -142,19 +151,25 @@ pub(crate) const GROUPS: &[Group] = &[
                 title: "Gõ tắt thắng từ tiếng Việt",
             },
             Row::Bool {
-                key: "keep_composed_words",
-                text: "keep_composed_words",
-                title: "Giữ từ khi gõ thêm phím lạ",
-            },
-            Row::Bool {
                 key: "keep_repeats_raw",
                 text: "keep_repeats_raw",
-                title: "Giữ phím lặp nguyên bản (Flow)",
+                title: "Giữ phím lặp như bàn phím thường",
             },
             Row::Bool {
                 key: "suggest_words",
                 text: "suggest_words",
                 title: "Gợi ý từ khi gõ",
+            },
+            Row::Bool {
+                key: "flow_atomic_rewrite",
+                text: "flow_atomic_rewrite",
+                title: "Đổi dấu không nháy (Flow)",
+            },
+            Row::PickPair {
+                keys: ("retone_committed", "retone_scope"),
+                title: "Sửa dấu từ đã gõ",
+                pairs: crate::gui::RETONE_CHOICES,
+                values: crate::gui::RETONE_CHOICE_VALUES,
             },
         ],
     },
@@ -332,6 +347,87 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     card.add(&row);
                     choices.push(ChoiceRow {
                         key,
+                        choice: Some(pick),
+                        switch: None,
+                    });
+                }
+                Row::PickPair {
+                    keys,
+                    title,
+                    pairs,
+                    values,
+                } => {
+                    let row = adw::ActionRow::new();
+                    row.set_title(title);
+                    lock(&row);
+                    let labels = crate::gui::labels(pairs);
+                    let pick = gtk4::DropDown::from_strings(&labels);
+                    pick.set_valign(gtk4::Align::Center);
+                    // The pair in force: this app's if it overrides both keys,
+                    // the shared answer otherwise.
+                    let in_force = (0..values.len())
+                        .find(|i| {
+                            current.choice_is(keys.0, values[*i].0)
+                                && current.choice_is(keys.1, values[*i].1)
+                        })
+                        .or_else(|| {
+                            (0..values.len()).find(|i| {
+                                globals.choice_is(keys.0, values[*i].0)
+                                    && globals.choice_is(keys.1, values[*i].1)
+                            })
+                        })
+                        .unwrap_or(0);
+                    pick.set_selected(in_force as u32);
+                    {
+                        let ui = ui.clone();
+                        let pattern = pattern.to_string();
+                        let values: Vec<(&str, &str)> = values.to_vec();
+                        let globals = globals.clone();
+                        pick.connect_selected_notify(move |dd| {
+                            let Some((mode, scope)) = values.get(dd.selected() as usize).copied()
+                            else {
+                                return;
+                            };
+                            // Picking the shared pair drops the override
+                            // instead of pinning what already applies.
+                            let shared = (0..values.len()).any(|i| {
+                                values[i] == (mode, scope)
+                                    && globals.choice_is("retone_committed", mode)
+                                    && globals.choice_is("retone_scope", scope)
+                            });
+                            write(&ui, &pattern, |t| {
+                                t.set_choice("retone_committed", (!shared).then_some(mode));
+                                t.set_choice("retone_scope", (!shared).then_some(scope));
+                            });
+                        });
+                    }
+                    {
+                        let pick = pick.clone();
+                        let globals = globals.clone();
+                        let values: Vec<(&str, &str)> = values.to_vec();
+                        resets.push((
+                            keys.0,
+                            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                                let answer = (0..values.len())
+                                    .find(|i| {
+                                        block.choice_is(keys.0, values[*i].0)
+                                            && block.choice_is(keys.1, values[*i].1)
+                                    })
+                                    .or_else(|| {
+                                        (0..values.len()).find(|i| {
+                                            globals.choice_is(keys.0, values[*i].0)
+                                                && globals.choice_is(keys.1, values[*i].1)
+                                        })
+                                    })
+                                    .unwrap_or(0);
+                                pick.set_selected(answer as u32);
+                            }),
+                        ));
+                    }
+                    row.add_suffix(&pick);
+                    card.add(&row);
+                    choices.push(ChoiceRow {
+                        key: keys.0,
                         choice: Some(pick),
                         switch: None,
                     });
@@ -605,4 +701,50 @@ pub(crate) fn open(
     }
     window.present();
     (window.upcast(), rows, choices, resets)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every row must reach an override, or the window shows a control that
+    /// writes nothing. Adding a row here without its `Tuning` field is the
+    /// mistake this catches, by the key the row itself carries.
+    #[test]
+    fn every_row_reaches_the_tuning_override() {
+        for group in GROUPS {
+            for spec in group.rows {
+                let mut t = crate::app_tuning::Tuning::default();
+                match spec {
+                    Row::Bool { key, .. } => {
+                        assert!(t.set_bool(key, Some(true)), "{key} is not a per-app switch");
+                        assert_eq!(t.bool_of(key), Some(true), "{key} does not read back");
+                    }
+                    Row::PickPair { keys, values, .. } => {
+                        let (mode, scope) = *values.last().expect("a pair carries its values");
+                        assert!(
+                            t.set_choice(keys.0, Some(mode)),
+                            "{} is not a per-app choice",
+                            keys.0
+                        );
+                        assert!(
+                            t.set_choice(keys.1, Some(scope)),
+                            "{} is not a per-app choice",
+                            keys.1
+                        );
+                        assert!(t.choice_is(keys.0, mode), "{} does not read back", keys.0);
+                        assert!(t.choice_is(keys.1, scope), "{} does not read back", keys.1);
+                    }
+                    Row::Pick { key, values, .. } => {
+                        let value = values.last().expect("a pick carries its values");
+                        assert!(
+                            t.set_choice(key, Some(value)),
+                            "{key} is not a per-app choice"
+                        );
+                        assert!(t.choice_is(key, value), "{key} does not read back");
+                    }
+                }
+            }
+        }
+    }
 }

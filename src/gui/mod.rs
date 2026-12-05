@@ -1,8 +1,8 @@
 //! GTK4 + libadwaita settings window, opened from the popup ("Cấu hình") or
 //! with `-gui`.
 //!
-//! Every control writes straight to `config.toml` (and `macros.toml` /
-//! `dictionary.txt`); the engine watches the config file mtime, so changes
+//! Every control writes straight to `config.toml` (and `macros.toml`); the
+//! engine watches the config file mtime, so changes
 //! apply within a second without restarting ibus-daemon.
 //!
 //! Layout: GNOME Settings style — a navigation sidebar on the left, one
@@ -19,7 +19,7 @@ use crate::config::{
     AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config, MenuNode,
     MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode, W2uConfig,
 };
-use crate::macros::{Dictionary, Macros};
+use crate::macros::Macros;
 use gtk4::prelude::*;
 // The crate ships as `libadwaita`; every GNOME project calls it `adw`.
 use adw::prelude::*;
@@ -188,17 +188,48 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
 pub(crate) const BACKSPACE_TONE_VALUES: &[&str] =
     &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
 pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
-    ("Xóa dấu trước", "Tone first"),
-    ("Xóa cả dấu và chữ", "Whole character"),
-    ("Unikey (lùi từng phím)", "Unikey (walk back)"),
-    ("Xóa cả chữ, hoàn dấu", "Whole character, mark returns"),
+    ("Xoá dấu trước", "Remove mark first"),
+    ("Xoá cả chữ", "Delete whole character"),
+    ("Lùi từng phím", "Unikey walk back"),
+    ("Trả lại dấu", "Mark comes back"),
 ];
-/// The experimental retone's three choices, in `RetoneMode` order.
-pub(crate) const RETONE_MODES: &[(&str, &str)] = &[
+/// The merged retone row's choices: a fix mode and its scope read as one
+/// answer, so one dropdown carries both. The scope means nothing while the
+/// fix is off, which is why "Tắt" has none.
+pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
-    ("Sửa dấu", "Fix the mark"),
-    ("Sửa dấu + về cuối dòng", "Fix the mark, caret to line end"),
+    ("Cuối từ, giữ chỗ", "Word end, in place"),
+    ("Trong từ, giữ chỗ", "Inside too, in place"),
+    ("Cuối từ, về cuối", "Word end, line end"),
+    ("Trong từ, về cuối", "Inside, line end"),
 ];
+/// The two config values behind each entry of `RETONE_CHOICES`.
+pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
+    ("off", "word_end"),
+    ("mark", "word_end"),
+    ("mark", "anywhere"),
+    ("mark_line_end", "word_end"),
+    ("mark_line_end", "anywhere"),
+];
+/// Two config keys, one dropdown: the stored pair maps back to its choice.
+pub(crate) fn retone_choice_index(
+    mode: crate::config::RetoneMode,
+    scope: crate::config::RetoneScope,
+) -> u32 {
+    let mode = match mode {
+        crate::config::RetoneMode::Off => "off",
+        crate::config::RetoneMode::Mark => "mark",
+        crate::config::RetoneMode::MarkLineEnd => "mark_line_end",
+    };
+    let scope = match scope {
+        crate::config::RetoneScope::WordEnd => "word_end",
+        crate::config::RetoneScope::Anywhere => "anywhere",
+    };
+    RETONE_CHOICE_VALUES
+        .iter()
+        .position(|pair| *pair == (mode, scope))
+        .unwrap_or(0) as u32
+}
 /// The nav-key behaviors while a preedit commit is pending, in
 /// `nav_key_while_preedit` config-value order (forward/swallow/replay); the
 /// combo index is the mapping contract for `refresh`/`read`. The default
@@ -283,7 +314,6 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("abbreviations", "actions.hotkey_abbrev"),
     ("auto_correct", "actions.hotkey_auto_correct"),
     ("bypass_url", "actions.hotkey_bypass_url"),
-    ("dictionary", "actions.hotkey_dictionary"),
     ("double_space", "actions.hotkey_double_space"),
     ("em_dash", "actions.hotkey_em_dash"),
     ("macro_editor", "actions.hotkey_macro_editor"),
@@ -342,11 +372,13 @@ struct Ui {
     capitalize_macro: adw::SwitchRow,
     macro_in_off_mode: adw::SwitchRow,
     macro_valid_words: adw::SwitchRow,
-    keep_composed_words: adw::SwitchRow,
     keep_repeats_raw: adw::SwitchRow,
-    /// Experimental "Sửa dấu từ đã gõ": a tone key typed at the end of a
-    /// committed word repairs its mark (see `engine::retone`).
-    retone_committed: adw::ComboRow,
+    /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
+    /// protocol delete plus one commit.
+    flow_atomic_rewrite: adw::SwitchRow,
+    /// Experimental "Sửa dấu từ đã gõ": one combo row whose entries pair the
+    /// fix with its scope, chosen together (see `engine::retone`).
+    retone_choice: adw::ComboRow,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
@@ -381,11 +413,9 @@ struct Ui {
     /// clones share the widgets, so reading them reads what the user sees.
     /// The rows live in a plain ListBox — a PreferencesGroup's first_child
     /// is its internal header, so a remove-everything loop would never end.
-    /// The macro table as raw `khóa=nội dung` lines, dictionary-style —
-    /// the only editor for it (a row list would duplicate it).
+    /// The macro table as raw `khóa=nội dung` lines — the only editor for
+    /// it (a row list would duplicate it).
     macros_text: TextView,
-    dictionary_enabled: adw::SwitchRow,
-    dictionary_text: TextView,
     /// App Rules editor: one boxed-list row per rule. The rows hold the
     /// live values — GObject clones share the object — so reading them
     /// reads what the user sees. A plain ListBox, not a PreferencesGroup:
@@ -417,15 +447,13 @@ struct Ui {
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
     save_cb: SharedSave,
-    /// The entries last written to macros.toml, dictionary.txt and
-    /// emoji.toml. A settings change usually touches one of them; rewriting
-    /// the personal dictionary on every knob step costs ~8 ms at 20k words
-    /// and is what made the window feel sticky.
+    /// The entries last written to macros.toml and emoji.toml. A settings
+    /// change usually touches one of them; rewriting a list on every knob
+    /// step is what made the window feel sticky.
     // The raw editor text at the last write: parsing a list only to find it
-    // unchanged cost 7 ms with a 20k-word dictionary on every debounced save,
-    // and a switch or a knob must not pay for the three lists it never touched.
+    // unchanged cost real time on every debounced save, and a switch or a
+    // knob must not pay for the lists it never touched.
     saved_macros: RefCell<Option<String>>,
-    saved_dictionary: RefCell<Option<String>>,
     saved_emoji: RefCell<Option<String>>,
     /// The config.toml mtime this window itself wrote (the last `save_all`):
     /// the live-reload poll skips it — reloading our own save would churn
@@ -509,16 +537,6 @@ type SharedSave = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 type PageJump = Rc<dyn Fn(&str)>;
 /// Shows or removes the debug row from the sidebar.
 type TabHook = Rc<dyn Fn(bool)>;
-
-/// The combo-row index for a `nav_key_while_preedit` value — shared by
-/// refresh.
-fn retone_selected(mode: RetoneMode) -> u32 {
-    match mode {
-        RetoneMode::Mark => 1,
-        RetoneMode::MarkLineEnd => 2,
-        RetoneMode::Off => 0,
-    }
-}
 
 fn nav_key_selected(v: &str) -> u32 {
     match v {
@@ -685,7 +703,7 @@ impl Ui {
     /// save would write back over the imported file. Takes `&Rc<Self>`
     /// because the rule rows it rebuilds capture the handle in their
     /// reorder/delete handlers.
-    fn refresh(self: &Rc<Self>, config: &Config, macros: &Macros, dictionary: &Dictionary) {
+    fn refresh(self: &Rc<Self>, config: &Config, macros: &Macros) {
         // Normalize the menu design first: an absent or empty design edits
         // the shipped shape. The round-trip assert at the end compares
         // `read()` — which always produces a design — against this copy.
@@ -756,11 +774,13 @@ impl Ui {
         self.macro_in_off_mode.set_active(config.macro_in_off_mode);
         self.macro_valid_words
             .set_active(config.macro_expand_valid_words);
-        self.keep_composed_words
-            .set_active(config.keep_composed_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
-        self.retone_committed
-            .set_selected(retone_selected(config.retone_committed));
+        self.flow_atomic_rewrite
+            .set_active(config.flow_atomic_rewrite);
+        let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
+        self.retone_choice
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(config.suggest_words);
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
@@ -776,8 +796,6 @@ impl Ui {
         self.emoji_enabled.set_active(config.emoji_enabled);
         *self.emoji_hotkey_value.borrow_mut() = config.emoji_hotkey.clone();
         self.emoji_hotkey_display.render(&config.emoji_hotkey);
-        self.dictionary_enabled
-            .set_active(config.dictionary_enabled);
         self.debug_log_loading.set(true);
         self.debug_log.set_active(config.debug_log);
         self.debug_log_loading.set(false);
@@ -838,10 +856,6 @@ impl Ui {
                 .map(|(k, v)| format!("{k}={v}"))
                 .collect::<Vec<_>>()
                 .join("\n"),
-        );
-        set_text(
-            &self.dictionary_text,
-            &dictionary.words().collect::<Vec<_>>().join("\n"),
         );
         set_text(
             &self.emoji_text,
@@ -945,12 +959,19 @@ impl Ui {
         config.capitalize_macro = self.capitalize_macro.is_active();
         config.macro_in_off_mode = self.macro_in_off_mode.is_active();
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
-        config.keep_composed_words = self.keep_composed_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
-        config.retone_committed = match self.retone_committed.selected() {
-            1 => RetoneMode::Mark,
-            2 => RetoneMode::MarkLineEnd,
+        config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
+        let (mode, scope) = RETONE_CHOICE_VALUES
+            [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
+        config.retone_committed = match mode {
+            "mark" => RetoneMode::Mark,
+            "mark_line_end" => RetoneMode::MarkLineEnd,
             _ => RetoneMode::Off,
+        };
+        config.retone_scope = if scope == "anywhere" {
+            crate::config::RetoneScope::Anywhere
+        } else {
+            crate::config::RetoneScope::WordEnd
         };
         config.suggest_words = self.suggest_words.is_active();
         config.forward_repeat_delete = self.forward_repeat.is_active();
@@ -976,7 +997,6 @@ impl Ui {
         .into();
         config.emoji_enabled = self.emoji_enabled.is_active();
         config.emoji_hotkey = self.emoji_hotkey_value.borrow().clone();
-        config.dictionary_enabled = self.dictionary_enabled.is_active();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
         config.post_delay_ms = self.post_delay.value() as u64;
         config.adaptive_wait_enabled = self.adaptive_wait.is_active();
@@ -1011,9 +1031,10 @@ impl Ui {
             .collect();
         if !gate_on {
             config.macro_expand_valid_words = saved_experimental.macro_expand_valid_words;
-            config.keep_composed_words = saved_experimental.keep_composed_words;
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
+            config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.retone_committed = saved_experimental.retone_committed;
+            config.retone_scope = saved_experimental.retone_scope;
             config.suggest_words = saved_experimental.suggest_words;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
@@ -1038,9 +1059,9 @@ impl Ui {
         // together, and locking the row greys both suffixes.
         let rows: [&gtk4::Widget; 6] = [
             self.macro_valid_words.upcast_ref(),
-            self.keep_composed_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
-            self.retone_committed.upcast_ref(),
+            self.flow_atomic_rewrite.upcast_ref(),
+            self.retone_choice.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
@@ -1059,10 +1080,12 @@ impl Ui {
         self.suppress_save.set(true);
         self.macro_valid_words
             .set_active(d.macro_expand_valid_words);
-        self.keep_composed_words.set_active(d.keep_composed_words);
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
-        self.retone_committed
-            .set_selected(retone_selected(d.retone_committed));
+        self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
+        let retone_choice = retone_choice_index(d.retone_committed, d.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
+        self.retone_choice
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(d.suggest_words);
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
@@ -1079,10 +1102,12 @@ impl Ui {
         self.suppress_save.set(true);
         self.macro_valid_words
             .set_active(c.macro_expand_valid_words);
-        self.keep_composed_words.set_active(c.keep_composed_words);
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
-        self.retone_committed
-            .set_selected(retone_selected(c.retone_committed));
+        self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
+        let retone_choice = retone_choice_index(c.retone_committed, c.retone_scope);
+        self.retone_choice.set_selected(retone_choice);
+        self.retone_choice
+            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(c.suggest_words);
         self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
@@ -1131,21 +1156,13 @@ impl Ui {
         );
 
         // Each list is compared with what was last written: a knob on the
-        // typing page must not rewrite the personal dictionary.
+        // typing page must not rewrite the macro table.
         let macros_raw = text_of(&self.macros_text);
         if self.saved_macros.borrow().as_deref() != Some(macros_raw.as_str()) {
             let mut macros = Macros::load();
             macros.set_entries(parse_macros(&macros_raw).into_iter());
             macros.save()?;
             *self.saved_macros.borrow_mut() = Some(macros_raw);
-        }
-
-        let dictionary_raw = text_of(&self.dictionary_text);
-        if self.saved_dictionary.borrow().as_deref() != Some(dictionary_raw.as_str()) {
-            let mut dict = Dictionary::load();
-            dict.set_words(parse_dictionary(&dictionary_raw).into_iter());
-            dict.save()?;
-            *self.saved_dictionary.borrow_mut() = Some(dictionary_raw);
         }
 
         let emoji_raw = text_of(&self.emoji_text);
@@ -1167,15 +1184,14 @@ impl Ui {
         self.suppress_save.set(true);
         let config = Config::load();
         let macros = Macros::load();
-        let dictionary = Dictionary::load();
-        self.refresh(&config, &macros, &dictionary);
+        self.refresh(&config, &macros);
         self.suppress_save.set(false);
     }
 }
 
 /// Whether the widgets' parsed list differs from what was last written to
-/// its file: a settings change usually touches one list, and rewriting the
-/// personal dictionary on every knob step is what made the window sticky.
+/// its file: a settings change usually touches one list, and rewriting a
+/// list on every knob step is what made the window sticky.
 /// The macros as the raw table shows them: one `khóa=nội dung` line per pair;
 /// an empty key or value drops the pair (the old text list skipped such lines
 /// too). The emoji table reads with the same rule.
@@ -1184,16 +1200,6 @@ fn parse_macros(raw: &str) -> Vec<(String, String)> {
         .filter_map(|line| line.split_once('='))
         .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
         .filter(|(k, v)| !k.is_empty() && !v.is_empty())
-        .collect()
-}
-
-/// The personal dictionary as the raw editor shows it: one word per line,
-/// `#` comments and blank lines dropped.
-fn parse_dictionary(raw: &str) -> Vec<String> {
-    raw.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_string)
         .collect()
 }
 
@@ -1619,7 +1625,6 @@ fn export_json(path: Option<PathBuf>) -> Result<(), String> {
             .entries()
             .map(|(k, v)| (k.into(), v.into()))
             .collect(),
-        Dictionary::load().words().map(str::to_string).collect(),
         crate::emoji::UserEmoji::load()
             .entries()
             .map(|(k, v)| (k.into(), v.into()))
@@ -1639,9 +1644,6 @@ fn import_json(path: Option<PathBuf>, ui: &Rc<Ui>) -> Result<(), String> {
     let mut macros = Macros::load();
     macros.set_entries(backup.macros.into_iter());
     macros.save().map_err(|e| e.to_string())?;
-    let mut dict = Dictionary::load();
-    dict.set_words(backup.dictionary.into_iter());
-    dict.save().map_err(|e| e.to_string())?;
     // Version 1 files carry no emoji section: restoring one must leave the
     // user's `emoji.toml` alone instead of wiping it with an empty table.
     if backup.version >= 2 {
@@ -1656,7 +1658,7 @@ fn import_json(path: Option<PathBuf>, ui: &Rc<Ui>) -> Result<(), String> {
     // values still held by the not-yet-refreshed widgets.
     let config = Config::load();
     ui.suppress_save.set(true);
-    ui.refresh(&config, &macros, &dict);
+    ui.refresh(&config, &macros);
     ui.suppress_save.set(false);
     Ok(())
 }

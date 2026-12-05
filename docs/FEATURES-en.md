@@ -47,7 +47,7 @@ the character count, so the whole word is rewritten with a correct delete count.
 - Free tone marking (`hoangf` → `hoàng`) — a mark placed on the "wrong" key still applies.
 - Auto-correction of invalid syllables (they revert to raw keys; a still-open syllable like
   `đuo` keeps composing).
-- Auto-restore of foreign words (`windowf` stays raw) — your custom dictionary is never restored.
+- Auto-restore of foreign words (`windowf` stays raw).
 - Raw-key bypass for URLs/emails/paths (`example.tieeng` stays `example.tieeng`); only a real
   URL (`https://…`, `www.`, `word://`) arms the bypass, query and fragment included. Extra
   keep-raw characters on the _Experimental_ page.
@@ -61,15 +61,32 @@ tone-marked word:
 
 | Mode | Behavior | Example |
 | --- | --- | --- |
-| **Tone first** | one Backspace drops the whole tone | `hạ` → `ha` → `h` |
-| **Whole screen character** (default) | deletes the screen's last character | `việt` → `việ` → `vi` |
-| **Unikey walk** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Remove mark first** | one Backspace drops the whole tone | `hạ` → `ha` → `h` |
+| **Delete whole character** (default) | deletes the screen's last character, mark included | `việt` → `việ` → `vi` |
+| **Unikey walk back** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
+| **Mark comes back** | like *Delete whole character*, but a mark just taken off returns | `as` `ass` + Backspace → `á` |
 
 In **Flow**, erasing into a finished word is a plain delete — **one Backspace deletes exactly
 one character**, nothing injected. Deleting the space after `chào ` brings the word back
 unchanged, **tone included**, for further editing; the next Backspace drops the tone per the
 dropdown. Erasing a mistyped word in front of a finished one no longer eats the finished
 word's characters (`chịu t` + two Backspaces keeps `chịu`).
+
+## Fix the mark of a typed word (trial)
+
+Turn it on in the *Trials* page. Put the caret in or right after a finished word — with an arrow
+key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
+`Xin chao|`) — then press a tone key: the whole word takes the mark in place (`chao` + `f` gives
+`chào`). Three choices: *Off*, *Fix in place* (the caret stops at the word's end after the fix),
+*Fix, line end* (the caret moves to the end of the line). The second dropdown on the same row decides
+where the caret may sit: *Word end* (the default — a tone key inside a word only inserts a letter) or
+*Inside too* (a word is repaired from the middle as well); it is greyed out while the feature is
+*Off*. The rule is the typing rule itself:
+pressing the mark the word already has **drops the mark and keeps the letter** (`chào` + `f` gives
+`chaof`), a different tone key changes the mark (`chào` + `s` gives `cháo`), and a mark comes off
+without a letter with the remove-mark key — `z` for Telex, `0` for VNI/VIQR (`chào` + `z` gives
+`chao`). Only the mark changes, never the letters, and only when the app reports the text around the
+caret.
 
 ## Per-key marks in Flow
 
@@ -78,12 +95,11 @@ until the word ends; the pacing field sits on the Tuning tab (default 20 ms). A 
 focus change never loses the half-typed word — the preedit commits what it shows, including a
 shorthand fix like `ddc` → `đc`.
 
-## Macros and dictionary
+## Macros
 
 - **Macros** (`macros.toml`): one `key=expansion` per line, with `$TIME` / `$DATE` expansion
   and smart capitalization. A shorthand keyed like a real Vietnamese word only expands with
   _Gõ tắt nở cả trên từ hợp lệ_ (Experimental page).
-- **Custom dictionary** (`dictionary.txt`): one word per line, never auto-restored.
 
 ## Emoji
 
@@ -128,7 +144,7 @@ them by name needs the companion GNOME Shell extension
 ## Shortcuts
 
 All four built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, emoji
-picker) ship unassigned — set them on the _Shortcuts_ page. Beyond them, **14 functions** are
+picker) ship unassigned — set them on the _Shortcuts_ page. Beyond them, **13 functions** are
 assignable: input method switching, charset cycling, opening the settings window on a chosen
 page, and the text switches (`--`, double space, auto-capitalize, ...). `Super+Space` is
 GNOME's input-source switcher, not a MăngRS shortcut.

@@ -1,6 +1,6 @@
 //! Golden behaviour tests (TODO.MD Giai đoạn 0): a table of keystroke
 //! sequences and the exact text the engine must leave in the application.
-//! Baseline: 894 cases — 294 rows x 3 case variants + 12 MsLayout rows;
+//! Baseline: 912 cases — 300 rows x 3 case variants + 12 MsLayout rows;
 //! the four core tables alone are the old 678-case baseline.
 //!
 //! Every row runs through the real `Engine` in Surrounding mode (the
@@ -643,8 +643,14 @@ impl FakeClient {
         } else {
             current.clone()
         };
-        self.last_report = Some(current);
-        e.set_surrounding(text, cursor);
+        self.last_report = Some(current.clone());
+        e.set_surrounding(text.clone(), cursor);
+        if self.faults.drop_delete && self.deletes_swallowed > 0 {
+            // A client that swallows the delete keeps the same text, and the
+            // engine needs to see that shape twice before it calls this
+            // context delete-dropped (one report can be a frame of latency).
+            e.set_surrounding(text, cursor);
+        }
     }
 
     /// One text keystroke through the engine, then the buffer update and
@@ -772,6 +778,448 @@ fn assert_clean_after_focus_out(e: &mut Engine, where_: &str) {
         !e.pending_echoes(),
         "{where_}: pending echoes after focus out"
     );
+}
+
+/// The combination sweep: every golden table in every inline mode, the same
+/// tables under each switch that is supposed to leave ordinary words alone,
+/// and the two shapes a user really hits — a word with a trailing space and a
+/// Backspace, and a mode switched while a word is half typed.
+#[cfg(test)]
+mod sweep {
+    use super::*;
+    use crate::config::Config;
+
+    const MODES: &[Mode] = &[
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ];
+
+    /// One session, read the way a client shows it: committed text plus the
+    /// inline preedit, which `UpdatePreedit` replaces and `HidePreedit` or a
+    /// commit clears. This is the `type_field` model — the only one that
+    /// means the same thing in every mode.
+    fn run(method: Method, mode: Mode, config: &Config, keys: &str) -> String {
+        let mut e = Engine::new(method, mode);
+        e.apply_config(&Config {
+            mode: mode.into(),
+            method: method_config(method),
+            ..config.clone()
+        });
+        e.set_client(Some("gtk4-im:sweep".into()));
+        e.set_capabilities(0b100001);
+        let mut committed: Vec<char> = Vec::new();
+        let mut preedit = String::new();
+        for c in keys.chars() {
+            if c == '\u{8}' {
+                let actions = e.backspace().unwrap_or_default();
+                for a in &actions {
+                    if let Action::DeleteBefore(n) = a {
+                        committed.truncate(committed.len().saturating_sub(*n as usize));
+                    }
+                }
+                preedit.clear();
+                let mut report: String = committed.iter().collect();
+                report.push_str(&preedit);
+                let len = report.chars().count() as u32;
+                e.set_surrounding(report, len);
+                continue;
+            }
+            let actions = e.process_char(c);
+            let forwarded = actions.contains(&Action::Forward);
+            for a in &actions {
+                match a {
+                    Action::DeleteBefore(n) | Action::ForwardBackspaces(n) => {
+                        committed.truncate(committed.len().saturating_sub(*n as usize));
+                    }
+                    Action::DeleteSurrounding { offset, n } => {
+                        let start = (committed.len() as i64 + *offset as i64).max(0) as usize;
+                        let end = (start + *n as usize).min(committed.len());
+                        committed.drain(start..end);
+                    }
+                    Action::Commit(t) | Action::CommitNow(t) => {
+                        committed.extend(t.chars());
+                        preedit.clear();
+                    }
+                    Action::UpdatePreedit { text, .. } => preedit = text.clone(),
+                    Action::HidePreedit => preedit.clear(),
+                    _ => {}
+                }
+            }
+            if forwarded {
+                committed.push(c);
+                preedit.clear();
+            }
+            let mut report: String = committed.iter().collect();
+            report.push_str(&preedit);
+            let len = report.chars().count() as u32;
+            e.set_surrounding(report, len);
+        }
+        let mut out: String = committed.iter().collect();
+        out.push_str(&preedit);
+        out
+    }
+
+    /// The config spelling of a wrapper method, so `apply_config` cannot fall
+    /// back to its own default (Telex) and type the wrong table.
+    fn method_config(method: Method) -> crate::config::MethodConfig {
+        use crate::config::MethodConfig as M;
+        match method {
+            Method::Telex => M::Telex,
+            Method::Vni => M::Vni,
+            Method::Viqr => M::Viqr,
+            Method::MsLayout => M::Microsoft,
+            Method::Telex2 => M::Telex2,
+            Method::TelexVni => M::TelexVni,
+            Method::TelexVniViqr => M::TelexVniViqr,
+            Method::VniFrench => M::VniFrench,
+            Method::TelexW => M::TelexW,
+        }
+    }
+
+    /// One golden table: its name, its method and its (keys, text) rows.
+    type Table = (
+        &'static str,
+        Method,
+        &'static [(&'static str, &'static str)],
+    );
+
+    fn tables() -> Vec<Table> {
+        vec![
+            ("telex", Method::Telex, TELEX),
+            ("vni", Method::Vni, VNI),
+            ("viqr", Method::Viqr, VIQR),
+            ("ms", Method::MsLayout, MS_LAYOUT),
+            ("telex2", Method::Telex2, TELEX2),
+            ("telexvni", Method::TelexVni, TELEX_VNI),
+            ("telexvniviqr", Method::TelexVniViqr, TELEX_VNI_VIQR),
+            ("vnifrench", Method::VniFrench, VNI_FRENCH),
+            ("telexw", Method::TelexW, TELEX_W),
+        ]
+    }
+
+    /// Every golden row in every inline mode. A mode that disagrees with its
+    /// own table shows the user something other than the word they typed.
+    #[test]
+    fn every_golden_row_types_the_same_in_every_mode() {
+        let _guard = crate::debug_log::test_guard();
+        let mut fails = Vec::new();
+        let mut rows = 0;
+        for (name, method, table) in tables() {
+            for (keys, want) in table {
+                rows += 1;
+                for mode in MODES {
+                    let got = run(method, *mode, &Config::default(), keys);
+                    if got != *want {
+                        fails.push(format!("{name} {mode:?} {keys:?}: {got:?} != {want:?}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            fails.is_empty(),
+            "{} of {} rows x 4 modes disagreed:\n{}",
+            fails.len(),
+            rows,
+            fails.join("\n")
+        );
+    }
+
+    /// Switches that must leave an ordinary word exactly as it is. Anything
+    /// here that changes a word changes it for every v1 user who turns it on.
+    #[test]
+    fn the_inert_switches_leave_every_golden_row_alone() {
+        let _guard = crate::debug_log::test_guard();
+        let switches: &[(&str, Config)] = &[
+            (
+                "hide_underline",
+                Config {
+                    hide_underline: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "keep_repeats_raw",
+                Config {
+                    keep_repeats_raw: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "dodge",
+                Config {
+                    dodge_inline_autocomplete: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "forward_repeat",
+                Config {
+                    forward_repeat_delete: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "preedit_xim",
+                Config {
+                    preedit_for_xim: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "macro_on",
+                Config {
+                    macro_enabled: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "emoji_on",
+                Config {
+                    emoji_enabled: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "auto_capitalize",
+                Config {
+                    auto_capitalize: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "double_space",
+                Config {
+                    double_space_period: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "em_dash",
+                Config {
+                    em_dash: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "abbrev",
+                Config {
+                    abbreviations: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "atomic",
+                Config {
+                    experimental_features: true,
+                    flow_atomic_rewrite: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "retone",
+                Config {
+                    experimental_features: true,
+                    retone_committed: crate::config::RetoneMode::Mark,
+                    retone_scope: crate::config::RetoneScope::WordEnd,
+                    ..Config::default()
+                },
+            ),
+            (
+                "idle_commit",
+                Config {
+                    experimental_features: true,
+                    idle_commit_enabled: true,
+                    ..Config::default()
+                },
+            ),
+        ];
+        let mut fails = Vec::new();
+        for (name, method, table) in tables() {
+            for (keys, want) in table {
+                for mode in MODES {
+                    for (switch, config) in switches {
+                        let got = run(method, *mode, config, keys);
+                        if got != *want {
+                            fails.push(format!(
+                                "{switch} {name} {mode:?} {keys:?}: {got:?} != {want:?}"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            fails.is_empty(),
+            "{} switch x mode x row combinations changed the text:\n{}",
+            fails.len(),
+            fails.join("\n")
+        );
+    }
+
+    /// A word, a space, a Backspace and one more letter — the shape every
+    /// user hits. The word before the space must survive the backspace.
+    #[test]
+    fn a_space_backspace_and_one_more_letter_keeps_the_first_word() {
+        let _guard = crate::debug_log::test_guard();
+        let cases: &[(Method, &str, &str)] = &[
+            (Method::Telex, "tieengs \u{8}s ", "tiếng s "),
+            (Method::Telex, "cacs \u{8}a ", "các a "),
+            (Method::Telex, "vieejt \u{8}t ", "việt t "),
+            (Method::Vni, "tie6ng1 \u{8} ", "tiếng  "),
+        ];
+        let mut fails = Vec::new();
+        for (method, keys, want) in cases {
+            for mode in MODES {
+                let got = run(*method, *mode, &Config::default(), keys);
+                if got != *want {
+                    fails.push(format!("{method:?} {mode:?} {keys:?}: {got:?} != {want:?}"));
+                }
+            }
+        }
+        assert!(fails.is_empty(), "{}", fails.join("\n"));
+    }
+
+    /// Two switches on at once: features are shipped to be combined, and each
+    /// pair is a behaviour nobody types by hand. The word must still land.
+    #[test]
+    fn two_switches_at_once_still_type_the_word() {
+        let _guard = crate::debug_log::test_guard();
+        let switches: &[(&str, Config)] = &[
+            (
+                "keep_repeats_raw",
+                Config {
+                    keep_repeats_raw: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "atomic",
+                Config {
+                    flow_atomic_rewrite: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "auto_correct",
+                Config {
+                    auto_correct: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "macro_on",
+                Config {
+                    macro_enabled: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "emoji_on",
+                Config {
+                    emoji_enabled: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "auto_capitalize",
+                Config {
+                    auto_capitalize: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "double_space",
+                Config {
+                    double_space_period: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "em_dash",
+                Config {
+                    em_dash: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "extended_finals",
+                Config {
+                    extended_finals: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "extended_onsets",
+                Config {
+                    extended_onsets: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "bypass_url",
+                Config {
+                    bypass_url: true,
+                    ..Config::default()
+                },
+            ),
+            (
+                "abbrev",
+                Config {
+                    abbreviations: true,
+                    ..Config::default()
+                },
+            ),
+        ];
+        // Words that none of these switches is allowed to touch.
+        let rows: &[(&str, &str)] = &[
+            ("tieengs", "tiếng"),
+            ("vieejt", "việt"),
+            ("dduowngf", "đường"),
+            ("nguowif", "người"),
+            ("cacs", "các"),
+            ("banj", "bạn"),
+            ("muaf", "mùa"),
+            ("cuar", "của"),
+            ("khoong", "không"),
+            ("truwongf", "trường"),
+        ];
+        let mut fails = Vec::new();
+        for (i, (a, ca)) in switches.iter().enumerate() {
+            for (b, cb) in switches.iter().skip(i + 1) {
+                let mut merged = ca.clone();
+                // Later switch wins its own field; both are on.
+                merged.keep_repeats_raw |= cb.keep_repeats_raw;
+                merged.flow_atomic_rewrite |= cb.flow_atomic_rewrite;
+                merged.auto_correct |= cb.auto_correct;
+                merged.macro_enabled |= cb.macro_enabled;
+                merged.emoji_enabled |= cb.emoji_enabled;
+                merged.auto_capitalize |= cb.auto_capitalize;
+                merged.double_space_period |= cb.double_space_period;
+                merged.em_dash |= cb.em_dash;
+                merged.extended_finals |= cb.extended_finals;
+                merged.extended_onsets |= cb.extended_onsets;
+                merged.bypass_url |= cb.bypass_url;
+                merged.abbreviations |= cb.abbreviations;
+                merged.experimental_features = true;
+                for mode in MODES {
+                    for (keys, want) in rows {
+                        let got = run(Method::Telex, *mode, &merged, keys);
+                        if got != *want {
+                            fails.push(format!("{a}+{b} {mode:?} {keys:?}: {got:?} != {want:?}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            fails.is_empty(),
+            "{} pair x mode x word combinations changed the text:\n{}",
+            fails.len(),
+            fails.join("\n")
+        );
+    }
 }
 
 /// The mode × fault × keystroke matrix. Ideal rows must reproduce the exact
@@ -992,6 +1440,121 @@ mod matrix {
                     };
                     let got = run_session(method, mode, *faults, client, keys);
                     let _ = got; // faulted rows: safety invariants only
+                }
+            }
+        }
+    }
+
+    /// A by-hand sweep: a faulted client (no report, dropped deletes, a stale
+    /// report, an app that edits its own text, a moved caret) typed in every
+    /// mode, printed wherever the four modes do not land the same text or the
+    /// text drifts from the golden expectation.
+    ///
+    ///   cargo test --lib print_faulted_mode_agreement -- --ignored --nocapture
+    #[test]
+    #[ignore = "a sweep, not a gate"]
+    fn print_faulted_mode_agreement() {
+        let fault_rows: &[(&str, Faults)] = &[
+            (
+                "no_st",
+                Faults {
+                    no_st: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "drop_delete",
+                Faults {
+                    drop_delete: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "stale_st",
+                Faults {
+                    stale_st: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "app_edit",
+                Faults {
+                    app_edit: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "caret_moved",
+                Faults {
+                    caret_moved: true,
+                    ..Faults::default()
+                },
+            ),
+            (
+                "no_preedit_cap",
+                Faults {
+                    no_preedit_cap: true,
+                    ..Faults::default()
+                },
+            ),
+        ];
+        let _guard = crate::debug_log::test_guard();
+        let mut bad = 0;
+        for (name, faults) in fault_rows {
+            for (method, keys, _) in SEQUENCES {
+                let method = method_of(method);
+                let mut texts = Vec::new();
+                for mode in [
+                    Mode::Preedit,
+                    Mode::Surrounding,
+                    Mode::Flow,
+                    Mode::ForwardBackspace,
+                ] {
+                    texts.push(run_session(method, mode, *faults, "gtk4-im:matrix", keys));
+                }
+                if texts.windows(2).any(|w| w[0] != w[1]) {
+                    bad += 1;
+                    eprintln!("{name} {method:?} {keys:?}: {texts:?}");
+                }
+            }
+        }
+        eprintln!("faulted sweep: {bad} disagreements");
+    }
+
+    #[test]
+    fn backspace_after_a_tone_key_undoes_that_key() {
+        // The owner's case: `u e s` leaves `úe` (the `s` put a sắc on the
+        // `u`), and Backspace must take that key back to `ue`, not delete the
+        // `e` the user still needs. Same for a word whose last key is the
+        // tone: `tieengs` + Backspace -> `tiêng`. Measured through the client
+        // matrix so the four modes and the degraded clients answer alike.
+        let faults_rows = [
+            Faults::default(),
+            Faults {
+                no_preedit_cap: true,
+                ..Faults::default()
+            },
+            Faults {
+                no_st: true,
+                ..Faults::default()
+            },
+        ];
+        // A client that swallows the protocol delete pays its documented
+        // one-character echo here (see `drop_delete_clients_still_get_the
+        // _right_text`), so it is not part of this exactness check.
+        for faults in faults_rows {
+            for mode in [
+                Mode::Preedit,
+                Mode::Surrounding,
+                Mode::Flow,
+                Mode::ForwardBackspace,
+            ] {
+                for (keys, want) in [("ues\u{8}", "ue"), ("tieengs\u{8}", "tiêng")] {
+                    assert_eq!(
+                        run_session(Method::Telex, mode, faults, "gtk4-im:matrix", keys),
+                        want,
+                        "{keys:?} {mode:?}"
+                    );
                 }
             }
         }

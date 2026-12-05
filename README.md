@@ -4,13 +4,13 @@
 
 # MăngRS
 
-**Tiếng Việt** | [English](README.en.md)
+**Tiếng Việt** | [English](docs/README-en.md)
 
 Bộ gõ tiếng Việt cho **IBus**, viết bằng **Rust** trên nền
 [`bamboo-core`](https://crates.io/crates/bamboo-core). 9 kiểu gõ, 11 bảng mã, 5 chế độ gõ,
 cửa sổ cài đặt GTK4, gõ tắt, bảng chọn emoji tại con trỏ và luật riêng cho từng ứng dụng.
 
-> Phát triển và thử nghiệm trên **Arch Linux** (IBus 1.5.34, GNOME 51, Wayland). **Chưa thử trên
+> Phát triển và thử nghiệm trên **Arch Linux** (IBus 1.5.35, GNOME 51, Wayland). **Chưa thử trên
 > X11** (Xorg) — nếu bạn chạy phiên X11, hãy gửi báo cáo kèm log. Chỉ cần IBus ≥ 1.5 và GTK4 +
 > libadwaita — nơi nào IBus chạy được thì bộ gõ này chạy được. Rất mong phản hồi từ người dùng các
 > distro khác.
@@ -102,13 +102,15 @@ model khoảng **100 MB**, đặt vào một trong hai chỗ:
 nghiệm). Model phát hành dưới dạng nhiều phần 7 MB trong `data/model/` cho vừa giới hạn file của
 GitHub, và việc nối phần do script có sẵn trong đó lo: `data/model/merge_chunks.sh`.
 `sudo ./scripts/install.sh` gọi script này trên một bản sao tạm rồi đặt file vào
-`~/.config/ibus-mangrs/mangrs-predict-v1.bin` của bạn; chạy lại thì bỏ qua nếu file đã đủ
-kích thước. Nối tay, hoặc cho một tài khoản khác:
+`/usr/share/ibus-mangrs/model/` — model là **dữ liệu của gói**, nên `sudo ./scripts/uninstall.sh`
+xoá nó cùng bộ gõ và mọi tài khoản dùng chung một bản; chạy lại thì bỏ qua nếu file đã đủ
+kích thước. Muốn một bản riêng (thử nghiệm, hoặc model mới hơn) thì đặt vào
+`~/.config/ibus-mangrs/` — bản đó được ưu tiên và `uninstall.sh` để nguyên. Nối tay:
 
 ```sh
 cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # script xoá các phần sau khi nối
 data/model/merge_chunks.sh /tmp/model
-cp /tmp/model/mangrs-predict-v1.bin ~/.config/ibus-mangrs/
+sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
 Gói `makepkg -si` trên Arch không kèm model. File model chỉ được đọc lại khi cấu hình nạp lại,
@@ -154,7 +156,6 @@ vẫn còn hiệu lực. Chi tiết đầy đủ: [SECURITY.md](SECURITY.md).
 ~/.config/ibus-mangrs/config.toml     # toàn bộ cài đặt, sửa là áp dụng sau khoảng 1 giây
 ~/.config/ibus-mangrs/macros.toml     # gõ tắt, mỗi dòng key=nội dung, có $TIME / $DATE
 ~/.config/ibus-mangrs/emoji.toml      # emoji riêng, dạng tên = "ký tự"
-~/.config/ibus-mangrs/dictionary.txt  # những từ không bao giờ bị tự sửa
 ~/.cache/ibus-mangrs/debug.log        # nhật ký gỡ lỗi (khi bật Chế độ gỡ lỗi), tự xoay ở 5 MB
 ```
 
@@ -190,13 +191,13 @@ Những điều nên biết trước khi gửi:
 ## Lỗi thường gặp
 
 - **Không thấy bộ gõ trong danh sách Input Sources**: chạy `ibus write-cache --system` rồi
-  `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/ibus-mangrs.xml` có tồn tại.
+  `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/mangrs.xml` có tồn tại.
 - **Gõ không ra dấu trong vài app** (Sublime, app XWayland): `/dev/uinput` thiếu hoặc không
   ghi được — xem phần cấp quyền ở trên. Kiểm tra ACL bằng `getfacl -p /dev/uinput`.
 - **Vừa cài/nâng cấp xong vẫn hành xử như bản cũ**: engine đang chạy vẫn là code cũ —
   `ibus restart` sau mỗi lần thay binary.
 - **Đổi chế độ mà chẳng ăn gì**: app đó đang có luật riêng đè lên chế độ chung (xem
-  FEATURES.md phần *Luật theo app*).
+  docs/FEATURES-vi.md phần *Luật theo app*).
 - **App XIM (JetBrains) hay app X11 khó tính**: thử hai công tắc *Tương thích X11/XIM* trong
   trang *Tinh chỉnh* của GUI.
 
@@ -206,8 +207,8 @@ Những điều nên biết trước khi gửi:
 - [README-en.md](docs/README-en.md) — English readme.
 - [SECURITY.md](SECURITY.md) — ranh giới tin cậy, rủi ro còn lại, cách kiểm tra và thu hồi quyền
   (bản tiếng Anh: [docs/SECURITY-en.md](docs/SECURITY-en.md)).
-- [ARCHITECTURE.md](ARCHITECTURE.md) — kiến trúc engine (dành cho người sửa code).
-- [CHANGELOG.md](CHANGELOG.md) — thay đổi theo từng bản phát hành.
+- [ARCHITECTURE.md](docs/internal/ARCHITECTURE.md) — kiến trúc engine (dành cho người sửa code).
+- [CHANGELOG.md](docs/internal/CHANGELOG.md) — thay đổi theo từng bản phát hành.
 - Phím tắt mở bằng GUI; luật cho Chrome/Firefox trên GNOME Wayland cần GNOME Shell extension
   kèm theo (`data/extension/README.md`).
 

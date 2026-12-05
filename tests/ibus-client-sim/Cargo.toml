@@ -1,0 +1,10 @@
+[package]
+name = "ibus-client-sim"
+version = "0.1.0"
+edition = "2021"
+description = "Headless IBus client that types into the real engine over D-Bus, with a configurable report lag"
+
+[dependencies]
+dbus = "0.9.12"
+
+[workspace]

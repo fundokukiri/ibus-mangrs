@@ -471,6 +471,7 @@ impl Engine {
         let swallowed = prefix + insert_len;
         if swallowed != healthy {
             self.awaiting_delete_proof = Some((healthy, swallowed));
+            self.delete_proof_seen = 0;
         }
         Action::DeleteBefore(n)
     }
@@ -581,8 +582,8 @@ impl Engine {
     /// keys and is not a Vietnamese syllable, so the raw keys go back. The
     /// check is the prefix one — what ibus-bamboo uses while typing — so a
     /// still-extendable state like `đuo` stays composed instead of flickering
-    /// back to `dduo`. A word with an undone mark (`tê` + 'e' → `tee`), or one
-    /// in the dictionary, is never restored. Shared by the preedit display and
+    /// back to `dduo`. A word with an undone mark (`tê` + 'e' → `tee`) is
+    /// never restored. Shared by the preedit display and
     /// the word end so the client commits the same string a word break would.
     /// With `extended_onsets` off (the default) no f/j/w word composes a
     /// valid prefix, so English words restore through the generic path; with
@@ -592,14 +593,26 @@ impl Engine {
         if !self.auto_restore || word.is_empty() || word == raw {
             return false;
         }
-        if valid_prefix {
+        // A key is being held: the screen carries the raw trail the hold
+        // streams, and rewriting it at a word break changes letters under the
+        // user's finger (`ôooooooo` + space used to become `ooooooooo`).
+        if self.wrapper.hold_at_word_end() {
             return false;
         }
-        let dict_hit = self
-            .dictionary
-            .as_ref()
-            .is_some_and(|d| d.contains(&word.to_lowercase()));
-        !dict_hit && !self.wrapper.undo_in_word()
+        if valid_prefix {
+            // The prefix verdict is lenient, and it is what keeps an
+            // extendable `đuo` composed — but it also calls a mark on a vowel
+            // that a LATER vowel of the same cluster takes over a valid prefix
+            // (`củo`, `ủe`): Vietnamese puts the tone on the cluster's own
+            // vowel, never on `u` before an `o`. That shape is not a word and
+            // cannot become one, so it restores; a valid word like `mùa` or
+            // `của` keeps the verdict.
+            if !self.wrapper.is_valid() && crate::bamboo_wrapper::has_misplaced_tone(word) {
+                return !self.wrapper.undo_in_word();
+            }
+            return false;
+        }
+        !self.wrapper.undo_in_word()
     }
 
     /// The uinput mode (Flow): the application keeps the raw keystroke;
@@ -739,16 +752,132 @@ impl Engine {
     /// REPLACED — one commit per batch, emitted by the main-loop tick past
     /// the deadline, so deletes can never overtake it and fast typing
     /// coalesces instead of mis-ordering. An empty diff cancels the park.
+    /// The atomic rewrite: one protocol delete plus the commit that replaces
+    /// it, in a single action list, so the application draws one frame instead
+    /// of the half-deleted word. `base` is what the screen holds right now (the
+    /// tail minus anything still parked). `None` keeps the caller's per-key
+    /// route: the switch is off, the client has no protocol delete, or it has
+    /// been seen dropping one.
+    fn atomic_rewrite_to(
+        &mut self,
+        base: &str,
+        want: &str,
+        base_is_on_screen: bool,
+    ) -> Option<Vec<Action>> {
+        // A real report is required, not only the permission to send a delete:
+        // without one the server turns the delete into injected key presses,
+        // which is the two-channel route this switch exists to avoid.
+        if !self.flow_atomic_rewrite {
+            return None;
+        }
+        // The route is decided once per word: switching it mid-word mixed a
+        // protocol delete with injected keys and turned `các cậu` into
+        // `cauậu` (Chrome's report flapped between two contexts).
+        // The safety facts are re-read every keystroke even for a locked word:
+        // a report that vanished or a client that just swallowed a delete must
+        // never get another protocol delete sent blind.
+        let reachable = self.protocol_delete_ok()
+            && self.surrounding_data_ok()
+            && !self.key_delete_only()
+            && !self.drops_deletes();
+        if !reachable {
+            // Only a client fact locks the word onto the per-key route; a
+            // report that has not arrived yet is no verdict, or every word
+            // typed before the first report would never take the switch.
+            if self.key_delete_only() || self.drops_deletes() {
+                self.atomic_word = Some(false);
+            }
+            return None;
+        }
+        match self.atomic_word {
+            Some(false) => return None,
+            Some(true) => {}
+            None => {
+                // Only a client that proved it holds our own text, never
+                // swallowed a delete, and reports around the caret may take
+                // the protocol route.
+                let usable = self.report_describes_our_word();
+                // No report yet is not a verdict about this word: the route
+                // locks when a rewrite actually happens (see the per-key arm),
+                // so a report arriving mid-word cannot switch it.
+                if !usable {
+                    return None;
+                }
+            }
+        }
+        // The delete count comes from `base`, so the client's own report must
+        // already show it: while one of our commits is still on its way, that
+        // commit and this delete reach the application on separate channels,
+        // the delete is counted from a screen that never had the commit — and
+        // the commit itself can be lost. The owner's `các` came out `ácác`.
+        // The ordered per-key route takes the rewrite instead.
+        if !base_is_on_screen {
+            return None;
+        }
+        let base_chars = base.chars().count();
+        let common = base
+            .chars()
+            .zip(want.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let d = base_chars - common;
+        let insert: String = want.chars().skip(common).collect();
+        // An append needs no delete, and the per-key route already appends
+        // without a visible intermediate state.
+        if d == 0 {
+            return None;
+        }
+        self.atomic_word = Some(true);
+        let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
+        if matches!(delete, Action::ForwardBackspaces(_)) {
+            // The browser-marker transport presses keys: not atomic.
+            return None;
+        }
+        self.per_key_park = None;
+        self.tail = want.to_string();
+        if let Some(c) = self.tail.chars().last() {
+            self.note_char(c);
+        }
+        debug_log::log(&format!("del mode=flow atomic=1 n={d}"));
+        Some(vec![delete, Action::Commit(insert)])
+    }
+
     pub(super) fn per_key_coalesce(&mut self, want: String) -> Vec<Action> {
         let pending_len = self
             .per_key_park
             .as_ref()
             .map_or(0, |(_, t)| t.chars().count());
         let h_len = self.tail.chars().count().saturating_sub(pending_len);
-        let h: String = self.tail.chars().take(h_len).collect();
+        let assumed: String = self.tail.chars().take(h_len).collect();
+        // A report that stops short of `assumed` proves the client has not
+        // applied our last flush; the deletes must be counted from what it
+        // shows, or the rewrite eats one character too many.
+        let seen = self.reported_base(&assumed);
+        // A report exactly one batch short means that batch is still in the
+        // air: a protocol delete counted from it would reach the client before
+        // our own commit does, and can lose that commit outright.
+        let in_air = seen.as_ref().is_some_and(|reported| {
+            self.batch_still_in_flight(reported, &assumed)
+                // A report that shows less of our word than we believe, while
+                // one of our own flushes is recent, was written before that
+                // flush landed: the client is behind us, not ahead.
+                || self.report_trails_our_flush(
+                    reported.chars().count(),
+                    assumed.chars().count(),
+                )
+        });
+        let base_is_on_screen = !in_air;
+        let h = match seen {
+            Some(reported) if !in_air => reported,
+            _ => assumed.clone(),
+        };
         // The pre-batch screen state, re-derived at every coalesce — the
         // focus-bounce stash reads it while the batch is parked.
         self.in_flight_landed = h.clone();
+        // Experimental: one dispatch instead of a delete and a parked commit.
+        if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
+            return actions;
+        }
         let common = h
             .chars()
             .zip(want.chars())
@@ -758,6 +887,9 @@ impl Engine {
         let insert: String = want.chars().skip(common).collect();
         let mut actions = Vec::new();
         if d > 0 {
+            // This word rewrites through the per-key route: no later keystroke
+            // may switch it to the protocol delete mid-word.
+            self.atomic_word = Some(false);
             if self.autocomplete_selection() {
                 actions.push(Action::DeleteBefore(d as u32));
             } else {
@@ -770,6 +902,14 @@ impl Engine {
             self.per_key_park = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
+            // What the next delivery will write, and what it was counted
+            // from: a rewrite whose base came from a report that predates our
+            // last commit duplicates the word (the owner's `cácác`), and this
+            // line is the only place that says which base won.
+            debug_log::log_text(&format!(
+                "buf park base={:?} insert={:?} on_screen={} in_air={} d={d}",
+                h, insert, base_is_on_screen as u8, in_air as u8
+            ));
             match &mut self.per_key_park {
                 Some((dl, text)) => {
                     text.clear();
@@ -818,8 +958,8 @@ impl Engine {
         // happened on (the narrow shape, still tracked), or — for the setting
         // that returns the mark by itself — the one-shot flag the wrapper
         // consumes. Flow's per-key rewrite clears the first pair, which is why
-        // "Xóa cả chữ, hoàn dấu" lost the mark there while Preedit kept it.
-        // "Xóa cả chữ" deletes a visible character on purpose, so it is the one
+        // "Trả lại dấu" lost the mark there while Preedit kept it.
+        // "Xoá cả chữ" deletes a visible character on purpose, so it is the one
         // model where an undone mark must not bring the mark back.
         let restore_by_flag = self.wrapper.undid_mark()
             && !matches!(self.backspace_tone, BackspaceToneConfig::WholeChar);
@@ -834,6 +974,24 @@ impl Engine {
                 {
                     // Only the restore model consumes the flag itself.
                     self.wrapper.take_undid_mark();
+                }
+                // Experimental: the key belongs to the engine, so the word is
+                // rewritten in one dispatch and never shows the half-deleted
+                // form (see `atomic_rewrite_to`).
+                let want = encode(self.charset, &self.wrapper.output());
+                let base = self.tail.clone();
+                let on_screen = !self
+                    .reported_base(&base)
+                    .is_some_and(|reported| self.batch_still_in_flight(&reported, &base));
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                    self.undo_key_at = None;
+                    if restore_by_flag
+                        && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+                    {
+                        self.wrapper.take_undid_mark();
+                    }
+                    debug_log::log("del mode=per_key fix=atomic");
+                    return atomic;
                 }
                 self.undo_key_at = None;
                 if let Some((_, text)) = self.per_key_park.take() {
@@ -896,7 +1054,7 @@ impl Engine {
             actions.push(Action::Forward);
             return actions;
         }
-        // "Xóa dấu trước" (ToneFirst) on a live tracked word. The
+        // "Xoá dấu trước" (ToneFirst) on a live tracked word. The
         // inline modes drop the tone (`tùng` -> `tung`) while a plain
         // Backspace would lose the last screen character (`tùn`), so the
         // screen rewrite is deferred past the key release like the restore
@@ -1044,6 +1202,9 @@ impl Engine {
             return actions;
         }
         self.note_backspace_forwarded();
+        // Experimental retone: the same arming the inline modes get — the
+        // caret now sits behind a committed word.
+        self.note_retone_after_backspace();
         actions.push(Action::Forward);
         actions
     }
@@ -1101,6 +1262,19 @@ impl Engine {
         }
 
         let word = if cap { capitalize_first(&word) } else { word };
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "buf end mode=flow word={word:?} raw={raw:?} valid={} undo={} kept={} restore={} del={} keyonly={} st={} relay={}",
+                u8::from(valid),
+                u8::from(self.wrapper.undo_in_word()),
+                u8::from(self.wrapper.kept_composition()),
+                u8::from(self.auto_restore && !valid && !self.wrapper.undo_in_word()),
+                u8::from(self.deletes_allowed()),
+                u8::from(self.key_delete_only()),
+                u8::from(self.surrounding_data_ok()),
+                u8::from(self.relay_context()),
+            ));
+        }
         if word == raw || word.is_empty() {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
@@ -1112,11 +1286,14 @@ impl Engine {
         // Vietnamese syllable (English typing). The raw keys already sit in
         // the application — keep them instead of rewriting the word into a
         // syllable the user never meant (same gate as the inline modes).
-        let dict_hit = self
-            .dictionary
-            .as_ref()
-            .is_some_and(|d| d.contains(&word.to_lowercase()));
-        if self.auto_restore && !valid && !dict_hit && !self.wrapper.undo_in_word() {
+        // A held key's letters are already on screen and must not be
+        // rewritten at a word break (`ôooooooo` + space used to turn into
+        // `ooooooooo` under the finger).
+        if self.auto_restore
+            && !valid
+            && !self.wrapper.undo_in_word()
+            && !self.wrapper.hold_at_word_end()
+        {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
@@ -1245,7 +1422,21 @@ impl Engine {
         // `should_auto_restore`; the prefix verdict keeps `đuo` composed).
         // `force_raw` (a shortcode close that matched nothing) restores the
         // raw keys regardless of validity.
-        if (force_raw || self.should_auto_restore(&word, &raw, valid_prefix))
+        let kept_prefix = valid_prefix;
+        if debug_log::enabled() {
+            debug_log::log(&format!(
+                "buf end mode={mode:?} word={word:?} raw={raw:?} valid={} prefix={kept_prefix} undo={} kept={} restore={} del={} keyonly={} st={} relay={}",
+                u8::from(valid),
+                u8::from(self.wrapper.undo_in_word()),
+                u8::from(self.wrapper.kept_composition()),
+                u8::from(force_raw || self.should_auto_restore(&word, &raw, kept_prefix)),
+                u8::from(self.deletes_allowed()),
+                u8::from(self.key_delete_only()),
+                u8::from(self.surrounding_data_ok()),
+                u8::from(self.relay_context()),
+            ));
+        }
+        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
             // nothing to restore.

@@ -1,0 +1,32 @@
+# Mỗi dòng là một chuỗi PHÍM bấm (không phải chữ có dấu).
+# Dòng bắt đầu bằng # là chú thích. \n = Enter, \b = Backspace, \t = Tab.
+#
+#   cargo run --release -- --file cases.txt --speed 60
+#   cargo run --release -- --file cases.txt --speeds 120,60,30
+
+# câu thường, dấu ở cuối từ
+xin chaof
+tieengs vieetj
+tooi yeue cowm
+cacs cauj cods khoong
+dduwowngf phoos ngoif
+
+# gõ sai rồi sửa dấu
+chaoff
+caaujj
+tieengsj
+
+# từ từng bị mất/nhân đôi khi gõ nhanh
+caauj
+pussh
+coer
+nexxt
+rejject
+
+# Backspace giữa từ
+caaujj\b\b
+chaoff\b
+pussh\b\b
+
+# xuống dòng giữa hai câu
+cauj\nchaof

@@ -21,11 +21,69 @@ pub(crate) fn last_dialog() -> Option<adw::Dialog> {
     LAST_DIALOG.with(|dialog| dialog.borrow().clone())
 }
 
+/// The table's own CSS: one caption row, striped single-line rows, and the
+/// delete button that only shows on the row the pointer is over.
+pub(crate) const TABLE_CSS: &str = "
+.table-caption { padding: 4px 12px 8px; border-bottom: 1px solid alpha(currentColor, 0.12); }
+.table-caption label { font-size: 0.82em; font-weight: 700; letter-spacing: 0.03em; color: alpha(currentColor, 0.82); }
+.table-rows { background: none; }
+.table-rows > row { min-height: 38px; border-bottom: 1px solid alpha(currentColor, 0.14); }
+.table-rows > row:nth-child(even) { background-color: alpha(currentColor, 0.04); }
+.table-rows > row:hover { background-color: alpha(currentColor, 0.08); }
+.table-rows > row:last-child { border-bottom: none; }
+.key-cell { min-width: 104px; }
+.key-input, .value-input {
+  border-radius: 6px; padding: 1px 7px; min-height: 24px;
+  background-color: transparent; border: 1px solid transparent; box-shadow: none;
+}
+.key-input { font-family: monospace; font-size: 0.92em; font-weight: 600; background-color: alpha(currentColor, 0.08); border-color: alpha(currentColor, 0.20); }
+.value-input:hover { background-color: alpha(currentColor, 0.06); }
+.key-input:focus, .value-input:focus { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
+.dup-badge { border-radius: 6px; padding: 0 7px; min-height: 22px; background-color: alpha(currentColor, 0.10); }
+.dup-badge label { font-size: 0.82em; font-weight: 700; color: @warning_color; }
+.add-entry { border-radius: 999px; padding: 3px 12px; background-color: alpha(currentColor, 0.09); }
+.add-entry:hover { background-color: alpha(currentColor, 0.15); }
+.row-delete { opacity: 0; }
+.table-rows > row:hover .row-delete { opacity: 1; }
+";
+
+/// The caption above the rows: one label per column, measured the way the row
+/// measures its cells, so the two stay on one line however the window resizes.
+fn caption(single: bool) -> gtk4::Box {
+    let bar = gtk4::Box::new(Orientation::Horizontal, 12);
+    bar.add_css_class("table-caption");
+    let dim = |text: &str| {
+        let label = gtk4::Label::new(Some(&text.to_uppercase()));
+        label.add_css_class("dim-label");
+        label.add_css_class("caption");
+        label.set_xalign(0.0);
+        label
+    };
+    if single {
+        let value = dim(&t("editor.value_title", "Nội dung"));
+        value.set_hexpand(true);
+        bar.append(&value);
+        return bar;
+    }
+    // The same cell the rows use, so the caption cannot drift off its column.
+    let cell = gtk4::Box::new(Orientation::Horizontal, 0);
+    cell.add_css_class("key-cell");
+    cell.append(&dim(&t("editor.key_title", "Khoá")));
+    bar.append(&cell);
+    let value = dim(&t("editor.value_title", "Nội dung"));
+    value.set_hexpand(true);
+    bar.append(&value);
+    bar
+}
+
+/// How many characters the key column shows before it ellipsizes.
+const KEY_COLUMN: i32 = 12;
+
 /// What the caller supplies: the section title, whether a row is one word or a
 /// `key = value` pair, and the words the text view shows when empty.
 pub(crate) struct Spec {
     pub title: String,
-    /// One column: a word list (the dictionary). Off: two columns.
+    /// One column: a plain list. Off: two columns.
     pub single: bool,
     /// Shown inside the empty text view.
     pub placeholder: &'static str,
@@ -141,10 +199,15 @@ pub(crate) fn section(
     toolbar.append(&search);
     // The bar is out of the way until it is asked for: a row is added now and
     // then, while the list is what the page is open for.
-    let reveal = gtk4::Button::with_label(&t("editor.add", "Thêm"));
+    let reveal = gtk4::Button::new();
     reveal.set_widget_name("add-reveal");
-    reveal.add_css_class("flat");
-    reveal.set_icon_name("list-add-symbolic");
+    reveal.add_css_class("add-entry");
+    let reveal_box = gtk4::Box::new(Orientation::Horizontal, 6);
+    reveal_box.append(&gtk4::Image::from_icon_name("list-add-symbolic"));
+    let reveal_label = gtk4::Label::new(Some(&t("editor.add", "Thêm")));
+    reveal_label.add_css_class("caption-heading");
+    reveal_box.append(&reveal_label);
+    reveal.set_child(Some(&reveal_box));
     reveal.set_tooltip_text(Some(&t("editor.add_tooltip", "Thêm một mục mới")));
     toolbar.append(&reveal);
     table_box.append(&toolbar);
@@ -178,6 +241,17 @@ pub(crate) fn section(
     dlg_column.set_widget_name("add-fields");
     dlg_column.set_width_request(480);
     dlg_column.append(&dlg_group);
+    // One line saying what the two fields are for: the entry rows only show
+    // their title as a placeholder until something is typed.
+    let add_hint = gtk4::Label::new(Some(&t(
+        "editor.add_hint",
+        "Khoá là chữ bạn gõ, ví dụ vn → Việt Nam.",
+    )));
+    add_hint.add_css_class("dim-label");
+    add_hint.add_css_class("caption");
+    add_hint.set_xalign(0.0);
+    add_hint.set_wrap(true);
+    dlg_column.append(&add_hint);
     dlg_column.append(&error);
     let add_dialog = adw::AlertDialog::builder()
         .heading(t("editor.add_title", "Thêm mục mới"))
@@ -207,10 +281,22 @@ pub(crate) fn section(
         add_dialog.connect_closed(move |_| reveal.set_sensitive(true));
     }
 
+    // The caption carries the column names; the list below is the table body.
+    let caption_bar = caption(spec.single);
+    table_box.append(&caption_bar);
     let list = gtk4::ListBox::new();
-    list.add_css_class("boxed-list");
+    list.add_css_class("table-rows");
     list.set_selection_mode(gtk4::SelectionMode::None);
     table_box.append(&list);
+    {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(TABLE_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &gtk4::gdk::Display::default().expect("a display"),
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
 
     let empty = adw::StatusPage::builder()
         .title(t("editor.empty_title", "Chưa có mục nào"))
@@ -248,6 +334,7 @@ pub(crate) fn section(
         let count = count.clone();
         let single = spec.single;
         let empty_hint = spec.empty_hint.clone();
+        let caption_bar = caption_bar.clone();
         let save = save.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
@@ -284,6 +371,7 @@ pub(crate) fn section(
             empty.set_description(Some(&text));
             empty.set_visible(shown == 0);
             list.set_visible(shown > 0);
+            caption_bar.set_visible(shown > 0);
         })
     };
     rebuild();
@@ -469,8 +557,13 @@ pub(crate) fn section(
     toasts.upcast()
 }
 
-/// One row: the key in monospace, the value as the title, a "Trùng" mark and
-/// the delete button.
+/// One row of the table: the key in monospace at a fixed column, the value
+/// beside it, a "Trùng" mark and the delete button.
+///
+/// Both cells are entries the whole time. They used to be labels that swapped
+/// into entries on a click, which moved the text under the pointer and put the
+/// caret in the value field however the row was opened; a cell that is always a
+/// field has nothing to swap and the caret goes where it was clicked.
 fn add_row(
     list: &gtk4::ListBox,
     entry: &Entry,
@@ -479,25 +572,55 @@ fn add_row(
     single: bool,
     save: &Rc<dyn Fn()>,
 ) {
-    let row = adw::ActionRow::new();
-    let key = gtk4::Label::new(Some(&entry.key));
-    key.add_css_class("mono");
-    key.add_css_class("dim-label");
-    key.set_width_chars(14);
-    key.set_xalign(0.0);
-    key.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    row.add_prefix(&key);
-    row.set_title(if single { &entry.key } else { &entry.value });
+    let row = gtk4::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    let body = gtk4::Box::new(Orientation::Horizontal, 12);
+    body.set_margin_start(12);
+    body.set_margin_end(12);
+    body.set_margin_top(4);
+    body.set_margin_bottom(4);
+
+    let key_in = gtk4::Entry::new();
+    key_in.set_widget_name("key-entry");
+    key_in.add_css_class("key-input");
+    key_in.set_text(&entry.key);
+    key_in.set_width_chars(KEY_COLUMN);
+    key_in.set_max_width_chars(KEY_COLUMN);
+    key_in.set_valign(gtk4::Align::Center);
+    key_in.set_tooltip_text(Some(&t("editor.key_title", "Khoá")));
+    // The key keeps its column, so a long key ellipsizes instead of pushing
+    // the value around.
+    let cell = gtk4::Box::new(Orientation::Horizontal, 0);
+    cell.add_css_class("key-cell");
+    cell.set_valign(gtk4::Align::Center);
+    cell.append(&key_in);
+    if single {
+        cell.set_visible(false);
+    } else {
+        body.append(&cell);
+    }
+    let value_in = gtk4::Entry::new();
+    value_in.set_widget_name("value-entry");
+    value_in.add_css_class("value-input");
+    value_in.set_text(&entry.value);
+    value_in.set_hexpand(true);
+    value_in.set_valign(gtk4::Align::Center);
+    body.append(&value_in);
+
     if duplicated {
+        let badge = gtk4::Box::new(Orientation::Vertical, 0);
+        badge.add_css_class("dup-badge");
+        badge.set_valign(gtk4::Align::Center);
         let mark = gtk4::Label::new(Some(&t("table.dup", "Trùng")));
-        mark.add_css_class("warning");
-        mark.add_css_class("caption");
         mark.set_valign(gtk4::Align::Center);
-        row.add_suffix(&mark);
+        badge.append(&mark);
+        body.append(&badge);
     }
     let remove = gtk4::Button::from_icon_name("user-trash-symbolic");
     remove.add_css_class("flat");
     remove.add_css_class("circular");
+    remove.add_css_class("row-delete");
     remove.set_valign(gtk4::Align::Center);
     remove.set_tooltip_text(Some(&t("editor.delete", "Xóa")));
     {
@@ -516,6 +639,88 @@ fn add_row(
             }
         });
     }
-    row.add_suffix(&remove);
+    body.append(&remove);
+    row.set_child(Some(&body));
     list.append(&row);
+
+    // --- the row writes itself back --------------------------------------
+    let key0 = entry.key.clone();
+    let value0 = entry.value.clone();
+    let line = entry.line;
+    let commit: Rc<dyn Fn()> = {
+        let buffer = buffer.clone();
+        let save = save.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        let key0 = key0.clone();
+        let value0 = value0.clone();
+        Rc::new(move || {
+            let key = key_in.text().to_string();
+            let value = value_in.text().to_string();
+            // A row the table can no longer read would vanish on the next
+            // rebuild, so an emptied cell keeps the old line instead.
+            let ok = if single {
+                !value.trim().is_empty()
+            } else {
+                !key.trim().is_empty() && !value.trim().is_empty()
+            };
+            if !ok || (key == key0 && value == value0) {
+                key_in.set_text(&key0);
+                value_in.set_text(&value0);
+                return;
+            }
+            let text = if single {
+                value
+            } else {
+                format!("{} = {}", key.trim(), value)
+            };
+            // Offsets, not iters: deleting the old text invalidates the iter
+            // that pointed at its start, and inserting through it wrote
+            // nothing at all.
+            if let Some((from_at, to_at)) = buffer.iter_at_line(line).map(|start| {
+                let mut end = start;
+                end.forward_to_line_end();
+                (start.offset(), end.offset())
+            }) {
+                let mut from = buffer.iter_at_offset(from_at);
+                let mut to = buffer.iter_at_offset(to_at);
+                buffer.delete(&mut from, &mut to);
+                let mut at = buffer.iter_at_offset(from_at);
+                buffer.insert(&mut at, &text);
+                save();
+            }
+        })
+    };
+    // Every cell is a field, so the only question left is when to write:
+    // Enter or leaving the field (a click on another row, another page, or the
+    // save button). Escape puts the row's own text back.
+    let wire = {
+        let commit = commit.clone();
+        let key0 = key0.clone();
+        let value0 = value0.clone();
+        let key_in = key_in.clone();
+        let value_in = value_in.clone();
+        move |field: &gtk4::Entry| {
+            let run = commit.clone();
+            field.connect_activate(move |_| run());
+            let (key0, value0) = (key0.clone(), value0.clone());
+            let (key_in, value_in) = (key_in.clone(), value_in.clone());
+            let keys = gtk4::EventControllerKey::new();
+            keys.connect_key_pressed(move |_, key, _, _| match key {
+                gtk4::gdk::Key::Escape => {
+                    key_in.set_text(&key0);
+                    value_in.set_text(&value0);
+                    gtk4::glib::Propagation::Stop
+                }
+                _ => gtk4::glib::Propagation::Proceed,
+            });
+            field.add_controller(keys);
+            let run = commit.clone();
+            let focus = gtk4::EventControllerFocus::new();
+            focus.connect_leave(move |_| run());
+            field.add_controller(focus);
+        }
+    };
+    wire(&key_in);
+    wire(&value_in);
 }

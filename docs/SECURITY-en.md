@@ -26,7 +26,7 @@ larger than what those channels already give an ordinary process of the account.
 
 | Action | Mechanism | Limit |
 | --- | --- | --- |
-| Inject key events | one of the injection backends chosen per session — `/dev/uinput` (kernel device), XTest (X11), the wlroots virtual-keyboard protocol (Hyprland/wlroots), or libei — over mutter's direct API (GNOME), or over `org.freedesktop.portal.RemoteDesktop` on a compositor that offers only the portal — see `ARCHITECTURE.md` "Injection transports" | every backend is held to the same whitelist by the engine: Backspace and Delete only — text always travels over IBus, never through injection. On `/dev/uinput` the kernel enforces it (only those keycodes are registered); on the protocol backends the trait method set is the enforcement |
+| Inject key events | one of the injection backends chosen per session — `/dev/uinput` (kernel device), XTest (X11), the wlroots virtual-keyboard protocol (Hyprland/wlroots), or libei — over mutter's direct API (GNOME), or over `org.freedesktop.portal.RemoteDesktop` on a compositor that offers only the portal — see `docs/internal/ARCHITECTURE.md` "Injection transports" | every backend is held to the same whitelist by the engine: Backspace and Delete only — text always travels over IBus, never through injection. On `/dev/uinput` the kernel enforces it (only those keycodes are registered); on the protocol backends the trait method set is the enforcement |
 | Commit text | IBus `CommitText` to the focused input context | the focused client only |
 | Write files | `~/.config/ibus-mangrs/`, `~/.cache/ibus-mangrs/`, exports from the settings window | nothing under `/usr`, `/etc`, or another user's home |
 

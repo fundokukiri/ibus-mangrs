@@ -41,7 +41,6 @@ pub struct Config {
     /// literally (`tùngg`). A kept word is exempt from the word-end
     /// auto-restore, so the cost when on is English words whose prefix
     /// composes a marked syllable (`soft` -> `sòt`). Off by default.
-    pub keep_composed_words: bool,
     /// Experimental: an autorepeat of the key just typed (same char, a gap
     /// of 400 ms or more) streams raw letters instead of composing —
     /// holding a vowel yields `oooo…` like a plain keyboard and never
@@ -49,6 +48,12 @@ pub struct Config {
     /// timer. Off by default: today a hold stops at the composed pair
     /// (`o` → `ô`).
     pub keep_repeats_raw: bool,
+    /// Experimental: Flow's rewrites (a mark typed, changed, or restored) go
+    /// out as one protocol delete plus one commit in the same action list, so
+    /// the application draws a single frame instead of the half-deleted word.
+    /// Off by default: the per-key route is the one every transport is tested
+    /// with, and a client without surrounding reports keeps it either way.
+    pub flow_atomic_rewrite: bool,
     /// Experimental: a tone key repairs a word that is already committed.
     /// Move the caret to the end of the word (an arrow key or a click) and
     /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
@@ -57,11 +62,15 @@ pub struct Config {
     /// Needs a client that reports its surrounding text. Off by default.
     #[serde(default, deserialize_with = "retone_mode_from_toml")]
     pub retone_committed: RetoneMode,
+    /// Experimental: where that fix may act — only at the word's end (the
+    /// default) or with the caret inside the word too. No effect while
+    /// `retone_committed` is off.
+    #[serde(default)]
+    pub retone_scope: RetoneScope,
     /// Experimental: the suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
-    /// one. The dictionary itself is out of the strip (its future home is
-    /// spell-check). Needs the prediction model file installed; off by
+    /// one. Needs the prediction model file installed; off by
     /// default. Serves every preset: the pick keys are `Alt`+digits and
     /// `` ` ``, leaving each preset's own digit tone keys alone.
     pub suggest_words: bool,
@@ -122,8 +131,6 @@ pub struct Config {
     pub date_format: String,
     /// Settings-window language ("vi" | "en"); the engine ignores it.
     pub language: String,
-    /// Words from `dictionary.txt` are never auto-restored.
-    pub dictionary_enabled: bool,
     /// Vietnamese abbreviations keep their đ: bamboo's auto_correct reverts
     /// non-syllable compositions (`ddc`) to the raw keys; with this on the
     /// wrapper re-applies the dd→đ transform (`đc`, `đk`, `đt`, `đg`).
@@ -399,7 +406,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "abbreviations",
     "auto_correct",
     "bypass_url",
-    "dictionary",
     "double_space",
     "em_dash",
     "macro_editor",
@@ -412,7 +418,6 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
 /// the experimental gate is closed.
 pub const EXPERIMENTAL_HOTKEY_ACTIONS: &[&str] = &[
     "suggest_words",
-    "keep_composed_words",
     "keep_repeats_raw",
     "macro_expand_valid_words",
     "echo_stale_enabled",
@@ -688,6 +693,36 @@ pub enum RetoneMode {
 impl RetoneMode {
     pub fn is_on(self) -> bool {
         self != RetoneMode::Off
+    }
+}
+
+/// Where the experimental retone may act: only with the caret right after the
+/// word (the shipped default — a key typed inside a word is an edit, not a
+/// mark), or with the caret anywhere in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RetoneScope {
+    /// The caret must sit at the word's end.
+    #[default]
+    WordEnd,
+    /// The caret may sit inside the word too: it repairs the whole word.
+    Anywhere,
+}
+
+impl RetoneScope {
+    /// The combo index order in the settings window, the read/save contract.
+    pub fn index(self) -> u32 {
+        match self {
+            RetoneScope::WordEnd => 0,
+            RetoneScope::Anywhere => 1,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => RetoneScope::Anywhere,
+            _ => RetoneScope::WordEnd,
+        }
     }
 }
 
@@ -1024,9 +1059,10 @@ impl Default for Config {
             auto_correct: true,
             extended_finals: false,
             extended_onsets: false,
-            keep_composed_words: false,
             keep_repeats_raw: false,
+            flow_atomic_rewrite: false,
             retone_committed: RetoneMode::Off,
+            retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
@@ -1045,7 +1081,6 @@ impl Default for Config {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             language: "vi".into(),
-            dictionary_enabled: false,
             abbreviations: true,
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),
@@ -1382,6 +1417,16 @@ mod tests {
         assert_eq!(c.retone_committed, RetoneMode::Mark);
         let c = Config::from_toml("retone_committed = \"mark_line_end\"\n");
         assert_eq!(c.retone_committed, RetoneMode::MarkLineEnd);
+        // The scope row: the word's end is the shipped default, so a file
+        // written before the row existed keeps today's behavior.
+        let c = Config::from_toml("retone_scope = \"anywhere\"\n");
+        assert_eq!(c.retone_scope, RetoneScope::Anywhere);
+        let c = Config::from_toml("retone_scope = \"word_end\"\n");
+        assert_eq!(c.retone_scope, RetoneScope::WordEnd);
+        assert_eq!(
+            Config::from_toml("mode = \"telex\"\n").retone_scope,
+            RetoneScope::WordEnd
+        );
         // Round trip: what the settings window saves reads back the same.
         for mode in [RetoneMode::Off, RetoneMode::Mark, RetoneMode::MarkLineEnd] {
             let text = toml::to_string(&Config {
@@ -2067,6 +2112,13 @@ children = ["preedit", "flow"]
     }
 
     #[test]
+    fn flow_atomic_rewrite_defaults_off_and_round_trips() {
+        assert!(!Config::default().flow_atomic_rewrite);
+        let c: Config = toml::from_str("flow_atomic_rewrite = true").unwrap();
+        assert!(c.flow_atomic_rewrite);
+    }
+
+    #[test]
     fn keep_repeats_raw_defaults_off_and_round_trips() {
         // Wrapper-level switch: no bamboo_config mapping to check — the
         // guard sits in the wrapper, ahead of composition.
@@ -2095,6 +2147,18 @@ children = ["preedit", "flow"]
         assert!(!c.suggest_words);
         let c: Config = toml::from_str("suggest_predict = true\nsuggest_words = true").unwrap();
         assert!(c.suggest_words);
+    }
+
+    #[test]
+    fn a_config_that_still_carries_keep_composed_words_loads() {
+        // The switch is gone (it put stray letters into English words); a file
+        // written by an older build still has the key and must load, with the
+        // key simply saying nothing.
+        let c: Config = toml::from_str("keep_composed_words = true").unwrap();
+        assert!(!c.keep_repeats_raw);
+        let c: Config =
+            toml::from_str("keep_composed_words = true\nkeep_repeats_raw = true").unwrap();
+        assert!(c.keep_repeats_raw);
     }
 
     #[test]

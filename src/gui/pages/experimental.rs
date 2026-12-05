@@ -15,6 +15,19 @@ pub(crate) const EXPERIMENTAL_CSS: &str = "
 .experimental-page .experimental-badge { font-weight: 700; }
 ";
 
+/// The merged retone row's subtitle: the choice spelled out, in the window's
+/// language. The index is the dropdown's order (`RETONE_CHOICES`).
+pub(crate) fn retone_line(choice: u32) -> String {
+    let (key, vi) = match choice {
+        1 => ("rows.retone_committed.sub.mark_end", "sửa, ở cuối từ"),
+        2 => ("rows.retone_committed.sub.mark_any", "sửa trong từ"),
+        3 => ("rows.retone_committed.sub.line_end", "sửa, về cuối dòng"),
+        4 => ("rows.retone_committed.sub.line_any", "trong từ, về cuối"),
+        _ => ("rows.retone_committed.sub.off", "gõ như bình thường"),
+    };
+    t(key, vi)
+}
+
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
     // One class for the whole tab: the amber trough, the badge and the tab
@@ -55,10 +68,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .title(t("groups.experimental.typing.title", "Dấu &amp; gõ tắt"))
         .build();
     typing.add(&ui.macro_valid_words);
-    typing.add(&ui.keep_composed_words);
     typing.add(&ui.keep_repeats_raw);
+    typing.add(&ui.flow_atomic_rewrite);
     typing.add(&ui.suggest_words);
-    typing.add(&ui.retone_committed);
+    typing.add(&ui.retone_choice);
     page.add(&typing);
 
     let tuning = adw::PreferencesGroup::builder()
@@ -70,9 +83,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     // The badge marks each feature's one row — the merged rows carry it
     // ahead of their own switch, the standalone rows on themselves.
     decorate_experimental(&ui.macro_valid_words);
-    decorate_experimental(&ui.keep_composed_words);
     decorate_experimental(&ui.keep_repeats_raw);
-    decorate_experimental(&ui.retone_committed);
+    decorate_experimental(&ui.flow_atomic_rewrite);
+    decorate_experimental(&ui.retone_choice);
     decorate_experimental(&ui.suggest_words);
     decorate_experimental(&ui.preferred_backend);
     // The amber trough cannot be expressed with built-in classes; load the

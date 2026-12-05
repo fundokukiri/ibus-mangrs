@@ -53,10 +53,18 @@ step "Removing engine files"
 if [ -n "$DEMO" ]; then
     echo "(demo) nothing is removed"
 else
+    # The prediction model is package data, so it goes with the package; a
+    # user's own copy in ~/.config/ibus-mangrs is theirs and stays.
+    # The component XML and the icon were named ibus-mangrs before the
+    # 19/20 rename; removing both keeps an upgrade-then-uninstall clean.
     $SUDO rm -f "$PREFIX/lib/ibus-mangrs/ibus-engine-mangrs" \
+          "$PREFIX/share/ibus/component/mangrs.xml" \
           "$PREFIX/share/ibus/component/ibus-mangrs.xml" \
+          "$PREFIX/share/ibus-mangrs/model/mangrs-predict-v1.bin" \
+          "$PREFIX/share/ibus-mangrs/model/mangrs-predict-v2.bin" \
           "$PREFIX/share/ibus-mangrs/vn-words.txt"
     # vn-words.txt shipped with 0.1.3 and earlier; the engine never read it
+    rmdir "$PREFIX/share/ibus-mangrs/model" 2>/dev/null || true
     rmdir "$PREFIX/share/ibus-mangrs" 2>/dev/null || true
     rmdir "$PREFIX/lib/ibus-mangrs" 2>/dev/null || true
 fi
@@ -66,7 +74,8 @@ step "Removing icon and desktop entry"
 if [ -n "$DEMO" ]; then
     echo "(demo) nothing is removed"
 else
-    $SUDO rm -f "$PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png" \
+    $SUDO rm -f "$PREFIX/share/icons/hicolor/512x512/apps/mangrs.png" \
+          "$PREFIX/share/icons/hicolor/512x512/apps/ibus-mangrs.png" \
           "$PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
     # keep the caches consistent, the way install.sh built them
     if command -v gtk4-update-icon-cache >/dev/null; then

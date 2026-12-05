@@ -738,7 +738,7 @@ fn target_the_restore_fires_only_on_the_undo_key() {
 #[test]
 fn target_backspace_on_a_digit_terminator_keeps_the_word() {
     // A digit ends the word for the Telex-family presets, so the Backspace
-    // that erases it deletes a character: "Xóa dấu trước" must not read it as
+    // that erases it deletes a character: "Xoá dấu trước" must not read it as
     // an edit of the word and strip the tone (owner: `việt6` + BS gave
     // `viêt`, then one more character went with every later press).
     let (_, cfg) = tone(Mode::Flow, BackspaceToneConfig::ToneFirst);

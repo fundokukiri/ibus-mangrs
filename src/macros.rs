@@ -1,12 +1,8 @@
-//! Macro table and custom dictionary, stored in their own files next to
-//! `config.toml`:
-//!
-//! * `macros.toml` — `key = "expansion"` pairs. `$TIME` and `$DATE` inside an
-//!   expansion are replaced with the formatted current time/date.
-//! * `dictionary.txt` — one word per line; words listed here are never
-//!   auto-restored to raw keystrokes.
+//! Macro table, stored in `macros.toml` next to `config.toml`: `key =
+//! "expansion"` pairs. `$TIME` and `$DATE` inside an expansion are replaced
+//! with the formatted current time/date.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use chrono::Local;
@@ -108,64 +104,6 @@ enum CapMode {
     All,
 }
 
-/// The custom dictionary: lowercase words that must never be auto-restored.
-pub struct Dictionary {
-    pub(crate) words: HashSet<String>,
-}
-
-impl Dictionary {
-    pub(crate) fn path() -> Option<PathBuf> {
-        dirs::config_dir().map(|d| d.join("ibus-mangrs").join("dictionary.txt"))
-    }
-
-    pub fn load() -> Self {
-        let words = Self::path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map(|text| {
-                text.lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                    .map(|l| l.to_lowercase())
-                    .collect()
-            })
-            .unwrap_or_default();
-        Self { words }
-    }
-
-    pub fn words(&self) -> impl Iterator<Item = &str> {
-        self.words.iter().map(String::as_str)
-    }
-
-    pub fn set_words(&mut self, words: impl Iterator<Item = String>) {
-        self.words = words
-            .map(|w| w.trim().to_lowercase())
-            .filter(|w| !w.is_empty())
-            .collect();
-    }
-
-    pub fn save(&self) -> std::io::Result<()> {
-        let Some(path) = Self::path() else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "no config dir",
-            ));
-        };
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let text = self.words.iter().cloned().collect::<Vec<_>>().join("\n");
-        // Unchanged content: skip the write (see the save-round note above).
-        if std::fs::read_to_string(&path).unwrap_or_default() == text {
-            return Ok(());
-        }
-        std::fs::write(path, text)
-    }
-
-    pub fn contains(&self, word: &str) -> bool {
-        self.words.contains(&word.to_lowercase())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,16 +159,5 @@ mod tests {
         assert!(!exp.contains('$'), "{exp}");
         assert!(exp.starts_with("t="));
         assert!(exp.contains(" d="));
-    }
-
-    #[test]
-    fn dictionary_is_case_insensitive() {
-        let mut d = Dictionary {
-            words: HashSet::new(),
-        };
-        d.set_words(["GitHub"].iter().map(|s| s.to_string()));
-        assert!(d.contains("github"));
-        assert!(d.contains("GitHub"));
-        assert!(!d.contains("gitlab"));
     }
 }

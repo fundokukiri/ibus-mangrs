@@ -1415,9 +1415,13 @@ fn a_proven_delete_dropper_is_remembered_across_focus_changes() {
     e.set_surrounding("tie".into(), 3);
     let actions = e.process_char('e').into_iter().collect::<Vec<_>>();
     assert!(actions.contains(&Action::Commit("ê".into())), "{actions:?}");
-    // The client shows `tieê`: the delete missing, the insert landed.
+    // The client shows `tieê`: the delete missing, the insert landed. One
+    // report is not proof — GTK often reports the intermediate state and the
+    // next report carries the real text — so the shape has to repeat.
     e.set_surrounding("tieê".into(), 4);
-    assert!(e.delete_dropped(), "the report proved the drop");
+    assert!(!e.delete_dropped(), "one report is not proof");
+    e.set_surrounding("tieê".into(), 4);
+    assert!(e.delete_dropped(), "the repeated report proved the drop");
 
     // Another app is unmeasured; the first one is remembered.
     e.set_app_name(Some("wayland:org.example.Other".into()));
@@ -2377,10 +2381,11 @@ fn surrounding_repairs_swallowed_delete() {
 
     // The client's next SetSurroundingText reveals the drift — and the
     // swallowed rewrite delete itself (report proof): the client showed
-    // `tieê`, exactly the delete-missing shape. The engine therefore
-    // skips the doomed protocol repair and presses real Backspace keys
-    // right away: delete the extra `e` plus the common suffix `ê`, then
+    // `tieê`, exactly the delete-missing shape, twice in a row. The engine
+    // therefore skips the doomed protocol repair and presses real Backspace
+    // keys right away: delete the extra `e` plus the common suffix `ê`, then
     // re-type `ê`.
+    e.set_surrounding("tieê".into(), 4);
     e.set_surrounding("tieê".into(), 4);
     let actions = e.process_char('n');
     assert_eq!(
@@ -2407,6 +2412,7 @@ fn swallowed_repairs_switch_to_backspace_injection() {
     type_str(&mut e, "tie");
     e.set_surrounding("tie".into(), 3);
     let _ = e.process_char('e'); // delete 1 + commit ê; client swallows the delete
+    e.set_surrounding("tieê".into(), 4);
     e.set_surrounding("tieê".into(), 4);
     // The swallowed rewrite delete is already proven by the report
     // (`tieê` is exactly the delete-missing shape), so the first repair
@@ -2436,6 +2442,49 @@ fn swallowed_repairs_switch_to_backspace_injection() {
             .iter()
             .any(|a| matches!(a, Action::DeleteSurrounding { .. })),
         "no more protocol deletes: {second:?}"
+    );
+}
+
+#[test]
+fn one_late_report_does_not_condemn_the_client() {
+    // The owner's log: the app reported the intermediate state after a
+    // rewrite (the commit landed, the delete still pending — `púh` -> `push`
+    // showed cursor 25 where the healthy length is 22), and one report was
+    // enough to call the context delete-dropped. That verdict is cached per
+    // app, so from then on every protocol delete was refused and every word
+    // landed as raw keys until the process restarted. The shape now has to
+    // repeat: a client that was one frame late is judged healthy.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_client(Some("gtk4-im:matrix".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let _ = type_str(&mut e, "tie");
+    e.set_surrounding("tie".into(), 3);
+    let actions: Vec<Action> = e.process_char('e').into_iter().collect();
+    assert!(actions.contains(&Action::Commit("ê".into())), "{actions:?}");
+    // One frame late: the commit is there, the delete is not yet.
+    e.set_surrounding("tieê".into(), 4);
+    assert!(!e.delete_dropped(), "one report is not proof");
+    // The next report carries the text the delete produced.
+    e.set_surrounding("tiê".into(), 3);
+    assert!(!e.delete_dropped(), "the delete landed after all");
+    assert!(!e.drops_deletes(), "no verdict was cached");
+    // The following word still rewrites through the protocol delete: `a` +
+    // `a` needs delete 1 and commit `â`.
+    let _ = type_str(&mut e, " a");
+    e.set_surrounding("tiê a".into(), 5);
+    let next: Vec<Action> = e.process_char('a').into_iter().collect();
+    assert!(
+        next.iter().any(|a| matches!(
+            a,
+            Action::DeleteSurrounding { .. } | Action::DeleteBefore(_)
+        )),
+        "{next:?}"
+    );
+    assert!(
+        !next
+            .iter()
+            .any(|a| matches!(a, Action::RewriteByBackspace { .. })),
+        "{next:?}"
     );
 }
 
@@ -3339,29 +3388,6 @@ fn auto_restore_can_be_disabled() {
         .any(|a| matches!(a, Action::DeleteBefore(n) if *n > 3))
         && actions.contains(&Action::Commit("windowf".into()));
     assert!(!restored, "restore must be off: {end:?}");
-}
-
-#[test]
-fn dictionary_words_are_never_restored() {
-    // The dictionary gate in `on_finish`: a word in the dictionary must
-    // not be restored even when it is invalid and differs from the raw
-    // keys. The restore condition with a dictionary hit must be false.
-    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
-    e.apply_config(&Config {
-        auto_correct: false,
-        dictionary_enabled: true,
-        ..Config::default()
-    });
-    let mut dict = Dictionary {
-        words: std::collections::HashSet::new(),
-    };
-    dict.set_words(["wỉndow"].iter().map(|s| s.to_string()));
-    e.dictionary = Some(dict);
-    let (word, raw) = ("wỉndow".to_string(), "windowf".to_string());
-    let dict_hit = e.dictionary.as_ref().is_some_and(|d| d.contains(&word));
-    assert!(dict_hit, "dictionary lookup is case-insensitive");
-    let would_restore = e.auto_restore && !word.is_empty() && true && word != raw && !dict_hit;
-    assert!(!would_restore, "dictionary hit must suppress the restore");
 }
 
 #[test]
@@ -5121,13 +5147,14 @@ fn backspace_tone_first_strips_the_tone_in_one_step() {
 
 #[test]
 fn backspace_whole_char_deletes_the_marked_letter() {
-    // `hạ` -> `h`: the marked character goes with its tone, one step.
+    // `hả` -> `hạ`: the last key was the `r` that put the hỏi on, so Backspace
+    // takes that tone off and the nặng under it shows through.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "h");
+    assert_eq!(type_replay_backspaces(&mut e, "hasfxjr\u{8}").0, "hạ");
 }
 
 /// The wrapper's output after typing `keys` and four Backspaces, under
@@ -5157,17 +5184,17 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
     // key of a modifier are all undos.
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "chaoff"),
-        ["chaof", "chào", "chà", "ch", "c"],
+        ["chaof", "chào", "chao", "cha", "ch"],
         "chào + f"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
-        ["câuj", "cậu", "cậ", "c", ""],
+        ["câuj", "cậu", "câu", "câ", "c"],
         "cậu + j"
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "aasma"),
-        ["áma", "ấm", "ấ", "", ""],
+        ["áma", "ấm", "ấ", "â", ""],
         "ấm + a"
     );
     // The other two choices on the same keys, for contrast: WholeChar loses
@@ -5183,7 +5210,7 @@ fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
     // A word that never lost its mark deletes exactly like WholeChar: one
     // visible character per Backspace.
     let restore = backspace_steps(BackspaceToneConfig::WholeCharRestore, "vieetj");
-    assert_eq!(restore, ["việt", "việ", "vi", "v", ""]);
+    assert_eq!(restore, ["việt", "viêt", "viê", "vi", "v"]);
     assert_eq!(
         restore,
         backspace_steps(BackspaceToneConfig::WholeChar, "vieetj")
@@ -5229,29 +5256,27 @@ fn backspace_tone_first_keeps_the_final_consonant() {
 
 #[test]
 fn backspace_whole_char_rebuilds_uncomposable_text() {
-    // `hần` minus its last character (`hầ`) is composable by no raw
-    // prefix — the tone would have to survive its own key. The shortened
-    // text is rebuilt from the screen instead: the deletion still takes
-    // exactly one character.
+    // `hần` + `2`: the `2` is the tone key that put the huyền on, so Backspace
+    // takes that key back first (the mũ from `6` stays) — one whole key, not a
+    // character that would leave a tone with no key behind it.
     let mut e = tone_engine(
         MethodConfig::Vni,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "ha6n2\u{8}").0, "hầ");
+    assert_eq!(type_replay_backspaces(&mut e, "ha6n2\u{8}").0, "hân");
 }
 
 #[test]
 fn backspace_whole_char_deletes_the_screen_character() {
-    // The owner's case: `hùng` -> `hùn` -> `hù` -> `h` — each Backspace
-    // deletes one screen character; the tone survives until its own
-    // character is deleted, then goes with it.
+    // `hùng` -> `hung` -> `hun` -> `hu`: the first Backspace takes off the
+    // `f` tone key that just ran, then each one deletes a visible letter.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
         BackspaceToneConfig::WholeChar,
     );
-    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hùn");
+    assert_eq!(type_replay_backspaces(&mut e, "hungf\u{8}").0, "hung");
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
@@ -5259,14 +5284,14 @@ fn backspace_whole_char_deletes_the_screen_character() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "hungf\u{8}\u{8}\u{8}").0,
-        "h"
+        "hu"
     );
 }
 
 #[test]
 fn backspace_whole_char_works_on_long_words() {
-    // `việt` -> `việ` -> `vi` -> `v`: one screen character per Backspace,
-    // no tone-cycle walk on long words.
+    // `việt` -> `viê` -> `vi` -> `v`: the last key is a letter, so it goes
+    // first; no tone-cycle walk on long words.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Surrounding,
@@ -5280,7 +5305,7 @@ fn backspace_whole_char_works_on_long_words() {
     );
     assert_eq!(
         type_replay_backspaces(&mut e, "vieejt\u{8}\u{8}\u{8}").0,
-        "v"
+        "vi"
     );
 }
 
@@ -5310,7 +5335,7 @@ fn backspace_whole_char_updates_the_preedit() {
     assert!(
         actions
             .iter()
-            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hùn")),
+            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "hung")),
         "{actions:?}"
     );
 }
@@ -5597,117 +5622,6 @@ fn w2u_everywhere_composes_a_word_start_w() {
     assert_eq!(type_replay(&mut e, "wos "), "ứo ");
 }
 
-// --- experimental keep_composed_words ---
-
-#[test]
-fn keep_composed_words_off_keeps_today_s_revert() {
-    // Default off: the refused letter still reverts the word to its raw
-    // keys, and the English revert is untouched — the flag changes nothing.
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        assert_eq!(typed(mode, "tungfg "), "tungfg ", "{mode:?}");
-        assert_eq!(typed(mode, "isq "), "isq ", "{mode:?}");
-        assert_eq!(typed(mode, "soft "), "soft ", "{mode:?}");
-        assert_eq!(typed(mode, "sort "), "sort ", "{mode:?}");
-    }
-}
-
-#[test]
-fn keep_composed_words_keeps_a_refused_letter() {
-    // On: a plain letter a complete valid syllable cannot extend appends
-    // literally, marks intact (`tùng` + `g` -> `tùngg`). The undo behaviors
-    // bamboo-core handles itself (base-letter and same-tone repeats) stay
-    // correct, and the kept word survives the word-end auto-restore.
-    let config = || Config {
-        experimental_features: true,
-        keep_composed_words: true,
-        ..Config::default()
-    };
-    for mode in [Mode::Preedit, Mode::Surrounding] {
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "tungfg "), "tùngg ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "haamk "), "hâmk ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "uocwsq "), "ướcq ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "isq "), "íq ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "huongwa "), "hươnga ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "haama "), "hama ", "{mode:?}");
-        let mut e = engine(mode, config());
-        assert_eq!(type_replay(&mut e, "tungff "), "tungf ", "{mode:?}");
-    }
-}
-
-#[test]
-fn keep_composed_words_survives_backspace_and_the_word_end() {
-    // Backspace after a keep pops the stray key and the mark returns
-    // (`tùngg` + BS -> `tùng`), and the kept word is exempt from the
-    // word-end auto-restore (`tungfg` must not come back at the space).
-    let (text, oor) = type_replay_backspaces(
-        &mut engine(
-            Mode::Surrounding,
-            Config {
-                experimental_features: true,
-                keep_composed_words: true,
-                ..Config::default()
-            },
-        ),
-        "tungfg\u{8}",
-    );
-    assert!(!oor, "a delete reached past the buffer");
-    assert_eq!(text, "tùng");
-}
-
-#[test]
-fn keep_composed_words_is_baked_off_without_the_gate() {
-    // The experimental master gate forces the keep off: with the gate
-    // closed the row's value is inert, exactly like the other features.
-    let mut e = engine(
-        Mode::Surrounding,
-        Config {
-            experimental_features: false,
-            keep_composed_words: true,
-            ..Config::default()
-        },
-    );
-    assert_eq!(type_replay(&mut e, "tungfg "), "tungfg ");
-}
-
-#[test]
-fn keep_composed_words_keeps_in_flow() {
-    let mut e = engine(
-        Mode::Flow,
-        Config {
-            experimental_features: true,
-            keep_composed_words: true,
-            ..Config::default()
-        },
-    );
-    e.set_uinput_available(true);
-    let mut buf = String::new();
-    for c in "tungfg ".chars() {
-        for a in e.process_char(c) {
-            match a {
-                Action::InjectBackspaces(n) => {
-                    let keep = buf.chars().count().saturating_sub(n as usize);
-                    buf = buf.chars().take(keep).collect();
-                }
-                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
-                Action::Forward => buf.push(c),
-                _ => {}
-            }
-        }
-        for a in flush_per_key(&mut e) {
-            if let Action::Commit(t) | Action::CommitNow(t) = a {
-                buf.push_str(&t);
-            }
-        }
-    }
-    assert_eq!(buf, "tùngg ");
-}
-
 // --- experimental keep_repeats_raw ---
 
 #[test]
@@ -5872,6 +5786,293 @@ fn keep_repeats_raw_slow_double_stays_raw() {
     assert_eq!(buf, "too ");
 }
 
+/// The scripts that broke in the field, typed fast: a tone key, a doubled
+/// tone key, an undone mark, English words, an English final consonant, a
+/// word end that doubles a key. The slow second press keeps its own test,
+/// which walks the same four modes.
+/// Every inline mode must leave the same text for the same keys.
+const RISKY_SCRIPTS: &[(&str, &[(u64, char)])] = &[
+    (
+        "chao+f",
+        &[(2, 'c'), (2, 'h'), (2, 'a'), (2, 'o'), (2, 'f'), (2, ' ')],
+    ),
+    (
+        "pussh",
+        &[(2, 'p'), (2, 'u'), (2, 's'), (2, 's'), (2, 'h'), (2, ' ')],
+    ),
+    ("caua", &[(2, 'c'), (2, 'a'), (2, 'u'), (2, 'a'), (2, ' ')]),
+    (
+        "hieenen",
+        &[
+            (2, 'h'),
+            (2, 'i'),
+            (2, 'e'),
+            (2, 'e'),
+            (2, 'n'),
+            (2, 'e'),
+            (2, 'n'),
+            (2, ' '),
+        ],
+    ),
+    (
+        "sort soft",
+        &[
+            (2, 's'),
+            (2, 'o'),
+            (2, 'r'),
+            (2, 't'),
+            (2, ' '),
+            (2, 's'),
+            (2, 'o'),
+            (2, 'f'),
+            (2, 't'),
+            (2, ' '),
+        ],
+    ),
+    ("undone mark", &[(2, 't'), (2, 'o'), (2, 'o'), (2, ' ')]),
+    (
+        "word end double key",
+        &[(2, 'c'), (2, 'a'), (2, 'c'), (2, 's'), (2, 's'), (2, ' ')],
+    ),
+];
+
+const INLINE_MODES: [Mode; 4] = [
+    Mode::Preedit,
+    Mode::Surrounding,
+    Mode::Flow,
+    Mode::ForwardBackspace,
+];
+
+/// One script per field failure, 1 ms apart: the four inline modes must
+/// leave the same text for the same keys under every setting that changes
+/// how a word is built. The timing-only dimensions live in
+/// `every_inline_mode_leaves_the_same_text` and
+/// `a_held_key_streams_the_same_text_in_every_mode`.
+#[test]
+fn every_mode_agrees_on_the_field_corpus() {
+    fn fast(s: &str) -> Vec<(u64, char)> {
+        s.chars().map(|c| (1u64, c)).collect()
+    }
+    fn agree(label: &str, method: Method, script: &[(u64, char)], cfg: Config) {
+        let texts: Vec<String> = INLINE_MODES
+            .iter()
+            .map(|mode| {
+                let mut e = engine(*mode, cfg.clone());
+                e.set_method(method);
+                let (buf, preedit) = type_timed(&mut e, script);
+                format!("{buf}{preedit}")
+            })
+            .collect();
+        assert!(
+            texts.iter().all(|t| *t == texts[0]),
+            "{label}: the modes disagree {texts:?}"
+        );
+    }
+    const WORDS: &[&str] = &[
+        "xin chao ",
+        "tieengs vieetj ",
+        "dduowngf ",
+        "nguwowif ",
+        "hieenen ",
+        "sawsn ",
+        "pussh ",
+        "cacs ",
+        "banj ",
+        "too ",
+        "chaof ",
+        "cacss ",
+        "sort soft cart ",
+        "window ",
+        "tungfg ",
+        "isq ",
+        "2024 VIP ",
+        "cacs\u{8} ",
+        "tieeng\u{8}s ",
+        "abc\u{8}\u{8}\u{8}xin ",
+    ];
+    for keys in WORDS {
+        for cfg in [
+            Config::default(),
+            Config {
+                auto_correct: false,
+                ..Config::default()
+            },
+        ] {
+            agree(keys, Method::Telex, &fast(keys), cfg);
+        }
+    }
+    // Every key table, so a method-only bug cannot hide.
+    for (method, keys) in [
+        (Method::Vni, "tie6ng1 vie6t5 "),
+        (Method::Viqr, "hoi? tie^'ng "),
+        (Method::TelexW, "tieengs "),
+        (Method::Telex2, "tieengs "),
+        (Method::MsLayout, "ti3ng8 "),
+    ] {
+        agree(
+            &format!("{method:?}"),
+            method,
+            &fast(keys),
+            Config::default(),
+        );
+    }
+    // Backspace after a mark, under every transport rule.
+    for bt in [
+        crate::config::BackspaceToneConfig::ToneFirst,
+        crate::config::BackspaceToneConfig::WholeChar,
+        crate::config::BackspaceToneConfig::UnikeyWalk,
+        crate::config::BackspaceToneConfig::WholeCharRestore,
+    ] {
+        agree(
+            &format!("backspace_tone {bt:?}"),
+            Method::Telex,
+            &fast("tieengs\u{8}\u{8} "),
+            Config {
+                backspace_tone: bt,
+                ..Config::default()
+            },
+        );
+    }
+    // The extended letter sets, which widen what may compose.
+    agree(
+        "extended onsets",
+        Method::Telex,
+        &fast("ploong "),
+        Config {
+            extended_onsets: true,
+            ..Config::default()
+        },
+    );
+    agree(
+        "extended finals",
+        Method::Telex,
+        &fast("xtieeng "),
+        Config {
+            extended_finals: true,
+            ..Config::default()
+        },
+    );
+}
+
+#[test]
+fn every_inline_mode_leaves_the_same_text() {
+    // The golden table's cross-mode invariant runs with no timing at all;
+    // this one keeps the delays, which is where the repeat detector and the
+    // word-end restore live. The slow second press of a tone key lives in
+    // `keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold`, which is
+    // where the tone-key rule is pinned.
+    for (name, script) in RISKY_SCRIPTS {
+        let mut texts: Vec<(Mode, String)> = Vec::new();
+        for mode in INLINE_MODES {
+            let mut e = engine(mode, Config::default());
+            let (buf, preedit) = type_timed(&mut e, script);
+            texts.push((mode, format!("{buf}{preedit}")));
+        }
+        let (first_mode, first) = &texts[0];
+        for (mode, text) in &texts[1..] {
+            assert_eq!(
+                text, first,
+                "{name}: {mode:?} differs from {first_mode:?} ({text:?} vs {first:?})"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_held_key_streams_the_same_text_in_every_mode() {
+    // A real hold: one press, the compositor's repeat delay, then the repeat
+    // cadence. The keep feature keeps it raw; without the guard the rewrite
+    // fires and kills the repeat — either way every mode must agree.
+    for held in ['o', 's'] {
+        let mut script = vec![(0u64, 'b'), (0, held)];
+        for i in 0..3 {
+            script.push((if i == 0 { 410 } else { 33 }, held));
+        }
+        script.push((0, ' '));
+        let mut texts: Vec<(Mode, String)> = Vec::new();
+        for mode in INLINE_MODES {
+            let mut e = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_repeats_raw: true,
+                    ..Config::default()
+                },
+            );
+            let (buf, preedit) = type_timed(&mut e, &script);
+            texts.push((mode, format!("{buf}{preedit}")));
+        }
+        let (first_mode, first) = &texts[0];
+        for (mode, text) in &texts[1..] {
+            assert_eq!(
+                text, first,
+                "hold {held}: {mode:?} differs from {first_mode:?} ({text:?} vs {first:?})"
+            );
+        }
+        assert_eq!(
+            first.chars().filter(|c| *c == held).count(),
+            4,
+            "hold {held}: every repeated key must reach the screen ({first:?})"
+        );
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_horn_key_press_is_a_mark_not_a_hold() {
+    // The owner's `raw` + `w`: the second `w` has to take the breve off
+    // (`raww` -> `raw`), and the repeat detector treated a slow double tap as
+    // a hold and landed the literal instead (`raww`). A mark key that can
+    // still act is not a hold — the same arming rule as the tone keys.
+    let mut e = engine(
+        Mode::Preedit,
+        Config {
+            experimental_features: true,
+            keep_repeats_raw: true,
+            ..Config::default()
+        },
+    );
+    let mut shown = String::new();
+    for c in "raww".chars() {
+        // A gap past the repeat threshold is what a slow double tap looks
+        // like to the detector.
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        let _ = e.process_char(c);
+        shown = e.wrapper.output();
+    }
+    assert_eq!(shown, "raw");
+}
+
+#[test]
+fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
+    // The owner's live table: `xín`, then `s` half a second later, came out
+    // `xinss` in Preedit and `xíns` → `xinss` at the space in Surrounding
+    // and ForwardBackspace (Flow happened to survive). A tone key that can
+    // still act is a mark; the repeat guard must not latch on it, or the
+    // word-end restore hands back the raw keys.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let run = |raw: bool| {
+            let mut e = engine(
+                mode,
+                Config {
+                    experimental_features: true,
+                    keep_repeats_raw: raw,
+                    ..Config::default()
+                },
+            );
+            let script = [(0, 'x'), (0, 'i'), (0, 'n'), (0, 's'), (500, 's'), (0, ' ')];
+            let (buf, preedit) = type_timed(&mut e, &script);
+            format!("{buf}{preedit}")
+        };
+        assert_eq!(run(true), run(false), "{mode:?}: the mark must still apply");
+        assert_eq!(run(true), "xins ", "{mode:?}");
+    }
+}
+
 #[test]
 fn keep_repeats_raw_is_baked_off_without_the_gate() {
     let mut e = engine(
@@ -5883,6 +6084,591 @@ fn keep_repeats_raw_is_baked_off_without_the_gate() {
     );
     let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
     assert_eq!(preedit, "ô");
+}
+
+/// Drive a real hold: the OS delay before the first repeat, then the
+/// user's repeat interval. Returns (text on screen, injected deletes).
+fn apply_to_field(
+    buf: &mut String,
+    injected: &mut u32,
+    actions: impl IntoIterator<Item = Action>,
+    typed: Option<char>,
+) {
+    for a in actions {
+        match a {
+            Action::InjectBackspaces(n)
+            | Action::DeleteBefore(n)
+            | Action::ForwardBackspaces(n) => {
+                *injected += n;
+                let keep = buf.chars().count().saturating_sub(n as usize);
+                *buf = buf.chars().take(keep).collect();
+            }
+            Action::DeleteSurrounding { offset, n } => {
+                let len = buf.chars().count() as i64;
+                let start = (len + offset as i64).max(0) as usize;
+                let chars: Vec<char> = buf.chars().collect();
+                let end = (start + n as usize).min(chars.len());
+                let mut out: String = chars[..start].iter().collect();
+                out.extend(chars[end..].iter());
+                *buf = out;
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+            Action::Forward => match typed {
+                Some(c) => buf.push(c),
+                // A forwarded key with no character is the real Backspace
+                // handed back: the application deletes one itself.
+                None => {
+                    let keep = buf.chars().count().saturating_sub(1);
+                    *buf = buf.chars().take(keep).collect();
+                }
+            },
+            _ => {}
+        }
+    }
+}
+
+fn hold_letter(
+    e: &mut Engine,
+    c: char,
+    repeats: usize,
+    interval_ms: u64,
+    reset_at: Option<usize>,
+) -> (String, u32) {
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..repeats {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            interval_ms
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        if reset_at == Some(i) {
+            // A reset mid-hold: the echo/report path drops a composition it
+            // can no longer trust. The physical key is still down.
+            let _ = e.reset();
+        }
+        for a in e.process_char(c) {
+            match a {
+                Action::InjectBackspaces(n) => injected += n,
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push(c),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    (buf, injected)
+}
+
+fn hold_config() -> Config {
+    Config {
+        experimental_features: true,
+        keep_repeats_raw: true,
+        modern_tone_style: true,
+        auto_correct: true,
+        flow_per_key_delay_ms: 15,
+        echo_apply_grace_ms: 20,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_long_flow_hold_stays_raw_to_the_end() {
+    // A hold of 120 repeats at the owner's 30 ms interval: every repeat must
+    // stream raw and the engine must never fire an injected rewrite, at any
+    // length and after a word typed before it.
+    for prefix in ["", "abc ", "tieengs "] {
+        for c in ['o', 'a'] {
+            let mut e = engine(Mode::Flow, hold_config());
+            e.set_uinput_available(true);
+            let mut buf = String::new();
+            for p in prefix.chars() {
+                for a in e.process_char(p) {
+                    match a {
+                        Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                        Action::Forward => buf.push(p),
+                        _ => {}
+                    }
+                }
+                for a in flush_per_key(&mut e) {
+                    if let Action::Commit(t) | Action::CommitNow(t) = a {
+                        buf.push_str(&t);
+                    }
+                }
+            }
+            let baseline = buf.chars().count();
+            let (tail, injected) = hold_letter(&mut e, c, 120, 30, None);
+            buf.push_str(&tail);
+            assert_eq!(injected, 0, "prefix {prefix:?} '{c}' hold fired a rewrite");
+            let held: String = buf.chars().skip(baseline).collect();
+            assert_eq!(
+                held,
+                c.to_string().repeat(120),
+                "prefix {prefix:?} '{c}' hold did not stream raw"
+            );
+        }
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
+    // The owner's live report: in Flow the hold stops and the word commits by
+    // itself. Anything that resets the composition during a hold — the echo
+    // path dropping a report it cannot trust, a focus bounce, a config
+    // reload — used to forget the detector, so the next repeat composed the
+    // pair (`oo` -> `ô`) and fired an injected rewrite that killed the
+    // compositor's repeat for the rest of the hold.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let (buf, injected) = hold_letter(&mut e, 'o', 12, 30, Some(4));
+    assert_eq!(
+        (buf.as_str(), injected),
+        ("o".repeat(12).as_str(), 0),
+        "a reset mid-hold must not fire a rewrite and must keep streaming raw"
+    );
+}
+
+/// One Flow hold with a reset in the middle, at the given switches.
+fn reset_hold_session(mode: Mode, gate: bool, switch: bool) -> (String, u32) {
+    let mut e = engine(
+        mode,
+        Config {
+            experimental_features: gate,
+            keep_repeats_raw: switch,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..8 {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            30
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        if i == 4 {
+            let _ = e.reset();
+        }
+        for a in e.process_char('o') {
+            match a {
+                Action::InjectBackspaces(n) => injected += n,
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push('o'),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(&mut e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    (buf, injected)
+}
+
+#[test]
+fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
+    // The promise this feature ships with: switched off — or baked off by the
+    // experimental gate — a hold behaves exactly as it always did, in every
+    // display mode, reset in the middle or not. The detector is never even
+    // armed, so the text and the injected rewrites must be identical for both
+    // ways of being off. Flow is the mode the rule was measured on, so its
+    // old answer is pinned by value; the other three must simply agree with
+    // the two off paths and stay off the raw path altogether.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (off_text, off_injected) = reset_hold_session(mode, true, false);
+        let (gated_text, gated_injected) = reset_hold_session(mode, false, true);
+        assert_eq!(
+            (off_text.as_str(), off_injected),
+            (gated_text.as_str(), gated_injected),
+            "{mode:?}: the gate and the switch must be the same off"
+        );
+        let (on_text, on_injected) = reset_hold_session(mode, true, true);
+        assert_eq!(
+            on_injected, 0,
+            "{mode:?}: on streams the hold raw, never a rewrite"
+        );
+        assert_ne!(
+            on_text, off_text,
+            "{mode:?}: off must keep the old composition the switch removes"
+        );
+        if mode == Mode::Flow {
+            assert_eq!(
+                (off_text.as_str(), off_injected),
+                ("oôooooôooo", 4),
+                "off keeps Flow's old composition and the old rewrites"
+            );
+            assert_eq!(on_text, "oooooooo", "on streams the hold raw");
+        }
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_released_double_still_composes() {
+    // The owner's complaint: `oo` typed deliberately came out raw because the
+    // detector only had a stopwatch. The keyboard tells us itself — a press
+    // with a release before it is a new press — so a deliberate double
+    // composes to `ô` again, and the gap between the two presses stops
+    // mattering.
+    for gap_ms in [30u64, 200, 450, 800] {
+        let mut e = engine(Mode::Flow, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        for (i, c) in ['o', 'o'].into_iter().enumerate() {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(gap_ms));
+            }
+            let actions = e.process_char(c);
+            apply_to_field(&mut buf, &mut injected, actions, Some(c));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            // A finger needs tens of milliseconds to come up; anything
+            // faster is the engine's own injected key echoing back.
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            e.note_key_released();
+        }
+        assert_eq!(buf, "ô", "a released double composes at {gap_ms} ms");
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_press_with_no_release_is_a_hold() {
+    // A hold is a run of presses with no release between them. Once any
+    // release has been seen the detector knows that, so the hold is raw from
+    // its second press however fast it repeats.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    // The user typed something before, so the engine has seen a release.
+    e.note_key_released();
+    for i in 0..6 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(injected, 0, "a hold never fires a rewrite");
+    assert_eq!(buf, "oooooo", "a hold streams raw from its second press");
+}
+
+#[test]
+fn keep_repeats_raw_a_hold_without_release_events_uses_the_stopwatch() {
+    // Some clients never forward a release; only then does the timer decide,
+    // and a real hold's 500 ms OS delay is what latches it.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    for i in 0..6 {
+        let gap = if i == 0 {
+            0
+        } else if i == 1 {
+            500
+        } else {
+            30
+        };
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(injected, 0, "a hold never fires a rewrite");
+    assert_eq!(buf, "oooooo", "a hold streams raw");
+}
+
+#[test]
+fn keep_repeats_raw_the_engines_own_injected_key_is_not_a_release() {
+    // Flow injects one key per letter, and that injected key comes back
+    // through ProcessKeyEvent as a press plus an immediate release (the
+    // owner's log shows those 0-2 ms apart, while a finger takes 30 ms or
+    // more). Counting the echo as "the user let go" ended the hold on every
+    // repeat the engine drew.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    for i in 0..8 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        // The echo of whatever the engine just drew, 1 ms later.
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        e.note_key_released();
+    }
+    assert_eq!(injected, 0, "an echo must not fire a rewrite");
+    assert_eq!(buf, "o".repeat(8), "the hold keeps streaming raw");
+}
+
+#[test]
+fn keep_repeats_raw_a_slow_release_still_ends_the_hold() {
+    // A finger takes tens of milliseconds to come up: that release is real,
+    // so the next press composes.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    e.note_key_released();
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    assert_eq!(buf, "ô", "a real release lets a double compose");
+}
+
+#[test]
+fn keep_repeats_raw_a_hold_drops_the_mark_from_its_first_repeat() {
+    // The owner's rule: `o`, `o` gives `ô`, and the third `o` — the first one
+    // that arrives with the finger still down — must take the circumflex off
+    // again, so the hold reads `ooo` and not `ôo`.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        // A deliberate double press: `ô`.
+        for i in 0..2 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            e.note_key_released();
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        assert_eq!(buf, "ô", "{mode:?}: a released double composes");
+        // The third press has no release before it: the hold starts here.
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        assert_eq!(buf, "ooo", "{mode:?}: the hold takes the mark off");
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        assert_eq!(buf, "oooooooo", "{mode:?}: the rest streams raw");
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_space_does_not_rewrite_the_held_letters() {
+    // The owner's report: one `o`, then a hold, showed `ôooooooo`; pressing
+    // space turned it into `ooooooooo` — the word-end restore rewrote letters
+    // already on screen while the key was still down. The hold itself now
+    // drops the mark at its first repeat, so what the screen shows is raw.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        e.note_key_released();
+        // One deliberate press, then its release.
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        e.note_key_released();
+        // The hold itself: no release between the repeats.
+        for i in 0..8 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        // The hold's first repeat drops the `ô` the deliberate double built:
+        // the held word is the raw keys, exactly what the screen shows.
+        assert_eq!(buf, "ooooooooo", "{mode:?}: the hold is raw");
+        let actions = e.process_char(' ');
+        apply_to_field(&mut buf, &mut injected, actions, Some(' '));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        assert_eq!(
+            buf, "ooooooooo ",
+            "{mode:?}: the space must not rewrite the held letters"
+        );
+    }
+}
+
+#[test]
+fn keep_repeats_raw_backspace_after_a_hold_deletes_one_letter() {
+    // The owner's report: after five repeats the first Backspace deleted
+    // nothing and the next one ate two. Every press must take exactly one
+    // letter, in every mode.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut e = engine(mode, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        e.note_key_released();
+        for i in 0..6 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        assert_eq!(buf, "oooooo", "{mode:?}: the hold is raw");
+        for left in ["ooooo", "oooo", "ooo"] {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            e.note_key_released();
+            match e.backspace() {
+                // The engine handed the key back: the application deletes one.
+                None => {
+                    let keep = buf.chars().count().saturating_sub(1);
+                    buf = buf.chars().take(keep).collect();
+                }
+                Some(actions) => apply_to_field(&mut buf, &mut injected, actions, None),
+            }
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            assert_eq!(buf, left, "{mode:?}: one Backspace, one letter");
+        }
+    }
+}
+
+#[test]
+fn keep_repeats_raw_a_lost_release_expires_after_a_second() {
+    // A release the engine never sees — the key went up while another window
+    // had focus. A press that long after the last one is a new press, not a
+    // hold, so the double composes instead of streaming raw forever.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let actions = e.process_char('o');
+    apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    assert_eq!(buf, "ô", "a new press after the ceiling composes");
+}
+
+#[test]
+fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
+    // Hold, release, then a deliberate double: the double must compose again.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    for i in 0..4 {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    assert_eq!(buf, "oooo", "the hold itself is raw");
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    e.note_key_released();
+    for c in [' ', 'o', 'o'] {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let actions = e.process_char(c);
+        apply_to_field(&mut buf, &mut injected, actions, Some(c));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        e.note_key_released();
+    }
+    assert_eq!(buf, "oooo ô", "typing after the hold composes again");
+}
+
+#[test]
+fn keep_repeats_raw_a_fresh_letter_after_the_hold_composes() {
+    // The detector belongs to the held key: once the word ends, another
+    // letter starts its own answer, so a fast `aa` still composes to `â`.
+    let mut e = engine(Mode::Flow, hold_config());
+    e.set_uinput_available(true);
+    let (mut buf, injected) = hold_letter(&mut e, 'o', 6, 30, None);
+    assert_eq!(injected, 0);
+    assert_eq!(buf, "o".repeat(6), "the hold is raw");
+    for c in [' ', 'a', 'a'] {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        for a in e.process_char(c) {
+            match a {
+                Action::Commit(t) | Action::CommitNow(t) => buf.push_str(&t),
+                Action::Forward => buf.push(c),
+                _ => {}
+            }
+        }
+        for a in flush_per_key(&mut e) {
+            if let Action::Commit(t) | Action::CommitNow(t) = a {
+                buf.push_str(&t);
+            }
+        }
+    }
+    assert!(
+        buf.starts_with("oooooo ") && buf.ends_with('â'),
+        "a word after the hold composes as usual: {buf:?}"
+    );
 }
 
 #[test]
@@ -5995,8 +6781,7 @@ pub(crate) fn sample_model() -> std::sync::Arc<crate::predict::PredictModel> {
 }
 
 /// Engine with the strip switch on and the committed sample model injected:
-/// the model's compounds, single words and next-word lists serve the strip
-/// (the merged switch — there is no dictionary path left to layer under).
+/// the model's compounds, single words and next-word lists serve the strip.
 fn predict_engine(method: Method, mode: Mode) -> Engine {
     let mut e = suggest_engine(method, mode, true);
     e.model = Some(sample_model());
@@ -6029,10 +6814,8 @@ fn capitalized(word: &str) -> String {
 #[test]
 fn suggest_strip_opens_on_the_first_char() {
     // The strip starts at the first letter: the model's rows for the
-    // 1-char prefix serve right away (the old below-two-chars silence was
-    // the dictionary's full-table scan guard — the model's bounded range
-    // scan has no such degenerate case). No other candidate action rides
-    // the same key.
+    // 1-char prefix serve right away — its bounded range scan has no
+    // degenerate case. No other candidate action rides the same key.
     let mut e = predict_engine(Method::Telex, Mode::Preedit);
     let keys = suggest_keys(&mut e, "si");
     let first =
@@ -6448,8 +7231,7 @@ fn state_b_confined_to_strip_modes() {
 #[test]
 fn state_b_without_a_model_stays_silent() {
     // No model, no next-word list: the space batch hides the strip and
-    // offers nothing — the dictionary that once served this surface is out
-    // of the strip entirely. (The slot is cleared directly — see
+    // offers nothing. (The slot is cleared directly — see
     // `strip_without_a_model_serves_emoji_only`.)
     let mut e = suggest_engine(Method::Telex, Mode::Preedit, true);
     e.model = None;
@@ -6715,8 +7497,7 @@ fn suggest_accept_rewrites_through_injection_in_flow() {
 fn suggest_backspace_follows_the_word_in_inline_modes() {
     // The Backspace arms' contract, inline flavor: the list follows the
     // shorter word all the way down to the single letter — from the first
-    // letter on the model serves (the old floor that closed the strip
-    // below two characters was the dictionary's scan guard).
+    // letter on the model serves.
     let mut e = suggest_engine(Method::Telex, Mode::Surrounding, true);
     let keys = suggest_keys_st(&mut e, "tha");
     assert!(
@@ -7253,13 +8034,22 @@ fn retone_needs_the_experimental_gate() {
 #[test]
 fn retone_repairs_a_word_from_a_caret_inside_it() {
     // A caret inside the word (a click or an arrow key between two letters)
-    // repairs the whole word: the key lands in the middle, and the letters
-    // after it belong to the word as much as the ones before.
+    // repairs the whole word, with the scope that allows it: the key lands in
+    // the middle, and the letters after it belong to the word as much as the
+    // ones before.
     let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     // The letters after the caret belong to the word, so the delete starts
     // before the caret (offset -3, five characters) and the word lands whole.
     let actions = e.set_surrounding("chsào".into(), 3);
+    // The rewrite lands the word whole, so the commit leaves the caret right
+    // after it — the word's end, wherever the key landed.
     assert_eq!(
         actions,
         vec![
@@ -7267,6 +8057,134 @@ fn retone_repairs_a_word_from_a_caret_inside_it() {
             Action::Commit("cháo".into())
         ]
     );
+}
+
+#[test]
+fn retone_mark_choice_leaves_the_caret_after_the_word() {
+    // The repair is one commit, so the caret sits right after the rewritten
+    // word however deep inside it the key landed: `nghiêng` with the caret
+    // before `iê` still ends up behind the whole word, ready to type on.
+    let mut e = retone_setup_mid("nghiêng", 3);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    let actions = e.set_surrounding("nghsiêng".into(), 4);
+    assert_eq!(
+        actions,
+        vec![
+            Action::DeleteSurrounding { offset: -4, n: 8 },
+            Action::Commit("nghiếng".into())
+        ],
+        "{actions:?}"
+    );
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
+        "the default choice never moves the caret: {actions:?}"
+    );
+}
+
+#[test]
+fn retone_word_end_scope_leaves_a_key_typed_inside_the_word_alone() {
+    // The shipped scope: the caret must sit right after the word, so a key
+    // typed inside it is an edit. The word keeps its mark and the letter
+    // stays where the application put it (`chà|o` + `f` -> `chàfo`) instead of
+    // the whole word being rewritten without its mark (`chafo`).
+    let mut e = retone_setup_mid("chào", 2);
+    assert_eq!(e.retone_scope, crate::config::RetoneScope::WordEnd);
+    let actions = e.process_char('f');
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
+        )),
+        "the key types as a plain letter: {actions:?}"
+    );
+    assert!(
+        e.pending_retone.is_none(),
+        "nothing was armed for a rewrite"
+    );
+    assert!(
+        e.set_surrounding("chfào".into(), 3).is_empty(),
+        "the word must stay exactly as the application shows it"
+    );
+}
+
+#[test]
+fn retone_anywhere_scope_rewrites_from_inside_the_word() {
+    // The opt-in scope keeps the old reach: the same key inside the word
+    // repairs it (`chà|o` + `s` -> `cháo`).
+    let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("chsào".into(), 3),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("cháo".into())
+        ]
+    );
+}
+
+#[test]
+fn backspace_back_to_a_word_lets_the_mark_land_again() {
+    // The owner's wish: `Xin chao các bạn nhé` with `chao` still unmarked,
+    // then Backspace deletes the text after it until the caret sits right
+    // behind `chao`. Pressing a tone key there must fix that word, exactly as
+    // an arrow key does after a real caret move — today it typed a bare `f`.
+    let mut e = retone_setup("Xin chao các bạn nhé", Mode::Preedit, true, false);
+    let mut text: Vec<char> = "Xin chao các bạn nhé".chars().collect();
+    for _ in 0.." các bạn nhé".chars().count() {
+        let _ = e.backspace();
+        text.pop();
+        let seen: String = text.iter().collect();
+        let len = seen.chars().count() as u32;
+        e.set_surrounding(seen, len);
+    }
+    // The caret is behind `chao` and the word is committed text.
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "Xin chao", 'f'),
+        vec![Action::DeleteBefore(5), Action::Commit("chào".into())]
+    );
+}
+
+#[test]
+fn backspace_inside_a_live_word_is_not_a_retone() {
+    // A Backspace that the composition itself consumed (`việt` loses its `t`)
+    // belongs to the word being typed: the next tone key edits that word, it
+    // does not go looking for the word before it.
+    let mut e = retone_setup("việt", Mode::Preedit, true, false);
+    let actions = e.backspace();
+    assert!(
+        actions.is_none() || actions.as_deref() == Some(&[Action::Forward][..]),
+        "the composition handled the key: {actions:?}"
+    );
+    e.set_surrounding("viê".into(), 3);
+    let next = e.process_char('s');
+    assert!(!next.is_empty(), "the live word still transforms: {next:?}");
+}
+
+#[test]
+fn retone_off_after_backspace_types_raw() {
+    // With the switch off the Backspace arms nothing: the tone key does exactly
+    // what it does after any other caret move, measured against a twin engine
+    // that never pressed Backspace.
+    let mut twin = retone_setup("Xin chao", Mode::Preedit, false, false);
+    let want = twin.process_char('f');
+    let mut e = retone_setup("Xin chao", Mode::Preedit, false, false);
+    e.set_surrounding("Xin cha".into(), 7);
+    let _ = e.backspace();
+    e.set_surrounding("Xin chao".into(), 8);
+    assert_eq!(e.process_char('f'), want, "the key is the user's own");
 }
 
 #[test]
@@ -7292,8 +8210,9 @@ fn retone_needs_a_surrounding_report() {
 
 #[test]
 fn retone_chains_tone_keys_on_the_same_word() {
-    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and
-    // the tone key twice takes the mark off, as it does inside a word.
+    // Each tone key repairs the mark again (`chào` -> `cháo` -> `chảo`), and a
+    // key over the mark the word already has keeps the mark — `z` is the way a
+    // mark comes off.
     let mut e = retone_setup("chào", Mode::Preedit, true, true);
     assert_eq!(e.process_char('s'), vec![Action::Forward]);
     assert_eq!(
@@ -7310,9 +8229,11 @@ fn retone_chains_tone_keys_on_the_same_word() {
     );
     e.set_surrounding("chảo".into(), 4);
     assert_eq!(e.process_char('r'), vec![Action::Forward]);
+    // A key over the mark the word already has drops the mark and keeps the
+    // letter, exactly as it does inside a live word.
     assert_eq!(
         land_key(&mut e, "chảo", 'r'),
-        vec![Action::DeleteBefore(5), Action::Commit("chao".into())]
+        vec![Action::DeleteBefore(5), Action::Commit("chaor".into())]
     );
 }
 
@@ -7366,6 +8287,78 @@ fn retone_line_end_choice_does_not_walk_past_a_newline() {
     assert!(
         !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
         "the caret is already at the line end: {actions:?}"
+    );
+}
+
+#[test]
+fn retone_same_key_keeps_its_letter_like_typing_in_the_word() {
+    // The in-word rule, applied to a committed word: a tone key over the mark
+    // the word already has drops the mark and keeps the letter the
+    // application typed (`chào` + `f` -> `chaof`, the same shape
+    // `buf mark=undone` reports inside a live word).
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 'f'),
+        vec![Action::DeleteBefore(5), Action::Commit("chaof".into())],
+        "the mark goes, the letter stays, the caret is behind it"
+    );
+}
+
+#[test]
+fn retone_same_key_inside_the_word_keeps_its_letter() {
+    // A caret inside the word, with the scope that allows it: the letter
+    // lands where it was typed and the mark goes; the commit leaves the caret
+    // behind the whole word, where a repair starts and where typing continues.
+    let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("chfào".into(), 3),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("chfao".into())
+        ]
+    );
+}
+
+#[test]
+fn retone_line_end_keeps_its_letter_too() {
+    // "Sửa, về cuối" shares the in-word rule; only the caret walk differs.
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::MarkLineEnd,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.note_caret_click();
+    e.set_surrounding("chào".into(), 4);
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("chàof".into(), 5),
+        vec![Action::DeleteBefore(5), Action::Commit("chaof".into())]
+    );
+}
+
+#[test]
+fn retone_z_takes_the_mark_off() {
+    // `z` is the way a mark comes off a finished word now: the key is eaten
+    // and the word keeps its letters (`chào` + `z` -> `chao`).
+    let mut e = retone_setup("chào", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('z'), vec![Action::Forward]);
+    let actions = land_key(&mut e, "chào", 'z');
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("chao".into())],
+        "{actions:?}"
     );
 }
 
@@ -7522,8 +8515,8 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
 
 #[test]
 fn flow_restores_the_mark_where_preedit_does() {
-    // Owner: in Flow ("Xóa cả chữ, hoàn dấu") the mark sometimes did not come
-    // back, while "Xóa dấu trước" worked. Flow's per-key rewrite clears
+    // Owner: in Flow ("Trả lại dấu") the mark sometimes did not come
+    // back, while "Xoá dấu trước" worked. Flow's per-key rewrite clears
     // `undo_in_word`/`undo_key_at`, so the undone-mark branch never ran and the
     // plain delete ate both the tone key and the mark. Every Backspace model
     // must land what Preedit lands.
@@ -7566,5 +8559,1278 @@ fn flow_restores_the_mark_where_preedit_does() {
             let _ = e.tick();
             assert_eq!(e.tail, want, "{keys} {model:?}");
         }
+    }
+}
+
+#[test]
+fn the_atomic_switch_writes_a_flow_mark_in_one_dispatch() {
+    // Surrounding's smoothness comes from the protocol delete plus the commit
+    // in one action list; Flow must reach the same list with the switch on.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    let _ = type_str(&mut e, "tie");
+    let _ = e.set_surrounding("tie".to_string(), 3);
+    let actions = e.process_char('e');
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "protocol delete expected: {actions:?}"
+    );
+    assert!(
+        !actions
+            .iter()
+            .any(|a| matches!(a, Action::InjectBackspaces(_))),
+        "no key deletes on the atomic route: {actions:?}"
+    );
+    assert!(e.per_key_park.is_none(), "nothing parks");
+    // `tie` + `e` gives `tiê`: one character out, one in, in that order.
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(1), Action::Commit("ê".into())],
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn flow_atomic_lands_what_surrounding_lands() {
+    for keys in [
+        "tieengs ", "chaof ", "ddoongf ", "uow ", "quyeenr ", "giaais ", "tieengs", "chaof",
+    ] {
+        let mut want_engine = engine(Mode::Surrounding, Config::default());
+        let want = type_replay(&mut want_engine, keys);
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                mode: Mode::Flow.into(),
+                experimental_features: true,
+                flow_atomic_rewrite: true,
+                ..Config::default()
+            },
+        );
+        assert_eq!(type_replay(&mut e, keys), want, "{keys}");
+    }
+}
+
+#[test]
+fn the_atomic_switch_off_keeps_the_per_key_route() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "tie");
+    let _ = e.set_surrounding("tie".to_string(), 3);
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the switch off must not take the protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn a_client_without_a_report_keeps_the_flow_per_key_route() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_capabilities(0);
+    let actions = type_str(&mut e, "tieengs");
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no report, no protocol delete: {actions:?}"
+    );
+}
+
+#[test]
+fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    // A real client reports after every change: mirror the engine's own tail,
+    // so the word starts on the atomic route.
+    let feed = |e: &mut Engine, c: char| {
+        let _ = e.process_char(c);
+        let seen = e.tail.clone();
+        let _ = e.set_surrounding(seen.clone(), seen.chars().count() as u32);
+    };
+    for c in "chaoff".chars() {
+        feed(&mut e, c);
+    }
+    let actions = e.backspace().expect("the key belongs to us");
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert!(e.deferred_fix.is_none(), "no deferred correction");
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "{actions:?}"
+    );
+    assert_eq!(e.tail, "chào");
+}
+
+#[test]
+fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
+    // A plain delete whose recomposition changes an earlier letter (`push`
+    // minus `h` is `pú`) stays on the per-key route this round: it must still
+    // land `pú` and ask for no more characters than the screen holds.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let _ = e.set_surrounding("push".to_string(), 4);
+    let _ = e.backspace();
+    e.backspace_down = false;
+    if let Some((d, _)) = e.deferred_fix.as_mut() {
+        *d = Instant::now() - Duration::from_millis(1);
+    }
+    let actions = e.tick();
+    assert!(
+        actions
+            .iter()
+            .all(|a| !matches!(a, Action::DeleteBefore(n) if *n > 4)),
+        "no out-of-range delete: {actions:?}"
+    );
+    assert_eq!(e.tail, "pú");
+    // Switch off: the key is forwarded and the correction is deferred.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "chaoff");
+    let _ = e.set_surrounding("chaof".to_string(), 5);
+    let actions = e.backspace().unwrap_or_default();
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
+    assert!(e.deferred_fix.is_some(), "the per-key route still defers");
+}
+
+#[test]
+fn the_atomic_switch_off_keeps_todays_flow_action_lists() {
+    // Byte-for-byte guard for an experimental feature: with the switch off
+    // (the shipped default) Flow must still park each word and commit it from
+    // the batch, exactly as it did before the switch existed. The expected
+    // values are the ones captured from the build before this round.
+    for (keys, want) in [
+        ("tie", vec!["t", "ti", "tie"]),
+        ("tiee", vec!["t", "ti", "tie", "tiê"]),
+        (
+            "tieengs",
+            vec!["t", "ti", "tie", "tiê", "tiên", "tiêng", "tiếng"],
+        ),
+        ("chaof", vec!["c", "ch", "cha", "chao", "chào"]),
+    ] {
+        let mut e = engine(Mode::Flow, Config::default());
+        e.set_uinput_available(true);
+        e.set_client(Some("gtk4-im:test".into()));
+        e.set_capabilities(0);
+        for (i, c) in keys.chars().enumerate() {
+            let actions = e.process_char(c);
+            assert!(actions.is_empty(), "{keys} {c}: {actions:?}");
+            let park = e
+                .per_key_park
+                .as_ref()
+                .map(|(_, t)| t.clone())
+                .expect("the batch parks");
+            assert_eq!(park, want[i], "{keys} after {c}");
+            assert_eq!(e.tail, want[i], "{keys} tail after {c}");
+        }
+    }
+    let mut e = engine(Mode::Flow, Config::default());
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "push");
+    let _ = flush_per_key(&mut e);
+    let actions = e.backspace().unwrap_or_default();
+    assert_eq!(actions, vec![Action::Forward], "the key is forwarded");
+    assert_eq!(e.tail, "pus");
+}
+
+#[test]
+fn the_atomic_route_needs_a_real_report() {
+    // The X11 opt-in lets a protocol delete out without a report; the server
+    // would turn that delete into injected key presses, which is the route the
+    // switch exists to avoid. No report means the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            x11_delete_without_report: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_client(Some("x11:some-app".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let _ = type_str(&mut e, "tie");
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no report, so no protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn the_atomic_route_refuses_a_client_that_swallowed_a_protocol_delete() {
+    // `các cậu` came out `cauậu` in Chrome: the protocol delete was dropped,
+    // the commit landed over the un-erased word. A client with that verdict
+    // keeps the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "tie");
+    let seen = e.tail.clone();
+    let _ = e.set_surrounding(seen.clone(), seen.chars().count() as u32);
+    e.note_delete_verdict(true);
+    let actions = e.process_char('e');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "a dropped-delete client must not take the protocol route: {actions:?}"
+    );
+}
+
+#[test]
+fn the_atomic_route_never_touches_a_chrome_page() {
+    // The owner's log: `các cậu` came out `cauậu` in a Chrome page, where the
+    // report describes the browser's own widget instead of the page. The
+    // protocol delete never reaches that widget, so the atomic route must
+    // refuse and the word stays on the per-key route.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_client(Some("gnome-shell:gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut actions = Vec::new();
+    for c in "caauj".chars() {
+        actions.extend(e.process_char(c));
+        // The browser reports its search box: nothing of our word in it.
+        let _ = e.set_surrounding("search".to_string(), 6);
+    }
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no protocol delete in a Chrome page: {actions:?}"
+    );
+}
+
+/// Gõ một chuỗi trong Flow hai cách (không flush / flush sau mỗi phím) và trả
+/// về chữ app nhận được — cùng phím phải ra cùng chữ.
+fn flow_two_ways(keys: &str) -> (String, String) {
+    let mut out = Vec::new();
+    for flush in [false, true] {
+        let mut e = per_key_engine(Mode::Flow);
+        let mut buf: Vec<char> = Vec::new();
+        fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+            for a in actions {
+                match a {
+                    Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                        buf.truncate(buf.len().saturating_sub(*n as usize))
+                    }
+                    Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                    _ => {}
+                }
+            }
+        }
+        for c in keys.chars() {
+            let actions = e.process_char(c);
+            apply(&mut buf, &actions);
+            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            if flush {
+                let actions = flush_per_key(&mut e);
+                apply(&mut buf, &actions);
+                e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            }
+        }
+        let actions = e.process_char(' ');
+        apply(&mut buf, &actions);
+        let actions = flush_per_key(&mut e);
+        apply(&mut buf, &actions);
+        out.push(buf.iter().collect::<String>());
+    }
+    (out[0].clone(), out[1].clone())
+}
+
+#[test]
+fn a_doubled_key_word_ends_the_same_whatever_the_batch_did() {
+    // Owner's runs: the same keys gave `cạu`/`cậu` and `tiệng`/`tiếng`
+    // depending on whether the per-key batch had flushed. A doubled key must
+    // also not be rewritten at the word end — that rewrite's injected deletes
+    // vanish while the terminator is held (`câujaaujj`).
+    for (keys, want) in [
+        ("cauj", "cạu "),
+        ("caaujj", "câuj "),
+        ("pussh", "push "),
+        ("nexxt", "next "),
+        ("tieengsj", "tiệng "),
+    ] {
+        let (no_flush, flushed) = flow_two_ways(keys);
+        assert_eq!(no_flush, want, "{keys}: no flush");
+        assert_eq!(flushed, want, "{keys}: flushed batch");
+    }
+}
+#[test]
+fn the_delete_count_follows_the_client_not_our_flushed_commit() {
+    // Owner's log: typing "hiện" in Flow left "hện" on screen. The engine
+    // flushed the parked character and took the rewrite in the same dispatch,
+    // so it counted two deletes from a screen that already held that
+    // character, while the client still showed the shorter text: the deletes
+    // ate `ie` instead of `e`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "hi");
+    e.set_surrounding("hi".to_string(), 2);
+    let _ = e.process_char('e');
+    let flushed = flush_per_key(&mut e);
+    assert!(
+        flushed.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the parked character goes out on its own: {flushed:?}"
+    );
+    // The client has not applied it: `hie` is what it shows.
+    let actions = e.process_char('e');
+    let mut buf: Vec<char> = "hi".chars().collect();
+    for action in &actions {
+        match action {
+            Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                buf.truncate(buf.len().saturating_sub(*n as usize))
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+            _ => {}
+        }
+    }
+    assert!(
+        "hiê".starts_with(&buf.iter().collect::<String>()),
+        "the client keeps what it had: {actions:?}"
+    );
+}
+
+/// Gõ `keys`, flush cụm phím đúng một lần ngay sau ký tự thứ `at`. Chữ mà
+/// lần flush đó gửi đi chỉ tới app SAU phím kế tiếp — đúng nhịp thật, và đúng
+/// chỗ engine tưởng app đã có ký tự vừa gửi.
+fn flow_flush_at(keys: &str, at: usize) -> String {
+    let mut e = per_key_engine(Mode::Flow);
+    let mut buf: Vec<char> = Vec::new();
+    let mut late: Vec<Action> = Vec::new();
+    fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+        for a in actions {
+            match a {
+                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize))
+                }
+                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
+    }
+    for (i, c) in keys.chars().enumerate() {
+        if i > 0 && !late.is_empty() {
+            apply(&mut buf, &late);
+            late.clear();
+            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        }
+        let actions = e.process_char(c);
+        apply(&mut buf, &actions);
+        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        if i == at {
+            late = flush_per_key(&mut e);
+        }
+    }
+    let actions = e.process_char(' ');
+    apply(&mut buf, &actions);
+    apply(&mut buf, &late);
+    let actions = flush_per_key(&mut e);
+    apply(&mut buf, &actions);
+    buf.iter().collect()
+}
+
+#[test]
+fn every_flushed_word_lands_the_same_text_as_an_unflushed_one() {
+    // The owner's point: "hiện" was one case, other words may break the same
+    // way. Each word is typed clean, then again with the batch flushed after
+    // every possible key — all runs must give the same string.
+    let words = [
+        "hieenj",
+        "tieengs",
+        "vieetj",
+        "tooi",
+        "yeue",
+        "cowm",
+        "cacs",
+        "cauj",
+        "khoong",
+        "dduwowngf",
+        "phoos",
+        "ngoif",
+        "chaof",
+        "ngoaif",
+        "nguoif",
+        "hieeur",
+        "khuyur",
+        "quas",
+        "quyeenr",
+        "giaais",
+        "gif",
+        "ddaay",
+        "ddoongf",
+        "yeeru",
+        "anh",
+        "emf",
+        "hoaf",
+        "hoafng",
+        "huowng",
+        "tuowir",
+        "mawtj",
+        "phis",
+        "sachs",
+        "thuyeenf",
+        "nghieemj",
+        "chuyeenj",
+        "hieenj",
+        "hieentj",
+        "hieensj",
+        "ddepj",
+        "xinhs",
+    ];
+    let mut bad = Vec::new();
+    for keys in words {
+        let (clean, _) = flow_two_ways(keys);
+        for at in 0..keys.chars().count().saturating_sub(1) {
+            let flushed = flow_flush_at(keys, at);
+            if clean != flushed {
+                bad.push((keys, at, clean.clone(), flushed));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} chỗ lệch: {bad:#?}", bad.len());
+}
+
+/// Gõ `keys` trong Flow khi app áp dụng chữ của engine chậm `lag` phím — đúng
+/// nhịp thật (`tail="hiê"` trong khi app mới có `hi`). Trả về chữ app nhận.
+fn flow_typed_lagging_by(keys: &str, lag: usize) -> String {
+    let mut e = per_key_engine(Mode::Flow);
+    e.set_transport_types_text(true);
+    let mut buf: Vec<char> = Vec::new();
+    fn apply(buf: &mut Vec<char>, actions: &[Action]) {
+        for a in actions {
+            match a {
+                Action::DeleteBefore(n) | Action::InjectBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize))
+                }
+                Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
+    }
+    let mut queued: Vec<Vec<Action>> = Vec::new();
+    for c in keys.chars() {
+        queued.push(Vec::new());
+        while queued.len() > lag {
+            let oldest = queued.remove(0);
+            apply(&mut buf, &oldest);
+        }
+        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        let mut actions = e.process_char(c);
+        actions.extend(flush_per_key(&mut e));
+        if let Some(q) = queued.last_mut() {
+            q.extend(actions);
+        }
+    }
+    for q in queued {
+        apply(&mut buf, &q);
+    }
+    let actions = e.process_char(' ');
+    apply(&mut buf, &actions);
+    let actions = flush_per_key(&mut e);
+    apply(&mut buf, &actions);
+    buf.iter().collect()
+}
+
+#[test]
+fn a_lagging_app_never_gets_duplicated_text() {
+    // Owner's report: Flow duplicated letters long before the atomic switch
+    // existed (`hiêên`). The engine's own model is fine; an app that applies
+    // our writes one or two keys late makes the per-key batch re-send text it
+    // already sent. The keys are the same, so the text must be too.
+    for lag in 1..=2 {
+        for keys in [
+            "hieenj",
+            "tieengs",
+            "dduwowngf",
+            "nguoif",
+            "chaof",
+            "quas",
+            "giaais",
+            "hieeur",
+            "tuowir",
+            "nghieemj",
+        ] {
+            let want = flow_two_ways(keys).0;
+            let got = flow_typed_lagging_by(keys, lag);
+            assert_eq!(got, want, "{keys} with the app {lag} keys behind");
+        }
+    }
+}
+
+#[test]
+fn an_atomic_rewrite_never_counts_deletes_from_an_unlanded_flush() {
+    // Owner's log 12:30:31, `flow_atomic_rewrite` on, typing `các`: the tick
+    // flushed the parked `c` and the rewrite that followed in the same
+    // dispatch counted its 2 deletes from `cac`, while both reports the
+    // application sent afterwards said it still held `ca`. The flushed `c`
+    // never landed, the screen kept `ác`, and the terminator re-typed it —
+    // `xin chào ácác`. A commit and a protocol delete are two channels: with
+    // one of our own commits still on its way, the delete must wait.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    let _ = type_str(&mut e, "ca");
+    // Keys arrive with gaps in real typing, so `ca` flushes and lands before
+    // the next one: the report below describes the word the app then shows.
+    let _ = flush_per_key(&mut e);
+    let _ = e.set_surrounding("xin chào ca".to_string(), 11);
+    let _ = e.process_char('c');
+    // The tick flushes the parked `c`: one of our commits is now in flight and
+    // no report has landed since.
+    let flushed = flush_per_key(&mut e);
+    assert!(
+        flushed.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the tick must flush the batch: {flushed:?}"
+    );
+    let actions = e.process_char('s');
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "no protocol delete while our own commit is on its way: {actions:?}"
+    );
+    // The deletes go through the ordered transport instead.
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::InjectBackspaces(2))),
+        "the per-key route takes the rewrite: {actions:?}"
+    );
+}
+
+/// The owner's Facebook session (`Xinn chào cácác bạn nhé`): the tone
+/// rewrite's injected deletes were dropped while its commit landed, the
+/// client's report still showed the unmarked word `cac`, and the space's
+/// coalesce matched only the word's last letter — the base became `c`, the
+/// insert `ác `, and the tail the screen already had was typed a second time.
+#[test]
+fn a_lagging_report_never_replays_the_word() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_surrounding(String::new(), 0);
+    let mut app = String::new();
+    for c in "cac".chars() {
+        let actions = e.process_char(c);
+        for a in &actions {
+            match a {
+                Action::Commit(t) | Action::CommitNow(t) => app.push_str(t),
+                Action::Forward => app.push(c),
+                _ => {}
+            }
+        }
+        e.set_surrounding(app.clone(), app.chars().count() as u32);
+    }
+    assert_eq!(app, "cac");
+    // The tone key rewrites the word; the client drops the injected deletes
+    // but applies the commit, and its report has not caught up.
+    let actions = e.process_char('s');
+    for a in &actions {
+        if let Action::Commit(t) | Action::CommitNow(t) = a {
+            app.push_str(t);
+        }
+    }
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::DeleteBefore(_) | Action::InjectBackspaces(_))),
+        "the rewrite asks for deletes: {actions:?}"
+    );
+    assert_eq!(app, "cacác", "the deletes were dropped, the commit landed");
+    e.set_surrounding("cac".into(), 3); // lagging report
+    std::thread::sleep(Duration::from_millis(600)); // past the in-flight window
+    let actions = e.process_char(' ');
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::Commit(t) | Action::CommitNow(t) if t.chars().count() > 1
+        )),
+        "the space must not re-type the word's tail: {actions:?}"
+    );
+}
+
+/// A report that shows less of our word than we believe, while one of our own
+/// flushes is recent, is the client describing the screen from before that
+/// flush — never the base for a rewrite.
+#[test]
+fn a_report_behind_our_flush_is_no_base() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    assert!(
+        !e.report_trails_our_flush(1, 4),
+        "no flush, nothing to trail"
+    );
+    e.in_flight_batch = Some((Instant::now(), "ác".into()));
+    assert!(
+        e.report_trails_our_flush(1, 4),
+        "the report shows one letter where we believe four"
+    );
+    assert!(
+        !e.report_trails_our_flush(4, 4),
+        "a report that caught up is the truth"
+    );
+    e.in_flight_batch = Some((Instant::now() - Duration::from_millis(4_000), "ác".into()));
+    assert!(
+        !e.report_trails_our_flush(1, 4),
+        "too old to prove anything: the client's own edit must win"
+    );
+}
+
+/// A by-hand tool, not a test: type an English corpus in every mode with the
+/// experimental switches on and off, and print what came out.
+///
+/// Ten of the 51 words come out as Vietnamese words: `lesson` -> `leson`,
+/// `test` -> `tét`, `rest` -> `rét`, `best` -> `bét`, `cast` -> `cát`,
+/// `cost` -> `cót`, `dust` -> `dút`, `gist` -> `gít`, `host` -> `hót`,
+/// `session` -> `sesion`. That is the owner's ruling (03/12): the composed
+/// form is a legal Vietnamese word (`té`, `cát`, `hót`), so the mark stands
+/// and the word stays composed — do not "fix" these and do not quote them as
+/// defects. `should_auto_restore` exempts a word with an undone mark for the
+/// same reason.
+#[test]
+#[ignore = "a corpus printer, not a test"]
+fn print_the_english_corpus() {
+    let words = [
+        "version",
+        "section",
+        "person",
+        "reason",
+        "season",
+        "lesson",
+        "sensor",
+        "cursor",
+        "custom",
+        "sister",
+        "master",
+        "monster",
+        "session",
+        "service",
+        "server",
+        "search",
+        "select",
+        "source",
+        "system",
+        "signal",
+        "screen",
+        "script",
+        "scroll",
+        "status",
+        "string",
+        "struct",
+        "syntax",
+        "simple",
+        "test",
+        "rest",
+        "best",
+        "next",
+        "text",
+        "sort",
+        "soft",
+        "cart",
+        "cast",
+        "cost",
+        "dust",
+        "fast",
+        "gist",
+        "host",
+        "just",
+        "sport",
+        "start",
+        "store",
+        "strong",
+        "first",
+        "user",
+        "users",
+        "christmas",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for keep in [false, true] {
+            let mut bad = Vec::new();
+            for w in words {
+                let keys = format!("{w} ");
+                let mut e = engine(
+                    mode,
+                    Config {
+                        mode: mode.into(),
+                        experimental_features: keep,
+                        ..Config::default()
+                    },
+                );
+                let got = type_replay(&mut e, &keys);
+                if got != keys {
+                    bad.push(format!("{w} -> {got:?}"));
+                }
+            }
+            eprintln!(
+                "{mode:?} keep={keep}: {} / {} wrong",
+                bad.len(),
+                words.len()
+            );
+            for b in bad {
+                eprintln!("   {b}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tone_on_the_u_before_an_open_vowel_restores_the_english_word() {
+    // `cursor`: c u r s o r left `củo` — the mark sits on the `u` before an `o`,
+    // and bamboo's prefix verdict called that extendable, so the raw restore
+    // never ran. Vietnamese writes `uô`/`uơ`/`uê` with the tone on the second
+    // vowel, so this shape is not a word and cannot become one. Flow keeps the
+    // raw keys in the application, so only the rewrite modes were wrong.
+    let words = ["cursor", "user", "users"];
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+        for w in words {
+            let keys = format!("{w} ");
+            let mut e = engine(mode, Config::default());
+            assert_eq!(type_replay(&mut e, &keys), keys, "{w} {mode:?}");
+        }
+        // A legal word of the same letters still composes: `mùa`, `của`, `túi`.
+        for (keys, want) in [("muaf ", "mùa "), ("cuar ", "của "), ("tuis ", "túi ")] {
+            let mut e = engine(mode, Config::default());
+            assert_eq!(type_replay(&mut e, keys), want, "{keys} {mode:?}");
+        }
+    }
+}
+
+/// Feed `keys` into a fresh engine of the same mode/config and return the
+/// display, so a state can be compared with the composition its raw keys
+/// describe.
+fn compose_only(mode: Mode, config: &Config, keys: &str) -> String {
+    let mut e = engine(mode, config.clone());
+    for c in keys.chars() {
+        let _ = e.process_char(c);
+    }
+    e.wrapper.output()
+}
+
+/// A by-hand tool: after every key, what the screen shows must equal the
+/// composition the raw keys describe. A state that drifts from its own raw
+/// keys is where a later Backspace or tone key turns into garbage. Measured
+/// 03/12: no drift on 30 scripts in any mode, with the keep switch on or off
+/// — so the composition state is sound and a Backspace surprise is a
+/// screen-model decision, not a lost state.
+///
+///   cargo test --lib print_composition_state_drift -- --ignored --nocapture
+#[test]
+#[ignore = "a self-consistency printer, not a gate"]
+fn print_composition_state_drift() {
+    let scripts = [
+        "ues", "uesr", "uers", "raww", "raw", "as", "ass", "of", "off", "us", "use", "uer", "uers",
+        "tieengs", "vieejt", "dduowngf", "nguowif", "aas", "aaw", "uow", "uoww", "uo", "qu", "gi",
+        "gia", "nghieem", "khuyu", "uyeer", "dead", "deaf", "fea", "sear", "sure", "suers",
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        {
+            let config = Config {
+                experimental_features: true,
+                ..Config::default()
+            };
+            for script in scripts {
+                let mut e = engine(mode, config.clone());
+                let mut raw = String::new();
+                for c in script.chars() {
+                    let _ = e.process_char(c);
+                    raw.push(c);
+                    let shown = e.wrapper.output();
+                    let composed = compose_only(mode, &config, &raw);
+                    if shown != composed {
+                        eprintln!(
+                            "{mode:?} {script:?} after {raw:?}: shown {shown:?} vs recompose {composed:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What each Backspace model does to the same key sequence. `ues` is the
+/// owner's case: the word shows `úe`, and the four models answer differently
+/// — two undo the tone key that just ran, two delete the last visible letter.
+#[test]
+#[ignore = "a backspace model printer, not a gate"]
+fn print_backspace_models() {
+    use crate::config::BackspaceToneConfig as Bs;
+    let models = [
+        ("unikey_walk", Bs::UnikeyWalk),
+        ("tone_first", Bs::ToneFirst),
+        ("wholechar", Bs::WholeChar),
+        ("wholechar_restore", Bs::WholeCharRestore),
+    ];
+    for (name, bs) in models {
+        for mode in [Mode::Surrounding, Mode::Flow, Mode::ForwardBackspace] {
+            for keys in [
+                "ues\u{8}",
+                "tieengs\u{8}",
+                "vieejt\u{8}",
+                "dduowngf\u{8}",
+                "ass\u{8}",
+                "cuar\u{8}",
+            ] {
+                let config = Config {
+                    backspace_tone: bs,
+                    ..Config::default()
+                };
+                let (text, oor) = type_replay_backspaces(&mut engine(mode, config), keys);
+                eprintln!("{name:18} {mode:?} {keys:22} -> {text:?} oor={oor}");
+            }
+        }
+    }
+}
+
+/// One sweep over the display modes and the experimental switches, asserting
+/// the invariants below (about a second, so it is a gate).
+///
+/// 1. agreement — the four modes land the same text for the same keys,
+/// 2. drift — what the screen shows equals the composition of its own raw
+///    keys after every key,
+/// 3. no invented characters — the word never holds more characters than the
+///    keys typed into it,
+/// 4. switch quiet — `keep_repeats_raw` and `experimental_features` change
+///    nothing for typing that is not a held key,
+/// 5. no out-of-range delete — a Backspace never asks for more characters
+///    than the field holds.
+#[test]
+fn every_switch_state_keeps_the_modes_in_agreement_and_the_state_sound() {
+    let scripts = [
+        "xin chaof",
+        "tieengs vieejt",
+        "dduowngf phoos",
+        "cacs banj",
+        "nguowif dungf",
+        "raww",
+        "raw",
+        "aw",
+        "aww",
+        "uww",
+        "tieeng",
+        "vieejt",
+        "muwowif",
+        "thuowng",
+        "quar",
+        "quas",
+        "gia",
+        "gias",
+        "nghieem",
+        "khuyu",
+        "uyeer",
+        "hoaf",
+        "hoa",
+        "version",
+        "push",
+        "isnt",
+        "doesnt",
+        "hasnt",
+        "cursor",
+        "users",
+        "lesson",
+        "tungfg",
+        "isq",
+        "saalt",
+        "cauj",
+        "caaujj",
+        "pussh",
+        "nexxt",
+        "aaaa",
+        "ooo",
+        "khong ong",
+        "moojt hai ba",
+        "11234",
+        "hahi",
+        "ddc",
+        "ddc nhe",
+    ];
+    let modes = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ];
+    let states: [(&str, Config); 4] = [
+        ("default", Config::default()),
+        (
+            "experiments",
+            Config {
+                experimental_features: true,
+                keep_repeats_raw: true,
+                ..Config::default()
+            },
+        ),
+        (
+            "keep off, gate on",
+            Config {
+                experimental_features: true,
+                keep_repeats_raw: false,
+                ..Config::default()
+            },
+        ),
+        (
+            "wholechar restore",
+            Config {
+                backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+                ..Config::default()
+            },
+        ),
+    ];
+    let mut fails: Vec<String> = Vec::new();
+    // Typing that is not a held key and never presses Backspace must land the
+    // same text whatever the switches say: the switches are opt-in and change
+    // behaviour, not the words.
+    let mut by_state: std::collections::BTreeMap<(usize, &str), String> =
+        std::collections::BTreeMap::new();
+    for (name, config) in &states {
+        for script in scripts {
+            let keys = format!("{script} ");
+            // 1. the modes must agree
+            let mut texts = Vec::new();
+            for (i, mode) in modes.iter().enumerate() {
+                let mut e = engine(*mode, config.clone());
+                let text = type_replay(&mut e, &keys);
+                if let Some(before) = by_state.get(&(i, script)) {
+                    if before != &text {
+                        fails.push(format!(
+                            "SWITCH {script:?} in {mode:?}: {before:?} with one state, {text:?} with {name}"
+                        ));
+                    }
+                } else {
+                    by_state.insert((i, script), text.clone());
+                }
+                texts.push(text);
+            }
+            if texts.windows(2).any(|w| w[0] != w[1]) {
+                fails.push(format!("AGREE {name} {script:?}: {texts:?}"));
+            }
+            // 2/3. state and length, key by key
+            let mut e = engine(Mode::Preedit, config.clone());
+            let mut raw = String::new();
+            for c in script.chars() {
+                let _ = e.process_char(c);
+                raw.push(c);
+                let shown = e.wrapper.output();
+                let composed = compose_only(Mode::Preedit, config, &raw);
+                if shown != composed {
+                    fails.push(format!(
+                        "DRIFT {name} {script:?} after {raw:?}: {shown:?} vs {composed:?}"
+                    ));
+                }
+                if shown.chars().count() > raw.chars().count() + 1 {
+                    fails.push(format!("LENGTH {name} {script:?} after {raw:?}: {shown:?}"));
+                }
+            }
+            // 5. no delete reaches past the field
+            let (_, oor) = type_replay_backspaces(
+                &mut engine(Mode::Surrounding, config.clone()),
+                &format!("{script}\u{8}\u{8}"),
+            );
+            if oor {
+                fails.push(format!("OOR {name} {script:?}"));
+            }
+        }
+    }
+    assert!(
+        fails.is_empty(),
+        "{} of {} scripts x 4 states broke an invariant:\n{}",
+        fails.len(),
+        scripts.len(),
+        fails.join("\n")
+    );
+}
+
+/// Type `keys` the way a GTK client shows it: a `Commit` lands in the field,
+/// an `UpdatePreedit` replaces the inline preedit at the caret, `HidePreedit`
+/// drops it, and a forwarded key appends its own character. The final answer
+/// is what the field holds, committed text plus whatever preedit is left —
+/// which is what the user reads on screen and what `type_replay` got wrong for
+/// the preedit mode (it ignored `UpdatePreedit` and counted the raw keys).
+fn type_field(mode: Mode, config: Config, keys: &str) -> String {
+    let mut e = engine(mode, config);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut committed: Vec<char> = Vec::new();
+    let mut preedit = String::new();
+    for c in keys.chars() {
+        let actions = e.process_char(c);
+        let forwarded = actions.contains(&Action::Forward);
+        for a in &actions {
+            match a {
+                Action::DeleteBefore(n) | Action::ForwardBackspaces(n) => {
+                    committed.truncate(committed.len().saturating_sub(*n as usize))
+                }
+                Action::DeleteSurrounding { offset, n } => {
+                    let start = (committed.len() as i64 + *offset as i64).max(0) as usize;
+                    let end = (start + *n as usize).min(committed.len());
+                    committed.drain(start..end);
+                }
+                Action::Commit(t) | Action::CommitNow(t) => {
+                    committed.extend(t.chars());
+                    preedit.clear();
+                }
+                Action::UpdatePreedit { text, .. } => preedit = text.clone(),
+                Action::HidePreedit => preedit.clear(),
+                _ => {}
+            }
+        }
+        if forwarded {
+            committed.push(c);
+            preedit.clear();
+        }
+        let mut report: String = committed.iter().collect();
+        report.push_str(&preedit);
+        let len = report.chars().count() as u32;
+        e.set_surrounding(report, len);
+    }
+    let mut out: String = committed.iter().collect();
+    out.push_str(&preedit);
+    out
+}
+
+/// Every mode must land the word the user reads, measured the way a client
+/// shows it: committed text plus the inline preedit, with the preedit updated
+/// by `UpdatePreedit` and cleared by `HidePreedit`/`Commit`. `type_replay`
+/// ignored `UpdatePreedit` and counted the raw keys instead, so a preedit test
+/// could pass while the screen showed something else.
+#[test]
+fn every_mode_lands_the_word_the_user_reads() {
+    let owner = Config {
+        experimental_features: true,
+        keep_repeats_raw: true,
+        auto_correct: true,
+        modern_tone_style: true,
+        backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+        echo_apply_grace_ms: 20,
+        flow_per_key_delay_ms: 15,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    };
+    let rows = [
+        ("tieengs ", "tiếng "),
+        ("xin chaof ", "xin chào "),
+        ("vieejt ", "việt "),
+        ("dduowngf ", "đường "),
+        ("cacs ", "các "),
+        ("banj ", "bạn "),
+        ("nguowif ", "người "),
+        ("version ", "version "),
+        ("push ", "push "),
+        ("raww ", "raw "),
+        ("muaf ", "mùa "),
+        ("cuar ", "của "),
+        ("tuis ", "túi "),
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for (keys, want) in rows {
+            assert_eq!(
+                type_field(mode, Config::default(), keys),
+                want,
+                "{keys} {mode:?}"
+            );
+            assert_eq!(
+                type_field(mode, owner.clone(), keys),
+                want,
+                "{keys} {mode:?} with the owner's switches"
+            );
+        }
+    }
+}
+
+#[test]
+fn zz_scratch_toggle() {
+    let on = Config {
+        experimental_features: true,
+        keep_repeats_raw: true,
+        ..Config::default()
+    };
+    let off = Config {
+        experimental_features: false,
+        keep_repeats_raw: true,
+        ..Config::default()
+    };
+    for mode in [Mode::Preedit, Mode::Surrounding, Mode::Flow] {
+        // Toggle between words: on -> off -> on.
+        let mut e = engine(mode, on.clone());
+        let a = type_replay(&mut e, "chaof ");
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..off.clone()
+        });
+        let b = type_replay(&mut e, "chaof ");
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..on.clone()
+        });
+        let c = type_replay(&mut e, "chaof ");
+        // Toggle mid-word.
+        let mut e2 = engine(mode, on.clone());
+        for ch in "chao".chars() {
+            let _ = e2.process_char(ch);
+        }
+        e2.apply_config(&Config {
+            mode: mode.into(),
+            ..off.clone()
+        });
+        let d = type_replay(&mut e2, "f ");
+        eprintln!("{mode:?} on={a:?} off={b:?} on_again={c:?} midword={d:?}");
+    }
+}
+
+/// The tone-key session after a hold: the letters on screen and the wrapper's
+/// own view must be the same text. A tone key used to rewrite the held word
+/// (`tooo` + `s` showed `tóo`) while the wrapper kept reporting the raw trail,
+/// so the next key composed from something the user could not see.
+fn hold_then_tone(mode: Mode, switch: bool) -> (String, String) {
+    let mut cfg = hold_config();
+    cfg.keep_repeats_raw = switch;
+    let mut e = engine(mode, cfg);
+    e.set_uinput_available(true);
+    let mut buf = String::new();
+    let mut injected = 0;
+    e.note_key_released();
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    for c in ['t', 'o'] {
+        let actions = e.process_char(c);
+        apply_to_field(&mut buf, &mut injected, actions, Some(c));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    for _ in 0..2 {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let actions = e.process_char('o');
+        apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
+    }
+    e.note_key_released();
+    let actions = e.process_char('s');
+    apply_to_field(&mut buf, &mut injected, actions, Some('s'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    (buf, e.wrapper.output())
+}
+
+#[test]
+fn keep_repeats_raw_a_tone_key_after_a_hold_leaves_no_gap_with_the_screen() {
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (screen, engine_sees) = hold_then_tone(mode, true);
+        assert_eq!(
+            (screen.as_str(), engine_sees.as_str()),
+            ("tóo", "tóo"),
+            "{mode:?}: the tone on a held word must land for both sides"
+        );
+    }
+}
+
+#[test]
+fn keep_repeats_raw_off_still_applies_the_tone_after_a_hold() {
+    // The switch must never change the off path: the same session with it off
+    // keeps the pair it always gave.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let (screen, engine_sees) = hold_then_tone(mode, false);
+        assert_eq!(
+            (screen.as_str(), engine_sees.as_str()),
+            ("tóo", "tóo"),
+            "{mode:?}: off keeps the tone and the raw pairing"
+        );
     }
 }

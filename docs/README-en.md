@@ -11,12 +11,12 @@ A Vietnamese input method engine for **IBus**, written in **Rust** on top of
 5 display modes, a GTK4 settings window, macros, an emoji picker at the caret and per-app
 rules.
 
-> Developed and tested on **Arch Linux** (IBus 1.5.34, GNOME 51, Wayland). **X11 (Xorg) is
+> Developed and tested on **Arch Linux** (IBus 1.5.35, GNOME 51, Wayland). **X11 (Xorg) is
 > untested** — if you run an X11 session, a report with the debug log is welcome. The only hard
 > requirements are IBus ≥ 1.5 and GTK4 + libadwaita — it should work wherever IBus works. Reports
 > from other distros are welcome.
 
-The full feature list and the usage guide live in **[FEATURES.en.md](FEATURES.en.md)** — this
+The full feature list and the usage guide live in **[FEATURES-en.md](FEATURES-en.md)** — this
 file focuses on installation and troubleshooting.
 
 ## Requirements
@@ -105,14 +105,16 @@ keyword. Vietnamese and English word suggestions (the "Gợi ý từ (n-gram)" s
 `MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments). The
 model ships as 7 MB parts under `data/model/` to stay under GitHub's file limit, and the join is
 the script that lives there: `data/model/merge_chunks.sh`. `sudo ./scripts/install.sh` runs it
-on a temp copy and puts the file in your own `~/.config/ibus-mangrs/mangrs-predict-v1.bin`;
-re-running it skips the join when the file already has the right size. For another account, or
-by hand:
+on a temp copy and puts the file in `/usr/share/ibus-mangrs/model/` — the model is **package
+data**, so `sudo ./scripts/uninstall.sh` removes it with the engine and every account shares one
+copy; re-running skips the join when the file already has the right size. For a private copy
+(experiments, or a newer model) place it in `~/.config/ibus-mangrs/` — that one takes precedence
+and `uninstall.sh` leaves it alone. By hand:
 
 ```sh
 cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # the script deletes the parts after joining
 data/model/merge_chunks.sh /tmp/model
-cp /tmp/model/mangrs-predict-v1.bin ~/.config/ibus-mangrs/
+sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
 The Arch package (`makepkg -si`) ships no model. The model is only re-read when the
@@ -144,7 +146,7 @@ getfacl -p /dev/uinput            # must list user:<you>:rw-
 (`sudo gpasswd -d $USER input`, then log out and back in) — that group can read every keyboard
 of the machine. **If an old `/etc/udev/rules.d/80-uinput.rules` is still around, remove it**:
 udev reads every file in the directory, so the old rule stays effective. Details:
-[SECURITY.md](SECURITY.md).
+[SECURITY-en.md](SECURITY-en.md).
 
 ## Enable the input source
 
@@ -160,7 +162,6 @@ udev reads every file in the directory, so the old rule stays effective. Details
 ~/.config/ibus-mangrs/config.toml     # all settings, hot-reloaded within ~1 s
 ~/.config/ibus-mangrs/macros.toml     # one key=expansion per line, $TIME / $DATE
 ~/.config/ibus-mangrs/emoji.toml      # name = "glyph" pairs
-~/.config/ibus-mangrs/dictionary.txt  # words never auto-restored
 ~/.cache/ibus-mangrs/debug.log        # the debug log (while debug mode is on), rotates at 5 MB
 ```
 
@@ -197,7 +198,7 @@ Worth knowing before you send:
 ## Troubleshooting
 
 - **Engine not listed in Input Sources**: run `ibus write-cache --system` then `ibus-daemon -drx`;
-  make sure `/usr/share/ibus/component/ibus-mangrs.xml` exists.
+  make sure `/usr/share/ibus/component/mangrs.xml` exists.
 - **Marks do not appear in some apps** (Sublime, XWayland clients): `/dev/uinput` is missing or
   not writable — see the permissions section above. Check the session ACL with
   `getfacl -p /dev/uinput`.
@@ -213,8 +214,8 @@ Worth knowing before you send:
 - [FEATURES-en.md](FEATURES-en.md) — the full feature list, the five display modes, per-feature usage.
 - [README.md](../README.md) — the Vietnamese readme (the repo's primary readme).
 - [SECURITY-en.md](SECURITY-en.md) — the trust boundary, residual risks, verification and revocation.
-- [ARCHITECTURE.md](../ARCHITECTURE.md) — engine architecture (for code changes).
-- [CHANGELOG.md](../CHANGELOG.md) — changes per release.
+- [ARCHITECTURE.md](internal/ARCHITECTURE.md) — engine architecture (for code changes).
+- [CHANGELOG.md](internal/CHANGELOG.md) — changes per release.
 
 ## Credits
 

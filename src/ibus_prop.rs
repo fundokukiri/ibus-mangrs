@@ -28,7 +28,7 @@ pub const TYPE_SEPARATOR: u32 = 4;
 pub const STATE_UNCHECKED: u32 = 0;
 pub const STATE_CHECKED: u32 = 1;
 
-/// Project homepage — must match `data/system/ibus-mangrs.xml`.
+/// Project homepage — must match `data/system/mangrs.xml`.
 pub const HOMEPAGE: &str = "https://github.com/fundokukiri/ibus-mangrs";
 
 pub const KEY_ABOUT: &str = "about";
@@ -47,7 +47,6 @@ pub const KEY_MACRO_EDITOR: &str = "macro_editor";
 pub const KEY_AUTO_CAPITALIZE: &str = "auto_capitalize";
 pub const KEY_AUTO_CORRECT: &str = "auto_correct";
 pub const KEY_BYPASS_URL: &str = "bypass_url";
-pub const KEY_DICTIONARY: &str = "dictionary";
 pub const KEY_DOUBLE_SPACE: &str = "double_space";
 pub const KEY_EM_DASH: &str = "em_dash";
 pub const KEY_FREE_TONE: &str = "free_tone";
@@ -255,16 +254,6 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         set: |c, on| c.bypass_url = on,
     },
     QuickToggle {
-        key: KEY_DICTIONARY,
-        label: ("Từ điển của tôi", "My dictionary"),
-        tooltip: (
-            "Từ trong từ điển không bị trả về phím gốc",
-            "Words in my dictionary never return to raw keys",
-        ),
-        get: |c| c.dictionary_enabled,
-        set: |c, on| c.dictionary_enabled = on,
-    },
-    QuickToggle {
         key: KEY_DOUBLE_SPACE,
         label: ("2 dấu cách = chấm", "2 spaces = period"),
         tooltip: (
@@ -350,18 +339,8 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
         set: |c, on| c.suggest_words = on,
     },
     QuickToggle {
-        key: "keep_composed_words",
-        label: ("Giữ từ đã ghép", "Keep composed words"),
-        tooltip: (
-            "Phím mới nối vào từ đã hoàn chỉnh",
-            "New keys append to a finished word",
-        ),
-        get: |c| c.keep_composed_words,
-        set: |c, on| c.keep_composed_words = on,
-    },
-    QuickToggle {
         key: "keep_repeats_raw",
-        label: ("Giữ phím lặp nguyên bản", "Keep raw key repeats"),
+        label: ("Giữ phím lặp như bàn phím", "Keep raw key repeats"),
         tooltip: ("Phím lặp lại như bàn phím thường", "Repeats stay raw"),
         get: |c| c.keep_repeats_raw,
         set: |c, on| c.keep_repeats_raw = on,
@@ -1138,6 +1117,38 @@ mod tests {
             .map(|v| crate::ibus_text::text_from_variant(v).expect("IBusText"))
             .collect();
         assert_eq!(sent, labels);
+    }
+
+    #[test]
+    fn the_component_and_icon_carry_the_package_name_only() {
+        // The installed names lost their `ibus-` prefix: a leftover
+        // `ibus-mangrs.xml` next to the new `mangrs.xml` would register the
+        // engine twice, and a leftover PNG would keep the old icon in menus.
+        // Pin the places that must agree — component file name, the XML icon,
+        // the desktop icon, the settings window's theme name, and both scripts.
+        let xml = std::fs::read_to_string("data/system/mangrs.xml").expect("component XML");
+        assert!(xml.contains("<icon>mangrs</icon>"), "{xml}");
+        assert!(!xml.contains("<icon>ibus-mangrs</icon>"), "{xml}");
+        let desktop = std::fs::read_to_string("data/system/org.freedesktop.IBus.mangrs.desktop")
+            .expect("desktop entry");
+        assert!(desktop.contains("Icon=mangrs\n"), "{desktop}");
+        let content = std::fs::read_to_string("src/gui/content.rs").expect("content.rs");
+        assert!(
+            content.contains(r#"set_icon_name(Some("mangrs"))"#),
+            "the settings window still asks for the old icon"
+        );
+        let install = std::fs::read_to_string("scripts/install.sh").expect("install.sh");
+        assert!(install.contains("$COMPONENT_DIR/mangrs.xml"));
+        assert!(install.contains("apps/mangrs.png"));
+        assert!(
+            install.contains(r#"rm -f "$COMPONENT_DIR/ibus-mangrs.xml""#),
+            "install.sh must sweep the old component name"
+        );
+        let uninstall = std::fs::read_to_string("scripts/uninstall.sh").expect("uninstall.sh");
+        assert!(uninstall.contains("/component/mangrs.xml"));
+        assert!(uninstall.contains("/component/ibus-mangrs.xml"));
+        assert!(uninstall.contains("apps/mangrs.png"));
+        assert!(uninstall.contains("apps/ibus-mangrs.png"));
     }
 
     #[test]

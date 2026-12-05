@@ -48,8 +48,6 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bypass_url: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub keep_composed_words: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_repeats_raw: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dodge_inline_autocomplete: Option<bool>,
@@ -70,8 +68,6 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emoji_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dictionary_enabled: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abbreviations: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide_underline: Option<bool>,
@@ -81,6 +77,12 @@ pub struct Tuning {
     pub preedit_for_xim: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggest_words: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_atomic_rewrite: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retone_committed: Option<crate::config::RetoneMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retone_scope: Option<crate::config::RetoneScope>,
     // --- choices ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<crate::config::MethodConfig>,
@@ -114,7 +116,6 @@ impl Tuning {
             extended_onsets,
             extended_finals,
             bypass_url,
-            keep_composed_words,
             keep_repeats_raw,
             dodge_inline_autocomplete,
             auto_capitalize,
@@ -125,13 +126,19 @@ impl Tuning {
             macro_in_off_mode,
             macro_expand_valid_words,
             emoji_enabled,
-            dictionary_enabled,
             abbreviations,
             hide_underline,
             forward_repeat_delete,
             preedit_for_xim,
             suggest_words,
+            flow_atomic_rewrite,
         );
+        if let Some(v) = self.retone_committed {
+            c.retone_committed = v;
+        }
+        if let Some(v) = self.retone_scope {
+            c.retone_scope = v;
+        }
         if let Some(v) = self.method {
             c.method = v;
         }
@@ -159,7 +166,6 @@ impl Tuning {
             "extended_onsets" => &mut self.extended_onsets,
             "extended_finals" => &mut self.extended_finals,
             "bypass_url" => &mut self.bypass_url,
-            "keep_composed_words" => &mut self.keep_composed_words,
             "keep_repeats_raw" => &mut self.keep_repeats_raw,
             "dodge_inline_autocomplete" => &mut self.dodge_inline_autocomplete,
             "auto_capitalize" => &mut self.auto_capitalize,
@@ -170,12 +176,12 @@ impl Tuning {
             "macro_in_off_mode" => &mut self.macro_in_off_mode,
             "macro_expand_valid_words" => &mut self.macro_expand_valid_words,
             "emoji_enabled" => &mut self.emoji_enabled,
-            "dictionary_enabled" => &mut self.dictionary_enabled,
             "abbreviations" => &mut self.abbreviations,
             "hide_underline" => &mut self.hide_underline,
             "forward_repeat_delete" => &mut self.forward_repeat_delete,
             "preedit_for_xim" => &mut self.preedit_for_xim,
             "suggest_words" => &mut self.suggest_words,
+            "flow_atomic_rewrite" => &mut self.flow_atomic_rewrite,
             _ => return false,
         };
         *slot = value;
@@ -198,6 +204,8 @@ impl Tuning {
             "charset" => is!(self.charset),
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
+            "retone_committed" => is!(self.retone_committed),
+            "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             _ => false,
         }
@@ -213,7 +221,6 @@ impl Tuning {
             extended_onsets: Some(c.extended_onsets),
             extended_finals: Some(c.extended_finals),
             bypass_url: Some(c.bypass_url),
-            keep_composed_words: Some(c.keep_composed_words),
             keep_repeats_raw: Some(c.keep_repeats_raw),
             dodge_inline_autocomplete: Some(c.dodge_inline_autocomplete),
             auto_capitalize: Some(c.auto_capitalize),
@@ -224,12 +231,14 @@ impl Tuning {
             macro_in_off_mode: Some(c.macro_in_off_mode),
             macro_expand_valid_words: Some(c.macro_expand_valid_words),
             emoji_enabled: Some(c.emoji_enabled),
-            dictionary_enabled: Some(c.dictionary_enabled),
             abbreviations: Some(c.abbreviations),
             hide_underline: Some(c.hide_underline),
             forward_repeat_delete: Some(c.forward_repeat_delete),
             preedit_for_xim: Some(c.preedit_for_xim),
             suggest_words: Some(c.suggest_words),
+            flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
+            retone_committed: Some(c.retone_committed),
+            retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
             ..Self::default()
         }
@@ -252,7 +261,6 @@ impl Tuning {
             extended_onsets,
             extended_finals,
             bypass_url,
-            keep_composed_words,
             keep_repeats_raw,
             dodge_inline_autocomplete,
             auto_capitalize,
@@ -263,12 +271,12 @@ impl Tuning {
             macro_in_off_mode,
             macro_expand_valid_words,
             emoji_enabled,
-            dictionary_enabled,
             abbreviations,
             hide_underline,
             forward_repeat_delete,
             preedit_for_xim,
             suggest_words,
+            flow_atomic_rewrite,
         )
     }
 
@@ -280,6 +288,8 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
+            "retone_committed" => self.retone_committed = value.and_then(from_value),
+            "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }
@@ -363,6 +373,26 @@ pub fn matched_pattern<'a>(rules: &'a [AppRule], target: Option<&str>) -> Option
 mod tests {
     use super::*;
     use crate::config::{AppRule, ModeConfig};
+
+    /// The retone fix and its scope are one answer for the user, so an app's
+    /// block has to carry both keys and hand them back together.
+    #[test]
+    fn the_retone_pair_travels_together() {
+        let mut t = Tuning::default();
+        assert!(t.set_choice("retone_committed", Some("mark_line_end")));
+        assert!(t.set_choice("retone_scope", Some("anywhere")));
+        let mut c = crate::config::Config::default();
+        t.apply_to(&mut c);
+        assert_eq!(c.retone_committed, crate::config::RetoneMode::MarkLineEnd);
+        assert_eq!(c.retone_scope, crate::config::RetoneScope::Anywhere);
+        let back = Tuning::from_config(&c);
+        assert!(back.choice_is("retone_committed", "mark_line_end"));
+        assert!(back.choice_is("retone_scope", "anywhere"));
+        // The block's own spelling, as config.toml stores it.
+        let parsed: Tuning = toml::from_str("retone_scope = \"word_end\"").expect("a block");
+        assert!(parsed.choice_is("retone_scope", "word_end"));
+        assert!(!parsed.choice_is("retone_scope", "anywhere"));
+    }
 
     fn rule(pattern: &str) -> AppRule {
         AppRule {

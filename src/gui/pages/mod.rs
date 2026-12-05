@@ -8,7 +8,6 @@ use super::*;
 
 pub(super) mod about;
 pub(super) mod app_tuning_dialog;
-pub(super) mod data;
 pub(super) mod debug;
 pub(super) mod debug_tools;
 pub(super) mod emoji;

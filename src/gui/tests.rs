@@ -91,6 +91,8 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
+    the_retone_row_carries_one_choice_for_the_pair();
+    the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
     the_marker_pause_follows_the_address_bar_style();
@@ -98,6 +100,16 @@ fn gtk_widget_scenarios() {
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
+    the_table_draws_a_key_and_a_value_column();
+    every_cell_is_a_field();
+    editing_a_row_saves_the_new_value();
+    editing_the_key_rewrites_the_left_side();
+    escape_cancels_an_edit();
+    leaving_a_cell_saves_it();
+    the_delete_button_still_removes_the_row();
+    the_add_button_carries_its_label();
+    table_css_parses();
+    close_test_windows();
     the_add_button_opens_a_dialog();
     adding_from_the_table_saves();
     a_duplicate_key_is_refused_out_loud();
@@ -106,6 +118,8 @@ fn gtk_widget_scenarios() {
     toggling_off_releases_the_editor_caret();
     close_test_windows();
     the_debug_tab_follows_the_switch();
+    close_test_windows();
+    every_sidebar_row_names_a_page();
     each_column_carries_its_own_header_bar();
     the_window_can_shrink_to_fit_a_small_screen();
     close_test_windows();
@@ -128,6 +142,7 @@ fn gtk_widget_scenarios() {
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
+    the_atomic_rewrite_row_is_saved_and_locked_by_the_gate();
     experimental_css_parses();
     hotkey_action_choices_follow_the_experimental_switches();
     experimental_gate_toggle_keeps_the_saved_values();
@@ -172,10 +187,10 @@ fn labels_follow_the_language() {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xóa dấu trước");
+    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xoá dấu trước");
     assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Tone first");
+    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Remove mark first");
     assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.
@@ -313,27 +328,27 @@ fn combo_popups_do_not_select_on_hover() {
 /// focus is released. The text itself stays.
 fn toggling_off_releases_the_editor_caret() {
     let ui = widgets();
-    let page = crate::gui::pages::data::build(&ui);
+    let page = crate::gui::pages::macros::build(&ui);
     let win = gtk4::Window::new();
     win.set_child(Some(page.upcast_ref::<gtk4::Widget>()));
     win.present();
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
-    ui.dictionary_text.grab_focus();
+    ui.macros_text.grab_focus();
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
     let scroll = find_card_scroll(page.upcast_ref()).expect("the editor card");
     // The editor must be live to take focus at all (switch on first).
-    ui.dictionary_enabled.set_active(true);
+    ui.macro_enabled.set_active(true);
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
     // grab_focus is unreliable in a test window the display never
     // activates; the focus-widget property is the same state the gate
     // releases.
-    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&ui.dictionary_text));
+    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&ui.macros_text));
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -347,7 +362,7 @@ fn toggling_off_releases_the_editor_caret() {
         focused.is_some_and(|f| f.is_ancestor(&scroll)),
         "the caret starts inside the editor"
     );
-    ui.dictionary_enabled.set_active(false);
+    ui.macro_enabled.set_active(false);
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -357,7 +372,7 @@ fn toggling_off_releases_the_editor_caret() {
         "no caret may stay in the disabled editor"
     );
     // The text survives the round trip.
-    ui.dictionary_enabled.set_active(true);
+    ui.macro_enabled.set_active(true);
     for _ in 0..5 {
         gtk4::glib::MainContext::default().iteration(false);
     }
@@ -383,7 +398,7 @@ fn find_card_scroll(w: &gtk4::Widget) -> Option<gtk4::ScrolledWindow> {
 }
 
 /// With "Bật gõ tắt" off, the macro editor visibly disables with the
-/// switch (the dictionary editor's behavior) — but never stops saving.
+/// switch (the shared editor's behavior) — but never stops saving.
 fn macros_editor_follows_the_switch() {
     let ui = widgets();
     let page = crate::gui::pages::macros::build(&ui);
@@ -518,6 +533,279 @@ fn adding_from_the_table_saves() {
         "tks = cảm ơn bạn",
         "and the row reached the buffer the save funnel writes"
     );
+}
+
+/// The table's body: the list carrying the table class.
+fn table_rows(page: &gtk4::Widget) -> Vec<gtk4::ListBoxRow> {
+    let list = descendants::<gtk4::ListBox>(page)
+        .into_iter()
+        .find(|l| l.has_css_class("table-rows"));
+    let Some(list) = list else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut child = list.first_child();
+    while let Some(c) = child {
+        if let Some(row) = c.downcast_ref::<gtk4::ListBoxRow>() {
+            out.push(row.clone());
+        }
+        child = c.next_sibling();
+    }
+    out
+}
+
+/// The two hidden fields a row keeps for editing.
+fn row_entries(row: &gtk4::ListBoxRow) -> Vec<gtk4::Entry> {
+    descendants::<gtk4::Entry>(row.upcast_ref())
+}
+
+/// The first controller of one type a widget carries, for driving it by hand.
+fn controller<C: gtk4::prelude::IsA<gtk4::glib::Object>>(w: &gtk4::Widget) -> Option<C> {
+    let model = w.observe_controllers();
+    (0..model.n_items()).find_map(|i| model.item(i).and_downcast::<C>())
+}
+
+fn labels_with_text(w: &gtk4::Widget, text: &str) -> usize {
+    descendants::<gtk4::Label>(w)
+        .into_iter()
+        .filter(|l| l.text() == text)
+        .count()
+}
+
+/// A row reads as two cells: the key in monospace and the value beside it,
+/// with the column names above the list. The old shape put the value in the
+/// row title with the key squeezed in front of it.
+fn the_table_draws_a_key_and_a_value_column() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    assert_eq!(
+        labels_with_text(&page, &"Khoá".to_uppercase()),
+        1,
+        "a caption names the key column"
+    );
+    assert_eq!(
+        labels_with_text(&page, &"Nội dung".to_uppercase()),
+        1,
+        "and one names the value column"
+    );
+    let rows = table_rows(&page);
+    assert_eq!(rows.len(), 2, "one row per line");
+    let first = rows[0].clone();
+    let cell = descendants::<gtk4::Box>(first.upcast_ref())
+        .into_iter()
+        .find(|b| b.has_css_class("key-cell"))
+        .expect("the row has a cell for its key column");
+    let entries = row_entries(&first);
+    assert_eq!(entries.len(), 2, "a key field and a value field");
+    assert_eq!(entries[0].text(), "vn");
+    assert_eq!(entries[1].text(), "Việt Nam");
+    assert!(
+        entries[0].has_css_class("key-input"),
+        "the key field carries the chip's own look"
+    );
+    assert!(
+        first.downcast_ref::<adw::ActionRow>().is_none(),
+        "the row is no longer an ActionRow with the value as its title"
+    );
+    // The captions must sit over their columns, or the table reads as two
+    // unrelated lists stacked on top of each other.
+    let caption_key = descendants::<gtk4::Label>(&page)
+        .into_iter()
+        .find(|l| l.text() == "Khoá".to_uppercase())
+        .expect("the key caption");
+    let caption_value = descendants::<gtk4::Label>(&page)
+        .into_iter()
+        .find(|l| l.text() == "Nội dung".to_uppercase())
+        .expect("the value caption");
+    for (caption, field, what) in [
+        (&caption_key, &entries[0], "key"),
+        (&caption_value, &entries[1], "value"),
+    ] {
+        let to_caption = field
+            .upcast_ref::<gtk4::Widget>()
+            .compute_point(caption, &gtk4::graphene::Point::new(0.0, 0.0))
+            .expect("both are on screen");
+        assert!(
+            to_caption.x().abs() < 2.0,
+            "the {what} caption sits over its column (off by {})",
+            to_caption.x()
+        );
+    }
+    assert!(
+        gtk4::prelude::WidgetExt::is_visible(&cell),
+        "the key column is on screen"
+    );
+}
+
+/// Every cell is a field the whole time: nothing swaps in on a click, so no
+/// text moves under the pointer and the caret cannot land in the wrong cell.
+fn every_cell_is_a_field() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    for row in table_rows(&page) {
+        let entries = row_entries(&row);
+        assert_eq!(entries.len(), 2, "a key field and a value field");
+        assert!(
+            entries.iter().all(gtk4::prelude::WidgetExt::is_visible),
+            "both are on screen without being opened"
+        );
+        assert!(!row.is_activatable(), "the row itself is not the button");
+    }
+}
+
+/// Enter in a cell writes that line and saves it.
+fn editing_a_row_saves_the_new_value() {
+    let ui = widgets();
+    let saves = Rc::new(std::cell::Cell::new(0));
+    {
+        let saves = saves.clone();
+        *ui.save_cb.borrow_mut() = Some(Rc::new(move || saves.set(saves.get() + 1)));
+    }
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let value_in = row_entries(&rows[0])
+        .into_iter()
+        .nth(1)
+        .expect("the value field");
+    value_in.set_text("Việt Nam (đã sửa)");
+    value_in.emit_by_name::<()>("activate", &[]);
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "vn = Việt Nam (đã sửa)",
+        "the buffer line was rewritten"
+    );
+    assert_eq!(saves.get(), 1, "and the page saved it");
+    let rows = table_rows(&page);
+    let shown = row_entries(&rows[0])
+        .into_iter()
+        .any(|e| e.text() == "Việt Nam (đã sửa)");
+    assert!(shown, "the table redrew with the new value");
+}
+
+/// Clicking a key cell and typing edits the key, not the value.
+fn editing_the_key_rewrites_the_left_side() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let key_in = row_entries(&rows[0])
+        .into_iter()
+        .next()
+        .expect("the key field");
+    key_in.set_text("vietnam");
+    key_in.emit_by_name::<()>("activate", &[]);
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "vietnam = Việt Nam",
+        "only the key side changed"
+    );
+}
+
+/// Esc puts the row back and leaves the buffer alone.
+fn escape_cancels_an_edit() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let entries = row_entries(&rows[0]);
+    let value_in = entries[1].clone();
+    let key_in = entries[0].clone();
+    key_in.set_text("xx");
+    value_in.set_text("sai rồi");
+    let keys: gtk4::EventControllerKey =
+        controller(value_in.upcast_ref()).expect("the field listens for Escape");
+    keys.emit_by_name::<bool>(
+        "key-pressed",
+        &[
+            &gtk4::gdk::Key::Escape,
+            &0u32,
+            &gtk4::gdk::ModifierType::empty(),
+        ],
+    );
+    assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam", "nothing changed");
+    assert_eq!(key_in.text(), "vn", "the key came back");
+    assert_eq!(value_in.text(), "Việt Nam", "and so did the value");
+}
+
+/// Leaving a cell saves it, so a click on another row or another page is a
+/// save and not a silent discard.
+fn leaving_a_cell_saves_it() {
+    let ui = widgets();
+    let saves = Rc::new(std::cell::Cell::new(0));
+    {
+        let saves = saves.clone();
+        *ui.save_cb.borrow_mut() = Some(Rc::new(move || saves.set(saves.get() + 1)));
+    }
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    let value_in = row_entries(&rows[0])
+        .into_iter()
+        .nth(1)
+        .expect("the value field");
+    value_in.set_text("Việt Nam!");
+    let focus: gtk4::EventControllerFocus =
+        controller(value_in.upcast_ref()).expect("the field commits on focus-out");
+    focus.emit_by_name::<()>("leave", &[]);
+    assert_eq!(text_of(&ui.macros_text), "vn = Việt Nam!", "saved on leave");
+    assert_eq!(saves.get(), 1);
+}
+
+/// The delete button still deletes.
+fn the_delete_button_still_removes_the_row() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam\ndc = được");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let rows = table_rows(&page);
+    assert_eq!(rows.len(), 2);
+    let button = descendants::<gtk4::Button>(rows[0].upcast_ref())
+        .into_iter()
+        .find(|b| b.has_css_class("row-delete"))
+        .expect("the row's own delete button");
+    button.emit_clicked();
+    assert_eq!(
+        text_of(&ui.macros_text),
+        "dc = được",
+        "the first row is gone"
+    );
+    assert_eq!(table_rows(&page).len(), 1);
+}
+
+/// The add button is a labelled pill, not a bare plus sign on the toolbar.
+fn the_add_button_carries_its_label() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("vn = Việt Nam");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page: gtk4::Widget = page.upcast();
+    let button = find_widget_named(&page, "add-reveal")
+        .and_downcast::<gtk4::Button>()
+        .expect("the add button");
+    assert!(button.has_css_class("add-entry"), "it is the pill style");
+    let label = descendants::<gtk4::Label>(button.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the button shows its word");
+    assert_eq!(label.text(), "Thêm");
+    assert!(
+        !descendants::<gtk4::Image>(button.upcast_ref()).is_empty(),
+        "and keeps its icon"
+    );
+}
+
+/// The table's CSS is a block the theme can parse, like the experimental page's.
+fn table_css_parses() {
+    let provider = gtk4::CssProvider::new();
+    provider.load_from_data(crate::gui::pages::key_value_editor::TABLE_CSS);
 }
 
 fn find_widget_named(w: &gtk4::Widget, name: &str) -> Option<gtk4::Widget> {
@@ -887,9 +1175,8 @@ fn the_behaviour_rows_write_and_drop_overrides() {
         ..crate::config::Config::default()
     };
     let macros = crate::gui::Macros::load();
-    let dictionary = crate::gui::Dictionary::load();
     saved.save().expect("seed config");
-    ui.refresh(&saved, &macros, &dictionary);
+    ui.refresh(&saved, &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let row = choices
@@ -947,7 +1234,6 @@ fn the_behaviour_rows_write_and_drop_overrides() {
 fn the_trial_rows_follow_the_trial_gate() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
-    let dictionary = crate::gui::Dictionary::load();
 
     crate::config::Config {
         experimental_features: false,
@@ -955,7 +1241,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     }
     .save()
     .expect("gate off on disk");
-    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
@@ -972,7 +1258,7 @@ fn the_trial_rows_follow_the_trial_gate() {
     }
     .save()
     .expect("gate on");
-    ui.refresh(&crate::config::Config::load(), &macros, &dictionary);
+    ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     let trial = choices
@@ -988,6 +1274,136 @@ fn the_trial_rows_follow_the_trial_gate() {
 /// Every choice row lists the settings window's own items, and every value it
 /// carries is a spelling `config.toml` accepts — a typo here would silently
 /// pick nothing.
+/// The retone row carries the fix and its scope as one choice, so the stored
+/// pair has to come back as the same entry and go out as the same pair.
+fn the_retone_row_carries_one_choice_for_the_pair() {
+    let ui = widgets();
+    let macros = crate::gui::Macros::load();
+    let off = crate::config::Config {
+        retone_committed: crate::config::RetoneMode::Off,
+        retone_scope: crate::config::RetoneScope::WordEnd,
+        experimental_features: true,
+        ..crate::config::Config::default()
+    };
+    ui.refresh(&off, &macros);
+    assert_eq!(ui.retone_choice.selected(), 0, "off is the first choice");
+    assert!(
+        ui.retone_choice
+            .subtitle()
+            .is_some_and(|line| line.contains("bình thường")),
+        "and the row says the keys type as usual"
+    );
+
+    for (index, mode, scope) in [
+        (
+            1u32,
+            crate::config::RetoneMode::Mark,
+            crate::config::RetoneScope::WordEnd,
+        ),
+        (
+            2,
+            crate::config::RetoneMode::Mark,
+            crate::config::RetoneScope::Anywhere,
+        ),
+        (
+            3,
+            crate::config::RetoneMode::MarkLineEnd,
+            crate::config::RetoneScope::WordEnd,
+        ),
+        (
+            4,
+            crate::config::RetoneMode::MarkLineEnd,
+            crate::config::RetoneScope::Anywhere,
+        ),
+    ] {
+        let config = crate::config::Config {
+            retone_committed: mode,
+            retone_scope: scope,
+            experimental_features: true,
+            ..crate::config::Config::default()
+        };
+        ui.refresh(&config, &macros);
+        assert_eq!(
+            ui.retone_choice.selected(),
+            index,
+            "the pair shows as one choice"
+        );
+        let back = ui.read();
+        assert_eq!(back.retone_committed, mode, "the mode round-trips");
+        assert_eq!(back.retone_scope, scope, "the scope round-trips");
+    }
+
+    // The trial master gate: closed locks the row, and reopening it brings the
+    // saved choice back, not the displayed default.
+    crate::config::Config {
+        retone_committed: crate::config::RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..crate::config::Config::default()
+    }
+    .save()
+    .expect("seed the gate-on state");
+    ui.set_experimental_sensitive(false);
+    ui.show_experimental_defaults();
+    assert!(
+        !ui.retone_choice.is_sensitive(),
+        "the closed gate locks the row"
+    );
+    ui.restore_experimental_saved();
+    ui.set_experimental_sensitive(true);
+    assert!(
+        ui.retone_choice.is_sensitive(),
+        "the reopened gate gives the row back"
+    );
+    assert_eq!(
+        ui.retone_choice.selected(),
+        2,
+        "with the saved pair showing"
+    );
+    crate::config::Config::default()
+        .save()
+        .expect("config back off");
+}
+
+/// The merged retone row's subtitle changes with both dropdowns. A longer
+/// sentence must not grow the row (or the window) — the owner saw the window
+/// jump while flipping the mode.
+fn the_retone_row_never_resizes_itself() {
+    // One dropdown whose subtitle changes: the row must measure the same for
+    // every choice, or flipping it moves the window.
+    let ui = widgets();
+    let _page = crate::gui::pages::experimental::build(&ui);
+    let row = ui.retone_choice.clone();
+    // Near the narrowest the settings window may be dragged to.
+    const NARROW: i32 = 360;
+    let mut size: Option<(i32, i32)> = None;
+    for choice in 0..crate::gui::RETONE_CHOICES.len() as u32 {
+        ui.retone_choice.set_selected(choice);
+        row.set_subtitle(&crate::gui::pages::experimental::retone_line(choice));
+        let (nat_w, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
+        let (_, nat_h, _, _) = row.measure(gtk4::Orientation::Vertical, NARROW);
+        let now = (nat_w, nat_h);
+        match size {
+            None => size = Some(now),
+            Some(before) => assert_eq!(
+                now, before,
+                "choice {choice} resizes the row: {now:?} vs {before:?}"
+            ),
+        }
+    }
+    // One dropdown is still wider than a plain row's switch: 475 px against
+    // 394 measured, where two side-by-side dropdowns asked for 505. The bound
+    // keeps a second control from creeping back in.
+    let (plain, _, _, _) = ui
+        .flow_atomic_rewrite
+        .measure(gtk4::Orientation::Horizontal, -1);
+    let (min, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
+    assert!(
+        min <= plain + 90,
+        "the merged row is {min} px against a plain row's {plain}: a second control is back"
+    );
+}
+
 fn the_choice_rows_carry_the_settings_windows_own_items() {
     use crate::gui::pages::app_tuning_dialog::{Row, GROUPS};
     for group in GROUPS {
@@ -1030,11 +1446,7 @@ fn the_reset_puts_the_rows_back_in_front_of_the_user() {
     };
     config.app_tuning.insert("kate".to_string(), block);
     config.save_fresh().expect("globals on disk");
-    ui.refresh(
-        &crate::config::Config::load(),
-        &crate::gui::Macros::load(),
-        &crate::gui::Dictionary::load(),
-    );
+    ui.refresh(&crate::config::Config::load(), &crate::gui::Macros::load());
 
     let (_window, rows, choices, resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
@@ -1096,11 +1508,7 @@ fn the_import_window_offers_sources_and_lands_the_block() {
         );
     }
     config.save_fresh().expect("rules on disk");
-    ui.refresh(
-        &crate::config::Config::load(),
-        &crate::gui::Macros::load(),
-        &crate::gui::Dictionary::load(),
-    );
+    ui.refresh(&crate::config::Config::load(), &crate::gui::Macros::load());
 
     // "code" has no block, and the target itself is never a source.
     let sources = crate::gui::pages::import_dialog::plan(&ui, "org.gnome.Terminal");
@@ -1225,8 +1633,7 @@ fn debug_mode_switch_keeps_the_dialog_choice() {
     use crate::gui::content::{debug_choice, wire_debug_mode};
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert!(!ui.debug_log.is_active(), "off by default");
     assert_eq!(*ui.debug_tiers.borrow(), (false, false));
     *ui.save_cb.borrow_mut() = Some(Rc::new({
@@ -1263,7 +1670,7 @@ fn debug_mode_switch_keeps_the_dialog_choice() {
 
     // Reopening the window shows the switch off with the tiers still known;
     // turning it on re-applies them without asking again in this harness.
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert_eq!(*ui.debug_tiers.borrow(), (true, true));
     ui.debug_log.set_active(true);
     let back_on = Config::load();
@@ -1367,8 +1774,6 @@ fn refresh_round_trips_every_widget() {
     let ui = widgets();
     let mut macros = Macros::load();
     macros.set_entries([("gs".to_string(), "giờ sáng".to_string())].into_iter());
-    let mut dictionary = Dictionary::load();
-    dictionary.set_words(["asl".to_string(), "tr".to_string()].into_iter());
 
     // `read()` starts from the file, and two fields pass through it
     // untouched now: `quick_menu` (its checkbox list was replaced by the
@@ -1381,14 +1786,15 @@ fn refresh_round_trips_every_widget() {
         enabled: false,
         method: MethodConfig::Vni,
         mode: ModeConfig::ForwardBackspace,
+        retone_scope: crate::config::RetoneScope::Anywhere,
         charset: CharsetConfig::Tcvn3,
         modern_tone_style: false,
         free_tone_marking: true,
         auto_correct: false,
         extended_finals: true,
         extended_onsets: true,
-        keep_composed_words: true,
         keep_repeats_raw: true,
+        flow_atomic_rewrite: false,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,
@@ -1409,7 +1815,6 @@ fn refresh_round_trips_every_widget() {
         time_format: "%H".into(),
         date_format: "%Y".into(),
         language: "vi".into(),
-        dictionary_enabled: false,
         abbreviations: false,
         cycle_mode_hotkey: "Control+Alt+v".into(),
         enabled_hotkey: "Control+Alt+space".into(),
@@ -1478,7 +1883,7 @@ fn refresh_round_trips_every_widget() {
             },
         ]),
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
 
     // The mode combo must render the config's mode under the right label:
     // labels are looked up by mode value now, so a hidden mode leaves no
@@ -1537,10 +1942,6 @@ fn refresh_round_trips_every_widget() {
         super::parse_macros(&super::text_of(&ui.macros_text)),
         vec![("gs".to_string(), "giờ sáng".to_string())]
     );
-    // A set: the order it hands the text view back in is not the input order.
-    let mut words = super::parse_dictionary(&super::text_of(&ui.dictionary_text));
-    words.sort();
-    assert_eq!(words, vec!["asl".to_string(), "tr".to_string()]);
 }
 
 /// The live-reload path pushes fresh file contents through the same change
@@ -1564,7 +1965,6 @@ fn external_reload_refreshes_without_saving() {
 fn nhip_table_edits_and_resets_every_timing() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -1580,7 +1980,6 @@ fn nhip_table_edits_and_resets_every_timing() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.echo_apply_grace_spin.value(),
@@ -2026,8 +2425,7 @@ fn mode_dropdowns_list_every_mode() {
     let ui = widgets();
     let config = Config::default();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(*ui.mode_choices.borrow(), ModeConfig::ALL.to_vec());
     assert_eq!(ui.mode_choices.borrow().len(), 5);
     assert_eq!(
@@ -2122,6 +2520,37 @@ fn the_debug_tab_row_appears_only_with_debug_mode() {
     );
     win.close();
     Config::default().save().expect("config back off");
+}
+
+/// Every sidebar row must point at a page that exists. A row left behind by
+/// a removed page shows an empty label and still takes clicks (a removed
+/// dictionary entry did), so the stack is the only authority: the row's own
+/// name has to be one of its children.
+fn every_sidebar_row_names_a_page() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-sidebar-rows")
+        .build();
+    Config::default().save().expect("config on");
+    let win = crate::gui::content::build(&app, Some("typing"));
+    let stack = descendants::<gtk4::Stack>(win.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the shell holds a stack");
+    let names: Vec<String> = descendants::<gtk4::ListBox>(win.upcast_ref())
+        .into_iter()
+        .filter(|list| list.has_css_class("navigation-sidebar"))
+        .flat_map(|list| descendants::<gtk4::ListBoxRow>(list.upcast_ref()))
+        .filter(|row| row.is_selectable())
+        .map(|row| row.widget_name().to_string())
+        .collect();
+    assert!(!names.is_empty(), "the sidebar has rows");
+    for name in names {
+        assert!(!name.is_empty(), "a sidebar row carries no page name");
+        assert!(
+            stack.child_by_name(&name).is_some(),
+            "sidebar row {name:?} has no page in the stack"
+        );
+    }
 }
 
 /// Both split-view pages carry a header bar. A collapsed split view shows the
@@ -2363,7 +2792,7 @@ fn every_switch_on_a_page_lands_on_the_same_edge() {
             .and_then(right_edge)
     };
     let first = pick("Xoá đuôi từ").expect("the X11 delete row");
-    let second = pick("Preedit cho app XIM").expect("the XIM row");
+    let second = pick("Preedit cho ứng dụng XIM").expect("the XIM row");
     assert_eq!(
         first, second,
         "every switch on the page must end on the same edge"
@@ -2618,7 +3047,7 @@ fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 21] = [
+    let rows: [&adw::SwitchRow; 20] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
@@ -2635,7 +3064,6 @@ fn every_switch_triggers_save() {
         &ui.macro_in_off_mode,
         &ui.macro_valid_words,
         &ui.emoji_enabled,
-        &ui.dictionary_enabled,
         &ui.forward_repeat,
         &ui.hide_underline,
         // `debug_log` has its own confirmation dialog and is covered by
@@ -2695,7 +3123,6 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     // page registers them with the gate, exactly like the real window.
     let _tune = pages::tune::build(&ui);
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2713,7 +3140,7 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.macro_valid_words.is_sensitive());
     assert!(ui.suggest_words.is_sensitive());
     // The merged row locks as one unit with the gate.
@@ -2726,7 +3153,7 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     off.experimental_features = false;
     off.save().expect("seed off");
     let off = Config::load();
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert!(!ui.macro_valid_words.is_sensitive());
     assert!(!ui.suggest_words.is_sensitive());
     // The two parked timings left the gate: off does not lock them and does
@@ -2783,10 +3210,10 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
             .collect()
     };
     let base = Config::default();
-    let (macros, dictionary) = (Macros::load(), Dictionary::load());
+    let macros = Macros::load();
 
     // Gate closed: the fixed list only.
-    ui.refresh(&base, &macros, &dictionary);
+    ui.refresh(&base, &macros);
     let closed = actions(&ui);
     assert_eq!(closed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len());
     assert!(!closed.contains(&"suggest_words"));
@@ -2794,7 +3221,7 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     // Gate open, every experimental switch off: still nothing to offer.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
-    ui.refresh(&gate_only, &macros, &dictionary);
+    ui.refresh(&gate_only, &macros);
     assert_eq!(
         actions(&ui).len(),
         crate::config::CUSTOM_HOTKEY_ACTIONS.len()
@@ -2804,7 +3231,7 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     let mut two = gate_only.clone();
     two.suggest_words = true;
     two.keep_repeats_raw = true;
-    ui.refresh(&two, &macros, &dictionary);
+    ui.refresh(&two, &macros);
     let listed = actions(&ui);
     assert_eq!(listed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len() + 2);
     assert_eq!(
@@ -2816,6 +3243,40 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
     assert!(!actions(&ui).contains(&"suggest_words"));
 }
 
+/// The new trial switch: the gate locks it, and with the gate on its value
+/// survives a save (the experimental field list read()/save() carry is easy to
+/// miss, and a missed one silently writes the default).
+fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
+    // The new trial switch: the gate locks it, and with the gate on the row's
+    // value survives a save (the list of experimental fields read()/save()
+    // carry is easy to miss, and a missed one silently writes the default).
+    let ui = widgets();
+    let macros = Macros::load();
+    let _page = pages::experimental::build(&ui);
+    let saved = Config {
+        experimental_features: true,
+        flow_atomic_rewrite: true,
+        ..Config::default()
+    };
+    saved.save().expect("seed config");
+    ui.refresh(&Config::load(), &macros);
+    assert!(ui.flow_atomic_rewrite.is_sensitive());
+    assert!(
+        ui.flow_atomic_rewrite.is_active(),
+        "the saved value is shown"
+    );
+    let written = ui.read();
+    assert!(written.flow_atomic_rewrite, "save keeps it on");
+    let mut off = Config::load();
+    off.experimental_features = false;
+    off.save().expect("seed off");
+    ui.refresh(&Config::load(), &macros);
+    assert!(!ui.flow_atomic_rewrite.is_sensitive());
+    // Leave the sandbox on the shipped defaults: a later scenario refreshes
+    // with a default Config and `read()` starts from the file.
+    Config::default().save().expect("reset sandbox config");
+}
+
 /// Closing the experimental gate keeps every experimental value the user
 /// set: `read()` restores the file's values for the fields the gate locks,
 /// and the suggestion and word-keeping switches were missing from that
@@ -2823,7 +3284,6 @@ fn hotkey_action_choices_follow_the_experimental_switches() {
 fn experimental_gate_toggle_keeps_the_saved_values() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2833,7 +3293,6 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let saved = Config {
         experimental_features: true,
         suggest_words: true,
-        keep_composed_words: true,
         keep_repeats_raw: true,
         retone_committed: RetoneMode::Mark,
         echo_stale_enabled: true,
@@ -2842,9 +3301,9 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.suggest_words.is_active());
-    assert_eq!(ui.retone_committed.selected(), 1);
+    assert_eq!(ui.retone_choice.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
     // swap, so one save here used to wipe the file.
@@ -2854,10 +3313,6 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     let closed = Config::load();
     assert!(!closed.experimental_features);
     assert!(closed.suggest_words, "off must not wipe suggest_words");
-    assert!(
-        closed.keep_composed_words,
-        "off must not wipe keep_composed"
-    );
     assert!(closed.keep_repeats_raw, "off must not wipe keep_repeats");
     assert_eq!(
         closed.retone_committed,
@@ -2873,7 +3328,7 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
     assert!(ui.suggest_words.is_active(), "reopen restores the switch");
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
-    assert!(reopened.suggest_words && reopened.keep_composed_words && reopened.keep_repeats_raw);
+    assert!(reopened.suggest_words && reopened.keep_repeats_raw);
     assert_eq!(
         reopened.retone_committed,
         RetoneMode::Mark,
@@ -2890,7 +3345,6 @@ fn experimental_gate_toggle_keeps_the_saved_values() {
 fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -2906,7 +3360,7 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     };
     saved.save().expect("seed config");
     let on = Config::load();
-    ui.refresh(&on, &macros, &dictionary);
+    ui.refresh(&on, &macros);
     assert!(ui.preferred_backend.is_sensitive());
     assert_eq!(ui.preferred_backend.selected(), 4, "libei loads at index 4");
 
@@ -2928,7 +3382,7 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
     off.experimental_features = false;
     off.save().expect("seed off");
     let off = Config::load();
-    ui.refresh(&off, &macros, &dictionary);
+    ui.refresh(&off, &macros);
     assert!(!ui.preferred_backend.is_sensitive());
     assert_eq!(ui.preferred_backend.selected(), 0, "auto on display");
     ui.fire_save();
@@ -2963,14 +3417,13 @@ fn preferred_backend_combo_saves_loads_and_survives_the_gate() {
 fn format_combos_keep_presets_and_unknowns() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     let config = Config {
         time_format: TIME_FORMATS[1].into(),
         date_format: DATE_FORMATS[2].into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.time_format.selected(), 1, "preset selects its index");
     assert_eq!(ui.date_format.selected(), 2);
     assert_eq!(ui.read().time_format, TIME_FORMATS[1]);
@@ -3023,7 +3476,7 @@ fn format_combos_keep_presets_and_unknowns() {
     let mut unknown = config.clone();
     unknown.time_format = "%Hh%M-%S".into();
     unknown.date_format = "%Y-%m".into();
-    ui.refresh(&unknown, &macros, &dictionary);
+    ui.refresh(&unknown, &macros);
     assert_eq!(ui.read().time_format, "%Hh%M-%S", "unknown stays saved");
     assert_eq!(ui.read().date_format, "%Y-%m");
     assert!(
@@ -3034,7 +3487,7 @@ fn format_combos_keep_presets_and_unknowns() {
     // The appended items are temporary: a second refresh rebuilds the list
     // from the presets, so the unknown never stacks twice.
     let items = ui.time_format.model().map(|m| m.n_items());
-    ui.refresh(&unknown, &macros, &dictionary);
+    ui.refresh(&unknown, &macros);
     assert_eq!(
         ui.time_format.model().map(|m| m.n_items()),
         items,
@@ -3047,16 +3500,15 @@ fn format_combos_keep_presets_and_unknowns() {
 fn language_row_round_trips() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     let config = Config {
         language: "en".into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.language.selected(), 1, "English selects index 1");
     assert_eq!(ui.read().language, "en");
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert_eq!(
         ui.language.selected(),
         0,
@@ -3069,7 +3521,7 @@ fn language_row_round_trips() {
         language: "fr".into(),
         ..Config::default()
     };
-    ui.refresh(&config, &macros, &dictionary);
+    ui.refresh(&config, &macros);
     assert_eq!(ui.language.selected(), 0, "an unknown value selects vi");
     assert_eq!(ui.read().language, "vi", "an unknown value behaves as vi");
 }
@@ -3079,7 +3531,6 @@ fn language_row_round_trips() {
 fn nav_key_row_round_trips() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
 
     ui.refresh(
         &Config {
@@ -3087,7 +3538,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3095,7 +3545,7 @@ fn nav_key_row_round_trips() {
         "swallow selects index 1"
     );
     assert_eq!(ui.read().nav_key_while_preedit, "swallow");
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
         0,
@@ -3108,7 +3558,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3123,7 +3572,6 @@ fn nav_key_row_round_trips() {
             ..Config::default()
         },
         &macros,
-        &dictionary,
     );
     assert_eq!(
         ui.nav_key_while_preedit.selected(),
@@ -3258,8 +3706,7 @@ fn language_handler_rebuilds_both_ways() {
 fn save_round_skips_unchanged_files_and_stamps_self_writes() {
     let ui = widgets();
     let macros = Macros::load();
-    let dictionary = Dictionary::load();
-    ui.refresh(&Config::default(), &macros, &dictionary);
+    ui.refresh(&Config::default(), &macros);
     {
         let ui_for_save = Rc::clone(&ui);
         *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
@@ -3292,13 +3739,12 @@ fn save_round_skips_unchanged_files_and_stamps_self_writes() {
     assert!(ui.self_saved_mtime.get().is_some());
 }
 
-/// The mtimes of the four settings files, in config/macros/dictionary/emoji
-/// order; a missing file stamps as None.
+/// The mtimes of the three settings files, in config/macros/emoji order; a
+/// missing file stamps as None.
 fn file_stamps() -> Vec<Option<std::time::SystemTime>> {
     [
         crate::config::Config::path(),
         crate::macros::Macros::path(),
-        crate::macros::Dictionary::path(),
         crate::emoji::UserEmoji::path(),
     ]
     .into_iter()
@@ -3336,18 +3782,7 @@ fn poll_reloads_skips_self_writes() {
 #[test]
 fn a_save_only_rewrites_the_list_that_changed() {
     // The window compares the raw editor text with what it last wrote, so a
-    // knob change never re-parses (let alone rewrites) the personal dictionary
-    // (~7 ms to parse at 20k words).
-    let last = "học\nsinh\n";
-    assert_eq!(parse_dictionary(last).len(), 2);
-    assert_eq!(
-        parse_dictionary("học\n# cũ\n\nsinh\n"),
-        parse_dictionary(last)
-    );
-    assert_ne!(
-        parse_dictionary("học\nsinh\nviên\n"),
-        parse_dictionary(last)
-    );
+    // knob change never re-parses (let alone rewrites) a list nobody touched.
     assert_eq!(
         parse_macros("gs = giờ sáng\n= hỏng\nxx =\n"),
         vec![("gs".to_string(), "giờ sáng".to_string())]
@@ -3425,18 +3860,31 @@ fn the_restore_switch_saves_its_key() {
     assert!(ui.read().auto_correct, "on lands in the file");
 }
 
-/// The committed-word retone row sits on the experimental page, offers three
-/// choices, and lands its key in the config through the same funnel as the
-/// other combos.
+/// The committed-word retone row sits on the experimental page, offers five
+/// choices, and lands both config keys through the same funnel as the other
+/// combos.
 fn the_retone_switch_saves_its_key() {
     let ui = widgets();
     let _page = crate::gui::pages::experimental::build(&ui);
-    assert_eq!(ui.retone_committed.selected(), 0, "the feature ships off");
+    assert_eq!(ui.retone_choice.selected(), 0, "the feature ships off");
     // `read()` reports the file's experimental fields while the gate is off.
     ui.experimental_features.set_active(true);
-    ui.retone_committed.set_selected(1);
+    ui.retone_choice.set_selected(1);
     assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
-    ui.retone_committed.set_selected(2);
+    assert_eq!(
+        ui.read().retone_scope,
+        crate::config::RetoneScope::WordEnd,
+        "the in-place choice keeps the word-end scope"
+    );
+    ui.retone_choice.set_selected(2);
+    assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
+    assert_eq!(
+        ui.read().retone_scope,
+        crate::config::RetoneScope::Anywhere,
+        "the inside choice carries its own scope"
+    );
+    ui.retone_choice.set_selected(4);
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
+    assert_eq!(ui.read().retone_scope, crate::config::RetoneScope::Anywhere);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }
