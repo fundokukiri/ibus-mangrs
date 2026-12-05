@@ -270,6 +270,16 @@ fn the_backspace_row_carries_two_dropdowns() {
         dropdowns.iter().any(|d| *d == ui.backspace_tone_last_key),
         "the second dropdown shares the row"
     );
+    // The popups keep GTK's own rows and factory: a single press picks. The
+    // combos needed a rebuilt factory for that, and borrowing it here left the
+    // dropdowns needing several clicks.
+    for dd in [&ui.backspace_tone, &ui.backspace_tone_last_key] {
+        let views = descendants::<gtk4::ListView>(dd.upcast_ref());
+        assert!(
+            views.iter().all(|v| v.is_single_click_activate()),
+            "the popup keeps GTK's one-press pick"
+        );
+    }
     // The row's two answers round-trip through `read`.
     let page = crate::gui::pages::tune::build(&ui);
     let win = gtk4::Window::new();

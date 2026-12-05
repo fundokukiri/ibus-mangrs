@@ -346,8 +346,9 @@ pub(super) fn two_dropdown_row(
         let dd = gtk4::DropDown::new(Some(StringList::new(items)), gtk4::Expression::NONE);
         dd.set_valign(gtk4::Align::Center);
         dd.set_hexpand(false);
-        // Same popup rule as the combos: a press picks, hovering does not.
-        unset_hover_select(dd.upcast_ref());
+        // GTK's own popup and factory: a plain press picks, which is what the
+        // combos' custom factory had to rebuild for them. Turning single-click
+        // activate off without that factory left a press doing nothing here.
         dd
     };
     let left = make(first);
