@@ -739,6 +739,13 @@ impl Engine {
                 valid,
                 valid_prefix,
             } => {
+                // A correction still pending when the word breaks is the
+                // word: the wrapper popped a key the screen still shows
+                // (`việt` + two Backspaces + space is `viê `).
+                let word = match &folded_fix {
+                    Some((_, fix)) => fix.clone(),
+                    None => word,
+                };
                 // The per-key path lands its word here, not through
                 // `on_finish`: the strip's landed-word gate is set the same
                 // way — only a space keeps the next-word list.
@@ -955,6 +962,11 @@ impl Engine {
         // own key deletes a character of that and the correction for the rest
         // waits for the release (`tiếng` + two Backspaces at a hand that beats
         // the correction gives `tiên`, not `tiế`).
+        // A second Backspace before the first correction fired folds into it:
+        // the screen still shows the pre-correction text, so the application's
+        // own key deletes a character of that and the correction for the rest
+        // waits for the release. Dropping it instead would land the
+        // pre-correction word (`toàn` + two Backspaces + space gave `toan`).
         // A second Backspace before the first correction fired means the user
         // is deleting, not fixing: drop the pending rewrite (it would put back
         // the character this key removes).
@@ -1134,6 +1146,54 @@ impl Engine {
                     }
                     self.note_backspace_forwarded();
                     actions.push(Action::Forward);
+                    return actions;
+                }
+            }
+        }
+        // A tone key is the last raw key: the unikey walk gives the word back
+        // without it, so the screen edit is more than the one character the
+        // application's own Backspace deletes (`tiếng` + Backspace gives
+        // `tiêng`, not `tiến`). Deferred past the key release like the undone
+        // mark: injected deletes sent while the key is down never arrive.
+        let last_key_is_tone = self.wrapper.raw().chars().last().is_some_and(|k| {
+            crate::bamboo_wrapper::tone_keys(self.wrapper.method())
+                .contains(&k.to_ascii_lowercase())
+        });
+        if self.wrapper.has_composition()
+            && !(self.url_word || self.emoji_word)
+            && !self.tail_ends_word
+            && last_key_is_tone
+            // An undone mark has its own arm above: that word's raw keys are
+            // already the user's own deletion trail.
+            && !self.wrapper.undo_in_word()
+            && !self.wrapper.undid_mark()
+        {
+            let raw_now = self.wrapper.raw().to_string();
+            if self.wrapper.backspace().is_some() {
+                let want = encode(self.charset, &self.wrapper.output());
+                if want == replace_tail(&self.tail, 1, "") {
+                    // An ordinary letter: the plain path below pops it again.
+                    self.wrapper.replay_raw(&raw_now);
+                } else {
+                    if let Some((_, text)) = self.per_key_park.take() {
+                        actions.push(Action::CommitNow(text));
+                    }
+                    self.deferred_fix = Some((
+                        Instant::now()
+                            + Duration::from_millis(
+                                self.rule_tuning
+                                    .flow_backspace_restore_delay_ms
+                                    .unwrap_or(self.flow_backspace_restore_delay_ms),
+                            ),
+                        want,
+                    ));
+                    debug_log::log("del mode=per_key fix=mark");
+                    if !self.wrapper.has_composition() {
+                        self.release_word_mode();
+                    }
+                    // The key is consumed, not forwarded: the screen still
+                    // holds the marked word, so the correction measured
+                    // against it erases the mark's own character itself.
                     return actions;
                 }
             }

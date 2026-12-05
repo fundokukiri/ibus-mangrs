@@ -4015,26 +4015,33 @@ fn flow_per_key_backspace_keeps_tracking_across_mark_keys() {
     // reverse-map pops raw keys until the recomposition matches, so the
     // retype restores the word and a further delete stays tracked too.
     let mut e = per_key_engine(Mode::Flow);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
     type_str(&mut e, "vieejt");
     flush_per_key(&mut e);
     assert_eq!(e.tail, "việt");
     let actions = e.backspace().expect("backspace");
     assert_eq!(actions, vec![Action::Forward], "{actions:?}");
     assert_eq!(e.tail, "việ");
-    // Deleting into the marked vowel: four raw keys (`t`, `j` and both
-    // `e`) map to the one screen char this Backspace removes.
+    // The next press lands on the tone key, which Flow takes back like the
+    // other modes (`viê`, not the old `vi`): the engine owns that key.
     let actions = e.backspace().expect("backspace");
-    assert_eq!(actions, vec![Action::Forward], "{actions:?}");
-    assert_eq!(e.tail, "vi");
-    // Retyping the tail re-marks the whole word through one batch.
-    type_str(&mut e, "eejt");
-    assert_eq!(
-        e.per_key_park.as_ref().map(|(_, t)| t.as_str()),
-        Some("ệt"),
-        "the retype parks through the tracked word"
+    assert!(
+        !actions.contains(&Action::Forward),
+        "the engine owns the tone key's Backspace: {actions:?}"
     );
+    // The correction the press parked is the tone-free word, and the word
+    // stays live so a retype composes into it.
+    assert_eq!(
+        e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
+        Some("viê")
+    );
+    assert!(e.wrapper.has_composition(), "the word is still live");
+    // Retyping the tail stays raw in every mode once the tone key has been
+    // taken back (bamboo's own undo trail) — Flow must not differ here.
+    type_str(&mut e, "ejt");
     flush_per_key(&mut e);
-    assert_eq!(e.tail, "việt");
+    assert_eq!(e.tail, "vieejt");
 }
 
 #[test]
@@ -5389,9 +5396,12 @@ fn backspace_tone_skip_leaves_kept_compositions_alone() {
 }
 
 #[test]
-fn per_key_backspace_ignores_the_tone_skip() {
-    // The per-key reverse-map pass-through runs regardless of the
-    // dropdown: the real Backspace deletes the screen's last character.
+fn per_key_backspace_takes_a_tone_key_back() {
+    // A tone key under the caret is answered by the engine in Flow too: the
+    // same screen the other modes show (`hasfxjr` + Backspace is `hạ`, not
+    // `h`). The dropdown's tone model does not reach this arm — Flow keeps
+    // the unikey walk — and the key is consumed, not forwarded, so the
+    // correction is measured against a screen that still holds the word.
     let mut e = tone_engine(
         MethodConfig::Telex,
         Mode::Flow,
@@ -5407,9 +5417,21 @@ fn per_key_backspace_ignores_the_tone_skip() {
     type_str(&mut e, "hasfxjr");
     flush_per_key(&mut e);
     let actions = e.backspace().expect("backspace");
-    // The batch was flushed above: the pass-through is all that is left.
-    assert_eq!(actions, vec![Action::Forward], "{actions:?}");
-    assert_eq!(e.tail, "h");
+    assert!(
+        !actions.contains(&Action::Forward),
+        "the engine owns this press: {actions:?}"
+    );
+    flush_per_key(&mut e);
+    // The other modes' answer for the same script is the contract.
+    let mut preedit = tone_engine(
+        MethodConfig::Telex,
+        Mode::Preedit,
+        BackspaceToneConfig::WholeChar,
+    );
+    let (want, _) = type_replay_backspaces(&mut preedit, "hasfxjr\u{8} ");
+    type_str(&mut e, " ");
+    flush_per_key(&mut e);
+    assert_eq!(e.tail, want);
 }
 
 #[test]
@@ -8539,8 +8561,18 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
         Some("pú"),
         "the recomposition must land after the key's release"
     );
+    // The tone key under the caret is taken back, so this one does rewrite.
+    let mut e = per_key_engine(Mode::Flow);
+    let _ = type_str(&mut e, "vieetj");
+    let _ = flush_per_key(&mut e);
+    let _ = e.backspace();
+    assert_eq!(
+        e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
+        Some("viêt"),
+        "the tone key comes back, like the other modes"
+    );
     // A word whose recomposition IS one character shorter needs no rewrite.
-    for keys in ["vieetj", "tooi", "chao"] {
+    for keys in ["tooi", "chao"] {
         let mut e = per_key_engine(Mode::Flow);
         let _ = type_str(&mut e, keys);
         let _ = flush_per_key(&mut e);

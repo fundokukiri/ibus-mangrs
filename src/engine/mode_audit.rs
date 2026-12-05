@@ -1069,8 +1069,6 @@ fn flow_word_end_keeps_an_extendable_word_composed() {
 
 /// Backspace right after a tone key deletes the letter in Flow.
 #[test]
-#[ignore = "Flow's Backspace contract is the owner's call: the fix works, but it \
-            changes nine pinned Flow tests (the plain delete-and-recompose)"]
 fn flow_backspace_after_a_tone_key_takes_the_key_back() {
     // v1.3.2: "Backspace right after a tone key now takes that key back
     // instead of deleting the letter the user still needs: `u e s` (shown
@@ -1101,7 +1099,6 @@ fn flow_backspace_after_a_tone_key_takes_the_key_back() {
 
 /// The same Backspace, fast enough that the word end is still parked.
 #[test]
-#[ignore = "same owner decision as `flow_backspace_after_a_tone_key_takes_the_key_back`"]
 fn flow_backspace_after_a_tone_key_at_a_fast_pace_loses_a_letter() {
     // Two keys inside one parked batch: the batch commits the word as it
     // stood before the Backspace (`toàn`), then the user's own Backspace
