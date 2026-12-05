@@ -4457,11 +4457,21 @@ fn url_span_in_flow_holds_the_query_raw() {
     let mut e = Engine::new(Method::Telex, Mode::Flow);
     e.set_uinput_available(true);
     let url_actions = type_str(&mut e, "https://x.com?taikhoanf=1 ");
-    assert!(
-        !url_actions.iter().any(|a| matches!(
-            a,
-            Action::Commit(_) | Action::CommitNow(_) | Action::InjectBackspaces(_)
-        )),
+    // The word before the address lands first — a parked batch would be
+    // committed after the address and reorder it — and nothing inside the
+    // span is rewritten.
+    let edits: Vec<&Action> = url_actions
+        .iter()
+        .filter(|a| {
+            matches!(
+                a,
+                Action::Commit(_) | Action::CommitNow(_) | Action::InjectBackspaces(_)
+            )
+        })
+        .collect();
+    assert_eq!(
+        edits,
+        vec![&Action::CommitNow("https:".into())],
         "{url_actions:?}"
     );
     type_str(&mut e, "nhieeuf ");

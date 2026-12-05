@@ -1138,6 +1138,24 @@ fn flow_keeps_a_parked_word_across_a_word_end() {
     }
 }
 
+/// An address typed faster than the parked batch keeps its order.
+#[test]
+fn flow_keeps_a_url_in_order() {
+    // The URL bypass hands every address character straight to the
+    // application, so it overtook a batch still parked and the address came
+    // out reordered (`//example.com/a?b=c https:`). The batch lands first
+    // now, in the order the keys were typed.
+    for keys in ["https://example.com/a?b=c ", "www.example.com "] {
+        for mode in [Mode::Preedit, Mode::Flow] {
+            assert_eq!(
+                screen_of(mode, Pace::Fast, keys),
+                keys,
+                "{keys:?} in {mode:?} at a fast pace"
+            );
+        }
+    }
+}
+
 /// A delete-swallowing client gets two overlapping repairs, one letter short.
 #[test]
 fn surrounding_swallower_repair_loses_a_letter() {
