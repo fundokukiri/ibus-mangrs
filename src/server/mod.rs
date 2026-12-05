@@ -1974,6 +1974,17 @@ fn emit_with(
                     debug_log::log(&format!("del mode=backspace n={backspaces}"));
                     injected_since_commit += *backspaces;
                     injected_total += *backspaces;
+                    // The presses removed the drift and the common suffix;
+                    // that suffix has to come back behind their echoes, like
+                    // any commit that follows injected Backspaces.
+                    push_commit(
+                        engine,
+                        t,
+                        out,
+                        commit.clone(),
+                        &mut delete_failed,
+                        &mut injected_since_commit,
+                    );
                 } else if engine.delete_dropped() {
                     // Device gone on a delete-swallowing client: the
                     // protocol fallback pair would land nowhere and

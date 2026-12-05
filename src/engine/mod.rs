@@ -46,6 +46,8 @@ mod digit_debug;
 mod digit_probe2;
 #[cfg(test)]
 mod keys_workload_probe;
+#[cfg(test)]
+mod mode_audit;
 mod scoring;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -313,6 +315,10 @@ pub struct Engine {
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
     per_key_park: Option<(Instant, String)>,
+    /// The parked batch above carries a finished word, so the text parked
+    /// next belongs to a later word (`chao,` then a space). A word end
+    /// rewrites the whole parked region instead of only its own word.
+    park_spans_word: bool,
     /// The last per-key batch handed to the application, with the moment it
     /// went out. A report written before it landed must not shrink the base:
     /// the batch is already on its way (both channels keep their order), so
@@ -745,6 +751,7 @@ impl Engine {
             last_inject: None,
             timed_commits: Vec::new(),
             per_key_park: None,
+            park_spans_word: false,
             in_flight_batch: None,
             in_flight_landed: String::new(),
             word_mode: None,

@@ -705,6 +705,59 @@ fn emit_uses_the_selected_backend_not_uinput_statics() {
     );
 }
 
+/// The text a `CommitText` message carries: the IBusText's first field.
+fn committed_text(m: &Message) -> Option<String> {
+    let variant = m.read1::<Variant<Box<dyn RefArg>>>().ok()?;
+    let text = variant.0.as_iter()?.next()?.as_str().map(str::to_string);
+    text
+}
+
+#[test]
+fn emit_rewrite_by_backspace_types_the_suffix_back() {
+    // `RewriteByBackspace` is one repair in two halves: the real presses
+    // remove the drift and the common suffix, and `commit` types that suffix
+    // again (`surrounding::verify_surrounding`). With a working backend the
+    // presses go out — and the suffix has to reach the application with them,
+    // directly or held behind their echoes like any commit after injected
+    // Backspaces. Found by the four-mode audit: the presses went out and
+    // `toool` + Backspace + space on a delete-swallowing client in
+    // Surrounding ended as a blank instead of `too `.
+    let (injection, ops) = recorded_injection();
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    let mut out = Vec::new();
+    let injected = emit(
+        &mut e,
+        &injection,
+        &[Action::RewriteByBackspace {
+            backspaces: 2,
+            commit: "ê".into(),
+        }],
+        &mut out,
+    );
+    assert_eq!(injected, 2, "the batch counts toward the echo deferral");
+    assert_eq!(
+        *ops.lock().unwrap(),
+        vec![RecordedOp::Backspaces(2)],
+        "exactly one Backspace batch through the selected backend"
+    );
+    let mut typed: Vec<String> = out.iter().filter_map(committed_text).collect();
+    // Held behind the echoes: once they are accounted for it comes out.
+    for _ in 0..injected {
+        if e.take_injected_echo() {
+            typed.extend(e.note_echo_forwarded());
+        }
+    }
+    typed.extend(e.flush_deferred());
+    assert_eq!(
+        typed,
+        vec!["ê".to_string()],
+        "the suffix the presses removed is never typed back: {:?}",
+        member_names(&out)
+    );
+}
+
 #[test]
 fn relay_context_never_attempts_injection() {
     // Relayed Wayland clients lose injected keys; the engine bans
