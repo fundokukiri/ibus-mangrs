@@ -964,20 +964,29 @@ impl Engine {
     /// from there, the accepted cost of dropping the injection.
     pub(super) fn backspace_per_key(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
-        // A second Backspace before the first correction fired folds into it:
-        // the screen still shows the pre-correction text, so the application's
-        // own key deletes a character of that and the correction for the rest
-        // waits for the release (`tiếng` + two Backspaces at a hand that beats
-        // the correction gives `tiên`, not `tiế`).
-        // A second Backspace before the first correction fired folds into it:
-        // the screen still shows the pre-correction text, so the application's
-        // own key deletes a character of that and the correction for the rest
-        // waits for the release. Dropping it instead would land the
-        // pre-correction word (`toàn` + two Backspaces + space gave `toan`).
-        // A second Backspace before the first correction fired means the user
-        // is deleting, not fixing: drop the pending rewrite (it would put back
-        // the character this key removes).
-        self.deferred_fix = None;
+        // A second Backspace that beats the first correction is one more
+        // character off the corrected word, not a reason to drop the
+        // correction: the screen still shows the pre-correction text, so the
+        // correction is re-measured against it at the tick (`tiếng` + two
+        // Backspaces gives `tiên`, `toàn` + two gives `toa`).
+        if let Some((_, pending)) = self.deferred_fix.take() {
+            if self.fix_from_tone_key && !pending.is_empty() {
+                self.deferred_fix = Some((
+                    Instant::now()
+                        + Duration::from_millis(
+                            self.rule_tuning
+                                .flow_backspace_restore_delay_ms
+                                .unwrap_or(self.flow_backspace_restore_delay_ms),
+                        ),
+                    replace_tail(&pending, 1, ""),
+                ));
+                debug_log::log("del mode=per_key fix=fold");
+                return actions;
+            }
+            // Any other correction is dropped: the user is deleting, and the
+            // rewrite would put back the character this key removes.
+            self.fix_from_tone_key = false;
+        }
         // The last key undid a mark, so bamboo shows the raw keys
         // again (`chào` + `f` gives `chaof`). The wrapper works out the target
         // with the user's "Backspace xóa dấu" setting, exactly like the inline
@@ -1194,6 +1203,7 @@ impl Engine {
                             ),
                         want,
                     ));
+                    self.fix_from_tone_key = true;
                     debug_log::log("del mode=per_key fix=mark");
                     if !self.wrapper.has_composition() {
                         self.release_word_mode();

@@ -315,6 +315,10 @@ pub struct Engine {
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
     per_key_park: Option<(Instant, String)>,
+    /// The parked correction above came from a Backspace that took a tone key
+    /// back, so a second press is one more character off that word (the
+    /// undone-mark correction is not: there a repeat means deleting).
+    fix_from_tone_key: bool,
     /// The parked batch above carries a finished word, so the text parked
     /// next belongs to a later word (`chao,` then a space). A word end
     /// rewrites the whole parked region instead of only its own word.
@@ -751,6 +755,7 @@ impl Engine {
             last_inject: None,
             timed_commits: Vec::new(),
             per_key_park: None,
+            fix_from_tone_key: false,
             park_spans_word: false,
             in_flight_batch: None,
             in_flight_landed: String::new(),
@@ -983,6 +988,7 @@ impl Engine {
         self.landed_region.clear();
         self.region_plain = false;
         self.deferred_fix = None;
+        self.fix_from_tone_key = false;
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
         if !self.idle_commit_enabled {
@@ -2440,6 +2446,7 @@ impl Engine {
         self.landed_region.clear();
         self.region_plain = false;
         self.deferred_fix = None;
+        self.fix_from_tone_key = false;
         self.undo_key_at = None;
         self.repair_delete = None;
         self.release_word_mode();
@@ -3161,6 +3168,7 @@ impl Engine {
                 Instant::now() >= deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
             if deadline <= Instant::now() && (!self.backspace_down || overdue) {
                 self.deferred_fix = None;
+                self.fix_from_tone_key = false;
                 debug_log::log("del mode=backspace why=deferred_fix");
                 actions.extend(self.per_key_coalesce(want));
             }
