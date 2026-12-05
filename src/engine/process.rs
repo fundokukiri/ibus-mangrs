@@ -110,6 +110,13 @@ impl Engine {
         self.www_pending = false;
         if self.url_word {
             let mut actions = Vec::new();
+            // The address is typed straight into the application, key by key:
+            // a batch still parked would land after all of them and the URL
+            // came out reordered (`//example.com/a?b=c https:`). Land it now,
+            // in the order the keys were typed.
+            if let Some((_, text)) = self.per_key_park.take() {
+                actions.push(Action::CommitNow(text));
+            }
             if self.preedit_visible {
                 self.preedit_visible = false;
                 actions.push(Action::HidePreedit);
