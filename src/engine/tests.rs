@@ -3681,6 +3681,42 @@ fn per_key_delay_clamps_out_of_range_values() {
 }
 
 #[test]
+fn per_key_commit_waits_past_its_own_injection() {
+    // The server injects the batch's Backspaces on the engine's own thread,
+    // a pacing gap after each, and reports them once that returned: four
+    // take the whole park delay, so a deadline counted from the key press is
+    // already past. A commit sent in that same loop pass reaches the client
+    // before the compositor has forwarded the Backspaces, and they erase the
+    // new text instead of the old.
+    let mut e = per_key_engine(Mode::Flow);
+    // The raw keys have landed: the rewrite starts from them.
+    type_str(&mut e, "huong");
+    flush_per_key(&mut e);
+    let actions = type_str(&mut e, "w");
+    assert!(
+        actions.contains(&Action::InjectBackspaces(4)),
+        "{actions:?}"
+    );
+    if let Some((deadline, _)) = e.per_key_park.as_mut() {
+        *deadline = Instant::now() - Duration::from_millis(1);
+    }
+    // What the server reports once the paced injection returned.
+    e.add_injected(4);
+    let actions = e.tick();
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the commit left before its Backspaces were forwarded: {actions:?}"
+    );
+    // One delay past the last Backspace, the commit goes.
+    let actions = flush_per_key(&mut e);
+    assert_eq!(
+        actions,
+        vec![Action::CommitNow("ương".into())],
+        "{actions:?}"
+    );
+}
+
+#[test]
 fn flow_backspace_retrack_works_without_the_switch() {
     // Retrack is standard Flow code, not an experiment: `tungf` ␣ commits
     // `tùng `; Backspace deletes the last screen character — the shortened
