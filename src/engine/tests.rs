@@ -5349,6 +5349,40 @@ fn backspace_restore_chains_with_the_tone_key_handed_back() {
 }
 
 #[test]
+fn backspace_on_a_fallback_word_deletes_one_character() {
+    // `tooool` is raw-fallback text bamboo cannot recompose: `oo` made `ô`, the
+    // next `o` undid it. Backspace used to recompose the remaining keys and
+    // rewrite the word into a different text of the same length (`toool` ->
+    // `toooo`), which poisoned the keys after it (`tóo`). Every model now
+    // deletes one character and leaves the rest to the application.
+    // At the wrapper the press is handed over: nothing is composed after it,
+    // so the application's own Backspace deletes the character and no key can
+    // rewrite the word into `toooo`.
+    for tone in [
+        BackspaceToneConfig::WholeChar,
+        BackspaceToneConfig::WholeCharRestore,
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::UnikeyWalk,
+    ] {
+        let mut w = crate::bamboo_wrapper::BambooWrapper::new(
+            crate::bamboo_wrapper::Method::Telex,
+            bamboo_core::Config::default(),
+        );
+        for c in "tooool".chars() {
+            w.process_char(c);
+        }
+        assert_eq!(w.output(), "toool", "{tone:?}");
+        w.set_backspace_tone(tone);
+        assert!(
+            w.backspace().is_none(),
+            "{tone:?}: the press goes to the application"
+        );
+        assert!(!w.has_composition(), "{tone:?}");
+        assert_eq!(w.take_released().as_deref(), Some("toool"), "{tone:?}");
+    }
+}
+
+#[test]
 fn backspace_whole_char_restore_matches_whole_char_without_an_undo() {
     // A word that never lost its mark deletes exactly like WholeChar: one
     // visible character per Backspace.

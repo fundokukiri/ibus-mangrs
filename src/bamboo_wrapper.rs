@@ -214,6 +214,9 @@ pub struct BambooWrapper {
     kept_composition: bool,
     /// True while a word is being composed (raw belongs to it).
     composing: bool,
+    /// The text of a word this Backspace stopped composing: the caller has to
+    /// hand it to the application when the word lived in the preedit.
+    released: Option<String>,
     /// The composition output after the last operation (process, backspace,
     /// rebuild). `bamboo-core`'s `EditDelta` is relative to its internal
     /// `prev_preedit`, which `remove_last_output_char` does not refresh — so
@@ -233,6 +236,17 @@ pub struct BambooWrapper {
     /// Whether a tone key typed last comes back before the delete model runs
     /// (`backspace_tone_follow_style` off). On by default: the model runs.
     take_tone_key_back: bool,
+}
+
+/// What one Backspace model decided, so the caller knows whose press it is.
+enum Backspace {
+    /// The composition was rewritten to this edit.
+    Edit(Edit),
+    /// The model cannot express the shortened word: the word stops composing
+    /// and the application's own press deletes the character.
+    Released,
+    /// This model has nothing to say; the unikey undo handles the press.
+    Unikey,
 }
 
 impl BambooWrapper {
@@ -256,6 +270,7 @@ impl BambooWrapper {
             trail_live: false,
             kept_composition: false,
             composing: false,
+            released: None,
             last_output: String::new(),
             pending_commit: None,
             backspace_tone: BackspaceToneConfig::ToneFirst,
@@ -953,6 +968,7 @@ impl BambooWrapper {
             return None;
         }
         let old = self.output();
+        let old_raw = self.raw.clone();
         // A trailing tone key that is still ACTING is what the screen models
         // undo first, whatever the last visible letter is: the owner's `u e s`
         // shows `úe`, and deleting the last visible letter took the `e` off
@@ -977,29 +993,60 @@ impl BambooWrapper {
             self.pop_one();
             return Some(Self::edit_between(&old, &self.output()));
         }
+        // An undone mark comes back the same way in every model but "Xoá cả
+        // chữ": popping the key restores it (`chaof` -> `chào`, `áma` -> `ấm`).
+        // It needs a mark to come back to — a tone key typed last or a mark
+        // still standing on the earlier letters. A doubled vowel's collapsed
+        // `ô` counts as an undone mark too, and restoring that one rewrote the
+        // word instead of deleting a character (`toool` -> `toooo`).
+        let undid = std::mem::take(&mut self.undid_mark);
+        let restore_undone = undid
+            && !matches!(self.backspace_tone, BackspaceToneConfig::WholeChar)
+            && (tone_tail || has_tone_marker(&old));
         // ToneFirst engages only on a word that visibly carries a tone; a
         // kept composition (`hạo6`) stays with the unikey undo — its digits
         // are literal text, not tone keys. WholeChar is the screen model and
         // applies to every word.
-        let edit = match self.backspace_tone {
-            BackspaceToneConfig::ToneFirst if !self.kept_composition && has_tone_marker(&old) => {
-                self.backspace_tone_first(&old)
+        let decided = if restore_undone {
+            Backspace::Unikey
+        } else {
+            match self.backspace_tone {
+                // A kept composition's digits are literal text, not tone keys.
+                BackspaceToneConfig::ToneFirst if self.kept_composition => Backspace::Unikey,
+                BackspaceToneConfig::ToneFirst if has_tone_marker(&old) => self
+                    .backspace_tone_first(&old)
+                    .map_or(Backspace::Unikey, Backspace::Edit),
+                BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore => {
+                    self.backspace_whole_char(&old)
+                }
+                // ToneFirst without a tone keeps the unikey undo: its own
+                // contract pops the key that made the letter (`â` -> `a`).
+                BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk => {
+                    Backspace::Unikey
+                }
             }
-            BackspaceToneConfig::WholeChar => self.backspace_whole_char(&old),
-            // The last key took a mark off: pop it and the mark returns,
-            // then the screen model takes over from the next Backspace.
-            BackspaceToneConfig::WholeCharRestore if std::mem::take(&mut self.undid_mark) => None,
-            BackspaceToneConfig::WholeCharRestore => self.backspace_whole_char(&old),
-            // UnikeyWalk, and a ToneFirst word without a tone (the gate
-            // above): the unikey undo.
-            _ => None,
         };
-        if let Some(edit) = edit {
-            return Some(edit);
+        match decided {
+            Backspace::Edit(edit) => Some(edit),
+            // Nothing composed: the caller forwards the press and the text on
+            // screen loses the character the user asked for.
+            Backspace::Released => None,
+            Backspace::Unikey => {
+                self.pop_one();
+                let new = self.output();
+                // The undo removes a raw key; it may move a mark, but the
+                // letters stay. A pop that keeps the letter count and changes
+                // them is the composition rewriting fallback text instead of
+                // deleting (`tooool` -> `toooo`): hand the press over instead.
+                if new.chars().count() < old.chars().count() || same_base_letters(&old, &new) {
+                    Some(Self::edit_between(&old, &new))
+                } else {
+                    self.replay_raw(&old_raw);
+                    self.release_composition(&old);
+                    None
+                }
+            }
         }
-        self.pop_one();
-        let new = self.output();
-        Some(Self::edit_between(&old, &new))
     }
 
     /// Vietnamese IME convention (unikey): Backspace undoes the last typed
@@ -1087,7 +1134,7 @@ impl BambooWrapper {
     /// `hùn`: the tone would have to survive its own key) is rebuilt from
     /// the text instead — the tone state dies with the deleted character
     /// either way.
-    fn backspace_whole_char(&mut self, old: &str) -> Option<Edit> {
+    fn backspace_whole_char(&mut self, old: &str) -> Backspace {
         let target: String = old.chars().take(old.chars().count() - 1).collect();
         let original = self.raw.clone();
         let mut matched = false;
@@ -1113,12 +1160,45 @@ impl BambooWrapper {
                 })
                 .unwrap_or(false);
             if !rebuilt {
+                // Neither a raw prefix nor a rebuild reaches the shortened
+                // word. The raw-key undo still deletes something (`viẹt` ->
+                // `viet`) and that is what this press has always done; only
+                // when it keeps the letter count and changes the letters is it
+                // the composition rewriting fallback text (`toool` -> `toooo`,
+                // which then poisoned the keys after it into `tóo`). That press
+                // is handed to the application as a plain Backspace.
                 self.replay_raw(&original);
                 self.pop_one();
+                let popped = self.output();
+                if popped.chars().count() < old.chars().count() || same_base_letters(old, &popped) {
+                    return Backspace::Edit(Self::edit_between(old, &popped));
+                }
+                self.replay_raw(&original);
+                self.release_composition(old);
+                return Backspace::Released;
             }
         }
         let new = self.output();
-        Some(Self::edit_between(old, &new))
+        Backspace::Edit(Self::edit_between(old, &new))
+    }
+
+    /// Stop composing while the text stays on screen: the press that could not
+    /// be expressed becomes the application's own Backspace.
+    fn release_composition(&mut self, screen: &str) {
+        self.engine.reset();
+        // The text the application shows, not the raw replay's: bamboo does
+        // not recompose fallback text the way the live keys did. The word is
+        // the application's from here, so the next key's delta starts from
+        // nothing instead of erasing it.
+        self.released = Some(screen.to_string());
+        self.last_output.clear();
+        self.raw.clear();
+        self.output_override = None;
+        self.undo_in_word = false;
+        self.undid_mark = false;
+        self.kept_composition = false;
+        self.composing = false;
+        self.pending_commit = None;
     }
 
     /// The raw-key sequence that types `text` — the whole-char Backspace
@@ -1280,6 +1360,12 @@ impl BambooWrapper {
     /// back instead of reverting it (the keep switch or the VNI digit guard).
     pub fn kept_composition(&self) -> bool {
         self.kept_composition
+    }
+
+    /// The text of the word the last Backspace released, once: the preedit
+    /// transport has to commit it before the application's own press lands.
+    pub fn take_released(&mut self) -> Option<String> {
+        self.released.take()
     }
 
     pub fn has_composition(&self) -> bool {
@@ -1561,6 +1647,11 @@ fn strip_tone_keys(raw: &str, method: Method) -> String {
         out.push(c);
     }
     out
+}
+
+/// The same letters, marks aside: a unikey pop may move a mark, never a letter.
+pub(crate) fn same_base_letters(a: &str, b: &str) -> bool {
+    a.chars().map(base_letter).eq(b.chars().map(base_letter))
 }
 
 fn base_letter(c: char) -> char {
