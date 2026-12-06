@@ -344,7 +344,15 @@ subtitle = "Vietnamese or English"
 
 [rows.backspace_tone]
 title = "Delete tones with Backspace"
-subtitle = "Drop the tone or the letter"
+subtitle = "How one Backspace edits the word"
+
+[rows.backspace_tone.sub]
+first = "hạ + ⌫ → ha: the mark goes first, the letters stay"
+walk = "hạ + ⌫ → hã: one key back per press"
+one = "hạ + ⌫ → h: exactly one character per press"
+release = "tiếng + ⌫ → tiêng: the tone key typed last comes back"
+mark = "chào, f, ⌫ → chào: the mark taken off comes back"
+full = "tiếng + ⌫ → tiêng; chào, f, ⌫ → chào"
 
 [rows.nav_key_while_preedit]
 title = "Arrow keys while typing a word"
@@ -799,7 +807,7 @@ nav_key_while_preedit = "With a word still underlined, the arrow key moves the c
 hotkey_app_rule = "Opens the mode picker right at the caret. Assign the combo on the Shortcuts page."
 show_toasts = "Small bubbles on add, delete, export, import or extension install. Off stays silent, errors still show a dialog."
 learn_clear = "Only the suggestions you pick are recorded, never the keys you type. Erasing makes the engine learn from zero."
-backspace_tone = "Remove mark first: hạ becomes ha, then h. Delete whole character: hạ becomes h, one character per press. Unikey walk back: steps back through the keys as typed. Mark comes back: like Delete whole character, but a mark that was taken off returns."
+backspace_tone = "How one Backspace edits the word you are typing. The six entries are six ways to handle the mark, and the line under the row shows the picked one's example. Default: Delete & restore the mark."
 
 [groups.experimental.gate]
 title = "Turn on experimental"
