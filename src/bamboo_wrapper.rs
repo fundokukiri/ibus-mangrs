@@ -2243,16 +2243,35 @@ mod tests {
     }
 
     #[test]
-    fn legacy_charsets_encode_vietnamese() {
-        let unicode = "tiếng Việt";
-        for charset in [Charset::Tcvn3, Charset::Vni, Charset::Viqr, Charset::Viscii] {
-            let encoded = encode(charset, unicode);
-            assert_ne!(encoded, unicode, "{charset:?} must change diacritics");
+    fn every_charset_encodes_vietnamese() {
+        // One word carrying a toned vowel in the coda and a capital: the bytes
+        // are pinned from the charset tables this build carries, so a
+        // bamboo-core bump or an edited `to_bamboo` that moves a byte fails
+        // here instead of shipping a charset whose words come out wrong in
+        // silence.
+        for (charset, want) in [
+            (Charset::Unicode, "tiếng Việt"),
+            (Charset::Tcvn3, "tiÕng ViÖt"),
+            (Charset::Vni, "tieáng Vieät"),
+            (Charset::Viqr, "tie^'ng Vie^.t"),
+            (Charset::Viscii, "tiªng Vi®t"),
+            (Charset::Vps, "ti‰ng ViŒt"),
+            (Charset::Cp1258, "tiêìng Viêòt"),
+            (Charset::Bkhcm, "tiäng Vièt"),
+            (Charset::VietwareX, "tiãúng Viãût"),
+            (Charset::VietwareFull, "tiÕng ViÖt"),
+        ] {
+            assert_eq!(encode(charset, "tiếng Việt"), want, "{charset:?}");
+            // Plain ASCII survives every table: a charset that mangles `abc`
+            // corrupts every word, not only the toned ones.
+            assert_eq!(encode(charset, "abc 123"), "abc 123", "{charset:?}");
         }
-        assert_eq!(encode(Charset::Unicode, unicode), unicode);
         // NFD decomposes instead of changing letters (bamboo keeps the vowel
         // precomposed and splits off the tone).
-        assert_eq!(encode(Charset::Nfd, "ề"), "ê\u{300}");
+        assert_eq!(
+            encode(Charset::Nfd, "tiếng Việt"),
+            "tiê\u{301}ng Viê\u{323}t"
+        );
     }
 
     #[test]
