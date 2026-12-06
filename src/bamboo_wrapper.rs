@@ -1170,8 +1170,14 @@ impl BambooWrapper {
             self.output_override = Some(new.clone());
         }
         self.last_output = new;
-        // undo_in_word stays: the raw keys may still contain the undo
-        // sequence ("tooo"), so the poison guard must keep watching this word
+        // undo_in_word stays while raw keys are left: they may still contain
+        // the undo sequence ("tooo"), so the poison guard must keep watching
+        // this word. An empty composition is no word at all — the next key
+        // opens a fresh one, and a flag left standing exempted that word from
+        // its own raw restore (`left` stayed `lèt`).
+        if self.raw.is_empty() {
+            self.composing = false;
+        }
     }
 
     /// The delete/insert replay shape the callers rewrite with: a pure
@@ -2450,6 +2456,26 @@ mod tests {
         let mut w = parked();
         w.reset();
         assert!(w.take_released().is_none(), "a reset kept the old word");
+    }
+
+    #[test]
+    fn an_emptied_composition_is_a_new_word() {
+        // Deleting the whole word must not leave the undo flag behind: it
+        // describes one word, and the next word started from empty cannot
+        // inherit it. Live: `leff` (undo), four Backspaces, `left` — the
+        // word-end restore skipped and `lèt` stayed on screen.
+        let mut w = wrapper(Method::Telex);
+        type_str(&mut w, "leff");
+        assert!(w.undo_in_word(), "the double key undid the mark");
+        for _ in 0..4 {
+            let _ = w.backspace();
+        }
+        assert_eq!(w.raw(), "");
+        assert_eq!(w.output(), "");
+        assert!(!w.undo_in_word(), "no word is left to hold the flag");
+        type_str(&mut w, "left");
+        assert!(!w.undo_in_word(), "the new word starts clean");
+        assert_eq!(w.restore_raw(), "left", "the keys come back, not `lèt`");
     }
 
     #[test]
