@@ -156,10 +156,19 @@ pub enum Outcome {
     /// yet (preedit mode) can still decide.
     Finish {
         word: String,
-        raw: String,
+        keys: WordKeys,
         valid: bool,
         valid_prefix: bool,
     },
+}
+
+/// The keys of the word that just ended: every press, and the ones that still
+/// shape it — a tone key a later one replaced is no longer written back by a
+/// restore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordKeys {
+    pub raw: String,
+    pub restore: String,
 }
 
 pub struct BambooWrapper {
@@ -170,6 +179,15 @@ pub struct BambooWrapper {
     enabled: bool,
     /// Raw keys of the current word, tracked for macros and auto-restore.
     raw: String,
+    /// One flag per character of `raw`: true when a later tone key took over
+    /// the job this key did, so a restore leaves it out.
+    raw_superseded: Vec<bool>,
+    /// How many tone keys ran together, and where in `raw` that run started.
+    /// Three or more is the user cycling the mark over one vowel (`f`/`s`
+    /// toggling) and only the last key still shapes the word; two is how an
+    /// English word carries them literally (`cursor`).
+    tone_run: usize,
+    tone_run_start: usize,
     /// Composition display override while bamboo's own output is poisoned.
     output_override: Option<String>,
     /// A mark was undone in the current word (`tô` + 'o' → `too`). Bamboo's
@@ -257,6 +275,9 @@ impl BambooWrapper {
             config,
             enabled: true,
             raw: String::new(),
+            raw_superseded: Vec::new(),
+            tone_run: 0,
+            tone_run_start: 0,
             output_override: None,
             undo_in_word: false,
             undid_mark: false,
@@ -713,7 +734,14 @@ impl BambooWrapper {
             // be auto-restored to its raw keys.
             let valid = self.is_valid();
             let valid_prefix = self.is_valid_prefix();
-            let raw = std::mem::take(&mut self.raw);
+            let restore = self.restore_raw();
+            let keys = WordKeys {
+                raw: std::mem::take(&mut self.raw),
+                restore,
+            };
+            self.raw_superseded.clear();
+            self.tone_run = 0;
+            self.tone_run_start = 0;
             self.composing = false;
             self.engine.reset();
             self.last_output.clear();
@@ -729,7 +757,7 @@ impl BambooWrapper {
             self.repeat_watch = None;
             return Outcome::Finish {
                 word,
-                raw,
+                keys,
                 valid,
                 valid_prefix,
             };
@@ -739,6 +767,9 @@ impl BambooWrapper {
         // undo flag, which describes exactly one word.
         if !self.composing {
             self.raw.clear();
+            self.raw_superseded.clear();
+            self.tone_run = 0;
+            self.tone_run_start = 0;
             self.composing = true;
             self.undo_in_word = false;
             self.undid_mark = false;
@@ -784,6 +815,47 @@ impl BambooWrapper {
             new_output = self.engine.output_str().to_string();
         }
         let mut edit = self.delta_from_last(&new_output);
+        // The raw keys keep every press — the Backspace tone models walk back
+        // through them (`hasfxjr` + Backspace lands on the previous tone) — but
+        // a key that only moved the mark another tone key had already put there
+        // does nothing any more, so a restore must not write it back: twelve
+        // `f`/`s` presses left fifteen keys for a four-letter word.
+        let tone_key = tone_keys(self.method).contains(&c);
+        let moved_the_mark = tone_key && edit.delete_chars == 1 && {
+            let before: Vec<char> = self.last_output.chars().collect();
+            let after: Vec<char> = new_output.chars().collect();
+            let moved = |a: &char, b: &char| a != b && is_tone_marked(*a) && is_tone_marked(*b);
+            before.len() == after.len()
+                && before
+                    .iter()
+                    .zip(&after)
+                    .filter(|(a, b)| moved(a, b))
+                    .count()
+                    == 1
+                && before
+                    .iter()
+                    .zip(&after)
+                    .all(|(a, b)| a == b || strip_tone_char(*a) == strip_tone_char(*b))
+        };
+        if tone_key {
+            if self.tone_run == 0 {
+                self.tone_run_start = self.raw.chars().count().saturating_sub(1);
+            }
+            self.tone_run += 1;
+            // From the third key on the presses are one tone being cycled and
+            // only the newest key still shapes the word. Two keys stay apart:
+            // an English word writes them literally (`cursor`).
+            if moved_the_mark && self.tone_run >= 3 {
+                let last = self.raw.chars().count();
+                if let Some(flags) = self.raw_superseded.get_mut(self.tone_run_start..last - 1) {
+                    flags.fill(true);
+                }
+            }
+        } else {
+            self.tone_run = 0;
+            self.tone_run_start = 0;
+        }
+        self.raw_superseded.push(false);
         // After an undo, one keypress growing the text by more than one
         // character means the hidden state resurfaced ("too" + 'l' →
         // "toool"). Try a clean rebuild from the raw keys; if that is
@@ -1065,6 +1137,7 @@ impl BambooWrapper {
     /// hidden transforms nondeterministically ("toool"+BS stayed "tool",
     /// retype-after-BS corrupted marks — open-questions #9/#10).
     fn pop_one(&mut self) {
+        self.raw_superseded.pop();
         // A hold's raw trail has output == raw; recomposition would
         // collapse the trailing pair ("oo" → "ô") and eat a second
         // visible char — keep the raw semantics. A marked word (output
@@ -1420,6 +1493,20 @@ impl BambooWrapper {
     /// The raw keystrokes of the current word.
     pub fn raw(&self) -> &str {
         &self.raw
+    }
+
+    /// The raw keys without the ones a later tone key made redundant: what a
+    /// restore writes back to the application. The full `raw` stays for the
+    /// Backspace tone models, which walk back through every press.
+    pub fn restore_raw(&self) -> String {
+        // A raw key that did not go through the ordinary path (a replay, an
+        // escape) leaves the mask short; those keys are never superseded.
+        self.raw
+            .chars()
+            .enumerate()
+            .filter(|(i, _)| !self.raw_superseded.get(*i).copied().unwrap_or(false))
+            .map(|(_, c)| c)
+            .collect()
     }
 
     /// Rebuild a LIVE composition from screen text: replay the keys the
@@ -1881,11 +1968,11 @@ mod tests {
         // The word-end auto-restore must not undo the abbreviation: the
         // finished word is "đc", not the raw keys.
         if let Outcome::Finish {
-            word, raw, valid, ..
+            word, keys, valid, ..
         } = w.process_char(' ')
         {
             assert_eq!(word, "đc");
-            assert_eq!(raw, "ddc");
+            assert_eq!(keys.raw, "ddc");
             assert!(valid, "abbrev_fixed must skip auto-restore");
         } else {
             panic!("space must finish the word");
@@ -1934,7 +2021,10 @@ mod tests {
             w.process_char(' '),
             Outcome::Finish {
                 word: "việt".into(),
-                raw: "vieejt".into(),
+                keys: WordKeys {
+                    raw: "vieejt".into(),
+                    restore: "vieejt".into()
+                },
                 valid: true,
                 valid_prefix: true
             }
@@ -1953,7 +2043,10 @@ mod tests {
             w.process_char('_'),
             Outcome::Finish {
                 word: "tung".into(),
-                raw: "tung".into(),
+                keys: WordKeys {
+                    raw: "tung".into(),
+                    restore: "tung".into()
+                },
                 valid: true,
                 valid_prefix: true
             }
@@ -2128,13 +2221,13 @@ mod tests {
         // The word counts as valid: no auto-restore to the raw keys.
         if let Outcome::Finish {
             word,
-            raw,
+            keys,
             valid,
             valid_prefix,
         } = w.process_char(' ')
         {
             assert_eq!(word, "hạo6");
-            assert_eq!(raw, "hao123456");
+            assert_eq!(keys.raw, "hao123456");
             assert!(valid && valid_prefix);
         } else {
             panic!("space must finish the word");
@@ -2357,6 +2450,43 @@ mod tests {
         let mut w = parked();
         w.reset();
         assert!(w.take_released().is_none(), "a reset kept the old word");
+    }
+
+    #[test]
+    fn a_replaced_tone_key_leaves_the_raw_keys() {
+        // Twelve alternating `f`/`s` presses used to leave fifteen raw keys
+        // for `li` + `t`, and a word-end restore then wrote all of them into
+        // the application. From the third press on it is one cycled tone.
+        let mut w = wrapper(Method::Telex);
+        type_str(&mut w, "lif");
+        assert_eq!(w.restore_raw(), "lif");
+        type_str(&mut w, "s");
+        // Two tone keys in a row stay apart: an English word writes them out
+        // (`cursor` keeps both its `r` and its `s`).
+        assert_eq!(w.restore_raw(), "lifs");
+        type_str(&mut w, "fsfsfsfsfs");
+        assert_eq!(
+            w.restore_raw(),
+            "lis",
+            "from the third press on the run is one cycled tone"
+        );
+        // The full raw keeps every press: the Backspace tone models walk it.
+        assert_eq!(w.raw(), "lifsfsfsfsfsfs");
+        type_str(&mut w, "tf");
+        assert_eq!(
+            w.restore_raw(),
+            "listf",
+            "a letter between the marks keeps both sides"
+        );
+        // An English word whose two tone letters are literal keeps both.
+        let mut w = wrapper(Method::Telex);
+        type_str(&mut w, "cursor");
+        assert_eq!(w.restore_raw(), "cursor");
+        // An undone mark is two keys the user really pressed (`pussh`): the
+        // mark leaves, so both keys survive.
+        let mut w = wrapper(Method::Telex);
+        type_str(&mut w, "pussh");
+        assert_eq!(w.restore_raw(), "pussh");
     }
 
     #[test]
