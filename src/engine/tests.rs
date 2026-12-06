@@ -10144,3 +10144,92 @@ fn an_emptied_word_does_not_poison_the_next_one() {
         }
     }
 }
+
+#[test]
+fn the_six_backspace_choices_differ_where_they_should() {
+    use crate::config::BackspaceToneConfig as B;
+    // One row per visible choice (`BACKSPACE_TONE_CHOICES`): the model and the
+    // tone-key flag behind it, then what each script leaves on screen. Every
+    // pair of rows differs in at least one column, so no two entries are the
+    // same feature twice.
+    let scripts = [
+        "haj\u{8}",         // hạ + Backspace
+        "hasf\u{8}",        // hạ then s (mark cycled) + Backspace
+        "tieengs\u{8}",     // tiếng + Backspace
+        "chaoff\u{8}",      // chào, f undoes the mark, Backspace
+        "vieejt\u{8}\u{8}", // việt + two Backspaces
+        "too\u{8}",         // too + Backspace
+        "haj\u{8}\u{8}",    // hạ + two Backspaces
+    ];
+    let choices = [
+        (
+            "Gỡ dấu trước",
+            B::ToneFirst,
+            true,
+            ["ha", "ha", "tiêng", "chào", "viê", "to", "h"],
+        ),
+        (
+            "Lùi từng phím",
+            B::UnikeyWalk,
+            true,
+            ["ha", "há", "tiêng", "chào", "viê", "to", "h"],
+        ),
+        (
+            "Xóa từng ký tự",
+            B::WholeChar,
+            true,
+            ["h", "h", "tiến", "chao", "vi", "t", ""],
+        ),
+        (
+            "Xóa & nhả phím",
+            B::WholeChar,
+            false,
+            ["ha", "há", "tiêng", "chao", "viê", "t", "h"],
+        ),
+        (
+            "Xóa & hoàn dấu",
+            B::WholeCharRestore,
+            true,
+            ["h", "h", "tiến", "chào", "vi", "t", ""],
+        ),
+        (
+            "Xóa đầy đủ",
+            B::WholeCharRestore,
+            false,
+            ["ha", "há", "tiêng", "chào", "viê", "t", "h"],
+        ),
+    ];
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for (name, model, follow, expected) in choices {
+            for (script, expected) in scripts.iter().zip(expected) {
+                let mut e = engine(
+                    mode,
+                    Config {
+                        mode: mode.into(),
+                        backspace_tone: model,
+                        backspace_tone_follow_style: follow,
+                        ..Config::default()
+                    },
+                );
+                let (screen, _) = type_replay_backspaces(&mut e, &format!("{script} "));
+                assert_eq!(screen, format!("{expected} "), "{name} {mode:?} {script:?}");
+            }
+        }
+    }
+    // And the rows really are all different: a duplicated pair would mean the
+    // row offers the same behaviour twice.
+    for i in 0..choices.len() {
+        for j in (i + 1)..choices.len() {
+            assert_ne!(
+                choices[i].3, choices[j].3,
+                "{} and {} read the same",
+                choices[i].0, choices[j].0
+            );
+        }
+    }
+}

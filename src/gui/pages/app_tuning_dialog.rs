@@ -129,7 +129,7 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "backspace_tone",
                 title: "Xóa dấu bằng Backspace",
                 pairs: crate::gui::BACKSPACE_TONE_MODES,
-                values: crate::gui::BACKSPACE_TONE_VALUES,
+                values: crate::gui::BACKSPACE_TONE_MODEL_VALUES,
             },
             Row::Pick {
                 key: "nav_key_while_preedit",

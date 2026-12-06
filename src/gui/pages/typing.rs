@@ -16,6 +16,39 @@ use super::*;
 /// rebuilt for every pick, so poking "the first label" of the internal
 /// ListView either raced the item bind or targeted another pooled item —
 /// the value then sat at the default alignment until the window reopened.
+/// The Backspace row's subtitle: the behaviour spelled out with the keys the
+/// user pressed, in the window's language. The index is the dropdown's order
+/// (`BACKSPACE_TONE_CHOICES`).
+pub(crate) fn backspace_tone_line(choice: u32) -> String {
+    let (key, vi) = match choice {
+        1 => (
+            "rows.backspace_tone.sub.walk",
+            "hạ + ⌫ → hã: lùi đúng một phím đã bấm",
+        ),
+        2 => (
+            "rows.backspace_tone.sub.one",
+            "hạ + ⌫ → h: mỗi lần xoá một ký tự",
+        ),
+        3 => (
+            "rows.backspace_tone.sub.release",
+            "tiếng + ⌫ → tiêng: xoá chữ, nhả phím dấu gõ cuối",
+        ),
+        4 => (
+            "rows.backspace_tone.sub.mark",
+            "chào + f, ⌫ → chào: xoá chữ, dấu vừa gỡ hiện lại",
+        ),
+        5 => (
+            "rows.backspace_tone.sub.full",
+            "tiếng + ⌫ → tiêng, chào + f, ⌫ → chào: nhả phím và hoàn dấu",
+        ),
+        _ => (
+            "rows.backspace_tone.sub.first",
+            "hạ + ⌫ → ha: gỡ dấu trước, chữ còn nguyên",
+        ),
+    };
+    t(key, vi)
+}
+
 pub(crate) fn widen_value(row: &adw::ComboRow) {
     if let Some(view) = combo_value_view(row) {
         view.set_hexpand(true);

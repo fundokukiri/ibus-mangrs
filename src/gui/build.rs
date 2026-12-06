@@ -135,18 +135,22 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.bracket.subtitle", "[ và ] ra ơ, ư theo vị trí"),
         &labels(ON_OFF_MODES),
     );
-    // Two dropdowns on one row: the tone model, and beside it whether that
-    // model also rules a tone key typed last.
-    let (backspace_tone_row, backspace_tone, backspace_tone_last_key) = two_dropdown_row(
+    // One dropdown, one choice: the six behaviours the tone models really
+    // have, since the tone-key flag only moves the two whole-character ones.
+    // The subtitle spells out the behaviour with an example that follows the
+    // picked entry.
+    let backspace_tone_row = combo_row(
         &t("rows.backspace_tone.title", "Xóa dấu bằng Backspace"),
-        &t("rows.backspace_tone.subtitle", "Cách xoá dấu khi Backspace"),
-        &labels(BACKSPACE_TONE_MODES),
-        &labels(BACKSPACE_TONE_LAST_KEY),
+        &pages::typing::backspace_tone_line(0),
+        &labels(BACKSPACE_TONE_CHOICES),
     );
-    backspace_tone_last_key.set_tooltip_text(Some(&t(
-        "tips.backspace_tone_last_key",
-        "Phím dấu gõ cuối từ: theo kiểu xoá bên cạnh (tiếng + Backspace → tiến), hay lấy lại phím dấu trước (tiếng + Backspace → tiêng).",
-    )));
+    let backspace_tone = backspace_tone_row.clone();
+    {
+        let row = backspace_tone_row.clone();
+        backspace_tone.connect_selected_notify(move |combo| {
+            row.set_subtitle(&pages::typing::backspace_tone_line(combo.selected()));
+        });
+    }
     let nav_key_while_preedit = combo_row(
         &t(
             "rows.nav_key_while_preedit.title",
@@ -734,7 +738,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         bracket,
         backspace_tone_row,
         backspace_tone,
-        backspace_tone_last_key,
         nav_key_while_preedit,
         em_dash,
         auto_capitalize,

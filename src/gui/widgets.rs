@@ -333,31 +333,6 @@ pub(super) fn action_row(title: &str, subtitle: &str) -> adw::ActionRow {
     row
 }
 
-/// A row whose suffix carries two dropdowns side by side: one question with
-/// two answers about the same thing, so they read as one line.
-pub(super) fn two_dropdown_row(
-    title: &str,
-    subtitle: &str,
-    first: &[&str],
-    second: &[&str],
-) -> (adw::ActionRow, gtk4::DropDown, gtk4::DropDown) {
-    let row = action_row(title, subtitle);
-    let make = |items: &[&str]| {
-        let dd = gtk4::DropDown::new(Some(StringList::new(items)), gtk4::Expression::NONE);
-        dd.set_valign(gtk4::Align::Center);
-        dd.set_hexpand(false);
-        // GTK's own popup and factory: a plain press picks, which is what the
-        // combos' custom factory had to rebuild for them. Turning single-click
-        // activate off without that factory left a press doing nothing here.
-        dd
-    };
-    let left = make(first);
-    let right = make(second);
-    row.add_suffix(&left);
-    row.add_suffix(&right);
-    (row, left, right)
-}
-
 /// One width for every merged-row value control: the rows must read as a
 /// balanced column, not some boxes short and some long. In pixels, not
 /// width_chars — the spin's built-in arrow stack makes a 12-char spin
