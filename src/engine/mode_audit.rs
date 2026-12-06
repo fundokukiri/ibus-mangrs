@@ -1423,3 +1423,23 @@ fn surrounding_swallower_repair_loses_a_letter() {
         "`toool` + Backspace + space on a client that swallows protocol deletes"
     );
 }
+
+/// A tone key that only moved the mark must not pile up in the raw keys: a
+/// word-end restore would write the whole pile into the application.
+#[test]
+fn a_retone_does_not_pile_up_raw_keys() {
+    // The owner's sequence (measured live: fifteen raw keys for `lítf`).
+    let script = "lift\u{8}\u{8}\u{8}lit\u{8}fsfsfsfsfsfstf\nend";
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        assert_eq!(
+            screen_of(mode, Pace::Slow, script),
+            "listf\nend",
+            "in {mode:?}"
+        );
+    }
+}

@@ -241,10 +241,11 @@ impl Engine {
             }
             Outcome::Finish {
                 word,
-                raw,
+                keys,
                 valid,
                 valid_prefix,
             } => {
+                let raw = keys.raw.clone();
                 if self.emoji_word && c == ':' {
                     // The closing ':' of a shortcode: try the rewrite while
                     // the flag is still up (`uinput_rewrite` keys its
@@ -263,7 +264,7 @@ impl Engine {
                     actions.extend(self.on_finish(
                         mode,
                         word,
-                        raw,
+                        keys,
                         valid,
                         valid_prefix,
                         CandidateEnd::Close,
@@ -281,7 +282,7 @@ impl Engine {
                 // The word just ended on this terminator: record URL
                 // evidence (`://` scheme, `www.`) before the state is cleared.
                 self.note_url_pending(&raw, c);
-                actions.extend(self.on_finish(mode, word, raw, valid, valid_prefix, candidate));
+                actions.extend(self.on_finish(mode, word, keys, valid, valid_prefix, candidate));
                 // The terminator itself reaches the application last.
                 self.note_char(c);
                 actions.extend(self.suggest_step());
@@ -487,7 +488,8 @@ impl Engine {
     /// `macro_in_off_mode` is set (the wrapper tracks the raw keys).
     fn process_char_off(&mut self, c: char) -> Vec<Action> {
         match self.wrapper.process_char(c) {
-            Outcome::Finish { raw, valid, .. } => {
+            Outcome::Finish { keys, valid, .. } => {
+                let raw = keys.raw;
                 if self.emoji_word && c == ':' {
                     // The closing ':' of a shortcode in Off mode: the name
                     // is the tracked tail (everything is raw here).
@@ -580,7 +582,9 @@ impl Engine {
             return exp;
         }
         if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid) {
-            return raw.to_string();
+            // The keys a later tone key made redundant stay out: the user's
+            // `f`/`s` toggles are one tone, not fifteen letters.
+            return self.wrapper.restore_raw();
         }
         word
     }
@@ -629,7 +633,7 @@ impl Engine {
             && (!word.contains(['w', 'W'])
                 || crate::bamboo_wrapper::has_buried_foreign_tone(word))
             && impossible)
-            .then(|| raw.to_string())
+            .then(|| self.wrapper.restore_raw())
     }
 
     fn should_auto_restore(&self, word: &str, raw: &str, valid_prefix: bool, valid: bool) -> bool {
@@ -803,7 +807,7 @@ impl Engine {
             }
             Outcome::Finish {
                 word,
-                raw,
+                keys,
                 valid,
                 valid_prefix,
             } => {
@@ -818,7 +822,7 @@ impl Engine {
                 // `on_finish`: the strip's landed-word gate is set the same
                 // way — only a space keeps the next-word list.
                 self.strip_landing = !word.is_empty() && self.strip_key == Some(' ');
-                actions.extend(self.on_finish_uinput(mode, word, raw, valid, valid_prefix, c));
+                actions.extend(self.on_finish_uinput(mode, word, keys, valid, valid_prefix, c));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
                 actions.extend(self.suggest_step());
@@ -1390,11 +1394,13 @@ impl Engine {
         &mut self,
         mode: Mode,
         word: String,
-        raw: String,
+        keys: crate::bamboo_wrapper::WordKeys,
         valid: bool,
         valid_prefix: bool,
         c: char,
     ) -> Vec<Action> {
+        let restore_raw = keys.restore;
+        let raw = keys.raw;
         // The key that just arrived closed the word and is the last character
         // of the tracked region: Backspace erases that key, not the word.
         self.tail_ends_word = true;
@@ -1470,10 +1476,11 @@ impl Engine {
             // sentence starts lowercase. The app holds the composed word,
             // so even an unchanged `text` needs it (the coalesce diffs
             // against what really landed).
+            let restore = restore_raw;
             let text = if cap {
-                capitalize_first(&raw)
+                capitalize_first(&restore)
             } else {
-                raw.clone()
+                restore
             };
             return self.uinput_rewrite(&text, Some(c), word.chars().count());
         }
@@ -1545,13 +1552,13 @@ impl Engine {
         &mut self,
         mode: Mode,
         word: String,
-        raw: String,
+        keys: crate::bamboo_wrapper::WordKeys,
         valid: bool,
         valid_prefix: bool,
         candidate: CandidateEnd,
     ) -> Vec<Action> {
         self.strip_landing = !word.is_empty() && self.strip_key == Some(' ');
-        let mut actions = self.on_finish_inner(mode, word, raw, valid, valid_prefix, candidate);
+        let mut actions = self.on_finish_inner(mode, word, keys, valid, valid_prefix, candidate);
         // The state-B surface: only when the in-flight word is actually
         // gone. The wrapper releases the word lazily — its output can still
         // be the finished word here — and re-running the state-A step on
@@ -1568,11 +1575,13 @@ impl Engine {
         &mut self,
         mode: Mode,
         word: String,
-        raw: String,
+        keys: crate::bamboo_wrapper::WordKeys,
         valid: bool,
         valid_prefix: bool,
         candidate: CandidateEnd,
     ) -> Vec<Action> {
+        let restore_raw = keys.restore;
+        let raw = keys.raw;
         let mut actions = self.hide_if_visible();
         // The strip's context memory: the word as Finish carried it, before
         // the macro/auto-restore rewrites below replace what actually lands
@@ -1644,14 +1653,15 @@ impl Engine {
             // nothing to restore.
             && (!inline || self.deletes_allowed() || forwards_delete(mode))
         {
+            let restore = restore_raw;
             if inline && !self.tail.is_empty() {
                 actions.push(self.delete_action(
                     mode,
                     self.tail.chars().count() as u32,
-                    raw.chars().count(),
+                    restore.chars().count(),
                 ));
             }
-            actions.push(Action::Commit(raw.clone()));
+            actions.push(Action::Commit(restore.clone()));
             // Word ended (see the macro branch above): the forwarded terminator
             // is not ours, so the tracked tail must go.
             if let Some(c) = raw.chars().last() {

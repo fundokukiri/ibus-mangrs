@@ -845,7 +845,10 @@ impl Engine {
         if self.preedit_commit_pending() {
             // Word-end path: a macro expands and an invalid word is restored,
             // exactly as on a terminator. No key is forwarded here.
-            let raw = self.wrapper.raw().to_string();
+            let keys = crate::bamboo_wrapper::WordKeys {
+                raw: self.wrapper.raw().to_string(),
+                restore: self.wrapper.restore_raw(),
+            };
             let valid = self.wrapper.is_valid();
             let valid_prefix = self.wrapper.is_valid_prefix();
             // A shortcode candidate word never word-macro-expands here.
@@ -857,7 +860,7 @@ impl Engine {
             let mut finished = self.on_finish(
                 Mode::Preedit,
                 pending.clone(),
-                raw,
+                keys,
                 valid,
                 valid_prefix,
                 candidate,
@@ -2437,7 +2440,10 @@ impl Engine {
         // path (macros expand, invalid words restore). Must run before
         // `drop_pending_word` resets the wrapper.
         if commit_preedit && !pending.is_empty() {
-            let raw = self.wrapper.raw().to_string();
+            let keys = crate::bamboo_wrapper::WordKeys {
+                raw: self.wrapper.raw().to_string(),
+                restore: self.wrapper.restore_raw(),
+            };
             let valid = self.wrapper.is_valid();
             let valid_prefix = self.wrapper.is_valid_prefix();
             // A shortcode candidate word never word-macro-expands here.
@@ -2449,7 +2455,7 @@ impl Engine {
             let mut finished = self.on_finish(
                 Mode::Preedit,
                 pending.clone(),
-                raw,
+                keys,
                 valid,
                 valid_prefix,
                 candidate,
@@ -3228,7 +3234,10 @@ impl Engine {
                 .is_some_and(|t| t.elapsed().as_millis() as u64 >= idle_ms)
         {
             let pending = self.wrapper.output().to_string();
-            let raw = self.wrapper.raw().to_string();
+            let keys = crate::bamboo_wrapper::WordKeys {
+                raw: self.wrapper.raw().to_string(),
+                restore: self.wrapper.restore_raw(),
+            };
             let valid = self.wrapper.is_valid();
             let valid_prefix = self.wrapper.is_valid_prefix();
             let candidate = if self.emoji_word {
@@ -3239,7 +3248,7 @@ impl Engine {
             let mut finished = self.on_finish(
                 Mode::Preedit,
                 pending.clone(),
-                raw.clone(),
+                keys,
                 valid,
                 valid_prefix,
                 candidate,
@@ -3249,7 +3258,10 @@ impl Engine {
             self.tail.clear();
             self.repair_delete = None;
             self.release_word_mode();
-            self.idle_committed = Some((raw, encode(self.charset, &pending)));
+            self.idle_committed = Some((
+                self.wrapper.raw().to_string(),
+                encode(self.charset, &pending),
+            ));
             debug_log::log(&format!("buf commit=idle len={}", pending.chars().count()));
             actions.extend(finished);
             // The in-flight word is gone: close the strip with the commit
