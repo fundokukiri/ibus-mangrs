@@ -859,11 +859,6 @@ fn build_inner(
         }
         {
             let s = save.clone();
-            ui.backspace_tone_last_key
-                .connect_selected_notify(move |_| s());
-        }
-        {
-            let s = save.clone();
             ui.nav_key_while_preedit
                 .connect_selected_notify(move |_| s());
         }

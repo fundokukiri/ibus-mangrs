@@ -163,7 +163,7 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     language_row_round_trips();
     nav_key_row_round_trips();
-    the_backspace_row_carries_two_dropdowns();
+    the_backspace_row_offers_six_behaviours();
     language_switch_rebuilds_the_window();
     language_handler_rebuilds_both_ways();
     save_round_skips_unchanged_files_and_stamps_self_writes();
@@ -188,10 +188,10 @@ fn labels_follow_the_language() {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Xoá dấu trước");
+    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Gỡ dấu trước");
     assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
-    assert_eq!(labels(BACKSPACE_TONE_MODES)[0], "Remove mark first");
+    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Remove the mark");
     assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.
@@ -260,27 +260,40 @@ fn combo_value_stays_right_after_a_pick() {
     assert_eq!(label.xalign(), 1.0, "a pick must not reset the alignment");
 }
 
-/// The Backspace row carries two dropdowns: the tone model and, beside it,
-/// whether that model also rules a tone key typed last.
-fn the_backspace_row_carries_two_dropdowns() {
-    let ui = widgets();
-    let dropdowns = descendants::<gtk4::DropDown>(ui.backspace_tone_row.upcast_ref());
-    assert_eq!(dropdowns.len(), 2, "one row, two dropdowns");
-    assert!(
-        dropdowns.iter().any(|d| *d == ui.backspace_tone_last_key),
-        "the second dropdown shares the row"
-    );
-    // The popups keep GTK's own rows and factory: a single press picks. The
-    // combos needed a rebuilt factory for that, and borrowing it here left the
-    // dropdowns needing several clicks.
-    for dd in [&ui.backspace_tone, &ui.backspace_tone_last_key] {
-        let views = descendants::<gtk4::ListView>(dd.upcast_ref());
-        assert!(
-            views.iter().all(|v| v.is_single_click_activate()),
-            "the popup keeps GTK's one-press pick"
+/// The Backspace row asks one question: six behaviours in one dropdown, the
+/// tone-key flag folded into the two entries it actually moves.
+fn the_backspace_row_offers_six_behaviours() {
+    use BackspaceToneConfig as B;
+    // No language lock here: this scenario builds windows and saves config, and
+    // holding the text lock across those calls deadlocked the runner.
+    // Every stored pair lands on one of the six entries, and the two dead-flag
+    // pairs share theirs (the mark-first models ignore the flag).
+    let pairs = [
+        (B::ToneFirst, true, 0),
+        (B::ToneFirst, false, 0),
+        (B::UnikeyWalk, true, 1),
+        (B::UnikeyWalk, false, 1),
+        (B::WholeChar, true, 2),
+        (B::WholeChar, false, 3),
+        (B::WholeCharRestore, true, 4),
+        (B::WholeCharRestore, false, 5),
+    ];
+    for (model, follow, want) in pairs {
+        assert_eq!(
+            crate::gui::backspace_tone_choice(model, follow),
+            want,
+            "{model:?} follow={follow}"
         );
     }
-    // The row's two answers round-trip through `read`.
+    // And each entry stores its model; the flag is stored only where the
+    // engine reads it, so a mark-first pair keeps whatever the file holds.
+    for (model, follow, _) in pairs {
+        let (stored, _) =
+            crate::gui::backspace_tone_value(crate::gui::backspace_tone_choice(model, follow));
+        assert_eq!(stored, model);
+    }
+
+    let ui = widgets();
     let page = crate::gui::pages::tune::build(&ui);
     let win = gtk4::Window::new();
     win.set_child(Some(page.upcast_ref::<gtk4::Widget>()));
@@ -288,14 +301,60 @@ fn the_backspace_row_carries_two_dropdowns() {
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
-    ui.backspace_tone.set_selected(1);
-    ui.backspace_tone_last_key.set_selected(1);
-    let read = ui.read();
-    assert_eq!(read.backspace_tone, BackspaceToneConfig::WholeChar);
-    assert!(!read.backspace_tone_follow_style, "1 hands the key back");
-    ui.backspace_tone_last_key.set_selected(0);
-    assert!(ui.read().backspace_tone_follow_style);
-    ui.backspace_tone_last_key.set_selected(1);
+    // One control on the row, six items in it, and a pick round-trips.
+    let items = ui
+        .backspace_tone
+        .model()
+        .and_downcast::<gtk4::StringList>()
+        .map(|m| m.n_items())
+        .unwrap_or(0);
+    assert_eq!(items, crate::gui::BACKSPACE_TONE_CHOICES.len() as u32);
+    assert_eq!(
+        descendants::<adw::ComboRow>(ui.backspace_tone_row.upcast_ref()).len(),
+        1,
+        "one combo, not a second control beside it"
+    );
+    for choice in 0..6 {
+        let (model, follow) = crate::gui::backspace_tone_value(choice);
+        ui.backspace_tone.set_selected(choice);
+        let read = ui.read();
+        assert_eq!(read.backspace_tone, model, "entry {choice}");
+        if !matches!(model, B::ToneFirst | B::UnikeyWalk) {
+            assert_eq!(read.backspace_tone_follow_style, follow, "entry {choice}");
+        }
+    }
+    // A mark-first pair cannot be told apart on the row, so saving it must not
+    // rewrite the flag the file holds.
+    Config {
+        backspace_tone: B::ToneFirst,
+        backspace_tone_follow_style: false,
+        ..Config::default()
+    }
+    .save()
+    .expect("seed config");
+    ui.refresh(&Config::load(), &crate::macros::Macros::load());
+    assert_eq!(ui.backspace_tone.selected(), 0);
+    assert!(
+        !ui.read().backspace_tone_follow_style,
+        "the dead flag is left as the file had it"
+    );
+    // The row shows what the config file holds, and says what it does.
+    let saved = Config {
+        backspace_tone: B::WholeChar,
+        backspace_tone_follow_style: false,
+        ..Config::default()
+    };
+    ui.refresh(&saved, &crate::macros::Macros::load());
+    assert_eq!(ui.backspace_tone.selected(), 3);
+    let subtitle = ui
+        .backspace_tone_row
+        .subtitle()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    assert!(
+        subtitle.contains("tiêng"),
+        "the subtitle spells out the picked behaviour: {subtitle}"
+    );
     win.destroy();
 }
 
@@ -1833,7 +1892,7 @@ fn refresh_round_trips_every_widget() {
         extended_finals: true,
         extended_onsets: true,
         keep_repeats_raw: true,
-        backspace_tone_follow_style: false,
+        backspace_tone_follow_style: true,
         flow_atomic_rewrite: false,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,

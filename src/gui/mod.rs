@@ -185,20 +185,75 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
-pub(crate) const BACKSPACE_TONE_VALUES: &[&str] =
+/// The four tone models alone, for the per-app dialog: it overrides the model
+/// only (the tone-key flag has no per-app key).
+pub(crate) const BACKSPACE_TONE_MODEL_VALUES: &[&str] =
     &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
 pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
-    ("Xoá dấu trước", "Remove mark first"),
-    ("Xoá cả chữ", "Delete whole character"),
-    ("Lùi từng phím", "Unikey walk back"),
-    ("Trả lại dấu", "Mark comes back"),
+    ("Gỡ dấu trước", "Remove the mark"),
+    ("Xóa từng ký tự", "Delete one character"),
+    ("Lùi từng phím", "Walk back a key"),
+    ("Xóa & hoàn dấu", "Delete & restore the mark"),
 ];
-/// The second dropdown on the Backspace row: whether the choice above also
-/// decides what a tone key typed last does.
-pub(crate) const BACKSPACE_TONE_LAST_KEY: &[(&str, &str)] = &[
-    ("Theo kiểu xoá dấu", "Follow the style"),
-    ("Lấy lại phím dấu", "Take the tone key back"),
+/// The Backspace tone models as the user meets them: one entry per behaviour
+/// instead of a model plus a second switch. The tone-key flag only moves the
+/// two whole-character models (the mark-first ones ignore it), so those two
+/// carry two entries each and the list has six, not eight.
+pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
+    ("Gỡ dấu trước", "Remove the mark"),
+    ("Lùi từng phím", "Walk back a key"),
+    ("Xóa từng ký tự", "Delete one character"),
+    ("Xóa & nhả phím", "Delete & release the key"),
+    ("Xóa & hoàn dấu", "Delete & restore the mark"),
+    ("Xóa đầy đủ", "Delete fully"),
 ];
+/// The `(backspace_tone, backspace_tone_follow_style)` pair behind each entry
+/// of `BACKSPACE_TONE_CHOICES`, in the same order.
+pub(crate) const BACKSPACE_TONE_CHOICE_VALUES: &[(&str, bool)] = &[
+    ("tonefirst", true),
+    ("unikeywalk", true),
+    ("wholechar", true),
+    ("wholechar", false),
+    ("wholecharrestore", true),
+    ("wholecharrestore", false),
+];
+/// The stored pair maps back to its one visible entry. The flag is dead for
+/// the mark-first models, so their entry is the same whichever way it is set.
+pub(crate) fn backspace_tone_choice(model: BackspaceToneConfig, follow: bool) -> u32 {
+    let model = backspace_tone_name(model);
+    let follow = match model {
+        "tonefirst" | "unikeywalk" => true,
+        _ => follow,
+    };
+    BACKSPACE_TONE_CHOICE_VALUES
+        .iter()
+        .position(|pair| *pair == (model, follow))
+        .unwrap_or(0) as u32
+}
+
+fn backspace_tone_name(model: BackspaceToneConfig) -> &'static str {
+    match model {
+        BackspaceToneConfig::ToneFirst => "tonefirst",
+        BackspaceToneConfig::UnikeyWalk => "unikeywalk",
+        BackspaceToneConfig::WholeChar => "wholechar",
+        BackspaceToneConfig::WholeCharRestore => "wholecharrestore",
+    }
+}
+
+/// The pair an entry of `BACKSPACE_TONE_CHOICES` stores.
+pub(crate) fn backspace_tone_value(choice: u32) -> (BackspaceToneConfig, bool) {
+    let (name, follow) = BACKSPACE_TONE_CHOICE_VALUES
+        .get(choice as usize)
+        .copied()
+        .unwrap_or(("tonefirst", true));
+    let model = match name {
+        "unikeywalk" => BackspaceToneConfig::UnikeyWalk,
+        "wholechar" => BackspaceToneConfig::WholeChar,
+        "wholecharrestore" => BackspaceToneConfig::WholeCharRestore,
+        _ => BackspaceToneConfig::ToneFirst,
+    };
+    (model, follow)
+}
 /// The merged retone row's choices: a fix mode and its scope read as one
 /// answer, so one dropdown carries both. The scope means nothing while the
 /// fix is off, which is why "Tắt" has none.
@@ -366,12 +421,9 @@ struct Ui {
     abbrev: adw::SwitchRow,
     bypass_url: adw::SwitchRow,
     w2u: adw::ComboRow,
-    /// The Backspace row: two dropdowns side by side.
-    backspace_tone_row: adw::ActionRow,
-    backspace_tone: gtk4::DropDown,
-    /// The second one: does the choice beside it rule a tone key typed last
-    /// (`backspace_tone_follow_style`)?
-    backspace_tone_last_key: gtk4::DropDown,
+    /// The Backspace row: one choice out of six behaviours.
+    backspace_tone_row: adw::ComboRow,
+    backspace_tone: adw::ComboRow,
     /// What the first navigation key does while a preedit commit is
     /// pending (the "Dấu & Chính tả" tab).
     nav_key_while_preedit: adw::ComboRow,
@@ -768,19 +820,11 @@ impl Ui {
             BracketConfig::Disabled,
             BracketConfig::NonStart,
         ));
+        let choice =
+            backspace_tone_choice(config.backspace_tone, config.backspace_tone_follow_style);
+        self.backspace_tone.set_selected(choice);
         self.backspace_tone
-            .set_selected(match config.backspace_tone {
-                BackspaceToneConfig::ToneFirst => 0,
-                BackspaceToneConfig::WholeChar => 1,
-                BackspaceToneConfig::UnikeyWalk => 2,
-                BackspaceToneConfig::WholeCharRestore => 3,
-            });
-        self.backspace_tone_last_key
-            .set_selected(if config.backspace_tone_follow_style {
-                0
-            } else {
-                1
-            });
+            .set_subtitle(&crate::gui::pages::typing::backspace_tone_line(choice));
         self.nav_key_while_preedit
             .set_selected(nav_key_selected(&config.nav_key_while_preedit));
         self.em_dash.set_active(config.em_dash);
@@ -953,13 +997,17 @@ impl Ui {
             2 => W2uConfig::Everywhere,
             _ => W2uConfig::Disabled,
         };
-        config.backspace_tone = match self.backspace_tone.selected() {
-            1 => BackspaceToneConfig::WholeChar,
-            2 => BackspaceToneConfig::UnikeyWalk,
-            3 => BackspaceToneConfig::WholeCharRestore,
-            _ => BackspaceToneConfig::ToneFirst,
-        };
-        config.backspace_tone_follow_style = self.backspace_tone_last_key.selected() == 0;
+        let (model, follow) = backspace_tone_value(self.backspace_tone.selected());
+        config.backspace_tone = model;
+        // The flag is dead for the two mark-first models: their entry shows
+        // either value, so a save keeps what the file holds instead of
+        // rewriting a setting that changes nothing.
+        if !matches!(
+            model,
+            BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk
+        ) {
+            config.backspace_tone_follow_style = follow;
+        }
         config.nav_key_while_preedit = match self.nav_key_while_preedit.selected() {
             1 => "swallow".into(),
             2 => "replay".into(),
