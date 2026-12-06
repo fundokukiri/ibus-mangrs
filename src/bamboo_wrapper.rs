@@ -653,6 +653,8 @@ impl BambooWrapper {
     /// Feed one character. The returned `Edit` describes how to rewrite the
     /// text already committed to the application.
     pub fn process_char(&mut self, c: char) -> Outcome {
+        // A key typed now owns the screen; a word released before it is stale.
+        self.released = None;
         // One keystroke's answer; the terminator branch below sets it again.
         self.hold_at_word_end = false;
         // Characters that never take part in Vietnamese words end the word.
@@ -940,6 +942,11 @@ impl BambooWrapper {
     /// `hoàng` -> `hòa` moves the tone. When that happens the caller cannot
     /// replay a plain deletion; it must replace the whole word instead.
     pub fn backspace(&mut self) -> Option<Edit> {
+        // A release belongs to the press that made it: the Flow transport
+        // never reads `take_released`, and a value left here for hours came
+        // back as a word the user never typed (the ghost word in a later
+        // Preedit Backspace, across apps and mode changes).
+        self.released = None;
         if !self.enabled || self.raw.is_empty() {
             return None;
         }
@@ -1432,6 +1439,9 @@ impl BambooWrapper {
 
     pub fn reset(&mut self) {
         self.engine.reset();
+        // Focus changes and config reloads go through here; a parked release
+        // must not cross them (that is how it reached another application).
+        self.released = None;
         self.last_output.clear();
         self.raw.clear();
         self.output_override = None;
@@ -2272,6 +2282,37 @@ mod tests {
             encode(Charset::Nfd, "tiếng Việt"),
             "tiê\u{301}ng Viê\u{323}t"
         );
+    }
+
+    #[test]
+    fn a_released_word_does_not_outlive_its_press() {
+        // Flow's press hands the word to the application and parks the text;
+        // nothing reads it there. Left parked, it landed in whatever the user
+        // typed next — hours later, another app, another mode.
+        let parked = || {
+            let mut w = wrapper(Method::Telex);
+            type_str(&mut w, "tooool");
+            w.set_backspace_tone(BackspaceToneConfig::WholeChar);
+            assert!(w.backspace().is_none(), "the press is handed over");
+            w
+        };
+        let mut w = parked();
+        assert_eq!(w.take_released().as_deref(), Some("toool"));
+        let mut w = parked();
+        w.backspace();
+        assert!(
+            w.take_released().is_none(),
+            "a second press revived the old word"
+        );
+        let mut w = parked();
+        w.process_char('c');
+        assert!(
+            w.take_released().is_none(),
+            "a new key revived the old word"
+        );
+        let mut w = parked();
+        w.reset();
+        assert!(w.take_released().is_none(), "a reset kept the old word");
     }
 
     #[test]

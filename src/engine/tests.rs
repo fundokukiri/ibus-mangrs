@@ -92,6 +92,69 @@ fn engine(mode: Mode, config: Config) -> Engine {
     e
 }
 
+#[test]
+fn a_released_word_never_reaches_another_word_in_any_mode() {
+    // The live log: a Flow press handed "toool" over, nothing read the released
+    // text, and 42 minutes later — another app, the configured Preedit mode —
+    // a Backspace committed it into the document out of nowhere. Every display
+    // mode and every Backspace model must drop a parked word: when typing
+    // carries on, and when the press comes straight after the mode switch.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ] {
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::WholeChar,
+            BackspaceToneConfig::UnikeyWalk,
+            BackspaceToneConfig::WholeCharRestore,
+        ] {
+            // Park a released word the way the Flow transport does: the press
+            // hands it over and nobody reads the text.
+            let park = |tone| {
+                let mut e = engine(
+                    Mode::Flow,
+                    Config {
+                        backspace_tone: tone,
+                        ..Config::default()
+                    },
+                );
+                type_str(&mut e, "tooool");
+                e.wrapper.set_backspace_tone(tone);
+                assert!(e.wrapper.backspace().is_none(), "the press is handed over");
+                e
+            };
+            let switch = |e: &mut Engine| {
+                e.apply_config(&Config {
+                    mode: mode.into(),
+                    backspace_tone: tone,
+                    ..Config::default()
+                });
+            };
+
+            let mut e = park(tone);
+            switch(&mut e);
+            let actions = format!("{:?}", e.backspace());
+            assert!(
+                !actions.contains("toool") && !actions.contains("toooo"),
+                "{mode:?} {tone:?}: the parked word came back right after the switch: {actions}"
+            );
+
+            let mut e = park(tone);
+            switch(&mut e);
+            type_str(&mut e, "core ");
+            let actions = format!("{:?}", e.backspace());
+            assert!(
+                !actions.contains("toool") && !actions.contains("toooo"),
+                "{mode:?} {tone:?}: the parked word came back after a new word: {actions}"
+            );
+        }
+    }
+}
+
 fn typed(mode: Mode, keys: &str) -> String {
     let mut e = engine(mode, Config::default());
     type_replay(&mut e, keys)
