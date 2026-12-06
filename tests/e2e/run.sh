@@ -35,5 +35,6 @@ if [ -n "$FEATURE" ]; then
         cargo test --release --test "e2e_$FEATURE" -- --ignored --test-threads=1 --nocapture
 fi
 # The positional name filter selects every e2e_* test across the targets.
+# --no-fail-fast: one red suite must not hide the seventeen behind it.
 exec dbus-run-session -- env -u DISPLAY MANGRS_E2E=1 MANGRS_E2E_BIN="$BIN" \
-    cargo test --release e2e_ -- --ignored --test-threads=1 --nocapture
+    cargo test --release --no-fail-fast e2e_ -- --ignored --test-threads=1 --nocapture

@@ -1555,6 +1555,27 @@ pub(crate) fn has_misplaced_tone(word: &str) -> bool {
     matches!(tone_cluster(word).as_deref(), Some("uo" | "ue" | "ie"))
 }
 
+/// A letter Vietnamese never writes (`w`, `f`, `j`, `z`) surviving literally in
+/// the composed word: the user pressed it as a key and the composition left it
+/// as itself. Telex turns a marker key into a Vietnamese letter or drops it
+/// (`nhw` -> `như`, `raww` -> `raw`), so a literal one means the word is not
+/// Vietnamese — `windowf` and `windờ` (from `windowf`) both carry one.
+pub(crate) fn has_foreign_letter(word: &str) -> bool {
+    word.chars()
+        .any(|c| matches!(c.to_lowercase().next(), Some('w' | 'f' | 'j' | 'z')))
+}
+
+/// The same, but the foreign letter must not be the last character: a key that
+/// just arrived is still being decided (Telex `w` is the horn key, and the
+/// wrapper may undo it on the next key — `huỏngw`), while a letter already
+/// behind another one was left literal by the composition (`windờ`).
+fn has_buried_foreign_letter(word: &str) -> bool {
+    let mut chars = word.chars();
+    chars.next_back();
+    let head: String = chars.collect();
+    has_foreign_letter(&head)
+}
+
 /// A tone on the `i` of an `ie` cluster, which no Vietnamese word writes
 /// (`iê` carries it on the second vowel): `life` typed on Telex leaves `lìe`
 /// and can never become a word, so even a mode that streams every key can go
@@ -1563,6 +1584,10 @@ pub(crate) fn has_misplaced_tone(word: &str) -> bool {
 /// trajectories — the user's tone key arrives before the final vowel and
 /// bamboo moves it later (`ues` -> `uế`, `mùa`, `mía`) — so those wait for the
 /// word end, where nothing can move any more.
+pub(crate) fn has_buried_foreign_tone(word: &str) -> bool {
+    has_tone_marker(word) && has_buried_foreign_letter(word)
+}
+
 pub(crate) fn has_impossible_tone(word: &str) -> bool {
     matches!(tone_cluster(word).as_deref(), Some("ie"))
 }
