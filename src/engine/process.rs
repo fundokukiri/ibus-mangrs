@@ -579,7 +579,7 @@ impl Engine {
         if let Some(exp) = self.expand_macro(raw, valid) {
             return exp;
         }
-        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
+        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid) {
             return raw.to_string();
         }
         word
@@ -596,14 +596,7 @@ impl Engine {
     /// valid prefix, so English words restore through the generic path; with
     /// the switch on the owner opted in — `fỏ` stays, and the switch's tip
     /// warns English words may compose (`fire` -> `fỉe`).
-    fn should_auto_restore(
-        &self,
-        word: &str,
-        raw: &str,
-        valid_prefix: bool,
-        valid: bool,
-        at_word_end: bool,
-    ) -> bool {
+    fn should_auto_restore(&self, word: &str, raw: &str, valid_prefix: bool, valid: bool) -> bool {
         if !self.auto_restore || word.is_empty() || word == raw {
             return false;
         }
@@ -615,12 +608,11 @@ impl Engine {
         }
         if valid_prefix {
             // The prefix verdict is lenient, and it is what keeps an
-            // extendable `đuo` composed — but a word end extends nothing, and
-            // that verdict also calls `lìe` (`life`) or `afect` (`affect`)
-            // extendable. A word that is not valid restores when it carries a
-            // mark key's tone or a letter Vietnamese never uses; a tone-free
-            // run of Vietnamese letters (`đuo`) is still a word being built.
-            if at_word_end && !valid && crate::bamboo_wrapper::has_misplaced_tone(word) {
+            // extendable `đuo` composed — but it also calls `lìe` (`life`)
+            // extendable. A tone on a vowel a later vowel of the cluster takes
+            // cannot become a word, so it restores while typing as well: the
+            // user sees `life`, not `lìe` until a space.
+            if !valid && crate::bamboo_wrapper::has_misplaced_tone(word) {
                 return !self.wrapper.undo_in_word();
             }
             return false;
@@ -1409,7 +1401,7 @@ impl Engine {
         // `ooooooooo` under the finger).
         // Same gate as the inline modes, so an extendable word stays composed
         // in every mode: `gièm` is not a syllable but is still a prefix.
-        if self.should_auto_restore(&word, &raw, valid_prefix, valid, true) {
+        if self.should_auto_restore(&word, &raw, valid_prefix, valid) {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
@@ -1576,14 +1568,14 @@ impl Engine {
                 u8::from(valid),
                 u8::from(self.wrapper.undo_in_word()),
                 u8::from(self.wrapper.kept_composition()),
-                u8::from(force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true)),
+                u8::from(force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid)),
                 u8::from(self.deletes_allowed()),
                 u8::from(self.key_delete_only()),
                 u8::from(self.surrounding_data_ok()),
                 u8::from(self.relay_context()),
             ));
         }
-        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true))
+        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
             // nothing to restore.

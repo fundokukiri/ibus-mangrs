@@ -683,6 +683,30 @@ fn audit_syllables_agree_in_every_mode_tone_last() {
     assert!(findings.is_empty(), "\n{}", findings.join("\n"));
 }
 
+/// The keys show as typed while typing, not only once a space lands.
+#[test]
+fn an_english_word_shows_its_keys_while_typing() {
+    // `life` used to sit on screen as `lìe` until the space rewrote it: the
+    // lenient prefix verdict kept a shape that cannot become a Vietnamese word.
+    // Only Preedit shows our own text while typing; the other three put every
+    // key straight into the application, so there the raw keys come back at
+    // the word end (`an_english_word_goes_back_to_its_keys`).
+    for (keys, want) in [("life", "life"), ("chief", "chief"), ("lift", "lift")] {
+        assert_eq!(screen_of(Mode::Preedit, Pace::Slow, keys), want, "{keys:?}");
+    }
+    // A word that IS Vietnamese keeps composing on the way, and a valid word
+    // English also produces stays Vietnamese (`list` -> `lít`).
+    for (keys, want) in [
+        ("tieengs", "tiếng"),
+        ("hoaf", "hòa"),
+        ("giemf", "gièm"),
+        ("dduo", "đuo"),
+        ("list", "lít"),
+    ] {
+        assert_eq!(screen_of(Mode::Preedit, Pace::Slow, keys), want, "{keys:?}");
+    }
+}
+
 /// A real Vietnamese word keeps its marks; only English shapes go back to raw.
 #[test]
 fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
