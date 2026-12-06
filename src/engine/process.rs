@@ -577,6 +577,13 @@ impl Engine {
         if raw.is_empty() {
             return word;
         }
+        // Bamboo keeps the keys literal when it cannot compose them, so the
+        // word can BE the raw keys (`lifsfsfsfsfsf` + `t`): the tone keys a
+        // later one replaced still do not belong in the text.
+        let keys = self.wrapper.restore_raw();
+        if word == raw && keys != raw {
+            return keys;
+        }
         let valid = self.wrapper.is_valid();
         if let Some(exp) = self.expand_macro(raw, valid) {
             return exp;
@@ -609,6 +616,13 @@ impl Engine {
         let output = self.wrapper.output();
         let raw = self.wrapper.raw();
         let word = output.as_str();
+        // Bamboo keeps the keys literal when it cannot compose them, so the
+        // word can BE the raw keys (`lifsfsfsfsfsf` + `t`). The tone keys a
+        // later one replaced still do not belong on screen.
+        let keys = self.wrapper.restore_raw();
+        if word == raw {
+            return (keys != raw).then_some(keys);
+        }
         // Only a shape that can never become a word goes back mid-word: the
         // lenient prefix verdict is not enough here (`uế` is built as `ues`,
         // a tone before the final vowel), so the misplaced-tone branch is
@@ -1401,6 +1415,13 @@ impl Engine {
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
+        // Same shape as the preedit: the composition collapsed to the keys
+        // themselves, and the replaced tone keys must not reach the screen.
+        let word = if word == raw && restore_raw != raw {
+            restore_raw.clone()
+        } else {
+            word
+        };
         // The key that just arrived closed the word and is the last character
         // of the tracked region: Backspace erases that key, not the word.
         self.tail_ends_word = true;
@@ -1582,6 +1603,13 @@ impl Engine {
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
+        // Same shape as the preedit: the composition collapsed to the keys
+        // themselves, and the replaced tone keys must not reach the screen.
+        let word = if word == raw && restore_raw != raw {
+            restore_raw.clone()
+        } else {
+            word
+        };
         let mut actions = self.hide_if_visible();
         // The strip's context memory: the word as Finish carried it, before
         // the macro/auto-restore rewrites below replace what actually lands

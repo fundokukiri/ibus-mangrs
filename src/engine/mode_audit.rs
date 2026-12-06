@@ -1425,21 +1425,40 @@ fn surrounding_swallower_repair_loses_a_letter() {
 }
 
 /// A tone key that only moved the mark must not pile up in the raw keys: a
-/// word-end restore would write the whole pile into the application.
+/// restore would write the whole pile into the application.
 #[test]
 fn a_retone_does_not_pile_up_raw_keys() {
-    // The owner's sequence (measured live: fifteen raw keys for `lítf`).
-    let script = "lift\u{8}\u{8}\u{8}lit\u{8}fsfsfsfsfsfstf\nend";
-    for mode in [
-        Mode::Preedit,
-        Mode::Surrounding,
-        Mode::Flow,
-        Mode::ForwardBackspace,
+    // The owner's sequence (measured live: fifteen raw keys for `lítf`), plus
+    // a cycling run that ends on each tone key before a letter arrives.
+    let pile = "lifsfsfsfsfsf";
+    for (script, want) in [
+        ("lift\u{8}\u{8}\u{8}lit\u{8}fsfsfsfsfsfstf", "listf"),
+        (pile, "lì"),
+        ("lifsfsfsfsfsft", "lift"),
+        ("lifsfsfsfsfsxt", "lixt"),
+        ("lifsfsfsfsfsrt", "lirt"),
     ] {
-        assert_eq!(
-            screen_of(mode, Pace::Slow, script),
-            "listf\nend",
-            "in {mode:?}"
-        );
+        for mode in [
+            Mode::Preedit,
+            Mode::Surrounding,
+            Mode::Flow,
+            Mode::ForwardBackspace,
+        ] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+    // A word that really is Vietnamese keeps its mark, however it was typed.
+    for (script, want) in [("lifsfsfsfsfst", "lít"), ("lifsfsfsfsfsjt", "lịt")] {
+        for mode in [Mode::Preedit, Mode::Surrounding, Mode::Flow] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
     }
 }
