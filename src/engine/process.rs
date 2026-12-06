@@ -609,8 +609,13 @@ impl Engine {
         // lenient prefix verdict is not enough here (`uế` is built as `ues`,
         // a tone before the final vowel), so the misplaced-tone branch is
         // narrowed to the `ie` cluster, which no Vietnamese word has.
-        let impossible =
-            !self.wrapper.is_valid_prefix() || crate::bamboo_wrapper::has_impossible_tone(word);
+        let impossible = !self.wrapper.is_valid_prefix()
+            || crate::bamboo_wrapper::has_impossible_tone(word)
+            // A tone on a word that also holds a letter Vietnamese never
+            // writes: the mark keys marked an English word (`windowf` ->
+            // `windờ`). Without a tone it is an undone mark key or a Telex
+            // word still being built (`huongwrw`, `raww`).
+            || crate::bamboo_wrapper::has_buried_foreign_tone(word);
         (self.auto_restore
             && !self.wrapper.is_valid()
             && !self.wrapper.undo_in_word()
@@ -618,9 +623,11 @@ impl Engine {
             // own (an undone mark) and rewriting it would only corrupt the
             // tracking (`huongwrw` + Backspace duplicated the word).
             && word != raw
-            // A literal `w` in the composed word is a mark key the wrapper is
-            // undoing (`huongwrw`): those words restore at the word end.
-            && !word.contains(['w', 'W'])
+            // A literal `w` with no tone is a mark key the wrapper is undoing
+            // (`huongwrw`); with a tone it is an English word (`windờ`), which
+            // `impossible` above already allows.
+            && (!word.contains(['w', 'W'])
+                || crate::bamboo_wrapper::has_buried_foreign_tone(word))
             && impossible)
             .then(|| raw.to_string())
     }
@@ -642,6 +649,12 @@ impl Engine {
             // cannot become a word, so it restores while typing as well: the
             // user sees `life`, not `lìe` until a space.
             if !valid && crate::bamboo_wrapper::has_misplaced_tone(word) {
+                return !self.wrapper.undo_in_word();
+            }
+            // A tone on an English word that kept a letter Vietnamese never
+            // writes (`windowf` -> `windờ`): the mark key marked a word that
+            // cannot carry one.
+            if !valid && crate::bamboo_wrapper::has_buried_foreign_tone(word) {
                 return !self.wrapper.undo_in_word();
             }
             return false;

@@ -24,7 +24,7 @@ const CASES: &[Case] = &[
     },
     Case {
         name: "auto restore: non-Vietnamese word returns the raw keys",
-        cfg: &[("auto_correct", "false")],
+        cfg: &[],
         macros: &[],
         raw: "",
         dict: "",
@@ -32,6 +32,9 @@ const CASES: &[Case] = &[
     },
     Case {
         name: "dictionary words are never auto-restored",
+        // With auto_correct off the composed form stays on screen, so this
+        // case pins the word-end gate alone: a dictionary word is never
+        // restored to its raw keys.
         cfg: &[("dictionary_enabled", "true"), ("auto_correct", "false")],
         macros: &[],
         raw: "",

@@ -696,7 +696,12 @@ fn an_english_word_shows_its_keys_while_typing() {
         Mode::Flow,
         Mode::ForwardBackspace,
     ];
-    for (keys, want) in [("life", "life"), ("chief", "chief"), ("lift", "lift")] {
+    for (keys, want) in [
+        ("life", "life"),
+        ("chief", "chief"),
+        ("lift", "lift"),
+        ("windowf", "windowf"),
+    ] {
         for mode in modes {
             assert_eq!(
                 screen_of(mode, Pace::Slow, keys),
