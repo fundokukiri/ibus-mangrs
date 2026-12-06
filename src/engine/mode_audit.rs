@@ -688,11 +688,22 @@ fn audit_syllables_agree_in_every_mode_tone_last() {
 fn an_english_word_shows_its_keys_while_typing() {
     // `life` used to sit on screen as `lìe` until the space rewrote it: the
     // lenient prefix verdict kept a shape that cannot become a Vietnamese word.
-    // Only Preedit shows our own text while typing; the other three put every
-    // key straight into the application, so there the raw keys come back at
-    // the word end (`an_english_word_goes_back_to_its_keys`).
+    // Every mode but OFF, on the key that creates the shape: the three
+    // streaming modes rewrite the word they have already committed.
+    let modes = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ];
     for (keys, want) in [("life", "life"), ("chief", "chief"), ("lift", "lift")] {
-        assert_eq!(screen_of(Mode::Preedit, Pace::Slow, keys), want, "{keys:?}");
+        for mode in modes {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
     }
     // A word that IS Vietnamese keeps composing on the way, and a valid word
     // English also produces stays Vietnamese (`list` -> `lít`).
@@ -703,7 +714,13 @@ fn an_english_word_shows_its_keys_while_typing() {
         ("dduo", "đuo"),
         ("list", "lít"),
     ] {
-        assert_eq!(screen_of(Mode::Preedit, Pace::Slow, keys), want, "{keys:?}");
+        for mode in modes {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
     }
 }
 

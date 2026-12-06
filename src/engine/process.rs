@@ -596,6 +596,35 @@ impl Engine {
     /// valid prefix, so English words restore through the generic path; with
     /// the switch on the owner opted in — `fỏ` stays, and the switch's tip
     /// warns English words may compose (`fire` -> `fỉe`).
+    /// The raw keys of this word when the composition cannot become a
+    /// Vietnamese word any more (see `should_auto_restore`), or `None` while
+    /// it still can. The verdict is taken on what the word composes to, not on
+    /// what the screen shows: a word already restored keeps appending raw
+    /// letters, and only the key that adds the impossible shape moves it.
+    fn restore_raw_word(&self) -> Option<String> {
+        let output = self.wrapper.output();
+        let raw = self.wrapper.raw();
+        let word = output.as_str();
+        // Only a shape that can never become a word goes back mid-word: the
+        // lenient prefix verdict is not enough here (`uế` is built as `ues`,
+        // a tone before the final vowel), so the misplaced-tone branch is
+        // narrowed to the `ie` cluster, which no Vietnamese word has.
+        let impossible =
+            !self.wrapper.is_valid_prefix() || crate::bamboo_wrapper::has_impossible_tone(word);
+        (self.auto_restore
+            && !self.wrapper.is_valid()
+            && !self.wrapper.undo_in_word()
+            // Already the raw keys: the composition is in a raw state of its
+            // own (an undone mark) and rewriting it would only corrupt the
+            // tracking (`huongwrw` + Backspace duplicated the word).
+            && word != raw
+            // A literal `w` in the composed word is a mark key the wrapper is
+            // undoing (`huongwrw`): those words restore at the word end.
+            && !word.contains(['w', 'W'])
+            && impossible)
+            .then(|| raw.to_string())
+    }
+
     fn should_auto_restore(&self, word: &str, raw: &str, valid_prefix: bool, valid: bool) -> bool {
         if !self.auto_restore || word.is_empty() || word == raw {
             return false;
@@ -709,7 +738,7 @@ impl Engine {
                 }
                 // The transformed output stays internal; the composed delta
                 // applies immediately through the injected transport.
-                let want = if self.charset == Charset::Unicode {
+                let mut want = if self.charset == Charset::Unicode {
                     match &folded_fix {
                         // The delta counts characters of the wrapper's
                         // output, which the pop left longer than the screen;
@@ -724,6 +753,27 @@ impl Engine {
                     // screen must hold the whole re-encoded tail.
                     encode(self.charset, &self.wrapper.output())
                 };
+                // These modes stream every key to the application, so the
+                // composed shape is what the user sees: `lìe` for `life`. A
+                // shape that cannot become a Vietnamese word restores on the
+                // key that creates it, as the preedit does — the raw keys go
+                // through the same coalesce the word end rewrites with. A
+                // batch still spanning the previous word keeps its own word
+                // end decision (the tail is not the whole word here).
+                // Same restore as the inline modes, on the key that creates
+                // the shape: the coalesce rewrites the parked text. It can
+                // only speak for this word, so a tail holding punctuation or
+                // an earlier word keeps its word end decision (`"(chao) "`
+                // lost its text when this arm fired on it).
+                if !self.park_spans_word && self.wrapper.output() == want {
+                    if let Some(raw) = self.restore_raw_word() {
+                        want = if self.charset == Charset::Unicode {
+                            raw
+                        } else {
+                            encode(self.charset, &raw)
+                        };
+                    }
+                }
                 // A key only keeps the region "plain" while the composition
                 // is still the raw keys; the first real transform (a mark,
                 // `dd` -> đ) makes it a word, and a word is never restored
@@ -1660,6 +1710,51 @@ impl Engine {
                     self.tail = self.wrapper.raw().to_string();
                     actions.push(Action::Forward);
                     return actions;
+                }
+                // A shape that cannot become a Vietnamese word restores on
+                // the key that creates it, as the preedit does: these modes
+                // commit every key, so the composed insert would put `lìe` on
+                // screen for `life`. The rewrite needs a delete transport;
+                // without one the composed form stays until the word end.
+                // The delete below erases `tail`, so it must model exactly this
+                // word: when punctuation or an earlier word sits in it, the
+                // raw keys cannot describe the region and the word end keeps
+                // the decision.
+                let after = replace_tail(&self.tail, edit.delete_chars, &edit.insert);
+                if (self.deletes_allowed() || forwards_delete(mode))
+                    && self.wrapper.output() == after
+                {
+                    if let Some(raw) = self.restore_raw_word() {
+                        // A restoring word keeps appending: only the key that
+                        // first goes raw has a composed word to erase.
+                        let suffix = raw
+                            .strip_prefix(self.tail.as_str())
+                            .map_or(raw.clone(), str::to_string);
+                        if suffix == raw {
+                            let n = self.tail.chars().count() as u32;
+                            // The hard rule (see `delete_count`): never erase
+                            // more than the last report says sits before the
+                            // caret. A clamped delete would leave part of the
+                            // composed word behind and duplicate it, so the
+                            // key keeps the composed form and the word end
+                            // decides.
+                            let d = self.delete_count(mode, n);
+                            if d < n {
+                                return actions;
+                            }
+                            if n > 0 {
+                                actions.push(self.delete_action(mode, n, raw.chars().count()));
+                            }
+                        }
+                        if !suffix.is_empty() {
+                            actions.push(Action::Commit(suffix.clone()));
+                        }
+                        self.tail = raw;
+                        if let Some(c) = self.tail.chars().last() {
+                            self.note_char(c);
+                        }
+                        return actions;
+                    }
                 }
                 if edit.delete_chars > 0 {
                     let insert_len = edit.insert.chars().count();
