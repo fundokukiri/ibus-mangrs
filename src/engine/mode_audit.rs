@@ -1047,17 +1047,88 @@ fn screen_of_taking_the_key_back(mode: Mode, pace: Pace, script: &str) -> String
 }
 
 fn screen_of_with(mode: Mode, pace: Pace, script: &str, take_back: bool) -> String {
+    screen_of_tone(
+        mode,
+        pace,
+        BackspaceToneConfig::WholeChar,
+        take_back,
+        script,
+    )
+}
+
+/// The same with the tone model named, the way the dropdown sets it.
+fn screen_of_tone(
+    mode: Mode,
+    pace: Pace,
+    tone: BackspaceToneConfig,
+    take_back: bool,
+    script: &str,
+) -> String {
     type_script(
         Config0 {
             mode,
             client: Client::Direct,
             pace,
-            tone: BackspaceToneConfig::WholeChar,
+            tone,
             take_back,
         },
         script,
     )
     .screen()
+}
+
+/// A word the composition cannot rebuild loses one character per Backspace.
+#[test]
+fn every_mode_deletes_one_character_from_a_fallback_word() {
+    // `tooool` (t o o o o l) is raw-fallback text: the doubled `o` made `ô`,
+    // the next `o` undid it, and bamboo shows the keys as typed. Backspace
+    // used to recompose the remaining keys and rewrite the word into a
+    // different text of the same length — `toool` -> `toooo` — which left the
+    // composition poisoned and turned the keys after it into junk (`tóo`).
+    for (keys, want) in [
+        ("tooool\u{8} ", "tooo "),
+        ("tooool\u{8}\u{8} ", "too "),
+        ("tooool\u{8}\u{8}\u{8} ", "to "),
+        ("tooool\u{8}s ", "tooos "),
+        ("tooool\u{8}\u{8}s ", "toos "),
+    ] {
+        for mode in [
+            Mode::Preedit,
+            Mode::Surrounding,
+            Mode::Flow,
+            Mode::ForwardBackspace,
+        ] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+        // Every Backspace choice deletes a character too — the models differ
+        // in what they delete, never in deleting nothing.
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::WholeChar,
+            BackspaceToneConfig::UnikeyWalk,
+            BackspaceToneConfig::WholeCharRestore,
+        ] {
+            assert_eq!(
+                screen_of_tone(Mode::Preedit, Pace::Slow, tone, false, keys),
+                want,
+                "{keys:?} with {tone:?}"
+            );
+        }
+    }
+    // The neighbours that already worked keep working: the fix must not turn
+    // every doubled vowel into a released word.
+    for (keys, want) in [
+        ("toool\u{8} ", "too "),
+        ("hoool\u{8} ", "hoo "),
+        ("baaan\u{8} ", "baa "),
+        ("vieetj\u{8} ", "việ "),
+    ] {
+        assert_eq!(screen_of(Mode::Preedit, Pace::Slow, keys), want, "{keys:?}");
+    }
 }
 
 /// Flow's word end gives an extendable word back as the raw keys.

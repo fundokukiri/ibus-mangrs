@@ -1261,9 +1261,27 @@ impl Engine {
             // mode shows. One key pops (the unikey convention) and the
             // correction lands past this key's release.
             self.wrapper.replay_raw(&original);
+            let old_len = self.tail.chars().count();
             let want = match self.wrapper.backspace() {
                 Some(_) if !self.wrapper.output().is_empty() => {
-                    encode(self.charset, &self.wrapper.output())
+                    let want = encode(self.charset, &self.wrapper.output());
+                    // Same rule as the wrapper's own undo: a correction may
+                    // move a mark and keep the letters (`viẹt` -> `viet`), but
+                    // one that keeps the length AND changes the letters deletes
+                    // nothing (`toool` -> `toooo`).
+                    if want.chars().count() >= old_len
+                        && !crate::bamboo_wrapper::same_base_letters(&self.tail, &want)
+                    {
+                        self.wrapper.reset();
+                        self.release_word_mode();
+                        self.tail = target.clone();
+                        self.idle_committed = None;
+                        self.note_backspace_forwarded();
+                        debug_log::log("del mode=per_key fix=released");
+                        actions.push(Action::Forward);
+                        return actions;
+                    }
+                    want
                 }
                 _ => {
                     // A composition that dies with the key stays untracked;

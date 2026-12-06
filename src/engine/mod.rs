@@ -2226,7 +2226,36 @@ impl Engine {
             actions.extend(self.suggest_step_after_erase());
             return Some(actions);
         }
-        let Some(edit) = self.wrapper.backspace() else {
+        let edit = self.wrapper.backspace();
+        // A Backspace the composition could not express: the word stops
+        // composing. When it lived in the preedit the application has none of
+        // it yet, so it is committed first and the key that follows deletes
+        // one character of it (`toool` + Backspace leaves `tooo`).
+        if edit.is_none() {
+            if let Some(text) = self.wrapper.take_released() {
+                // The word is the application's now: nothing of it is ours to
+                // erase or rewrite, so a key typed next appends instead of
+                // rebuilding the word over it (`tooool` + Backspace + `s` is
+                // `tooos`, not `s`).
+                self.tail.clear();
+                self.landed_region.clear();
+                self.region_plain = false;
+                self.release_word_mode();
+                self.note_backspace_forwarded();
+                if mode == Mode::Preedit {
+                    self.preedit_visible = false;
+                    debug_log::log(&format!("del mode=preedit why=released mode={mode:?}"));
+                    return Some(vec![
+                        Action::HidePreedit,
+                        Action::Commit(text),
+                        Action::Forward,
+                    ]);
+                }
+                debug_log::log(&format!("del mode=forward why=released mode={mode:?}"));
+                return None;
+            }
+        }
+        let Some(edit) = edit else {
             // Nothing composed: the application deletes one of its own
             // characters, so the tracked tail has to shrink with it. Left
             // stale, the next macro rewrite deleted more characters than the
