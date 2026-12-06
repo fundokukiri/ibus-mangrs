@@ -23,23 +23,23 @@ pub(crate) fn backspace_tone_line(choice: u32) -> String {
     let (key, vi) = match choice {
         1 => (
             "rows.backspace_tone.sub.walk",
-            "hạ + ⌫ → hã: lùi đúng một phím đã bấm",
+            "hạ + ⌫ → hã: mỗi lần lùi một phím đã bấm",
         ),
         2 => (
             "rows.backspace_tone.sub.one",
-            "hạ + ⌫ → h: mỗi lần xoá một ký tự",
+            "hạ + ⌫ → h: mỗi lần xoá đúng một ký tự",
         ),
         3 => (
             "rows.backspace_tone.sub.release",
-            "tiếng + ⌫ → tiêng: xoá chữ, nhả phím dấu gõ cuối",
+            "tiếng + ⌫ → tiêng: nhả phím dấu gõ cuối",
         ),
         4 => (
             "rows.backspace_tone.sub.mark",
-            "chào + f, ⌫ → chào: xoá chữ, dấu vừa gỡ hiện lại",
+            "chào, gõ f, ⌫ → chào: dấu vừa gỡ hiện lại",
         ),
         5 => (
             "rows.backspace_tone.sub.full",
-            "tiếng + ⌫ → tiêng, chào + f, ⌫ → chào: nhả phím và hoàn dấu",
+            "tiếng + ⌫ → tiêng; chào, gõ f, ⌫ → chào",
         ),
         _ => (
             "rows.backspace_tone.sub.first",

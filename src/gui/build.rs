@@ -570,7 +570,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         backspace_tone_row,
         "tips.backspace_tone",
-        "Xoá dấu trước: hạ thành ha rồi h. Xoá cả dấu và chữ: hạ thành h, mỗi Backspace xoá đúng một ký tự trên màn hình. Unikey: lùi qua từng phím đã gõ."
+        "Cách một phím Backspace sửa chữ đang gõ. Sáu mục là sáu cách xử lý dấu; dòng phụ đề dưới đây hiện ví dụ của mục đang chọn. Mặc định: Xóa & hoàn dấu."
     );
     tip!(
         em_dash,
