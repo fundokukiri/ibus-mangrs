@@ -11,14 +11,6 @@ use super::*;
 const NHIP_OFF: &str = "nhip-off";
 const NHIP_CSS: &str = ".nhip-off { opacity: 0.5; }";
 
-/// The filter's two buckets: the two uinput pacing values, and everything
-/// that parks a commit.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Bucket {
-    Uinput,
-    Park,
-}
-
 struct Row {
     /// Translation key prefix; `.title` and `.subtitle` follow it.
     key: &'static str,
@@ -39,7 +31,6 @@ struct Row {
     spin: gtk4::SpinButton,
     /// The switch that gates the value, for the two optional timings.
     switch: Option<gtk4::Switch>,
-    bucket: Bucket,
     default: u64,
 }
 
@@ -58,7 +49,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         ))
         .build();
     let rows = rows(ui);
-    let mut placed: Vec<(gtk4::Widget, Bucket)> = Vec::new();
     // The marker pause dims as a whole row, like the gated ones, so the
     // handle is kept here instead of only the spin inside it.
     let mut marker_row = None;
@@ -101,10 +91,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         if row.config == "marker_wait_ms" {
             marker_row = Some(widget.clone());
         }
-        placed.push((widget.clone().upcast(), row.bucket));
         group.add(&widget);
     }
-    group.set_header_suffix(Some(&header_controls(&rows, placed)));
+    group.set_header_suffix(Some(&header_controls(&rows)));
     // The marker pause only exists for one address-bar style: the dot that
     // makes a browser drop its inline completion. Locked for the other two.
     if let Some(row) = marker_row {
@@ -203,33 +192,11 @@ fn gate_marker_pause(ui: &Rc<Ui>, row: &adw::ActionRow) {
         .connect_selected_notify(move |d| row.set_sensitive(d.selected() == 2));
 }
 
-/// The group header carries both controls, right of the title: the filter
-/// that narrows the table and the button that puts every value back.
-fn header_controls(rows: &[Row], placed: Vec<(gtk4::Widget, Bucket)>) -> gtk4::Box {
+/// The group header carries one control, right of the title: the button that
+/// puts every value back. The table holds ten rows, so it needs no filter.
+fn header_controls(rows: &[Row]) -> gtk4::Box {
     let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     bar.set_valign(gtk4::Align::Center);
-
-    let filter = gtk4::DropDown::from_strings(&[
-        &t("rows.nhip.filter_all", "Tất cả"),
-        &t("rows.nhip.filter_uinput", "Phím ảo"),
-        &t("rows.nhip.filter_park", "Chờ chữ hiện"),
-    ]);
-    filter.set_tooltip_text(Some(&t(
-        "rows.nhip.filter_subtitle",
-        "Chọn nhóm thông số muốn xem",
-    )));
-    {
-        filter.connect_selected_notify(move |d| {
-            let wanted = match d.selected() {
-                1 => Some(Bucket::Uinput),
-                2 => Some(Bucket::Park),
-                _ => None,
-            };
-            for (row, bucket) in &placed {
-                row.set_visible(wanted.is_none_or(|w| w == *bucket));
-            }
-        });
-    }
 
     let reset = gtk4::Button::with_label(&t("rows.nhip.reset", "Khôi phục mặc định"));
     reset.set_tooltip_text(Some(&t(
@@ -268,7 +235,6 @@ fn header_controls(rows: &[Row], placed: Vec<(gtk4::Widget, Bucket)>) -> gtk4::B
         });
     }
 
-    bar.append(&filter);
     bar.append(&reset);
     bar
 }
@@ -292,7 +258,6 @@ pub(crate) struct TimingMeta {
     /// The modes the value acts on, as the badge under the subtitle:
     /// P = Preedit, S = Surrounding, F = Flow, FB = ForwardBackspace.
     pub modes: &'static str,
-    pub bucket: Bucket,
     /// Behind the experimental gate: locked while the gate is off.
     /// Whether a per-app override makes sense for this value at all.
     pub per_app: bool,
@@ -316,7 +281,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Khoảng cách giữa các phím Backspace ảo; giảm khi app xoá chậm.",
         effect: "Tăng: xoá chậm mà chắc ở app nặng; giảm: xoá nhanh, dễ mất ký tự nếu app xử lý chậm.",
         modes: "[S,F,FB]",
-        bucket: Bucket::Uinput,
         per_app: true,
         default_of: |c| c.backspace_interval_ms,
         spin_of: |ui: &Ui| ui.backspace_interval.clone(),
@@ -331,7 +295,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Nghỉ sau mỗi lần sửa màn hình trước khi nhận phím tiếp.",
         effect: "Tăng: app kịp xử lý nhưng gõ thấy trễ; giảm: mượt hơn, dễ dính chữ khi app chậm.",
         modes: "[S,F,FB]",
-        bucket: Bucket::Uinput,
         per_app: true,
         default_of: |c| c.post_delay_ms,
         spin_of: |ui: &Ui| ui.post_delay.clone(),
@@ -346,7 +309,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Commit chờ phím xoá áp xong; quá ngắn thì chữ hiện trước dấu, quá dài thì gõ bị trễ.",
         effect: "Tăng: chữ chắc chắn hiện sau khi xoá xong nhưng gõ trễ; giảm: mượt hơn, có thể hiện chữ trước dấu.",
         modes: "[S,F,FB]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.echo_apply_grace_ms,
         spin_of: |ui: &Ui| ui.echo_apply_grace_spin.clone(),
@@ -361,7 +323,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Mức chờ riêng cho app phải xoá bằng phím thật vì không báo chữ đang gõ, ví dụ Docs trong Chrome.",
         effect: "Tăng: an toàn cho app chậm nhưng gõ trễ; giảm: nhanh hơn, dễ hiện chữ khi chưa xoá xong.",
         modes: "[S]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.key_delete_grace_ms,
         spin_of: |ui: &Ui| ui.key_delete_grace_spin.clone(),
@@ -376,7 +337,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Flow chờ chừng này rồi mới chèn lại từ sau khi đổi dấu.",
         effect: "Tăng: dấu hiện chậm mà chắc; giảm: dấu hiện ngay, dễ nhấp nháy hoặc lẫn dấu.",
         modes: "[F]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.flow_per_key_delay_ms,
         spin_of: |ui: &Ui| ui.flow_per_key_spin.clone(),
@@ -391,7 +351,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Chờ phím Backspace của bạn đi khỏi rồi mới vá lại dấu.",
         effect: "Tăng: chắc phím Backspace đã xong nên hoàn dấu đúng hơn; giảm: sớm quá thì phím Backspace xoá mất.",
         modes: "[F]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.flow_backspace_restore_delay_ms,
         spin_of: |ui: &Ui| ui.flow_backspace_restore_spin.clone(),
@@ -406,7 +365,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Mất focus trong khoảng này thì coi là nháy, giữ nguyên từ đang gõ.",
         effect: "Tăng: giữ từ qua lần mất focus lâu hơn; giảm: reset sớm, dễ mất từ khi cửa sổ nháy.",
         modes: "[P,S,F,FB]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.focus_bounce_ms,
         spin_of: |ui: &Ui| ui.focus_bounce_spin.clone(),
@@ -421,7 +379,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "Chờ sau khi chèn dấu · để browser bỏ gợi ý trước khi xoá.",
         effect: "Tăng: browser kịp bỏ gợi ý rồi mới xoá; giảm: xoá sớm, dễ xoá nhầm gợi ý.",
         modes: "[S,F,FB]",
-        bucket: Bucket::Park,
         per_app: false,
         default_of: |c| c.marker_wait_ms,
         spin_of: |ui: &Ui| ui.marker_wait_spin.clone(),
@@ -436,7 +393,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "các chế độ bấm phím ảo: Flow, Surrounding, ForwardBackspace",
         effect: "Tăng: chờ lâu hơn nên ít mất chữ nhưng chữ hiện trễ; giảm: đổ chữ sớm, dễ mất chữ khi phím ảo về chậm.",
         modes: "[S,F,FB]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.echo_stale_ms,
         spin_of: |ui: &Ui| ui.echo_stale_spin.clone(),
@@ -451,7 +407,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         scope: "chế độ còn gạch chân từ đang gõ (Preedit)",
         effect: "Tăng: từ giữ gạch chân lâu hơn; giảm: tự chốt từ sớm, gõ tiếp thành từ mới.",
         modes: "[P]",
-        bucket: Bucket::Park,
         per_app: true,
         default_of: |c| c.idle_commit_ms,
         spin_of: |ui: &Ui| ui.idle_commit_spin.clone(),
@@ -478,7 +433,6 @@ fn rows(ui: &Rc<Ui>) -> Vec<Row> {
             modes: m.modes,
             spin: (m.spin_of)(ui),
             switch: m.switch_of.map(|f| f(ui)),
-            bucket: m.bucket,
             default: (m.default_of)(&d),
         })
         .collect()

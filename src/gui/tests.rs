@@ -77,7 +77,7 @@ fn gtk_widget_scenarios() {
     row_texts_render_as_plain_text();
     nhip_table_edits_and_resets_every_timing();
     nhip_rows_name_their_config_key();
-    nhip_header_carries_the_filter_and_the_reset();
+    nhip_header_carries_the_reset();
     nhip_rows_name_their_modes();
     the_switch_rows_fade_with_their_switch();
     the_timing_catalogue_matches_the_table();
@@ -2427,9 +2427,10 @@ fn nhip_rows_name_their_modes() {
     assert_eq!(badge_of("Chờ sau phím xoá"), "[S,F,FB]");
 }
 
-/// The filter and the reset live in the group header, right of the title:
-/// they act on the whole table, so they do not take a row of their own.
-fn nhip_header_carries_the_filter_and_the_reset() {
+/// The reset lives in the group header, right of the title: it acts on the
+/// whole table, so it does not take a row of its own. The table is ten rows
+/// long, so it carries no filter.
+fn nhip_header_carries_the_reset() {
     let ui = widgets();
     let page = crate::gui::pages::tune::build(&ui);
     let group = descendants::<adw::PreferencesGroup>(page.upcast_ref())
@@ -2437,20 +2438,15 @@ fn nhip_header_carries_the_filter_and_the_reset() {
         .find(|g| g.title().contains("Nhịp gõ"))
         .expect("the table's group");
     let suffix = group.header_suffix().expect("a header suffix");
-    let drop = descendants::<gtk4::DropDown>(&suffix);
+    assert_eq!(
+        descendants::<gtk4::DropDown>(&suffix).len(),
+        0,
+        "no filter dropdown in the header"
+    );
     let reset = descendants::<gtk4::Button>(&suffix)
         .into_iter()
         .find(|b| b.label().is_some_and(|l| l.contains("Khôi phục")))
         .expect("the reset button in the header");
-    assert_eq!(drop.len(), 1, "one filter dropdown in the header");
-    assert_eq!(
-        drop[0]
-            .model()
-            .and_downcast::<gtk4::StringList>()
-            .map(|m| m.n_items()),
-        Some(3),
-        "all / key presses / park"
-    );
     // Reset puts the spins back to the shipped values.
     let shipped = crate::config::Config::default().echo_apply_grace_ms;
     ui.echo_apply_grace_spin.set_value(37.0);
