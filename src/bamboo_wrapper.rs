@@ -1552,6 +1552,25 @@ fn is_tone_marked(c: char) -> bool {
 /// vowel), `mùa`/`chào` (tone on the first, which is correct there), and a
 /// modified first vowel, where `ư` + `o` is a real partial state (`ươi`).
 pub(crate) fn has_misplaced_tone(word: &str) -> bool {
+    matches!(tone_cluster(word).as_deref(), Some("uo" | "ue" | "ie"))
+}
+
+/// A tone on the `i` of an `ie` cluster, which no Vietnamese word writes
+/// (`iê` carries it on the second vowel): `life` typed on Telex leaves `lìe`
+/// and can never become a word, so even a mode that streams every key can go
+/// back to the raw keys on the key that creates it. The other clusters
+/// `has_misplaced_tone` names (`ua`, `ia`, `uo`, `ue`) are legitimate
+/// trajectories — the user's tone key arrives before the final vowel and
+/// bamboo moves it later (`ues` -> `uế`, `mùa`, `mía`) — so those wait for the
+/// word end, where nothing can move any more.
+pub(crate) fn has_impossible_tone(word: &str) -> bool {
+    matches!(tone_cluster(word).as_deref(), Some("ie"))
+}
+
+/// The plain letters of the vowel cluster whose first vowel carries a tone,
+/// when that first vowel is `u` or `i` written plainly (a modified `ư` is a
+/// real partial state: `ư` + `o` is `ươi`).
+fn tone_cluster(word: &str) -> Option<String> {
     let chars: Vec<char> = word.chars().collect();
     let mut i = 0;
     while i < chars.len() {
@@ -1572,10 +1591,10 @@ pub(crate) fn has_misplaced_tone(word: &str) -> bool {
         }
         let letters: String = cluster.iter().map(|c| strip_tone_char(*c)).collect();
         if matches!(letters.as_str(), "uo" | "ue" | "ie") {
-            return true;
+            return Some(letters);
         }
     }
-    false
+    None
 }
 
 /// Whether the character is a Vietnamese vowel letter — the arming mark of
