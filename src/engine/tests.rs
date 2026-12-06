@@ -10106,3 +10106,41 @@ fn keep_repeats_raw_off_still_applies_the_tone_after_a_hold() {
         );
     }
 }
+
+#[test]
+fn an_emptied_word_does_not_poison_the_next_one() {
+    // The owner's report: typing `left` sometimes left `lèt` on screen, and a
+    // space "fixed" it. The log showed `buf end ... word="lèt" raw="left"
+    // undo=1 restore=0`: an earlier word had undone a mark (`<undo>`), the
+    // user deleted the whole word with Backspaces, and the undo flag stayed
+    // set with the composition still live — so the next word's restore was
+    // exempted and its keys never came back.
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        for tone in [
+            crate::config::BackspaceToneConfig::WholeCharRestore,
+            crate::config::BackspaceToneConfig::WholeChar,
+            crate::config::BackspaceToneConfig::ToneFirst,
+            crate::config::BackspaceToneConfig::UnikeyWalk,
+        ] {
+            let mut e = engine(
+                mode,
+                Config {
+                    mode: mode.into(),
+                    backspace_tone: tone,
+                    ..Config::default()
+                },
+            );
+            let (screen, _) = type_replay_backspaces(&mut e, "leff\u{8}\u{8}\u{8}\u{8}left ");
+            assert_eq!(screen, "left ", "{mode:?} {tone:?}");
+            assert!(
+                !e.wrapper.undo_in_word(),
+                "{mode:?} {tone:?}: the flag of a word that no longer exists"
+            );
+        }
+    }
+}
