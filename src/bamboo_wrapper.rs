@@ -1546,6 +1546,11 @@ fn is_tone_marked(c: char) -> bool {
 /// purpose: a mark on the first vowel is right for `hòa`, `hoè`, `thuỷ`,
 /// `mùa` and `của`; `ư` before `o` is a real partial state (`ươi`); and the
 /// `oo` of an English word (`tool`) is a different cluster.
+/// A tone on the first vowel of a cluster that Vietnamese types with a modified
+/// vowel (`củo`, `ủe`, `lìe` from `life`): such a shape is not a word and cannot
+/// become one. Everything else keeps its verdict — `gièm` (tone on the last
+/// vowel), `mùa`/`chào` (tone on the first, which is correct there), and a
+/// modified first vowel, where `ư` + `o` is a real partial state (`ươi`).
 pub(crate) fn has_misplaced_tone(word: &str) -> bool {
     let chars: Vec<char> = word.chars().collect();
     let mut i = 0;
@@ -1559,19 +1564,14 @@ pub(crate) fn has_misplaced_tone(word: &str) -> bool {
             i += 1;
         }
         let cluster = &chars[start..i];
-        if cluster.len() < 2 {
+        let first = strip_tone_char(cluster[0]);
+        // The tone must sit on the first vowel, and that vowel must be the
+        // plain letter: a modified one (`ư`) is a real partial state.
+        if first == cluster[0] || !matches!(first, 'u' | 'i') {
             continue;
         }
-        let second = base_letter(cluster[1]);
-        // Only the PLAIN `u` takes this defect: `ư` + `o` is a real partial
-        // state (`wowi` -> `ươi`), plain `u` + `o` with the tone on the `u` is
-        // not, and plain `u` with no tone never reports.
-        let plain_u = matches!(
-            cluster[0].to_lowercase().next().unwrap_or(cluster[0]),
-            'u' | 'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ'
-        );
-        let toned = strip_tone_char(cluster[0]) != cluster[0];
-        if plain_u && matches!(second, 'e' | 'o') && toned {
+        let letters: String = cluster.iter().map(|c| strip_tone_char(*c)).collect();
+        if matches!(letters.as_str(), "uo" | "ue" | "ie") {
             return true;
         }
     }
@@ -2313,6 +2313,20 @@ mod tests {
         let mut w = parked();
         w.reset();
         assert!(w.take_released().is_none(), "a reset kept the old word");
+    }
+
+    #[test]
+    fn a_tone_before_a_later_vowel_of_the_cluster_is_misplaced() {
+        // English shapes the mark keys leave behind (`lìe` from `life`).
+        for word in ["lìe", "chìe", "củo", "ủe"] {
+            assert!(has_misplaced_tone(word), "{word:?}");
+        }
+        // Vietnamese shapes that must survive: the tone on the cluster's last
+        // vowel, a modified first vowel (`ư` + `o` is `ươi` in the making), and
+        // a word whose tone travels to the second vowel (`hoàng`).
+        for word in ["gièm", "hoàng", "ứo", "buyẻ", "mùa", "chào"] {
+            assert!(!has_misplaced_tone(word), "{word:?}");
+        }
     }
 
     #[test]

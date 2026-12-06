@@ -683,6 +683,72 @@ fn audit_syllables_agree_in_every_mode_tone_last() {
     assert!(findings.is_empty(), "\n{}", findings.join("\n"));
 }
 
+/// A real Vietnamese word keeps its marks; only English shapes go back to raw.
+#[test]
+fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
+    // The core contract: the auto-restore must never turn a Vietnamese word
+    // into its raw keys. Rows also pin what must NOT change with it: a valid
+    // word English typing also produces (`list` -> `lít`) and the doubled-key
+    // undo convention (`pussh` -> `push`, `caaujj` -> `câuj`).
+    for (keys, want) in [
+        ("chaof ", "chào "),
+        ("hoaf ", "hòa "),
+        ("hoafng ", "hoàng "),
+        ("tieengs ", "tiếng "),
+        ("vieejt ", "việt "),
+        ("nguowif ", "người "),
+        ("chuyeenj ", "chuyện "),
+        ("xuoongs ", "xuống "),
+        ("cuar ", "của "),
+        ("nghieengs ", "nghiếng "),
+        ("giemf ", "gièm "),
+        ("dduo ", "đuo "),
+        ("dduow ", "đươ "),
+        ("list ", "lít "),
+        ("test ", "tét "),
+        ("most ", "mót "),
+        ("pussh ", "push "),
+        ("caaujj ", "câuj "),
+        ("raww ", "raw "),
+    ] {
+        for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// An English word whose tone key left a mark comes back as its raw keys.
+#[test]
+fn an_english_word_goes_back_to_its_keys() {
+    // `life` used to commit `lìe`: the mark sat on a vowel a later vowel of the
+    // cluster takes, the word was not a syllable, and bamboo's lenient prefix
+    // verdict kept it composed. A word end extends nothing, so it restores.
+    for (keys, want) in [
+        ("life ", "life "),
+        ("chief ", "chief "),
+        ("bier ", "bier "),
+        ("windowf ", "windowf "),
+        ("left ", "left "),
+    ] {
+        for mode in [
+            Mode::Preedit,
+            Mode::Surrounding,
+            Mode::Flow,
+            Mode::ForwardBackspace,
+        ] {
+            assert_eq!(
+                screen_of(mode, Pace::Slow, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
 /// The same syllables with the tone key right after its vowel.
 #[test]
 fn audit_syllables_agree_in_every_mode_tone_early() {
