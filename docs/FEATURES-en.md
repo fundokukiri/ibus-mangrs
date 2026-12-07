@@ -162,24 +162,33 @@ GNOME's input-source switcher, not a MăngRS shortcut.
 ## Troubleshooting
 
 - **The _Gỡ lỗi_ page** (it appears once one of the three switches under _Advanced settings_ is on)
-  is two columns: the log on the left, the tools on the right. The bar across the top says whether
-  the engine runs (PID, uptime, version), the average and worst delay of the last 200 keystrokes,
-  and the log's size.
+  is one centred column split into two tabs: _Nhật ký trực tiếp_ and _Thông tin hệ thống_. The card
+  across the top says whether the engine runs (PID, uptime, version), the average and worst delay of
+  the last 200 keystrokes with a small bar chart, and carries the one button that restarts IBus.
 - **The log**: a filter that matches any part of a line regardless of case, a list to show one kind
-  of line (_Phím_, _Chèn_, _Xoá_, _Bộ đệm_, _Lỗi_), a scroll switch beside the pane (off: the pane
-  stays where you left it instead of following), a _Tạm dừng_ switch that stops the engine writing
-  (the state is remembered in `config.toml`), and _Xoá log_ (it asks first). With the scroll
-  switch on, the newest line stays in view, and each line shows how long after the line above it
-  arrived, its kind, and the key decoded (`BackSpace (0xff08) thả`). Every line opens with a short
-  tag (`st`, `ins`, `del`, `buf`, `key`, `ctx`, `cfg`, `ext`) followed by `k=v` fields; a failure
-  carries `ok=0` and a run of identical lines is kept once with `rep=N`, so a question is one `grep`.
+  of line (_Tất cả các loại_, _Phím gõ_, _Chèn chữ_, _Xoá chữ_, _Sự kiện bộ đệm_, _Dòng báo lỗi_),
+  a _Tạm dừng ghi log_ button that stops the engine writing (it takes the accent colour while the
+  log is paused, and the state is remembered in `config.toml`), and _Xoá log_ (it asks first). The
+  pane keeps a fixed height and always shows the newest line; each line says how long after the line
+  above it arrived, its kind, and the key decoded (`BackSpace (0xff08) thả`). Every line opens with a
+  short tag (`st`, `ins`, `del`, `buf`, `key`, `ctx`, `cfg`, `ext`) followed by `k=v` fields; a
+  failure carries `ok=0` and a run of identical lines is kept once with `rep=N`, so a question is one
+  `grep`.
 - **_Thử gõ_** is a text box that goes through IBus like any application, so the log and both delay
-  numbers follow at once; the `buffer:` line under it says what the box holds and whether the engine
-  is composing a word.
-- **The right column** reads like the rest of the window: _Hệ thống_ (IBus version, extension,
-  operating system, kernel, DE/WM, session), _Cách chèn_ (global typing mode, backend), _Tệp_
-  (`config.toml`, `debug.log`). A row that disagrees with the others is tinted with the warning
-  colour and a sentence under its card says what to do; clicking a row copies its value.
+  numbers follow at once; the `Bộ đệm` line under it says what the box holds and whether the engine
+  is composing a word. The eye beside _Sao chép báo cáo_ decides what the copied report carries: a
+  crossed eye (the default) masks the typed text as `***` and keeps macros as counts, an open eye
+  sends both.
+- **The _Thông tin hệ thống_ tab** opens with _Kiểm tra nhanh_: five rows, each with a coloured dot,
+  saying whether the engine runs, whether the extension answers, whether the session is Wayland or
+  X11, whether the chosen insertion path could be built, and whether a newer build is installed. The
+  copied report opens with the same findings as `[OK]` / `[CẦN CHÚ Ý]` lines.
+- **Three fact groups** read like the rest of the window: _Hệ thống_ (IBus version, extension,
+  operating system, kernel, DE/WM, session), _Cách chèn_ (global typing mode, configured backend,
+  backend in use) and _Tệp_ (`config.toml`, `debug.log`). On a wide window _Hệ thống_ sits in one
+  column with _Cách chèn_ and _Tệp_ in the other; below 720sp they fold into one column in that
+  order. Values are monospace, right-aligned and clipped in the middle with `…`; the _Tệp_ rows can
+  open the folder that holds the file.
 - **_Sao chép báo cáo_** builds Markdown to paste into a GitHub issue: a _Cách tái hiện_ block left
   empty for you, the environment rows (only the ones worth a look), the `config.toml` entries that
   differ from the default and the last 50 log lines. The _Ẩn nội dung gõ và macro khi sao chép_

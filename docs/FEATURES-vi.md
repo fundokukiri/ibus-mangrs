@@ -156,23 +156,31 @@ phải phím tắt của MăngRS.
 
 ## Gỡ lỗi
 
-- **Trang _Gỡ lỗi_** (hiện ra khi bật một trong ba công tắc ở _Cài đặt nâng cao_) chia hai cột:
-  nhật ký bên trái, công cụ bên phải. Thanh trên cùng cho biết engine có đang chạy (PID, thời gian
-  chạy, phiên bản), độ trễ trung bình và lớn nhất của 200 phím gần nhất, và dung lượng tệp nhật ký.
-- **Nhật ký**: lọc theo chữ bất kỳ, lọc theo loại dòng (_Phím_, _Chèn_, _Xoá_, _Bộ đệm_, _Lỗi_), công
-  tắc cuộn cạnh khung log (tắt thì khung đứng yên chỗ bạn đang đọc, không tự nhảy xuống), công tắc
-  _Tạm dừng_ (engine ngừng ghi log, trạng thái được nhớ trong `config.toml`) và _Xoá log_ (hỏi
-  trước). Khi công tắc cuộn bật, dòng mới tự hiện ở dưới cùng, cách dòng trên bao nhiêu
-  mili-giây, thuộc loại nào, và phím đã giải mã (`BackSpace (0xff08) thả`). Mỗi dòng mở đầu bằng
-  một tag ngắn (`st`, `ins`, `del`, `buf`, `key`, `ctx`, `cfg`, `ext`) rồi các trường `k=v`; dòng
-  lỗi mang `ok=0`, dòng lặp liên tiếp được gộp một lần kèm `rep=N` — nhờ vậy một câu hỏi chỉ cần
-  một lần `grep`.
+- **Trang _Gỡ lỗi_** (hiện ra khi bật một trong ba công tắc ở _Cài đặt nâng cao_) là **một cột** giữa
+  cửa sổ, chia hai tab: _Nhật ký trực tiếp_ và _Thông tin hệ thống_. Thẻ trên cùng cho biết engine có
+  đang chạy (PID, thời gian chạy, phiên bản), độ trễ trung bình và lớn nhất của 200 phím gần nhất
+  kèm biểu đồ cột nhỏ, và nút làm mới để khởi động lại IBus.
+- **Nhật ký**: ô lọc theo chữ bất kỳ, danh sách chọn loại dòng (_Tất cả các loại_, _Phím gõ_, _Chèn
+  chữ_, _Xoá chữ_, _Sự kiện bộ đệm_, _Dòng báo lỗi_), nút _Tạm dừng ghi log_ (engine ngừng ghi, nút
+  đổi sang màu nhấn khi đang tạm dừng, trạng thái được nhớ trong `config.toml`) và _Xoá log_ (hỏi
+  trước). Khung log cao cố định và luôn bám dòng mới nhất; mỗi dòng cho biết nó đến sau dòng trên bao
+  nhiêu mili-giây, thuộc loại nào, và phím đã giải mã (`BackSpace (0xff08) thả`). Mỗi dòng mở đầu
+  bằng một tag ngắn (`st`, `ins`, `del`, `buf`, `key`, `ctx`, `cfg`, `ext`) rồi các trường `k=v`;
+  dòng lỗi mang `ok=0`, dòng lặp liền nhau được gộp kèm `rep=N` — nhờ vậy một câu hỏi chỉ cần một lần
+  `grep`.
 - **_Thử gõ_** là ô nhập đi qua IBus như mọi ứng dụng, nên nhật ký và hai số độ trễ chạy theo ngay;
-  dòng `buffer:` dưới ô cho biết nội dung ô và engine có đang soạn từ hay không.
-- **Cột phải** đọc như phần còn lại của cửa sổ: _Hệ thống_ (phiên bản IBus, extension, hệ điều
-  hành, kernel, DE/WM, phiên), _Cách chèn_ (chế độ gõ toàn cục, backend), _Tệp_ (`config.toml`,
-  `debug.log`). Hàng nào lệch nhau được tô màu cảnh báo kèm một câu chỉ việc; bấm một hàng là sao
-  chép giá trị của nó.
+  dòng `Bộ đệm` dưới ô cho biết nội dung ô và engine có đang soạn từ hay không. Cạnh nút _Sao chép
+  báo cáo_ là nút hình con mắt: mắt gạch chéo (mặc định) thì báo cáo thay chữ đã gõ bằng `***` và
+  macro chỉ còn số lượng, mắt mở thì báo cáo mang đủ nội dung.
+- **Tab _Thông tin hệ thống_** mở đầu bằng nhóm _Kiểm tra nhanh_: năm hàng, mỗi hàng một chấm màu,
+  nói ngay engine có chạy, extension có trả lời, phiên là wayland hay X11, cách chèn đã chọn có dựng
+  được không, và có bản mới hơn bản đang chạy không. Báo cáo sao chép mở đầu bằng chính các kết quả
+  đó dưới dạng `[OK]` / `[CẦN CHÚ Ý]`.
+- **Ba nhóm thông tin** đọc như phần còn lại của cửa sổ: _Hệ thống_ (phiên bản IBus, extension, hệ
+  điều hành, kernel, DE/WM, phiên), _Cách chèn_ (chế độ gõ toàn cục, backend cấu hình, backend thực
+  tế) và _Tệp_ (`config.toml`, `debug.log`). Cửa sổ rộng thì _Hệ thống_ đứng một cột, _Cách chèn_ và
+  _Tệp_ xếp cột còn lại; cửa sổ hẹp hơn 720sp thì gập về một cột theo đúng thứ tự đó. Giá trị hiện
+  monospace căn phải, cắt giữa bằng `…` khi dài; hàng _Tệp_ có nút mở thư mục chứa.
 - **_Sao chép báo cáo_** tạo Markdown để dán thẳng vào issue GitHub: mục _Cách tái hiện_ để trống
   cho bạn điền, các hàng môi trường (chỉ hàng đáng xem), những mục `config.toml` khác mặc định và
   50 dòng nhật ký cuối. Công tắc _Ẩn nội dung gõ và macro khi sao chép_ thay chữ bạn gõ bằng `***`.
