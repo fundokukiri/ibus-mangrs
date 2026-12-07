@@ -69,7 +69,7 @@ sudo dnf install ./ibus-mangrs-1.3.4-1.x86_64.rpm    # Fedora
 ibus restart
 ```
 
-**Debian 12** chỉ có bản **chỉ engine** (`ibus-mangrs_1.3.4~bookworm_amd64.deb`): Debian 12 giữ
+**Debian 12** chỉ có bản **chỉ engine** (`ibus-mangrs_1.3.4.bookworm_amd64.deb`): Debian 12 giữ
 glibc 2.36 và libadwaita 1.2, không đủ cho cửa sổ cài đặt GTK4, nên bản này không có giao diện —
 chỉnh bằng `~/.config/ibus-mangrs/config.toml`. Bản đầy đủ từ chối cài trên Debian 12 thay vì
 cài rồi không chạy.

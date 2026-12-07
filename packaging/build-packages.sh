@@ -102,7 +102,7 @@ deb-engine-inside)
     # The Depends in control-engine.in stop at what this build links: glibc,
     # libdbus, libsystemd. No GTK, no libadwaita, because the gui feature is off.
     make_deb /tmp/engine-target/release/ibus-engine-mangrs control-engine.in \
-        "ibus-mangrs_${version}~bookworm_$(deb_arch).deb"
+        "ibus-mangrs_${version}.bookworm_$(deb_arch).deb"  # a dot, not "~": GitHub rewrites "~" in asset names
     ;;
 rpm)
     [ -x "$full_bin" ] || {
