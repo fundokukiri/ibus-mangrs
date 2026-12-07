@@ -41,6 +41,14 @@ fn table_en() -> &'static toml::Table {
 /// startup and again after a language pick, before the rebuild.
 pub(crate) fn set_language(lang: &str) {
     LANG.store(u8::from(lang == "en"), Ordering::Relaxed);
+    // Widgets libadwaita and GTK draw themselves — the about dialog's
+    // "Website"/"Credits" labels, stock dialog buttons — take their language
+    // from gettext, which reads LANGUAGE/LC_MESSAGES, not our table. Point
+    // gettext at the same language the window speaks, so a Vietnamese window
+    // does not carry English chrome. Call this before anything asks GLib for
+    // the language names: it caches the answer.
+    let tag = if lang == "en" { "en" } else { "vi" };
+    std::env::set_var("LANGUAGE", tag);
 }
 
 /// Whether the process language is English — the display-label helpers
@@ -224,5 +232,19 @@ mod tests {
             .filter(|k| vi_keys.binary_search(k).is_err())
             .collect();
         assert!(extra.is_empty(), "keys missing from the VI file: {extra:?}");
+    }
+}
+
+#[cfg(test)]
+mod language_env_tests {
+    /// The window's language must also reach gettext: the about dialog's own
+    /// labels are drawn by libadwaita, which reads LANGUAGE, not our table.
+    #[test]
+    fn the_window_language_reaches_gettext() {
+        super::set_language("vi");
+        assert_eq!(std::env::var("LANGUAGE").as_deref(), Ok("vi"));
+        super::set_language("en");
+        assert_eq!(std::env::var("LANGUAGE").as_deref(), Ok("en"));
+        super::set_language("vi");
     }
 }

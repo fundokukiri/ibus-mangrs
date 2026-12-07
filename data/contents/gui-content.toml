@@ -725,12 +725,18 @@ author_value = "Phùng Đức Tùng (Fundoku)"
 author_url = "https://fundoku.io.vn"
 homepage_title = "Trang chủ"
 homepage_url = "https://mangrs.fundoku.io.vn"
-license_title = "Giấy phép mã nguồn mở"
-license_value = "GPL phiên bản 3, chi tiết trong LICENSE"
+license_title = "Giấy phép"
+license_url = "https://github.com/fundokukiri/ibus-mangrs/blob/master/LICENSE"
+license_value = "GPL-3.0, chi tiết trong LICENSE"
 credits_title = "Ghi công"
-credits_value = "Lõi gõ bamboo-core (MIT, bên thứ ba)"
+credits_lines = """ibus-bamboo — Luong Thanh Lam, GPL-3.0
+bamboo-core (Rust) — Dao Trong Nguyen, MIT
+bamboo-core (Go) — Luong Thanh Lam, MIT
+fcitx5-lotus — Vo Ngo Hoang Thanh, Nguyen Hoang Ky, GPL-3.0"""
 detail_title = "Giới thiệu chi tiết"
-detail_subtitle = ""
+detail_subtitle = "Tác giả, trang chủ, mã nguồn và ghi công"
+version = "Phiên bản"
+issue_title = "Báo cáo lỗi"
 issue_url = "https://github.com/fundokukiri/ibus-mangrs/issues"
 
 # Explanation markers ("?") - the longer text shown on hover or click next

@@ -54,6 +54,9 @@ use self::build::*;
 use self::menu_editor::*;
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Before anything resolves a translated string: t() reads the process
+    // language and gettext reads the environment, both from this call.
+    set_language(&Config::load().language);
     // Adwaita styles (StyleManager, dark mode, accent color) must be
     // initialized before any Adw widget exists.
     libadwaita::init().map_err(|e| format!("libadwaita init failed: {e}"))?;
@@ -65,8 +68,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // itself must stay closed (the owner asked for the popup only), so this
     // launch builds the widgets for `read()` but presents just the dialog.
     let dialog_only = std::env::args().any(|a| a == "--tuning-window");
-    // Before any widget text resolves: t() reads the per-process language.
-    set_language(&Config::load().language);
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs")
         .build();
