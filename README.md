@@ -85,7 +85,9 @@ ibus restart
 
 Script copy engine vào `/usr/lib/ibus-mangrs/`, đăng ký component cho IBus, cài udev rule và
 **gỡ bạn khỏi nhóm `input`** nếu bản cũ đã thêm (hiệu lực từ lần đăng nhập sau). Gỡ:
-`sudo ./scripts/uninstall.sh` (giữ nguyên cấu hình). Trên Arch thì gọn hơn: `makepkg -si`.
+`sudo ./scripts/uninstall.sh` (giữ nguyên cấu hình) — script gỡ luôn extension theo dõi focus
+`mangrs-focus@fundokukiri` nếu bạn đã cài nó từ cửa sổ cài đặt. Trên Arch thì gọn hơn:
+`makepkg -si`.
 
 ### Model dự đoán (gợi ý từ)
 
