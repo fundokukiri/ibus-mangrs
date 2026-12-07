@@ -658,7 +658,11 @@ fn build_inner(
     // page slides sideways below it instead of widening the bar past the
     // window and taking the close button with them.
     let pane_scroller = gtk4::ScrolledWindow::new();
-    pane_scroller.set_policy(gtk4::PolicyType::Automatic, gtk4::PolicyType::Never);
+    // Never horizontally: with a scrollbar the page kept its natural width and
+    // slid under the window's edge, so a narrowed window showed the right half
+    // of every row cut off. Given the viewport's width instead, the rows
+    // reflow — which is what shrinking a window is supposed to do.
+    pane_scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Never);
     pane_scroller.set_propagate_natural_width(false);
     pane_scroller.set_child(Some(&page_overlay));
     let content_toolbar = adw::ToolbarView::new();
@@ -682,6 +686,16 @@ fn build_inner(
     // X11/XWayland reads the icon from the window; Wayland derives it from
     // the app id and the installed desktop file instead.
     window.set_icon_name(Some("mangrs"));
+
+    // The merged rows share one title column, sized from the window: a fixed
+    // request made every page wider than a narrowed window, and the value
+    // controls were cut in half instead of sliding left.
+    {
+        let window = window.clone();
+        window.connect_notify_local(Some("width"), move |window, _| {
+            crate::gui::widgets::sync_row_title_widths(window.width());
+        });
+    }
 
     // Collapse the sidebar into an overlay pattern on narrow widths: the
     // toggle button (visible only while collapsed) flips between the page

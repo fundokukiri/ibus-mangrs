@@ -11,10 +11,6 @@
 use super::*;
 use crate::gui::debug_report::{Cell, Section, Status};
 
-/// The column's fixed width: wide enough for two tiles side by side, narrow
-/// enough to leave the log most of the page.
-pub(super) const SIDE_WIDTH: i32 = 292;
-
 pub(super) const TOOLS_CSS: &str = "
 .diag-dot-ok { color: @success_color; }
 .diag-dot-warn { color: @warning_color; }
@@ -104,7 +100,10 @@ pub(super) fn build(
 ) -> Tools {
     let body = gtk4::Box::new(Orientation::Vertical, 10);
     body.add_css_class("diag-side");
-    body.set_width_request(SIDE_WIDTH);
+    // No fixed width: a hard request kept the page wider than a narrowed
+    // window, so the log beside it was cut instead of the two stacking. The
+    // contents still ask for their own natural width.
+    body.set_size_request(-1, -1);
 
     // --- Thử gõ -----------------------------------------------------------
     let try_card = card();

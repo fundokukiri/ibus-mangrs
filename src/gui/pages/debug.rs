@@ -161,8 +161,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let filter_entry = gtk4::SearchEntry::new();
     filter_entry.set_placeholder_text(Some(&t("misc.debug_filter_placeholder", "Lọc dòng")));
     // A fixed width, not the free space: the filter belongs to the box, and the
-    // two action buttons keep the far edge whatever the window does.
-    filter_entry.set_width_chars(26);
+    // two action buttons keep the far edge whatever the window does. Fourteen
+    // characters is what a narrow window can spare beside the filter and the
+    // two buttons.
+    filter_entry.set_width_chars(14);
     filter_entry.set_tooltip_text(Some(&t(
         "tips.debug_filter",
         "Gõ một phần nội dung để lọc, không phân biệt hoa thường.",
@@ -448,7 +450,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // The facts scroll if they must; the actions never do. A button half under
     // the window's edge is worse than three facts one scroll away.
     let side_column = gtk4::Box::new(Orientation::Vertical, 10);
-    side_column.set_width_request(super::debug_tools::SIDE_WIDTH);
     side_column.set_hexpand(false);
     // Not expanding: the column is exactly as tall as the page's tallest column,
     // so its actions bottom ends level with the typing test instead of dropping
@@ -481,8 +482,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     clamp.set_maximum_size(MAX_PAGE_WIDTH);
     clamp.set_tightening_threshold(MAX_PAGE_WIDTH);
     clamp.set_child(Some(&page));
+    // Horizontally scrollable, unlike every other page: this one's two-column
+    // layout cannot reflow below its own width, and a hard minimum here would
+    // lift the whole window's floor and stop the window shrinking at all.
     let outer = gtk4::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk4::PolicyType::Never)
+        .hscrollbar_policy(gtk4::PolicyType::Automatic)
         .vscrollbar_policy(gtk4::PolicyType::Automatic)
         .child(&clamp)
         .vexpand(true)
@@ -771,7 +775,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 state.set(narrow);
                 if narrow {
                     body.set_orientation(Orientation::Vertical);
-                    side_column.set_width_request(-1);
                     side_column.set_vexpand(false);
                     side.set_vexpand(false);
                     // Stacked, the column takes its own height and the page
@@ -783,7 +786,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                     stack_ref.set_height_request(STACKED_LOG_HEIGHT);
                 } else {
                     body.set_orientation(Orientation::Horizontal);
-                    side_column.set_width_request(super::debug_tools::SIDE_WIDTH);
                     side_column.set_vexpand(false);
                     side.set_propagate_natural_height(false);
                     side.set_vexpand(true);

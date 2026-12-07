@@ -135,6 +135,7 @@ fn gtk_widget_scenarios() {
     the_open_log_pane_picks_up_what_is_written();
     the_debug_page_opens_with_both_columns();
     close_test_windows();
+    the_merged_rows_fit_the_window_width();
     the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_status_the_facts_and_the_action_bar();
     close_test_windows();
@@ -2873,7 +2874,7 @@ fn the_window_can_shrink_to_fit_a_small_screen() {
         .expect("the shell is a split view");
     let (min, _, _, _) = split.measure(gtk4::Orientation::Horizontal, -1);
     assert!(
-        min <= 850,
+        min <= 600,
         "the window cannot shrink below {min} px, so a narrower screen clips its close button"
     );
     win.close();
@@ -3224,6 +3225,26 @@ fn the_open_log_pane_picks_up_what_is_written() {
         "no fragment lines: {text}"
     );
     win.close();
+}
+
+/// The merged rows share one title column sized from the window: a fixed
+/// request kept every page wider than a narrowed window, and the value
+/// controls ended up cut in half instead of sliding left.
+fn the_merged_rows_fit_the_window_width() {
+    for (window, expected) in [
+        (1180, 260),
+        (900, 260),
+        (700, 260),
+        (600, 240),
+        (400, 160),
+        (300, 150),
+    ] {
+        assert_eq!(
+            widgets::title_width_for(window),
+            expected,
+            "a {window}px window"
+        );
+    }
 }
 
 /// The about page keeps its links outside and the detail dialog holds only
