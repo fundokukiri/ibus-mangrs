@@ -1,10 +1,3 @@
-<!--
-Nội dung trang phát hành. Sửa tệp này mỗi lần cắt bản: chỉ ghi điều người dùng thấy —
-tính năng mới, hành vi đổi, lỗi đã sửa. Không ghi refactor, đổi tên hàm, đổi tên khoá
-dịch hay việc chỉnh CI; những thứ đó thuộc về docs/internal/CHANGELOG.md.
-Ba mục dưới đây giữ đúng thứ tự Thêm mới, Thay đổi, Sửa lỗi; bỏ mục nào không có nội dung.
--->
-
 ## Thêm mới
 
 - Có gói cài sẵn cho Ubuntu 24.04 trở lên, Debian 13 (`ibus-mangrs_1.3.4_amd64.deb`), Fedora 41 trở
