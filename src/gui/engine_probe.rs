@@ -30,7 +30,7 @@ pub(super) const ENGINE_NAME: &str = "ibus-mangrs";
 const CLOCK_TICKS: f64 = 100.0;
 
 pub(super) fn probe() -> Option<EngineStatus> {
-    let (pid, exe, deleted) = find_process(ENGINE_EXE)?;
+    let (pid, exe, deleted) = pick_engine(find_processes(ENGINE_EXE))?;
     let started = process_started(pid);
     let replaced = exe
         .metadata()
@@ -47,10 +47,26 @@ pub(super) fn probe() -> Option<EngineStatus> {
     })
 }
 
-/// The first process whose executable is called `exe_name`, with the flag for
-/// an image the kernel reports as deleted.
-pub(super) fn find_process(exe_name: &str) -> Option<(u32, PathBuf, bool)> {
-    for entry in std::fs::read_dir("/proc").ok()?.flatten() {
+/// Which of several engine processes the desktop is typing with. A live image
+/// beats one the kernel reports as deleted — a deleted dev build left running
+/// beside the installed engine is not the engine, however it sorts in `/proc`
+/// — and the newest of those wins.
+fn pick_engine(found: Vec<(u32, PathBuf, bool)>) -> Option<(u32, PathBuf, bool)> {
+    let newest =
+        |items: Vec<(u32, PathBuf, bool)>| items.into_iter().max_by_key(|(pid, _, _)| *pid);
+    let live: Vec<(u32, PathBuf, bool)> =
+        found.iter().filter(|(_, _, gone)| !gone).cloned().collect();
+    newest(live).or_else(|| newest(found))
+}
+
+/// Every process whose executable is called `exe_name`, with the flag for an
+/// image the kernel reports as deleted.
+fn find_processes(exe_name: &str) -> Vec<(u32, PathBuf, bool)> {
+    let Some(entries) = std::fs::read_dir("/proc").ok() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
         let Some(pid) = entry
             .file_name()
             .to_str()
@@ -69,9 +85,9 @@ pub(super) fn find_process(exe_name: &str) -> Option<(u32, PathBuf, bool)> {
             continue;
         }
         let exe = PathBuf::from(shown.trim_end_matches(" (deleted)"));
-        return Some((pid, exe, deleted));
+        out.push((pid, exe, deleted));
     }
-    None
+    out
 }
 
 /// When the process started, from `/proc/<pid>/stat`'s start tick and the
@@ -114,10 +130,47 @@ mod tests {
     fn the_process_scan_finds_this_test_binary() {
         let me = std::env::current_exe().expect("test binary path");
         let name = me.file_name().expect("name").to_string_lossy().to_string();
-        let (pid, exe, deleted) = find_process(&name).expect("the scan finds this process");
+        let (pid, exe, deleted) = find_processes(&name)
+            .into_iter()
+            .find(|(_, exe, _)| exe.file_name() == me.file_name())
+            .expect("the scan finds this process");
         assert!(pid > 0);
         assert_eq!(exe.file_name(), me.file_name());
         assert!(!deleted, "a running test binary is not a deleted image");
+    }
+
+    #[test]
+    fn a_deleted_image_never_wins_over_the_installed_engine() {
+        let installed = PathBuf::from("/usr/lib/ibus-mangrs/ibus-engine-mangrs");
+        let dev = PathBuf::from("/tmp/build/ibus-engine-mangrs");
+        // The dev process started first and its image is gone; the installed
+        // engine started later. /proc order is arbitrary, so every order must
+        // land on the installed one.
+        let cases = [
+            vec![
+                (641_463, dev.clone(), true),
+                (715_125, installed.clone(), false),
+            ],
+            vec![
+                (715_125, installed.clone(), false),
+                (641_463, dev.clone(), true),
+            ],
+        ];
+        for found in cases {
+            let (pid, exe, deleted) = pick_engine(found).expect("an engine");
+            assert_eq!(pid, 715_125, "the live image wins");
+            assert_eq!(exe, installed);
+            assert!(!deleted);
+        }
+        // Two live engines: the newer one is the one IBus spawned last.
+        let (pid, _, _) = pick_engine(vec![
+            (900, installed.clone(), false),
+            (1200, installed.clone(), false),
+        ])
+        .expect("an engine");
+        assert_eq!(pid, 1200);
+        // Nothing found at all is not an error, just no engine.
+        assert!(pick_engine(Vec::new()).is_none());
     }
 
     #[test]
@@ -134,6 +187,6 @@ mod tests {
 
     #[test]
     fn a_name_that_does_not_run_is_none() {
-        assert!(find_process("ibus-engine-mangrs-does-not-run").is_none());
+        assert!(find_processes("ibus-engine-mangrs-does-not-run").is_empty());
     }
 }
