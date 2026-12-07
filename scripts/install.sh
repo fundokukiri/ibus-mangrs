@@ -21,12 +21,38 @@ bin="$here/target/release/ibus-engine-mangrs"
 # still prefers a user's own copy in ~/.config/ibus-mangrs (see README).
 model_dir="$here/data/model"
 model_name=mangrs-predict-v1.bin
+model_url=https://github.com/fundokukiri/ibus-mangrs-model
 model_src="$model_dir/$model_name"
 model_parts=
 model_dst="$PREFIX/share/ibus-mangrs/model/$model_name"
+cleanup=
+trap 'rm -rf $cleanup' EXIT INT TERM
 if [ ! -f "$model_src" ]; then
     model_src=
     model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
+fi
+
+# The model lives in its own repository, so a source zip (no .git) or a clone
+# without --recurse-submodules arrives without it. Everything is fetched into a
+# temp dir: under sudo, writing into the checkout would leave root-owned files
+# that break the owner's next build.
+if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
+    fetch=$(mktemp -d)
+    cleanup="$cleanup $fetch"
+    if [ -d "$here/.git" ]; then
+        git -C "$here" submodule update --init --depth 1 data/model >/dev/null 2>&1 || true
+        model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
+    fi
+    if [ -z "$model_parts" ] && command -v curl >/dev/null 2>&1; then
+        echo "fetching the prediction model"
+        if curl -fsSL -o "$fetch/m.tar.gz" "$model_url/archive/refs/heads/master.tar.gz" 2>/dev/null &&
+            tar -xzf "$fetch/m.tar.gz" -C "$fetch" 2>/dev/null; then
+            cp "$fetch"/ibus-mangrs-model-master/*.part* \
+                "$fetch"/ibus-mangrs-model-master/merge_chunks.sh "$fetch"/ 2>/dev/null || true
+        fi
+        model_parts=$(ls "$fetch/$model_name".part* 2>/dev/null || true)
+        [ -n "$model_parts" ] && model_dir="$fetch"
+    fi
 fi
 
 # The component XML and the icon were named ibus-mangrs before round 19/20; a
@@ -71,7 +97,7 @@ else
         model_file="$model_src"
         if [ -z "$model_file" ]; then
             model_tmp=$(mktemp -d)
-            trap 'rm -rf "$model_tmp"' EXIT INT TERM
+            cleanup="$cleanup $model_tmp"
             cp "$model_dir/$model_name".part* "$model_tmp"/
             bash "$model_dir/merge_chunks.sh" "$model_tmp" >/dev/null
             model_file="$model_tmp/$model_name"

@@ -99,22 +99,36 @@ model khoảng **100 MB**, đặt vào một trong hai chỗ:
 ```
 
 `MANGRS_MODEL_PATH=/đường/dẫn/model.bin` ép engine dùng một file khác (tiện cho việc thử
-nghiệm). Model phát hành dưới dạng nhiều phần 7 MB trong `data/model/` cho vừa giới hạn file của
-GitHub, và việc nối phần do script có sẵn trong đó lo: `data/model/merge_chunks.sh`.
-`sudo ./scripts/install.sh` gọi script này trên một bản sao tạm rồi đặt file vào
-`/usr/share/ibus-mangrs/model/` — model là **dữ liệu của gói**, nên `sudo ./scripts/uninstall.sh`
-xoá nó cùng bộ gõ và mọi tài khoản dùng chung một bản; chạy lại thì bỏ qua nếu file đã đủ
-kích thước. Muốn một bản riêng (thử nghiệm, hoặc model mới hơn) thì đặt vào
-`~/.config/ibus-mangrs/` — bản đó được ưu tiên và `uninstall.sh` để nguyên. Nối tay:
+nghiệm).
+
+Model **không nằm trong repo mã nguồn**: nó ở repo riêng
+[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), chia 14 phần 7 MB cho vừa
+giới hạn file của GitHub, kèm `merge_chunks.sh` để nối lại. Repo mã nguồn chỉ giữ một submodule
+trỏ sang đó, nên zip mã nguồn nhẹ.
+
+- Clone mã nguồn: `git clone --recurse-submodules` (hoặc chạy `git submodule update --init`
+  sau khi clone).
+- Tải zip/tarball từ GitHub thì **không** có model: `sudo ./scripts/install.sh` tự tải model về,
+  nối phần và đặt vào `/usr/share/ibus-mangrs/model/`; không có mạng thì bỏ qua và bộ gõ vẫn cài
+  xong (chỉ mất gợi ý từ). Nó không ghi gì vào thư mục mã nguồn, nên build sau không bị file của
+  root.
+- Model là **dữ liệu của gói**, nên `sudo ./scripts/uninstall.sh` xoá nó cùng bộ gõ và mọi tài
+  khoản dùng chung một bản; chạy lại thì bỏ qua nếu file đã đủ kích thước.
+- Muốn một bản riêng (thử nghiệm, hoặc model mới hơn) thì đặt vào `~/.config/ibus-mangrs/` — bản
+  đó được ưu tiên và `uninstall.sh` để nguyên.
+
+Nối tay từ repo model:
 
 ```sh
-cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # script xoá các phần sau khi nối
-data/model/merge_chunks.sh /tmp/model
+git clone https://github.com/fundokukiri/ibus-mangrs-model
+cp ibus-mangrs-model/mangrs-predict-v1.bin.part* /tmp/model/   # script xoá phần sau khi nối
+sh ibus-mangrs-model/merge_chunks.sh /tmp/model
 sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
-Gói `makepkg -si` trên Arch không kèm model. File model chỉ được đọc lại khi cấu hình nạp lại,
-nên sau khi đặt file hãy chạy `ibus restart` (hoặc đổi một mục bất kỳ trong cửa sổ cài đặt).
+Gói `makepkg -si` trên Arch tải model từ repo đó (`source=("…::git+https://…")`). File model chỉ
+được đọc lại khi cấu hình nạp lại, nên sau khi đặt file hãy chạy `ibus restart` (hoặc đổi một mục
+bất kỳ trong cửa sổ cài đặt).
 
 ### Cấp quyền `/dev/uinput` (làm tay)
 
