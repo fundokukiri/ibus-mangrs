@@ -115,6 +115,8 @@ pub struct Prop {
     pub label: String,
     pub tooltip: String,
     pub state: u32,
+    /// Clickable in the popup; a trial switch whose gate is shut is not.
+    pub sensitive: bool,
     pub sub: Vec<Prop>,
 }
 
@@ -127,12 +129,21 @@ impl Prop {
             label: label.clone(),
             tooltip: label,
             state,
+            sensitive: true,
             sub: Vec::new(),
         }
     }
 
     pub fn normal(key: &str, label: impl Into<String>) -> Self {
         Self::new(key, TYPE_NORMAL, label, STATE_UNCHECKED)
+    }
+
+    /// A greyed-out item: still listed, cannot be clicked. The panel shows a
+    /// trial switch this way while the trial gate is closed, so the menu says
+    /// what exists without pretending it works.
+    pub fn insensitive(mut self) -> Self {
+        self.sensitive = false;
+        self
     }
 
     pub fn separator() -> Self {
@@ -169,8 +180,8 @@ impl Prop {
             crate::ibus_text::plain_text(&self.label),
             String::new(), // icon: unused
             crate::ibus_text::plain_text(&self.tooltip),
-            true, // sensitive
-            true, // visible
+            self.sensitive, // sensitive
+            true,           // visible
             self.state,
             prop_list_variant(&self.sub),
             crate::ibus_text::plain_text(""), // symbol
@@ -432,16 +443,58 @@ mod experimental_toggle_tests {
     fn the_action_list_and_the_toggle_table_agree() {
         let keys: Vec<&str> = EXPERIMENTAL_TOGGLES.iter().map(|t| t.key).collect();
         assert_eq!(keys, crate::config::EXPERIMENTAL_HOTKEY_ACTIONS);
-        // None of them leaks into the panel registry.
+        // They stay out of the stable registry, but the popup can still draw
+        // one — greyed while the gate is shut.
         for key in keys {
-            assert!(quick_toggle(key).is_none(), "{key} joins the popup menu");
+            assert!(quick_toggle(key).is_none(), "{key} joins the stable set");
+            assert!(any_toggle(key).is_some(), "{key} cannot reach the popup");
         }
+    }
+
+    /// A trial switch placed in the popup is insensitive while the gate is
+    /// shut and clickable once it opens: listed, never actionable while it
+    /// cannot apply.
+    #[test]
+    fn a_trial_toggle_is_greyed_while_the_gate_is_shut() {
+        let place = |gate: bool| {
+            let config = Config {
+                experimental_features: gate,
+                quick_menu: vec!["suggest_words".to_string()],
+                ..Config::default()
+            };
+            let props = properties(&config);
+            let quick = props
+                .iter()
+                .find(|p| p.key == "quick")
+                .or_else(|| props.get(6))
+                .expect("the quick menu prop");
+            quick
+                .sub
+                .iter()
+                .find(|p| p.key == "suggest_words")
+                .expect("the trial switch is listed")
+                .sensitive
+        };
+        assert!(!place(false), "gate shut: listed but not clickable");
+        assert!(place(true), "gate open: clickable again");
     }
 }
 
 /// The registered toggle with this menu key, if any.
 pub fn quick_toggle(key: &str) -> Option<&'static QuickToggle> {
     QUICK_TOGGLES.iter().find(|t| t.key == key)
+}
+
+/// Any toggle the panel can draw, trial ones included: the popup lists a
+/// trial switch while the gate is closed and greys it out rather than hiding
+/// a feature the settings window still shows.
+pub fn any_toggle(key: &str) -> Option<&'static QuickToggle> {
+    quick_toggle(key).or_else(|| experimental_toggle(key))
+}
+
+/// Is this toggle one of the trial ones (`experimental_toggle`'s table)?
+pub fn is_trial(key: &str) -> bool {
+    experimental_toggle(key).is_some()
 }
 
 /// The experimental toggle with this action key, if any.
@@ -489,13 +542,16 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                             config.enabled,
                         )
                     } else {
-                        let t = quick_toggle(key)?;
+                        let t = any_toggle(key)?;
                         let mut p = Prop::toggle(
                             t.key,
                             if en { t.label.1 } else { t.label.0 },
                             (t.get)(config),
                         );
                         p.tooltip = if en { t.tooltip.1 } else { t.tooltip.0 }.into();
+                        if is_trial(t.key) && !config.experimental_features {
+                            p = p.insensitive();
+                        }
                         p
                     }
                 }

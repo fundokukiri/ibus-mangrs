@@ -198,19 +198,35 @@ fn default_row(
     row
 }
 
-/// The functions the add dialog offers: the fixed table, then the
-/// experimental switches that are on. An experimental switch only counts
-/// while the gate is open and its own row is on — the engine ignores the
-/// others, so a shortcut for them would do nothing.
+/// The trial actions the picker lists but cannot hand out right now: the gate
+/// is shut, or the switch itself is off. They stay in the list, marked, the
+/// way the per-app window lists a trial row greyed out instead of dropping it.
+pub(crate) fn locked_actions(ui: &Ui) -> Vec<&'static str> {
+    let gate = ui.experimental_features.is_active();
+    let switches = [
+        ("suggest_words", ui.suggest_words.is_active()),
+        ("keep_repeats_raw", ui.keep_repeats_raw.is_active()),
+        ("macro_expand_valid_words", ui.macro_valid_words.is_active()),
+        ("echo_stale_enabled", ui.echo_stale_switch.is_active()),
+        ("idle_commit_enabled", ui.idle_commit_switch.is_active()),
+    ];
+    switches
+        .iter()
+        .filter(|(.., on)| !gate || !on)
+        .map(|(action, _)| *action)
+        .collect()
+}
+
+/// The functions the add dialog offers: the fixed table, then every trial
+/// switch. A locked one keeps its place with a "needs trials" mark, and the
+/// add dialog refuses it — the engine ignores it anyway while the gate is shut.
 pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
     let mut out: Vec<(&'static str, String)> = CUSTOM_ACTION_KEYS
         .iter()
         .zip(CUSTOM_ACTION_DEFAULTS)
         .map(|((action, content), fallback)| (*action, t(content, fallback)))
         .collect();
-    if !ui.experimental_features.is_active() {
-        return out;
-    }
+    let locked = locked_actions(ui);
     let experimental: [(&'static str, &str, &str, bool); 5] = [
         (
             "suggest_words",
@@ -243,12 +259,15 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
             ui.idle_commit_switch.is_active(),
         ),
     ];
-    out.extend(
-        experimental
-            .iter()
-            .filter(|(.., on)| *on)
-            .map(|(action, content, fallback, _)| (*action, t(content, fallback))),
-    );
+    out.extend(experimental.iter().map(|(action, content, fallback, _)| {
+        let label = t(content, fallback);
+        if locked.contains(action) {
+            let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
+            (*action, format!("{label} · {mark}"))
+        } else {
+            (*action, label)
+        }
+    }));
     out
 }
 
@@ -257,6 +276,9 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
 fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
     let choices = action_choices(ui);
     let refs: Vec<&str> = choices.iter().map(|(_, label)| label.as_str()).collect();
+    // Copied out for the conflict check, which runs while `choices` still
+    // belongs to the commit handler below.
+    let actions: Vec<&'static str> = choices.iter().map(|(action, _)| *action).collect();
     // The shared combo builder — the dialog picker must pick on click like
     // every other combo popup.
     let pick = combo_row(&t("groups.hotkeys.custom.function", "Chức năng"), "", &refs);
@@ -275,7 +297,20 @@ fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
         Some(pick.upcast_ref()),
         {
             let ui = ui.clone();
-            move |spec| ui.conflict_for(spec, None)
+            let pick = pick.clone();
+            move |spec| {
+                // A trial action arrives marked and is refused here, so the row
+                // never claims a shortcut the engine would ignore.
+                if let Some(action) = actions.get(pick.selected() as usize) {
+                    if locked_actions(&ui).contains(action) {
+                        return Some(t(
+                            "misc.needs_trial_short",
+                            "Cần bật Thử nghiệm để dùng chức năng này",
+                        ));
+                    }
+                }
+                ui.conflict_for(spec, None)
+            }
         },
         {
             let ui = ui.clone();

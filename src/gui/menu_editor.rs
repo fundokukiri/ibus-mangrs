@@ -699,11 +699,22 @@ impl Ui {
             t("menu.toggle_enabled", "Bật tiếng Việt"),
         ));
         let en = crate::gui::text::is_english();
-        for quick in crate::ibus_prop::QUICK_TOGGLES {
-            out.push((
-                format!("toggle:{}", quick.key),
-                if en { quick.label.1 } else { quick.label.0 }.to_string(),
-            ));
+        // Trial switches are listed like any other, marked while the gate is
+        // shut: the panel greys them out rather than hiding a feature the
+        // settings window still offers.
+        let gate = crate::config::Config::load().experimental_features;
+        let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
+        for quick in crate::ibus_prop::QUICK_TOGGLES
+            .iter()
+            .chain(crate::ibus_prop::EXPERIMENTAL_TOGGLES)
+        {
+            let label = if en { quick.label.1 } else { quick.label.0 }.to_string();
+            let entry = if crate::ibus_prop::is_trial(quick.key) && !gate {
+                format!("{label} · {mark}")
+            } else {
+                label
+            };
+            out.push((format!("toggle:{}", quick.key), entry));
         }
         out.push((
             "radios:charset".into(),

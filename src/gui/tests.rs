@@ -146,7 +146,7 @@ fn gtk_widget_scenarios() {
     experimental_badge_sits_beside_the_title();
     the_atomic_rewrite_row_is_saved_and_locked_by_the_gate();
     experimental_css_parses();
-    hotkey_action_choices_follow_the_experimental_switches();
+    hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones();
     experimental_gate_toggle_keeps_the_saved_values();
     popover_list_buttons_read_from_the_left();
     row_popover_items_read_from_the_left();
@@ -3496,46 +3496,69 @@ fn the_custom_action_names_line_up() {
 /// The add-shortcut picker offers an experimental switch only while the
 /// gate is open and that switch is on: the engine ignores the others, so a
 /// shortcut for them would do nothing.
-fn hotkey_action_choices_follow_the_experimental_switches() {
+fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     let ui = widgets();
-    let actions = |ui: &Ui| -> Vec<&'static str> {
-        pages::hotkeys::action_choices(ui)
-            .into_iter()
-            .map(|(action, _)| action)
-            .collect()
-    };
     let base = Config::default();
     let macros = Macros::load();
 
-    // Gate closed: the fixed list only.
+    // Gate closed: every trial action is still listed, each one marked, and the
+    // picker refuses them all.
     ui.refresh(&base, &macros);
-    let closed = actions(&ui);
-    assert_eq!(closed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len());
-    assert!(!closed.contains(&"suggest_words"));
+    let closed = pages::hotkeys::action_choices(&ui);
+    assert_eq!(
+        closed.len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
+            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
+    );
+    let trial = &closed[crate::config::CUSTOM_HOTKEY_ACTIONS.len()..];
+    assert_eq!(
+        trial.iter().map(|(action, _)| *action).collect::<Vec<_>>(),
+        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS
+    );
+    assert!(
+        trial
+            .iter()
+            .all(|(_, label)| label.contains("cần bật Thử nghiệm")),
+        "every trial action is marked while the gate is shut: {trial:?}"
+    );
+    assert_eq!(
+        pages::hotkeys::locked_actions(&ui).len(),
+        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len(),
+        "all of them are refused"
+    );
 
-    // Gate open, every experimental switch off: still nothing to offer.
+    // Gate open, every trial switch off: same list, still marked.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
     ui.refresh(&gate_only, &macros);
     assert_eq!(
-        actions(&ui).len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
+        pages::hotkeys::locked_actions(&ui).len(),
+        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
     );
 
-    // Two switches on: exactly those two join the list, in table order.
+    // Two switches on: exactly those two lose the mark and become assignable.
     let mut two = gate_only.clone();
     two.suggest_words = true;
     two.keep_repeats_raw = true;
     ui.refresh(&two, &macros);
-    let listed = actions(&ui);
-    assert_eq!(listed.len(), crate::config::CUSTOM_HOTKEY_ACTIONS.len() + 2);
     assert_eq!(
-        &listed[crate::config::CUSTOM_HOTKEY_ACTIONS.len()..],
-        &["suggest_words", "keep_repeats_raw"]
+        pages::hotkeys::locked_actions(&ui),
+        vec![
+            "macro_expand_valid_words",
+            "echo_stale_enabled",
+            "idle_commit_enabled"
+        ]
     );
-    // A switch turned off after a shortcut exists drops back out.
-    ui.suggest_words.set_active(false);
-    assert!(!actions(&ui).contains(&"suggest_words"));
+    let listed = pages::hotkeys::action_choices(&ui);
+    let label = |action: &str| {
+        listed
+            .iter()
+            .find(|(key, _)| *key == action)
+            .map(|(_, label)| label.clone())
+            .expect("the action is listed")
+    };
+    assert!(!label("suggest_words").contains("cần bật Thử nghiệm"));
+    assert!(label("echo_stale_enabled").contains("cần bật Thử nghiệm"));
 }
 
 /// The new trial switch: the gate locks it, and with the gate on its value
