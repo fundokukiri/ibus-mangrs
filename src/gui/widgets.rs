@@ -339,10 +339,47 @@ pub(super) fn action_row(title: &str, subtitle: &str) -> adw::ActionRow {
 /// wider than a 12-char entry, which would skew the divider column.
 const VALUE_WIDTH_PX: i32 = 120;
 
-/// The fixed width of every decorated row's text block: with one shared
-/// title width the switch/divider/value controls all start at the same x
-/// across the tab.
-const TITLE_WIDTH_PX: i32 = 340;
+/// The widest the shared title column gets: the switch/divider/value controls
+/// start at the same x across the tab without the rows asking for more width
+/// than a small screen can give.
+const TITLE_WIDTH_PX: i32 = 260;
+
+/// The narrowest it may shrink to before alignment gives way to fitting.
+const TITLE_MIN_PX: i32 = 150;
+
+// The title boxes of every merged row, kept weak: the pages own them.
+thread_local! {
+    static TITLE_BOXES: std::cell::RefCell<Vec<gtk4::glib::WeakRef<gtk4::Box>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The width the title column takes at this window width: a share of the
+/// window, capped at the column width it was designed for.
+pub(crate) fn title_width_for(window_width: i32) -> i32 {
+    (window_width * 2 / 5).clamp(TITLE_MIN_PX, TITLE_WIDTH_PX)
+}
+
+static WINDOW_WIDTH: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1180);
+
+/// Re-fit every merged row's title column to the window: a fixed request kept
+/// the pages wider than a narrowed window, so their right-hand controls were
+/// cut in half instead of moving left.
+pub(crate) fn sync_row_title_widths(window_width: i32) {
+    if window_width <= 0 {
+        return;
+    }
+    WINDOW_WIDTH.store(window_width, std::sync::atomic::Ordering::Relaxed);
+    let width = title_width_for(window_width);
+    TITLE_BOXES.with(|boxes| {
+        boxes.borrow_mut().retain(|weak| {
+            let Some(box_) = weak.upgrade() else {
+                return false;
+            };
+            box_.set_size_request(width, -1);
+            true
+        });
+    });
+}
 
 /// Pin the row's internal title box (subtitle's parent) to the shared text
 /// width — the divider column lines up across all rows of the tab.
@@ -351,7 +388,9 @@ where
     W: IsA<gtk4::Widget> + IsA<adw::PreferencesRow>,
 {
     if let Some(box_) = row_subtitle(row).and_then(|l| l.parent().and_downcast::<gtk4::Box>()) {
-        box_.set_size_request(TITLE_WIDTH_PX, -1);
+        let width = title_width_for(WINDOW_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
+        box_.set_size_request(width, -1);
+        TITLE_BOXES.with(|boxes| boxes.borrow_mut().push(box_.downgrade()));
     }
 }
 
