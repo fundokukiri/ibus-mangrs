@@ -189,8 +189,8 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   column with _Cách chèn_ and _Tệp_ in the other; below 720sp they fold into one column in that
   order. Values are monospace, right-aligned and clipped in the middle with `…`; the _Tệp_ rows can
   open the folder that holds the file.
-- **_Sao chép báo cáo_** builds Markdown to paste into a GitHub issue: a _Cách tái hiện_ block left
-  empty for you, the environment rows (only the ones worth a look), the `config.toml` entries that
-  differ from the default and the last 50 log lines. The _Ẩn nội dung gõ và macro khi sao chép_
-  switch replaces the text you typed with `***`.
+- **_Sao chép báo cáo_** builds Markdown to paste into the GitHub bug report form: the _Kiểm tra
+  nhanh_ findings, the environment rows (only the ones worth a look), the `config.toml` entries that
+  differ from the default and the last 100 log lines. The eye beside it replaces the text you typed
+  with `***` while it is crossed.
 - The log file lives at `~/.cache/ibus-mangrs/debug.log` and moves to `debug.log.old` past 5 MB.

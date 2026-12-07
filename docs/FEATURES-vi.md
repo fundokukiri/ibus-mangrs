@@ -181,7 +181,7 @@ phải phím tắt của MăngRS.
   tế) và _Tệp_ (`config.toml`, `debug.log`). Cửa sổ rộng thì _Hệ thống_ đứng một cột, _Cách chèn_ và
   _Tệp_ xếp cột còn lại; cửa sổ hẹp hơn 720sp thì gập về một cột theo đúng thứ tự đó. Giá trị hiện
   monospace căn phải, cắt giữa bằng `…` khi dài; hàng _Tệp_ có nút mở thư mục chứa.
-- **_Sao chép báo cáo_** tạo Markdown để dán thẳng vào issue GitHub: mục _Cách tái hiện_ để trống
-  cho bạn điền, các hàng môi trường (chỉ hàng đáng xem), những mục `config.toml` khác mặc định và
-  50 dòng nhật ký cuối. Công tắc _Ẩn nội dung gõ và macro khi sao chép_ thay chữ bạn gõ bằng `***`.
+- **_Sao chép báo cáo_** tạo Markdown để dán thẳng vào biểu mẫu báo lỗi trên GitHub: kết quả _Kiểm
+  tra nhanh_, các hàng môi trường (chỉ hàng đáng xem), những mục `config.toml` khác mặc định và 100
+  dòng nhật ký cuối. Nút hình con mắt cạnh đó thay chữ bạn gõ bằng `***` khi đang gạch chéo.
 - Tệp nhật ký nằm ở `~/.cache/ibus-mangrs/debug.log` và tự chuyển sang `debug.log.old` khi quá 5 MB.
