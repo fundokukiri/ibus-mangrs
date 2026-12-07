@@ -9,8 +9,10 @@ Summary:        Vietnamese input method engine for IBus
 License:        MIT
 URL:            https://github.com/fundokukiri/ibus-mangrs
 
-Requires:       gtk4
-Requires:       libadwaita
+# rpmbuild adds the soname and glibc symbol requirements by itself; these carry
+# the API floors the binary actually needs.
+Requires:       gtk4 >= 4.10
+Requires:       libadwaita >= 1.5
 Requires:       dbus-libs
 Requires:       ibus
 
