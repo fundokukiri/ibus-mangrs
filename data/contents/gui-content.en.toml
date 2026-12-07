@@ -733,7 +733,7 @@ detail_title = "Detailed introduction"
 detail_subtitle = "Author, homepage, source and credits"
 version = "Version"
 issue_title = "Report an issue"
-issue_url = "https://github.com/fundokukiri/ibus-mangrs/issues"
+issue_url = "https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml"
 
 # Explanation markers ("?") - the longer text shown on hover or click next
 # to each feature title.
@@ -867,8 +867,6 @@ cancel = "Cancel"
 delete = "Delete"
 
 [debug_report]
-repro_section = "Steps to reproduce"
-repro_body = "- Application:\n- Typing mode:\n- Steps:\n  1. \n  2. \n- Text typed:\n- Expected:\n- Actual:"
 config_section = "config.toml in force"
 copied = "Report copied"
 log_section = "Last log lines"

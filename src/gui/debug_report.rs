@@ -401,17 +401,12 @@ pub(super) fn transport_from_log(lines: &[String]) -> Option<String> {
 /// the log tail. Same order as the page reads top to bottom.
 pub(super) fn report(sections: &[Section], config: &[String], log: &[String]) -> String {
     // Markdown, because the report's destination is a GitHub issue. Only what a
-    // maintainer cannot infer travels: the title line, the engine's own name,
-    // the insertion rows (the mode is global and the backend has per-app rules)
-    // and the two paths are left out on purpose.
-    let mut out = format!(
-        "### {}\n\n{}\n",
-        t("debug_report.repro_section", "Cách tái hiện"),
-        t(
-            "debug_report.repro_body",
-            "- Ứng dụng:\n- Chế độ gõ:\n- Các bước:\n  1. \n  2. \n- Chữ đã gõ:\n- Mong đợi:\n- Thực tế:"
-        )
-    );
+    // maintainer cannot infer travels: the engine's own name, the insertion
+    // rows (the mode is global and the backend has per-app rules) and the two
+    // paths are left out on purpose. The blank "steps to reproduce" block the
+    // report used to open with is gone: the issue form asks for those five
+    // fields itself, in their own boxes.
+    let mut out = String::new();
     for section in sections.iter().filter(|section| section.report) {
         let rows: Vec<&Cell> = section.rows.iter().filter(|cell| cell.report).collect();
         if rows.is_empty() {
@@ -774,16 +769,13 @@ mod tests {
             ],
         }];
         let text = report(&groups, &lines(&["bỏ dấu = \"old\""]), &lines(&["a", "b"]));
-        assert!(text.starts_with("### Cách tái hiện"), "{text}");
+        // The issue form carries the reproduction fields; the report opens with
+        // facts instead of a blank questionnaire.
         assert!(
-            text.contains("- Chế độ gõ:"),
-            "the mode is asked for: {text}"
+            !text.contains("Cách tái hiện"),
+            "no blank reproduction block: {text}"
         );
-        assert!(text.contains("\n### Hệ thống\n"), "{text}");
-        assert!(
-            text.contains("- Ứng dụng:\n- Chế độ gõ:\n- Các bước:"),
-            "the report asks how to reproduce it: {text}"
-        );
+        assert!(text.starts_with("\n### Hệ thống\n"), "{text}");
         assert!(text.contains("- **Engine**: `đang chạy`"), "{text}");
         assert!(
             text.contains("- **Đăng ký**: `không thấy` - cần xem\n  - _cài lại_"),
