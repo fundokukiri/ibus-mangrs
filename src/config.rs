@@ -412,6 +412,10 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "bypass_url",
     "double_space",
     "em_dash",
+    "free_tone",
+    "modern_tone",
+    "hide_underline",
+    "macro",
     "macro_editor",
     "settings",
 ];
