@@ -82,7 +82,7 @@ pub(crate) const GROUPS: &[Group] = &[
     },
     Group {
         key: "pages.tone",
-        title: "Dấu & Chính tả",
+        title: "Dấu &amp; Chính tả",
         experimental: false,
         rows: &[
             // The spelling rules first, then the automatic ones, then the
@@ -148,7 +148,7 @@ pub(crate) const GROUPS: &[Group] = &[
     },
     Group {
         key: "groups.tune.marks",
-        title: "Dấu & điều hướng",
+        title: "Dấu &amp; điều hướng",
         experimental: false,
         rows: &[
             // The six behaviours the window lists: the model and the

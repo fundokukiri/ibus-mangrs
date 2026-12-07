@@ -1146,17 +1146,21 @@ fn the_per_app_tuning_window_can_be_closed() {
     );
     // The window mirrors the settings window's own grouping, in its order:
     // same keys, same names, same order.
+    // Group titles are Pango markup wherever libadwaita parses them, so the
+    // widget hands back "&" for an escaped "&amp;" in the source; comparing the
+    // text a reader sees keeps this independent of the libadwaita version.
+    let visible = |text: &str| text.replace("&amp;", "&");
     let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
         .into_iter()
-        .map(|g| g.title().to_string())
+        .map(|g| visible(&g.title()))
         .collect();
     let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
-        .map(|g| crate::gui::t(&format!("{}.title", g.key), g.title))
-        .chain(std::iter::once(crate::gui::t(
+        .map(|g| visible(&crate::gui::t(&format!("{}.title", g.key), g.title)))
+        .chain(std::iter::once(visible(&crate::gui::t(
             "groups.tune.nhip.title",
             "Nhịp gõ",
-        )))
+        ))))
         .collect();
     let shown: Vec<&String> = titles.iter().filter(|t| expected.contains(t)).collect();
     assert_eq!(shown, expected.iter().collect::<Vec<_>>(), "{titles:?}");
