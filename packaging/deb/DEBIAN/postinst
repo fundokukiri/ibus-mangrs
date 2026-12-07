@@ -1,0 +1,26 @@
+#!/bin/sh
+# System-wide setup the engine needs, the same steps scripts/install.sh takes.
+# Nothing here touches a user's home: a system package cannot.
+set -e
+
+# Without a refreshed registry cache the daemon keeps serving the old list.
+ibus write-cache --system 2>/dev/null || true
+
+for tool in gtk4-update-icon-cache gtk-update-icon-cache; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        "$tool" -f -t /usr/share/icons/hicolor 2>/dev/null || true
+        break
+    fi
+done
+update-desktop-database /usr/share/applications 2>/dev/null || true
+
+# /dev/uinput access for the real-key injector: the rule grants it through
+# logind's uaccess ACL, and uinput has to be loaded before the trigger matches.
+udevadm control --reload-rules 2>/dev/null || true
+modprobe uinput 2>/dev/null || true
+mkdir -p /etc/modules-load.d
+grep -qx uinput /etc/modules-load.d/uinput.conf 2>/dev/null ||
+    echo uinput > /etc/modules-load.d/uinput.conf
+udevadm trigger --name-match=/dev/uinput 2>/dev/null || true
+
+exit 0

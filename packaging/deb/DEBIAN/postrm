@@ -1,0 +1,18 @@
+#!/bin/sh
+# The component file is gone, so the cached registry must be rebuilt or the
+# daemon keeps offering an engine that no longer exists.
+set -e
+
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    ibus write-cache --system 2>/dev/null || true
+fi
+
+for tool in gtk4-update-icon-cache gtk-update-icon-cache; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        "$tool" -f -t /usr/share/icons/hicolor 2>/dev/null || true
+        break
+    fi
+done
+update-desktop-database /usr/share/applications 2>/dev/null || true
+
+exit 0

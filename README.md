@@ -57,6 +57,21 @@ curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scri
 Thêm `PURGE_CONFIG=1` phía trước lệnh để xoá luôn `~/.config/ibus-mangrs`; chạy thường giữ
 nguyên cấu hình của bạn. `--demo` cho xem quá trình gỡ mà không xoá gì.
 
+### Gói cài sẵn (Ubuntu/Debian, Fedora)
+
+Mỗi bản phát hành có `.deb` cho Ubuntu 24.04 trở lên và `.rpm` cho Fedora 41 trở lên, biên dịch
+sẵn cho x86_64:
+
+```sh
+sudo apt install ./ibus-mangrs_1.3.4_amd64.deb      # Ubuntu / Debian
+sudo dnf install ./ibus-mangrs-1.3.4-1.x86_64.rpm    # Fedora
+ibus restart
+```
+
+Gói đã lo phần đăng ký IBus, icon, mục ứng dụng và quyền `/dev/uinput` (udev rule + nạp module).
+Gói **không** kèm model dự phòng đoán 96 MB: engine vẫn gõ bình thường, chỉ mất phần gợi ý từ.
+Muốn có gợi ý, chạy `sudo ./scripts/install.sh` một lần từ tarball phát hành, nó tải model về.
+
 ### Từ mã nguồn
 
 ```sh
