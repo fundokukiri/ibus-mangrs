@@ -941,6 +941,75 @@ mod tests {
         assert_eq!(on, vec!["macro", "em_dash"]);
     }
 
+    /// The registry is the only definition of a quick toggle, so a
+    /// copy-paste slip there shows up for the user as one switch that edits
+    /// another setting. Every entry must move its own field and leave the
+    /// rest alone.
+    #[test]
+    fn every_quick_toggle_edits_only_its_own_setting() {
+        let mut seen = std::collections::HashSet::new();
+        for t in QUICK_TOGGLES {
+            assert!(seen.insert(t.key), "duplicate quick toggle key {}", t.key);
+            assert!(!t.key.is_empty(), "a quick toggle has no key");
+            assert!(
+                !t.label.0.is_empty() && !t.label.1.is_empty(),
+                "{} has no label in both languages",
+                t.key
+            );
+            assert!(
+                !t.tooltip.0.is_empty() && !t.tooltip.1.is_empty(),
+                "{} has no tooltip in both languages",
+                t.key
+            );
+        }
+        let base = Config::default();
+        for t in QUICK_TOGGLES {
+            let mut on = base.clone();
+            (t.set)(&mut on, true);
+            assert!((t.get)(&on), "{} does not turn on", t.key);
+            let mut off = base.clone();
+            (t.set)(&mut off, false);
+            assert!(!(t.get)(&off), "{} does not turn off", t.key);
+            for other in QUICK_TOGGLES.iter().filter(|o| o.key != t.key) {
+                assert_eq!(
+                    (other.get)(&on),
+                    (other.get)(&base),
+                    "turning on {} also flips {}",
+                    t.key,
+                    other.key
+                );
+            }
+        }
+    }
+
+    /// A key ticked in the panel must reach the popup: the menu builder skips
+    /// unknown keys, so a typo here would drop the toggle without a word.
+    #[test]
+    fn every_quick_toggle_key_is_known_to_the_menu() {
+        for t in QUICK_TOGGLES {
+            assert!(
+                quick_toggle(t.key).is_some(),
+                "{} is not in the registry",
+                t.key
+            );
+            let config = Config {
+                quick_menu: vec![t.key.to_string()],
+                ..Config::default()
+            };
+            let props = properties(&config);
+            let quick = props
+                .iter()
+                .find(|p| p.key == "quick")
+                .or_else(|| props.get(6))
+                .expect("the quick menu prop");
+            assert!(
+                quick.sub.iter().any(|p| p.key == t.key),
+                "{} never reaches the popup",
+                t.key
+            );
+        }
+    }
+
     #[test]
     fn empty_quick_menu_leaves_only_the_fixed_action() {
         let config = Config {
