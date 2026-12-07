@@ -1,0 +1,100 @@
+name: Báo lỗi gõ
+description: Gõ sai dấu, mất chữ, lặp chữ, hoặc engine không chèn được chữ trong một ứng dụng.
+title: "[Lỗi gõ] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi. Báo cáo có sẵn phần môi trường và log sẽ tiết kiệm một vòng hỏi đáp,
+        nên phần quan trọng nhất là **báo cáo sao chép từ trang Gỡ lỗi**:
+
+        1. Mở cửa sổ cài đặt MăngRS, vào trang **Gỡ lỗi**. Chưa thấy trang này thì bật một trong ba
+           công tắc ghi log ở trang **Cài đặt nâng cao** trước.
+        2. Gõ lại đúng chỗ bị lỗi vài lần, **giữ nguyên ứng dụng đó**, rồi bấm **Sao chép báo cáo**
+           ở tab **Nhật ký trực tiếp**.
+        3. Dán nguyên nội dung vừa sao chép vào ô cuối biểu mẫu này.
+
+        Báo cáo mặc định đã ẩn chữ bạn gõ (thay bằng `***`); chỉ mở nút hình con mắt cạnh
+        **Sao chép báo cáo** khi cần gửi đủ nội dung.
+
+  - type: input
+    id: app
+    attributes:
+      label: Ứng dụng
+      description: Tên ứng dụng và phiên bản, ví dụ "Firefox 133", "GNOME Text Editor 47", "kitty 0.38".
+      placeholder: Firefox 133
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Chế độ hiển thị
+      description: Chế độ đang chọn trong cửa sổ cài đặt khi lỗi xảy ra.
+      options:
+        - Preedit (mặc định)
+        - Surrounding
+        - Flow
+        - ForwardBackspace
+        - OFF
+        - Không rõ
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Từng bước một, đủ để người khác làm lại được.
+      placeholder: |
+        1. Mở Firefox, vào ô tìm kiếm
+        2. Gõ "toool"
+        3. Bấm dấu cách
+    validations:
+      required: true
+
+  - type: input
+    id: typed
+    attributes:
+      label: Chữ đã gõ
+      description: Đúng các phím bạn bấm, không thêm dấu.
+      placeholder: toool
+    validations:
+      required: true
+
+  - type: input
+    id: expected
+    attributes:
+      label: Kết quả mong đợi
+      placeholder: tool
+    validations:
+      required: true
+
+  - type: input
+    id: actual
+    attributes:
+      label: Kết quả thực tế
+      placeholder: toòol
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Báo cáo từ trang Gỡ lỗi
+      description: Dán nguyên nội dung của nút **Sao chép báo cáo**. Báo cáo đã có phiên bản, môi trường, các mục `config.toml` khác mặc định và 50 dòng log cuối.
+      render: text
+      placeholder: Dán vào đây, không cần sửa gì.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tôi đã thử tắt hết tính năng thử nghiệm trong trang Thử nghiệm và lỗi vẫn còn.
+          required: false
+        - label: Báo cáo trên không chứa nội dung nhạy cảm (mật khẩu, tin nhắn riêng).
+          required: true
