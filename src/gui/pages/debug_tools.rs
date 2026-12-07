@@ -490,6 +490,7 @@ mod tests {
                 kernel: "7.3".into(),
                 desktop: "GNOME".into(),
                 ibus: "1.5.35".into(),
+                session: "wayland".into(),
             },
             preferred: crate::config::PreferredBackendConfig::Auto,
             mode: crate::config::ModeConfig::default(),
