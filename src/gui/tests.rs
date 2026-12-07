@@ -135,6 +135,7 @@ fn gtk_widget_scenarios() {
     the_open_log_pane_picks_up_what_is_written();
     the_debug_page_opens_with_both_columns();
     close_test_windows();
+    the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_status_the_facts_and_the_action_bar();
     close_test_windows();
     close_test_windows();
@@ -146,6 +147,7 @@ fn gtk_widget_scenarios() {
     experimental_badge_sits_beside_the_title();
     the_atomic_rewrite_row_is_saved_and_locked_by_the_gate();
     experimental_css_parses();
+    the_custom_action_names_line_up();
     hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones();
     experimental_gate_toggle_keeps_the_saved_values();
     popover_list_buttons_read_from_the_left();
@@ -3222,6 +3224,66 @@ fn the_open_log_pane_picks_up_what_is_written() {
         "no fragment lines: {text}"
     );
     win.close();
+}
+
+/// The about page keeps its links outside and the detail dialog holds only
+/// what the page cannot: the author and the homepage. The version label is the
+/// page's, the icon name is the one install.sh ships (`mangrs`).
+fn the_about_page_and_its_detail_dialog_split_the_facts() {
+    let page = pages::about::build();
+    let titles: Vec<String> = descendants::<adw::ActionRow>(page.upcast_ref())
+        .into_iter()
+        .map(|row| row.title().to_string())
+        .collect();
+    let expected = [
+        "Mã nguồn GitHub",
+        "Giấy phép",
+        "Ghi công",
+        "Báo cáo lỗi",
+        "Giới thiệu chi tiết",
+    ];
+    assert_eq!(titles, expected, "the rows, in this order");
+    for home in ["Tác giả", "Trang chủ"] {
+        assert!(
+            !titles.iter().any(|title| title == home),
+            "{home} belongs to the dialog"
+        );
+    }
+    let credits = descendants::<adw::ActionRow>(page.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == "Ghi công")
+        .expect("the credit row");
+    let credits_text = credits.subtitle().unwrap_or_default().to_string();
+    assert_eq!(credits_text.lines().count(), 4, "one line per project");
+    assert!(credits_text.contains("Dao Trong Nguyen"), "{credits_text}");
+    assert!(credits_text.contains("fcitx5-lotus"), "{credits_text}");
+    let version = descendants::<gtk4::Label>(page.upcast_ref())
+        .into_iter()
+        .find(|label| label.has_css_class("about-version"))
+        .expect("the version label");
+    assert_eq!(
+        version.text(),
+        format!("Phiên bản {}", env!("CARGO_PKG_VERSION"))
+    );
+
+    let dialog = pages::about::detail_dialog();
+    assert_eq!(dialog.application_icon(), "mangrs", "the installed icon");
+    assert_eq!(
+        dialog.website(),
+        "https://mangrs.fundoku.io.vn",
+        "the homepage, not the repository"
+    );
+    assert!(
+        dialog.version().is_empty(),
+        "the version lives on the page now"
+    );
+    assert!(
+        dialog.issue_url().is_empty(),
+        "the issue tracker lives on the page now"
+    );
+    let developers: Vec<String> = dialog.developers().iter().map(|d| d.to_string()).collect();
+    assert_eq!(developers.len(), 1, "one line, not two");
+    assert!(developers[0].contains("fundoku.io.vn"), "{developers:?}");
 }
 
 fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
