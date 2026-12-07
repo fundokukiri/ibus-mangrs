@@ -84,6 +84,7 @@ fn gtk_widget_scenarios() {
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
     a_rule_row_offers_per_app_tuning();
+    the_app_dialog_marks_only_the_rows_that_differ();
     the_app_dialog_offers_every_per_app_setting();
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
@@ -1199,6 +1200,71 @@ fn a_rule_row_offers_per_app_tuning() {
         Some("Tùy chỉnh"),
         "the tuning entry leads the menu: {labels:?}"
     );
+}
+
+/// A row that answers differently from the shared setting says so: the
+/// "Modify" marker is on for that row and off for the rest, and a row with no
+/// override shows the value in force, not the shipped default.
+fn the_app_dialog_marks_only_the_rows_that_differ() {
+    use crate::config::{Config, MethodConfig};
+    // A global answer that differs from the shipped default on purpose.
+    Config {
+        method: MethodConfig::Vni,
+        bypass_url: false,
+        ..Config::default()
+    }
+    .save()
+    .expect("seed config");
+    let ui = widgets();
+    ui.refresh(&Config::load(), &crate::macros::Macros::load());
+
+    let count_badges = |win: &adw::Window| {
+        descendants::<gtk4::Label>(win.upcast_ref())
+            .iter()
+            .filter(|l| l.text() == "Modify" && l.is_visible())
+            .count()
+    };
+    let (win, _rows, _choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    win.present();
+    for _ in 0..10 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert_eq!(count_badges(&win), 0, "no override yet, so no marker");
+    // The method row shows the shared answer (Vni), not the first entry.
+    let want = crate::gui::METHOD_VALUES
+        .iter()
+        .position(|v| *v == "vni")
+        .expect("vni is a method value");
+    let method_row = descendants::<adw::ActionRow>(win.upcast_ref())
+        .into_iter()
+        .find(|r| r.title().contains("Kiểu gõ"))
+        .expect("the method row");
+    let method_pick = descendants::<gtk4::DropDown>(method_row.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the row's dropdown");
+    assert_eq!(
+        method_pick.selected() as usize,
+        want,
+        "a row with no override shows the value in force"
+    );
+    win.close();
+
+    // One override, one marker.
+    let mut block = crate::app_tuning::Tuning::default();
+    block.set_bool("em_dash", Some(true));
+    ui.app_tuning.borrow_mut().insert("kate".to_string(), block);
+    let (win, _rows, _choices, _resets) =
+        crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
+    win.present();
+    for _ in 0..10 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert_eq!(count_badges(&win), 1, "only the overridden row carries it");
+    win.close();
+    ui.app_tuning.borrow_mut().clear();
+    Config::default().save().expect("reset sandbox config");
 }
 
 /// The per-app dialog offers every setting an app may override, and nothing
