@@ -1,0 +1,56 @@
+# Built by packaging/build-packages.sh, which stages the tree and passes
+# --define stage_dir=... before rpmbuild runs.
+%global debug_package %{nil}
+
+Name:           ibus-mangrs
+Version:        @VERSION@
+Release:        1
+Summary:        Vietnamese input method engine for IBus
+License:        MIT
+URL:            https://github.com/fundokukiri/ibus-mangrs
+
+Requires:       gtk4
+Requires:       libadwaita
+Requires:       dbus-libs
+Requires:       ibus
+
+%description
+MăngRS is an IBus engine for Vietnamese built on bamboo-core, with five
+display modes (Preedit, Surrounding, Flow, ForwardBackspace, OFF) and a GTK4
+settings window.
+
+The prediction model is not part of this package: without it the engine types
+normally and only loses the word suggestions. Run scripts/install.sh from the
+release tarball to install it.
+
+%install
+rm -rf %{buildroot}
+mkdir -p %{buildroot}
+cp -a %{stage_dir}/. %{buildroot}/
+
+%files
+/usr/lib/ibus-mangrs/ibus-engine-mangrs
+/usr/share/ibus/component/mangrs.xml
+/usr/share/ibus-mangrs/README.md
+/usr/share/icons/hicolor/512x512/apps/mangrs.png
+/usr/share/applications/org.freedesktop.IBus.mangrs.desktop
+/usr/lib/udev/rules.d/70-uinput.rules
+
+%post
+ibus write-cache --system 2>/dev/null || :
+gtk4-update-icon-cache -f -t %{_datadir}/icons/hicolor 2>/dev/null || :
+update-desktop-database %{_datadir}/applications 2>/dev/null || :
+udevadm control --reload-rules 2>/dev/null || :
+modprobe uinput 2>/dev/null || :
+mkdir -p /etc/modules-load.d
+grep -qx uinput /etc/modules-load.d/uinput.conf 2>/dev/null ||
+    echo uinput > /etc/modules-load.d/uinput.conf
+udevadm trigger --name-match=/dev/uinput 2>/dev/null || :
+
+%postun
+ibus write-cache --system 2>/dev/null || :
+udevadm control --reload-rules 2>/dev/null || :
+
+%changelog
+* Tue Dec 08 2026 Fundoku <51053965+fundokukiri@users.noreply.github.com> - @VERSION@-1
+- Built by CI from the tagged release.
