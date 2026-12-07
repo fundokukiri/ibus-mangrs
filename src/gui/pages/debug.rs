@@ -34,9 +34,9 @@ const MAX_PAGE_WIDTH: i32 = 1040;
 /// moves below the log.
 const NARROW_WIDTH: i32 = 720;
 
-/// The log kinds the filter bar offers, in the order it draws them: "Tất cả"
-/// and then every kind the decoder names, so no line is out of reach. A line
-/// that fits none of them shows only under "Tất cả".
+/// The log kinds the filter dropdown offers, in the order it lists them: every
+/// kind first, then the rest in the decoder's order, so no line is out of
+/// reach. A line that fits none of them shows only under "Tất cả các loại".
 const FILTERS: [Option<Kind>; 6] = [
     None,
     Some(Kind::Key),
@@ -186,32 +186,24 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     toolbar.append(&follow);
     toolbar.append(&clear_btn);
 
-    // One linked group of toggles instead of a dropdown: the kinds are few, and
-    // a dropdown hid both the choices and the kind in force.
-    let segmented = gtk4::Box::new(Orientation::Horizontal, 0);
-    segmented.add_css_class("linked");
-    segmented.add_css_class("diag-filters");
-    segmented.set_valign(gtk4::Align::Center);
-    let mut buttons: Vec<(Option<Kind>, gtk4::ToggleButton)> = Vec::with_capacity(FILTERS.len());
-    for kind in FILTERS {
-        let text = match kind {
-            Some(kind) => kind_label(kind),
-            None => t("misc.chip_all", "Tất cả"),
-        };
-        let btn = gtk4::ToggleButton::with_label(&text);
-        btn.set_tooltip_text(Some(&t(
-            "tips.debug_kind",
-            "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả.",
-        )));
-        if let Some((_, first)) = buttons.first() {
-            btn.set_group(Some(first));
-        }
-        segmented.append(&btn);
-        buttons.push((kind, btn));
-    }
-    if let Some((_, first)) = buttons.first() {
-        first.set_active(true);
-    }
+    // A dropdown beside the search box: six chips of bare nouns took the
+    // page's minimum width and still said too little, and the search box was
+    // the one place a reader looks for "show me only these".
+    let kind_labels: Vec<String> = FILTERS
+        .iter()
+        .map(|kind| match kind {
+            Some(kind) => kind_label(*kind),
+            None => t("misc.chip_all", "Tất cả các loại"),
+        })
+        .collect();
+    let kind_names: Vec<&str> = kind_labels.iter().map(String::as_str).collect();
+    let kind_choice = gtk4::DropDown::from_strings(&kind_names);
+    kind_choice.set_valign(gtk4::Align::Center);
+    kind_choice.set_tooltip_text(Some(&t(
+        "tips.debug_kind",
+        "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả các loại.",
+    )));
+    toolbar.append(&kind_choice);
 
     // Stops the ENGINE writing, not the pane: whoever is chasing a bug keeps
     // the lines already collected, and the file stops growing (or can be
@@ -240,7 +232,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     filter_row.set_margin_end(10);
     filter_row.set_margin_bottom(8);
     pause_group.set_halign(gtk4::Align::End);
-    filter_row.append(&segmented);
     filter_row.append(&pause_group);
 
     let view = gtk4::TextView::new();
@@ -669,17 +660,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             render();
         });
     }
-    for (kind, btn) in &buttons {
+    {
         let render = Rc::clone(&render);
         let kind_filter = Rc::clone(&kind_filter);
-        let kind = *kind;
-        btn.connect_toggled(move |btn| {
-            // A radio group fires on the button that loses too: only the one
-            // that turned on says which kind is in force.
-            if !btn.is_active() {
-                return;
-            }
-            *kind_filter.borrow_mut() = kind;
+        kind_choice.connect_selected_notify(move |choice| {
+            *kind_filter.borrow_mut() = FILTERS.get(choice.selected() as usize).copied().flatten();
             render();
         });
     }
@@ -1013,12 +998,12 @@ fn uptime_label(secs: u64) -> String {
 
 fn kind_label(kind: Kind) -> String {
     match kind {
-        Kind::Key => t("misc.chip_key", "Phím"),
-        Kind::Insert => t("misc.chip_insert", "Chèn"),
-        Kind::Delete => t("misc.chip_delete", "Xoá"),
-        Kind::Flush => t("misc.chip_flush", "Bộ đệm"),
-        Kind::Error => t("misc.chip_error", "Lỗi"),
-        Kind::Other => t("misc.chip_other", "Khác"),
+        Kind::Key => t("misc.chip_key", "Phím gõ"),
+        Kind::Insert => t("misc.chip_insert", "Chèn chữ"),
+        Kind::Delete => t("misc.chip_delete", "Xoá chữ"),
+        Kind::Flush => t("misc.chip_flush", "Sự kiện bộ đệm"),
+        Kind::Error => t("misc.chip_error", "Dòng báo lỗi"),
+        Kind::Other => t("misc.chip_other", "Loại khác"),
     }
 }
 
@@ -1346,8 +1331,8 @@ mod tests {
         ] {
             assert!(!kind_label(kind).is_empty(), "{kind:?}");
         }
-        assert_eq!(kind_label(Kind::Key), "Phím");
-        assert_eq!(kind_label(Kind::Error), "Lỗi");
+        assert_eq!(kind_label(Kind::Key), "Phím gõ");
+        assert_eq!(kind_label(Kind::Error), "Dòng báo lỗi");
     }
 
     #[test]
@@ -1355,7 +1340,7 @@ mod tests {
         assert_eq!(FILTERS.len(), 6);
         assert_eq!(
             FILTERS[0], None,
-            "the first toggle is every kind, and it is the one turned on"
+            "the first entry is every kind, and it is the one selected"
         );
         assert!(FILTERS[1..].iter().all(|kind| kind.is_some()));
     }
