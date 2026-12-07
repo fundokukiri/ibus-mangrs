@@ -102,24 +102,36 @@ keyword. Vietnamese and English word suggestions (the "Gợi ý từ (n-gram)" s
 /usr/share/ibus-mangrs/model/mangrs-predict-v1.bin  # shared by every account
 ```
 
-`MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments). The
-model ships as 7 MB parts under `data/model/` to stay under GitHub's file limit, and the join is
-the script that lives there: `data/model/merge_chunks.sh`. `sudo ./scripts/install.sh` runs it
-on a temp copy and puts the file in `/usr/share/ibus-mangrs/model/` — the model is **package
-data**, so `sudo ./scripts/uninstall.sh` removes it with the engine and every account shares one
-copy; re-running skips the join when the file already has the right size. For a private copy
-(experiments, or a newer model) place it in `~/.config/ibus-mangrs/` — that one takes precedence
-and `uninstall.sh` leaves it alone. By hand:
+`MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments).
+
+The model is **not in the source repository**: it lives in its own repository,
+[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), split into 14 parts of
+7 MB to stay under GitHub's file limit, with `merge_chunks.sh` beside them. The source
+repository carries only a submodule pointing there, which keeps its source zips small.
+
+- Cloning: `git clone --recurse-submodules` (or `git submodule update --init` afterwards).
+- A source zip or tarball from GitHub carries **no** model: `sudo ./scripts/install.sh` fetches
+  it, joins the parts and installs into `/usr/share/ibus-mangrs/model/`; with no network it skips
+  that step and the engine still installs (word suggestions are the only thing lost). It writes
+  nothing into the source tree, so a later build never trips over root-owned files.
+- The model is **package data**, so `sudo ./scripts/uninstall.sh` removes it with the engine and
+  every account shares one copy; re-running skips the join when the file already has the right
+  size.
+- For a private copy (experiments, or a newer model) place it in `~/.config/ibus-mangrs/` — that
+  one takes precedence and `uninstall.sh` leaves it alone.
+
+By hand, from the model repository:
 
 ```sh
-cp data/model/mangrs-predict-v1.bin.part* /tmp/model/   # the script deletes the parts after joining
-data/model/merge_chunks.sh /tmp/model
+git clone https://github.com/fundokukiri/ibus-mangrs-model
+cp ibus-mangrs-model/mangrs-predict-v1.bin.part* /tmp/model/   # the script deletes the parts after joining
+sh ibus-mangrs-model/merge_chunks.sh /tmp/model
 sudo install -Dm644 /tmp/model/mangrs-predict-v1.bin /usr/share/ibus-mangrs/model/
 ```
 
-The Arch package (`makepkg -si`) ships no model. The model is only re-read when the
-configuration reloads, so run `ibus restart` after placing the file (or change any setting in
-the settings window).
+The Arch package (`makepkg -si`) fetches the model from that repository
+(`source=("…::git+https://…")`). The model is only re-read when the configuration reloads, so run
+`ibus restart` after placing the file (or change any setting in the settings window).
 
 ### /dev/uinput permissions (manual fallback)
 

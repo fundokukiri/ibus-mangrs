@@ -10,8 +10,9 @@ url="https://github.com/fundokukiri/ibus-mangrs"
 license=("GPL3")
 depends=("ibus" "gtk4" "libadwaita" "adwaita-icon-theme")
 makedepends=("rust")
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=("SKIP")
+source=("$pkgname-$pkgver.tar.gz"
+        "ibus-mangrs-model::git+https://github.com/fundokukiri/ibus-mangrs-model")
+sha256sums=("SKIP" "SKIP")
 
 build() {
     cd "$srcdir"
@@ -32,14 +33,12 @@ package() {
         "$pkgdir/usr/share/applications/org.freedesktop.IBus.mangrs.desktop"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     # Prediction model: package data, so an uninstall takes it with the package.
-    # The model ships as 7 MB parts; the join script lives beside them.
-    if [ -f data/model/mangrs-predict-v1.bin ]; then
-        install -Dm644 data/model/mangrs-predict-v1.bin \
-            "$pkgdir/usr/share/ibus-mangrs/model/mangrs-predict-v1.bin"
-    elif ls data/model/mangrs-predict-v1.bin.part* >/dev/null 2>&1; then
+    # It lives in its own repository as 7 MB parts; the join script is beside them.
+    model_src="$srcdir/ibus-mangrs-model"
+    if ls "$model_src"/mangrs-predict-v1.bin.part* >/dev/null 2>&1; then
         model_tmp=$(mktemp -d)
-        cp data/model/mangrs-predict-v1.bin.part* "$model_tmp"/
-        bash data/model/merge_chunks.sh "$model_tmp" >/dev/null
+        cp "$model_src"/mangrs-predict-v1.bin.part* "$model_tmp"/
+        bash "$model_src/merge_chunks.sh" "$model_tmp" >/dev/null
         install -Dm644 "$model_tmp/mangrs-predict-v1.bin" \
             "$pkgdir/usr/share/ibus-mangrs/model/mangrs-predict-v1.bin"
         rm -rf "$model_tmp"
