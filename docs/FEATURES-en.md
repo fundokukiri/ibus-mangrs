@@ -57,22 +57,17 @@ the character count, so the whole word is rewritten with a correct delete count.
 ## Backspace and tone removal
 
 The _Xóa dấu bằng Backspace_ dropdown (_Dấu & tự động_) decides how Backspace treats a
-tone-marked word:
-
-| Mode | Behavior | Example |
-| --- | --- | --- |
-| **Remove mark first** | one Backspace drops the whole tone | `hạ` → `ha` → `h` |
-| **Delete whole character** (default) | deletes the screen's last character, mark included | `việt` → `việ` → `vi` |
-| **Unikey walk back** | undoes the last raw key | `hạ` `hã` `hả` `hà` `há` `ha` |
-| **Mark comes back** | like *Delete whole character*, but a mark just taken off returns | `as` `ass` + Backspace → `á` |
-
-Beside the dropdown sits a second choice, about a **tone key typed last** (default *Follow the
-style*):
+tone-marked word. Since v1.3.3 it is **one** row with six choices: the question "what about a
+tone key typed last" moved into the same list instead of a second dropdown.
 
 | Choice | Behavior | Example |
 | --- | --- | --- |
-| **Follow the style** (default) | the choice on the left rules; the tone key is deleted like any character | `tiếng` + Backspace → `tiến`, `hạ` + Backspace → `h` |
-| **Take the tone key back** | the tone key goes first and the letter stays | `tiếng` + Backspace → `tiêng`, `u e s` + Backspace → `ue` |
+| **Remove the mark** | the mark goes first, then the letters | `haj` + Backspace → `ha`; `tieengs` → `tiêng` |
+| **Walk back a key** | undoes the last raw key | `hasf` + Backspace → `há` |
+| **Delete one character** (default) | deletes the screen's last character, mark included | `haj` → `h`; `chaoff` → `chao` |
+| **Delete & release the key** | as above, but a tone key typed last is handed back first | `haj` → `ha`; `tieengs` → `tiêng` |
+| **Delete & restore the mark** | deletes the letter, then turns the mark just removed back on | `chaoff` → `chào`; `haj` → `h` |
+| **Delete fully** | both of the above: release the tone key and restore the mark | as both rows above |
 
 In **Flow**, erasing into a finished word is a plain delete — **one Backspace deletes exactly
 one character**, nothing injected. Deleting the space after `chào ` brings the word back
@@ -85,11 +80,9 @@ word's characters (`chịu t` + two Backspaces keeps `chịu`).
 Turn it on in the *Trials* page. Put the caret in or right after a finished word — with an arrow
 key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
 `Xin chao|`) — then press a tone key: the whole word takes the mark in place (`chao` + `f` gives
-`chào`). Three choices: *Off*, *Fix in place* (the caret stops at the word's end after the fix),
-*Fix, line end* (the caret moves to the end of the line). The second dropdown on the same row decides
-where the caret may sit: *Word end* (the default — a tone key inside a word only inserts a letter) or
-*Inside too* (a word is repaired from the middle as well); it is greyed out while the feature is
-*Off*. The rule is the typing rule itself:
+`chào`). One row, five choices: *Off*, *Word end, in place* (the default), *Inside too, in place*,
+*Word end, line end*, *Inside, line end* — "in place" keeps the caret where you typed, "line end"
+moves it past the repaired word. The rule is the typing rule itself:
 pressing the mark the word already has **drops the mark and keeps the letter** (`chào` + `f` gives
 `chaof`), a different tone key changes the mark (`chào` + `s` gives `cháo`), and a mark comes off
 without a letter with the remove-mark key — `z` for Telex, `0` for VNI/VIQR (`chào` + `z` gives

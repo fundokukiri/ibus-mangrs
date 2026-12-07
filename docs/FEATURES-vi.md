@@ -56,22 +56,17 @@ lượng ký tự nên cả từ được viết lại với số lần xoá đ�
 ## Backspace và xoá dấu
 
 Dropdown *Xóa dấu bằng Backspace* (trang *Dấu & tự động*) quyết định Backspace xử lý từ đang
-có dấu thế nào:
-
-| Kiểu | Hành vi | Ví dụ |
-| --- | --- | --- |
-| **Xoá dấu trước** | một Backspace bỏ cả dấu | `hạ` → `ha` → `h` |
-| **Xoá cả chữ** (mặc định) | xoá ký tự cuối trên màn hình, dấu đi cùng chữ | `việt` → `việ` → `vi` |
-| **Lùi từng phím** | hoàn tác phím gõ cuối | `hạ` `hã` `hả` `hà` `há` `ha` |
-| **Trả lại dấu** | như *Xoá cả chữ*, nhưng dấu vừa gỡ được bật lại | `as` `ass` + Backspace → `á` |
-
-Bên cạnh dropdown là lựa chọn thứ hai, chỉ dành cho **phím dấu gõ cuối từ** (mặc định
-*Theo kiểu xoá dấu*):
+có dấu thế nào. Từ v1.3.3 đây là **một** hàng với sáu lựa chọn: câu hỏi "phím dấu gõ cuối thì
+sao" nhập vào cùng danh sách thay vì nằm ở dropdown thứ hai.
 
 | Lựa chọn | Hành vi | Ví dụ |
 | --- | --- | --- |
-| **Theo kiểu xoá dấu** (mặc định) | kiểu bên trái quyết định, phím dấu bị xoá như mọi ký tự | `tiếng` + Backspace → `tiến`, `hạ` + Backspace → `h` |
-| **Lấy lại phím dấu** | phím dấu gõ cuối được lấy lại trước, chữ cái còn nguyên | `tiếng` + Backspace → `tiêng`, `u e s` + Backspace → `ue` |
+| **Gỡ dấu trước** | bỏ dấu trước, rồi mới tới chữ | `haj` + Backspace → `ha`; `tieengs` → `tiêng` |
+| **Lùi từng phím** | hoàn tác phím gõ cuối | `hasf` + Backspace → `há` |
+| **Xóa từng ký tự** (mặc định) | xoá ký tự cuối trên màn hình, dấu đi cùng chữ | `haj` → `h`; `chaoff` → `chao` |
+| **Xóa & nhả phím** | như trên, nhưng phím dấu gõ cuối được nhả lại trước | `haj` → `ha`; `tieengs` → `tiêng` |
+| **Xóa & hoàn dấu** | xoá chữ rồi bật lại dấu vừa gỡ | `chaoff` → `chào`; `haj` → `h` |
+| **Xóa đầy đủ** | gộp hai kiểu trên: nhả phím dấu và hoàn dấu | như cả hai dòng trên |
 
 Ở **Flow**, xóa vào phần kết thúc của từ đã hoàn thành là xoá thuần — **một Backspace xoá
 đúng một ký tự**, không bơm phím nào. Xoá dấu cách sau `chào ` thì `chào` quay lại nguyên
@@ -83,10 +78,9 @@ nguyên `chịu`).
 
 Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã chốt — bằng phím mũi tên,
 bấm chuột, hoặc **Backspace lùi về sau từ đó** (`Xin chao các bạn nhé` + Backspace về `Xin chao|`)
-— rồi gõ phím dấu: cả từ được sửa dấu (`chao` + `f` → `chào`). Ba lựa chọn: *Tắt*,
-*Sửa, giữ chỗ* (con trỏ dừng ở cuối từ sau khi sửa), *Sửa, về cuối* (con trỏ tới cuối dòng). Nút thứ hai trong cùng hàng quyết định con trỏ
-được nằm đâu: *Cuối từ* (mặc định — gõ phím dấu ở giữa từ chỉ là chèn chữ) hay *Cả trong từ* (sửa
-được cả khi con trỏ nằm giữa từ); nút này mờ đi khi tính năng đang *Tắt*. Luật
+— rồi gõ phím dấu: cả từ được sửa dấu (`chao` + `f` → `chào`). Một hàng, năm lựa chọn: *Tắt*, *Cuối từ, giữ chỗ* (mặc định), *Trong từ, giữ chỗ*,
+*Cuối từ, về cuối*, *Trong từ, về cuối* — "giữ chỗ" là con trỏ đứng yên nơi bạn vừa gõ, "về cuối"
+là con trỏ tới cuối từ sau khi sửa. Luật
 giống hệt lúc đang gõ trong từ: gõ lại đúng dấu đang có thì **dấu bị bỏ và chữ vẫn được gõ**
 (`chào` + `f` → `chaof`), gõ dấu khác thì dấu đổi (`chào` + `s` → `cháo`); còn muốn gỡ dấu mà không
 thêm chữ thì dùng phím xoá dấu — `z` với Telex, `0` với VNI/VIQR (`chào` + `z` → `chao`). Chỉ đổi
