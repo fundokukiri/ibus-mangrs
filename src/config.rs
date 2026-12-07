@@ -430,6 +430,7 @@ pub const EXPERIMENTAL_HOTKEY_ACTIONS: &[&str] = &[
     "macro_expand_valid_words",
     "echo_stale_enabled",
     "idle_commit_enabled",
+    "flow_atomic_rewrite",
 ];
 
 /// The name without the source prefix a focus source adds (`wayland:`,
@@ -883,6 +884,42 @@ pub enum PreferredBackendConfig {
     XTest,
     WlrVirtualKeyboard,
     Libei,
+}
+
+impl PreferredBackendConfig {
+    /// The key the panel menu and `config.toml` both spell it with.
+    pub fn key(self) -> &'static str {
+        match self {
+            PreferredBackendConfig::Auto => "auto",
+            PreferredBackendConfig::Uinput => "uinput",
+            PreferredBackendConfig::XTest => "xtest",
+            PreferredBackendConfig::WlrVirtualKeyboard => "wlr-virtual-keyboard",
+            PreferredBackendConfig::Libei => "libei",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Some(match key {
+            "auto" => PreferredBackendConfig::Auto,
+            "uinput" => PreferredBackendConfig::Uinput,
+            "xtest" => PreferredBackendConfig::XTest,
+            "wlr-virtual-keyboard" | "wlr_virtual_keyboard" => {
+                PreferredBackendConfig::WlrVirtualKeyboard
+            }
+            "libei" => PreferredBackendConfig::Libei,
+            _ => return None,
+        })
+    }
+}
+
+impl RetoneMode {
+    pub fn key(self) -> &'static str {
+        match self {
+            RetoneMode::Off => "off",
+            RetoneMode::Mark => "mark",
+            RetoneMode::MarkLineEnd => "mark_line_end",
+        }
+    }
 }
 
 /// Names used in the property-menu keys (`charset:vni`, `method:microsoft`,

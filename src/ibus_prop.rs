@@ -38,6 +38,8 @@ pub const KEY_ENABLED: &str = "enabled";
 pub const KEY_CHARSET: &str = "charset";
 pub const KEY_METHOD: &str = "method";
 pub const KEY_DISPLAY: &str = "display";
+pub const KEY_RETONE: &str = "retone";
+pub const KEY_BACKEND: &str = "backend";
 
 // Quick-settings group keys (toggles). The popup shows the user's own
 // selection from `QUICK_TOGGLES` (`config.quick_menu`); the panel is
@@ -53,6 +55,63 @@ pub const KEY_FREE_TONE: &str = "free_tone";
 pub const KEY_MODERN_TONE: &str = "modern_tone";
 pub const KEY_HIDE_UNDERLINE: &str = "hide_underline";
 pub const KEY_EMOJI_SHORTCODE: &str = "emoji_enabled";
+
+/// The panel's "fix a typed mark" group: one radio sets both stored fields, so
+/// each key carries the pair (`<mode>_<scope>`, `off` alone).
+pub const RETONE_ENTRIES: &[(&str, &str, &str)] = &[
+    ("off", "Tắt", "Off"),
+    ("mark_word_end", "Cuối từ, giữ chỗ", "Word end, in place"),
+    ("mark_anywhere", "Trong từ, giữ chỗ", "Inside too, in place"),
+    (
+        "mark_line_end_word_end",
+        "Cuối từ, về cuối",
+        "Word end, line end",
+    ),
+    (
+        "mark_line_end_anywhere",
+        "Trong từ, về cuối",
+        "Inside, line end",
+    ),
+];
+
+/// The panel's injection-backend group (trial).
+pub const BACKEND_ENTRIES: &[(&str, &str, &str)] = &[
+    ("auto", "Tự động", "Auto"),
+    ("uinput", "uinput", "uinput"),
+    ("xtest", "XTest", "XTest"),
+    ("wlr-virtual-keyboard", "Bàn phím ảo", "Virtual keyboard"),
+    ("libei", "libei", "libei"),
+];
+
+/// The radio key for a stored retone pair, and back again: the panel writes
+/// one key, the config keeps two fields.
+pub fn retone_menu_key(
+    mode: crate::config::RetoneMode,
+    scope: crate::config::RetoneScope,
+) -> &'static str {
+    use crate::config::{RetoneMode, RetoneScope};
+    match (mode, scope) {
+        (RetoneMode::Off, _) => "off",
+        (RetoneMode::Mark, RetoneScope::WordEnd) => "mark_word_end",
+        (RetoneMode::Mark, RetoneScope::Anywhere) => "mark_anywhere",
+        (RetoneMode::MarkLineEnd, RetoneScope::WordEnd) => "mark_line_end_word_end",
+        (RetoneMode::MarkLineEnd, RetoneScope::Anywhere) => "mark_line_end_anywhere",
+    }
+}
+
+pub fn retone_from_menu_key(
+    key: &str,
+) -> Option<(crate::config::RetoneMode, crate::config::RetoneScope)> {
+    use crate::config::{RetoneMode, RetoneScope};
+    Some(match key {
+        "off" => (RetoneMode::Off, RetoneScope::WordEnd),
+        "mark_word_end" => (RetoneMode::Mark, RetoneScope::WordEnd),
+        "mark_anywhere" => (RetoneMode::Mark, RetoneScope::Anywhere),
+        "mark_line_end_word_end" => (RetoneMode::MarkLineEnd, RetoneScope::WordEnd),
+        "mark_line_end_anywhere" => (RetoneMode::MarkLineEnd, RetoneScope::Anywhere),
+        _ => return None,
+    })
+}
 
 /// (menu key, Vietnamese label, English label) for every output charset.
 pub const CHARSETS: &[(&str, &str, &str)] = &[
@@ -397,6 +456,16 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
         get: |c| c.idle_commit_enabled,
         set: |c, on| c.idle_commit_enabled = on,
     },
+    QuickToggle {
+        key: "flow_atomic_rewrite",
+        label: ("Flow vẽ lại một lần", "Flow redraws in one go"),
+        tooltip: (
+            "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần",
+            "In Flow one dispatch redraws the whole word",
+        ),
+        get: |c| c.flow_atomic_rewrite,
+        set: |c, on| c.flow_atomic_rewrite = on,
+    },
 ];
 
 #[cfg(test)]
@@ -449,6 +518,63 @@ mod experimental_toggle_tests {
             assert!(quick_toggle(key).is_none(), "{key} joins the stable set");
             assert!(any_toggle(key).is_some(), "{key} cannot reach the popup");
         }
+    }
+
+    /// The two trial radio groups: each entry's key round-trips, the checked
+    /// entry follows the stored pair, and the gate greys the group out.
+    #[test]
+    fn the_trial_radio_groups_follow_the_config_and_the_gate() {
+        use crate::config::{Config, RetoneMode, RetoneScope};
+        for (key, ..) in RETONE_ENTRIES {
+            let (mode, scope) = retone_from_menu_key(key).expect("a known key");
+            assert_eq!(retone_menu_key(mode, scope), *key, "{key} round-trips");
+        }
+        assert!(retone_from_menu_key("nonsense").is_none());
+        let group = |config: &Config, group: &str| {
+            let nodes = vec![MenuNode::Radios {
+                group: group.to_string(),
+                children: Vec::new(),
+            }];
+            let props = build_menu(config, &nodes, 0);
+            props.into_iter().next().expect("the group renders")
+        };
+        let on = Config {
+            experimental_features: true,
+            retone_committed: RetoneMode::Mark,
+            retone_scope: RetoneScope::Anywhere,
+            ..Config::default()
+        };
+        let retone = group(&on, "retone");
+        assert!(retone.sensitive, "gate open: the group is clickable");
+        let checked: Vec<&str> = retone
+            .sub
+            .iter()
+            .filter(|p| p.state == STATE_CHECKED)
+            .map(|p| p.key.as_str())
+            .collect();
+        assert_eq!(
+            checked,
+            ["retone:mark_anywhere"],
+            "the stored pair is ticked"
+        );
+
+        let off = Config {
+            experimental_features: false,
+            ..on.clone()
+        };
+        assert!(
+            !group(&off, "retone").sensitive,
+            "gate shut: listed, not clickable"
+        );
+        let backend = group(&on, "backend");
+        assert!(backend.sensitive);
+        assert!(
+            backend
+                .sub
+                .iter()
+                .any(|p| p.key.ends_with(on.preferred_backend.key()) && p.state == STATE_CHECKED),
+            "the active backend is ticked"
+        );
     }
 
     /// A trial switch placed in the popup is insensitive while the gate is
@@ -596,6 +722,26 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                             &display_entries,
                             config.mode.key(),
                         ),
+                        "retone" => (
+                            KEY_RETONE,
+                            if en {
+                                "Fix a typed mark"
+                            } else {
+                                "Sửa dấu từ đã gõ"
+                            },
+                            RETONE_ENTRIES,
+                            retone_menu_key(config.retone_committed, config.retone_scope),
+                        ),
+                        "backend" => (
+                            KEY_BACKEND,
+                            if en {
+                                "Key injection"
+                            } else {
+                                "Cách chèn phím"
+                            },
+                            BACKEND_ENTRIES,
+                            config.preferred_backend.key(),
+                        ),
                         _ => return None,
                     };
                     let fallback: Vec<String> = if keys.is_empty() {
@@ -634,7 +780,13 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                     if items.is_empty() {
                         return None;
                     }
-                    Prop::menu(group_key, label, items)
+                    let mut p = Prop::menu(group_key, label, items);
+                    if (group_key == KEY_RETONE || group_key == KEY_BACKEND)
+                        && !config.experimental_features
+                    {
+                        p = p.insensitive();
+                    }
+                    p
                 }
                 MenuNode::Action { key } => match key.as_str() {
                     "macro_editor" => Prop::normal(
