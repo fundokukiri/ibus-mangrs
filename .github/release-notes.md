@@ -1,3 +1,5 @@
+<!-- version: 1.3.4 -->
+
 ## Thêm mới
 
 - Có gói cài sẵn cho Ubuntu 24.04 trở lên, Debian 13 (`ibus-mangrs_1.3.4_amd64.deb`), Fedora 41 trở
