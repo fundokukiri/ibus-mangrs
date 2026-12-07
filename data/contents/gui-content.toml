@@ -735,7 +735,7 @@ detail_title = "Giới thiệu chi tiết"
 detail_subtitle = "Tác giả, trang chủ, mã nguồn và ghi công"
 version = "Phiên bản"
 issue_title = "Báo cáo lỗi"
-issue_url = "https://github.com/fundokukiri/ibus-mangrs/issues"
+issue_url = "https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml"
 
 # Explanation markers ("?") - the longer text shown on hover or click next
 # to each feature title.
@@ -870,8 +870,6 @@ cancel = "Huỷ"
 delete = "Xoá"
 
 [debug_report]
-repro_section = "Cách tái hiện"
-repro_body = "- Ứng dụng:\n- Chế độ gõ:\n- Các bước:\n  1. \n  2. \n- Chữ đã gõ:\n- Mong đợi:\n- Thực tế:"
 config_section = "config.toml đang nạp"
 copied = "Đã sao chép báo cáo"
 log_section = "Dòng log cuối"

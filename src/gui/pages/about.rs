@@ -127,7 +127,7 @@ pub(crate) fn build() -> adw::PreferencesPage {
 
     let issue = t(
         "about.issue_url",
-        "https://github.com/fundokukiri/ibus-mangrs/issues",
+        "https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml",
     );
     project.add(&link_row(
         &themed_icon(&["tools-report-bug-symbolic", "dialog-warning-symbolic"]),

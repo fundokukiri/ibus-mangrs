@@ -187,7 +187,7 @@ Có lỗi khi gõ thì gửi kèm log — người sửa không đoán được 
    `[CẦN CHÚ Ý]` cho engine, extension, phiên, cách chèn, bản mới), rồi mục _Cách tái hiện_ để trống
    cho bạn điền (ứng dụng, chế độ gõ, các bước, chữ đã gõ, mong đợi, thực tế), tiếp theo là các hàng
    môi trường, những mục `config.toml` khác mặc định và 50 dòng nhật ký cuối.
-4. Dán vào issue tại <https://github.com/fundokukiri/ibus-mangrs/issues>.
+4. Dán vào biểu mẫu báo lỗi <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
 Nếu cần gửi nhiều hơn 50 dòng, đính kèm cả tệp `~/.cache/ibus-mangrs/debug.log` (và
 `debug.log.old` nếu có), thêm `journalctl --user -b | grep -i mangrs`.
