@@ -7,7 +7,7 @@
 //! The switch that turns the log on stays in "Cài đặt nâng cao": this page is
 //! the consequence of that switch, not a second place to set it.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::*;
@@ -280,15 +280,21 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
         })
     };
+    // A worker only fills the slot; the page redraws when the number moves, so
+    // a probe that finishes a moment after the request still reaches the rows
+    // instead of waiting for the next keystroke.
+    let slow_seq = Arc::new(AtomicU64::new(0));
     let refresh_slow: Rc<dyn Fn()> = {
         let slow = Arc::clone(&slow);
         let busy = Arc::clone(&busy);
+        let slow_seq = Arc::clone(&slow_seq);
         Rc::new(move || {
             if busy.swap(true, Ordering::Relaxed) {
                 return;
             }
             let slot = Arc::clone(&slow);
             let busy = Arc::clone(&busy);
+            let slow_seq = Arc::clone(&slow_seq);
             std::thread::spawn(move || {
                 let fresh = Slow {
                     engine: engine_probe::probe(),
@@ -303,6 +309,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 if let Ok(mut held) = slot.lock() {
                     *held = fresh;
                 }
+                slow_seq.fetch_add(1, Ordering::Relaxed);
                 busy.store(false, Ordering::Relaxed);
             });
         })
@@ -929,11 +936,35 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             // gated on the view stopped there, so the first line written after a
             // clear (or after a filter matched nothing) never reached the pane.
             let stack = stack.clone();
+            let page_ref = page.clone();
+            let refresh_slow = Rc::clone(&refresh_slow);
+            let status_refresh = Rc::clone(&status_refresh);
+            let refresh_all = Rc::clone(&refresh_all);
+            let applied = Rc::new(Cell::new(0u64));
+            let asked = Rc::new(Cell::new(std::time::Instant::now()));
             // Four times a second: a poll is a stat plus the bytes that
             // arrived, and a whole second of lag reads as a frozen log.
             gtk4::glib::timeout_add_local(std::time::Duration::from_millis(400), move || {
+                if !page_ref.is_mapped() {
+                    return gtk4::glib::ControlFlow::Continue;
+                }
                 if stack.is_mapped() {
                     poll(false);
+                }
+                // The facts read another process, so they are re-probed on
+                // their own clock, not only when the log moves: an engine that
+                // was restarted from a terminal has to show up here too.
+                if asked.get().elapsed() > std::time::Duration::from_secs(3) {
+                    asked.set(std::time::Instant::now());
+                    refresh_slow();
+                }
+                // A worker that has since answered is drawn at once, instead
+                // of the reader waiting for the next line of log.
+                let seq = slow_seq.load(Ordering::Relaxed);
+                if seq != applied.get() {
+                    applied.set(seq);
+                    status_refresh();
+                    refresh_all();
                 }
                 gtk4::glib::ControlFlow::Continue
             });
@@ -1635,7 +1666,6 @@ mod tests {
         );
     }
 
-    #[test]
     #[test]
     fn an_uptime_reads_the_way_a_person_says_it() {
         assert_eq!(uptime_label(5), "5 giây");
