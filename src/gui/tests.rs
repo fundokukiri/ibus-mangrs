@@ -3546,7 +3546,8 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
         vec![
             "macro_expand_valid_words",
             "echo_stale_enabled",
-            "idle_commit_enabled"
+            "idle_commit_enabled",
+            "flow_atomic_rewrite"
         ]
     );
     let listed = pages::hotkeys::action_choices(&ui);

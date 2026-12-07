@@ -572,6 +572,10 @@ impl Ui {
         if (kind == "folder" || kind == "radios") && path.len() == 1 {
             let add_here = gtk4::MenuButton::new();
             add_here.set_label(&t("panel.add_here", "Thêm"));
+            // No dropdown arrow: inside the row's popover the arrow read as a
+            // second menu opening off the first.
+            add_here.set_always_show_arrow(false);
+            add_here.set_direction(gtk4::ArrowType::None);
             add_here.add_css_class("flat");
             let add_popover = gtk4::Popover::new();
             add_popover.set_child(Some(
@@ -728,6 +732,25 @@ impl Ui {
             "radios:display".into(),
             t("menu.radios_display", "Chế độ gõ (nhóm chọn)"),
         ));
+        // Trial groups: listed like the trial switches, marked while the gate
+        // is shut, and the panel greys them out.
+        let trial_mark = if gate {
+            String::new()
+        } else {
+            format!(" · {mark}")
+        };
+        for (key, label) in [
+            (
+                "retone",
+                t("menu.radios_retone", "Sửa dấu từ đã gõ (nhóm chọn)"),
+            ),
+            (
+                "backend",
+                t("menu.radios_backend", "Cách chèn phím (nhóm chọn)"),
+            ),
+        ] {
+            out.push((format!("radios:{key}"), format!("{label}{trial_mark}")));
+        }
         out.push((
             "action:macro_editor".into(),
             t("menu.action_macro_editor", "Mở bảng gõ tắt…"),

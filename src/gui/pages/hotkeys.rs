@@ -209,6 +209,7 @@ pub(crate) fn locked_actions(ui: &Ui) -> Vec<&'static str> {
         ("macro_expand_valid_words", ui.macro_valid_words.is_active()),
         ("echo_stale_enabled", ui.echo_stale_switch.is_active()),
         ("idle_commit_enabled", ui.idle_commit_switch.is_active()),
+        ("flow_atomic_rewrite", ui.flow_atomic_rewrite.is_active()),
     ];
     switches
         .iter()
@@ -227,7 +228,7 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
         .map(|((action, content), fallback)| (*action, t(content, fallback)))
         .collect();
     let locked = locked_actions(ui);
-    let experimental: [(&'static str, &str, &str, bool); 5] = [
+    let experimental: [(&'static str, &str, &str, bool); 6] = [
         (
             "suggest_words",
             "rows.suggest_words.title",
@@ -257,6 +258,12 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
             "rows.idle_commit.title",
             "Tự chốt từ khi ngừng gõ (ms)",
             ui.idle_commit_switch.is_active(),
+        ),
+        (
+            "flow_atomic_rewrite",
+            "rows.flow_atomic_rewrite.title",
+            "Flow vẽ lại một lần",
+            ui.flow_atomic_rewrite.is_active(),
         ),
     ];
     out.extend(experimental.iter().map(|(action, content, fallback, _)| {

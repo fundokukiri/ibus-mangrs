@@ -56,6 +56,23 @@ pub(super) fn activate_property(
                 Some(m) => config.mode = m,
                 _ => return,
             },
+            // Trial groups: the gate has the last word, so a design saved
+            // while trials were on stays inert while they are off.
+            "retone" if config.experimental_features => {
+                match ibus_prop::retone_from_menu_key(value) {
+                    Some((mode, scope)) => {
+                        config.retone_committed = mode;
+                        config.retone_scope = scope;
+                    }
+                    None => return,
+                }
+            }
+            "backend" if config.experimental_features => {
+                match crate::config::PreferredBackendConfig::from_key(value) {
+                    Some(backend) => config.preferred_backend = backend,
+                    None => return,
+                }
+            }
             _ => return,
         }
         // Do not move the check mark if the setting could not be persisted.
