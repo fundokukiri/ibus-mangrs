@@ -189,10 +189,10 @@ A typing bug needs the log — nobody can reconstruct it from a description. Qui
 3. Press **_Sao chép báo cáo_**. The clipboard already holds Markdown for a GitHub issue: a
    _Cách tái hiện_ block left blank for you (application, typing mode, steps, the text you typed,
    what you expected, what happened), then the environment rows, the `config.toml` entries that
-   differ from the default and the last 50 log lines.
+   differ from the default and the last 100 log lines.
 4. Paste it into the bug report form at <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
-When 50 lines are not enough, attach `~/.cache/ibus-mangrs/debug.log` (and `debug.log.old` if it
+When 100 lines are not enough, attach `~/.cache/ibus-mangrs/debug.log` (and `debug.log.old` if it
 exists), plus `journalctl --user -b | grep -i mangrs`.
 
 Worth knowing before you send:
