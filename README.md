@@ -59,8 +59,9 @@ nguyên cấu hình của bạn. `--demo` cho xem quá trình gỡ mà không xo
 
 ### Gói cài sẵn (Ubuntu/Debian, Fedora)
 
-Mỗi bản phát hành có `.deb` cho Ubuntu 24.04 trở lên và `.rpm` cho Fedora 41 trở lên, biên dịch
-sẵn cho x86_64:
+Mỗi bản phát hành có `.deb` cho Ubuntu 24.04 trở lên và Debian 13 trở lên, `.rpm` cho Fedora 41
+trở lên, biên dịch sẵn cho x86_64. Gói khai báo phiên bản tối thiểu của glibc, GTK và
+libadwaita nên trên bản cũ hơn nó sẽ từ chối cài thay vì cài rồi không chạy:
 
 ```sh
 sudo apt install ./ibus-mangrs_1.3.4_amd64.deb      # Ubuntu / Debian

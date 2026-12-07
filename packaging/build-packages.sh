@@ -62,6 +62,9 @@ build_deb() {
     mkdir -p "$root/pkg/DEBIAN"
     arch=$(arch)
     [ "$arch" = x86_64 ] && arch=amd64
+    # The Depends in control.in carry version floors on purpose: Debian 12 has
+    # glibc 2.36 and libadwaita 1.2, and a name-only dependency would install a
+    # package whose binary cannot start.
     sed -e "s/@VERSION@/$version/" -e "s/@ARCH@/$arch/" \
         "$here/packaging/deb/DEBIAN/control.in" >"$root/pkg/DEBIAN/control"
     for script in postinst postrm; do
