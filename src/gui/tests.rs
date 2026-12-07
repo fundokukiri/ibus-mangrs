@@ -3227,20 +3227,37 @@ fn the_open_log_pane_picks_up_what_is_written() {
 fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
     let ui = widgets();
     let overlay = pages::debug::build(&ui);
-    // The filter is a bar of linked toggles: a dropdown hid both the choices
-    // and the kind in force.
+    // The kinds are one dropdown beside the search box: six chips of bare
+    // nouns took the page's width and said too little.
+    let menus = descendants::<gtk4::DropDown>(overlay.upcast_ref());
+    assert_eq!(menus.len(), 1, "one kind dropdown");
+    let kinds = &menus[0];
     assert_eq!(
-        descendants::<gtk4::DropDown>(overlay.upcast_ref()).len(),
-        0,
-        "the kinds are buttons, not a menu"
+        kinds.model().map(|m| m.n_items()),
+        Some(6),
+        "every kind and the rest"
+    );
+    assert_eq!(kinds.selected(), 0, "every kind is the default");
+    // Side by side in the log's toolbar, the dropdown right of the search box:
+    // the direct children say so, since the two widgets nest their own parts.
+    let row = kinds.parent().expect("the toolbar holding the dropdown");
+    let mut siblings = Vec::new();
+    let mut child = row.first_child();
+    while let Some(widget) = child {
+        siblings.push(widget.type_().name().to_string());
+        child = widget.next_sibling();
+    }
+    let at = |name: &str| siblings.iter().position(|kind| kind == name);
+    assert!(
+        at("GtkSearchEntry")
+            .zip(at("GtkDropDown"))
+            .is_some_and(|(box_, menu)| box_ < menu),
+        "the dropdown sits to the right of the search box: {siblings:?}"
     );
     let toggles = descendants::<gtk4::ToggleButton>(overlay.upcast_ref());
-    let kinds: Vec<&gtk4::ToggleButton> =
-        toggles.iter().filter(|btn| btn.label().is_some()).collect();
-    assert_eq!(kinds.len(), 6, "Tất cả and the five kinds");
     assert!(
-        kinds.iter().any(|btn| btn.is_active()),
-        "one kind is always in force"
+        toggles.iter().all(|btn| btn.label().is_none()),
+        "no labelled chips are left"
     );
     // The scroll switch sits beside the delete button and starts on: the pane
     // follows the newest line until the reader says otherwise.
