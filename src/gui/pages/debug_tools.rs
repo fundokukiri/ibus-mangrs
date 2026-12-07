@@ -11,6 +11,12 @@
 use super::*;
 use crate::gui::debug_report::{Cell, Section, Status};
 
+/// The side column's width. A request, not a minimum: the page's own
+/// horizontal scroller absorbs it, so a narrow window scrolls the page
+/// instead of lifting the window's minimum — while a normal window keeps the
+/// facts wide enough that their labels stay on one line.
+pub(super) const SIDE_WIDTH: i32 = 292;
+
 pub(super) const TOOLS_CSS: &str = "
 .diag-dot-ok { color: @success_color; }
 .diag-dot-warn { color: @warning_color; }
@@ -56,6 +62,9 @@ pub(super) const TOOLS_CSS: &str = "
   min-width: 4px;
 }
 .diag-value { font-feature-settings: \"tnum\"; }
+/* The quick check's dot: a shade larger than the ones beside a single fact,
+   because it stands alone at the head of a row. */
+.diag-dot-large { font-size: 13px; }
 /* Six kind buttons share one row with the pause switch: their padding decides
    whether the page can be narrowed at all. */
 .diag-filters button {
@@ -100,10 +109,7 @@ pub(super) fn build(
 ) -> Tools {
     let body = gtk4::Box::new(Orientation::Vertical, 10);
     body.add_css_class("diag-side");
-    // No fixed width: a hard request kept the page wider than a narrowed
-    // window, so the log beside it was cut instead of the two stacking. The
-    // contents still ask for their own natural width.
-    body.set_size_request(-1, -1);
+    body.set_width_request(SIDE_WIDTH);
 
     // --- Thử gõ -----------------------------------------------------------
     let try_card = card();

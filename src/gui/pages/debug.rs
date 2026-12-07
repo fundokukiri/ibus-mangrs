@@ -1,8 +1,8 @@
 //! Page "Gỡ lỗi": one screen of tools that only exist while debug mode is on.
-//! A status card on top, the log card on the left, the typing test and the
-//! facts on the right, and an action bar across the bottom that restarts IBus
-//! or copies a report. Below `NARROW_WIDTH` the right column drops under the
-//! log.
+//! One centred column of preference groups, the shape every other tab has: the
+//! status card, the log it writes, the box that makes it write, then the facts
+//! a maintainer asks for and the two actions that end a report. The page is a
+//! plain vertical scroller — no column has to be stacked or sized by hand.
 //!
 //! The switch that turns the log on stays in "Cài đặt nâng cao": this page is
 //! the consequence of that switch, not a second place to set it.
@@ -26,13 +26,19 @@ const VIEW_LINES: usize = 5_000;
 /// The lines the copied report carries.
 const REPORT_LINES: usize = 100;
 
-/// A wide log is worth more than a wide window: past this the page stops
-/// growing and centres itself, like every other tab.
-const MAX_PAGE_WIDTH: i32 = 1040;
+/// The column stops growing here and centres itself, like every other tab: a
+/// settings page reads best at one comfortable measure, and the log is wide
+/// enough at 640 px for a timestamp, a kind and a sentence.
+const PAGE_MAX_WIDTH: i32 = 640;
 
-/// Under this width the two columns cannot both be read, so the right one
-/// moves below the log.
-const NARROW_WIDTH: i32 = 720;
+/// Under this width the facts tab folds back into one column. In sp, so a
+/// scaled desktop folds at the same physical width.
+const FACTS_ONE_COLUMN_SP: i32 = 720;
+
+/// The log pane's own height. Fixed, not a share of the window: the log is one
+/// group among six, and a pane that grows with the window pushes the rows the
+/// reader came for past the fold.
+const LOG_HEIGHT: i32 = 260;
 
 /// The log kinds the filter dropdown offers, in the order it lists them: every
 /// kind first, then the rest in the decoder's order, so no line is out of
@@ -45,19 +51,6 @@ const FILTERS: [Option<Kind>; 6] = [
     Some(Kind::Flush),
     Some(Kind::Error),
 ];
-
-/// How much of the height the page has left the log pane takes on a wide
-/// window. The rest is left open, so the pane reads as a window onto the log
-/// rather than as a wall of text.
-const LOG_SHARE: f64 = 0.8;
-
-/// The log pane's height when the column is stacked: the page scrolls there, and
-/// a pane sized to its content would be a few lines tall.
-const STACKED_LOG_HEIGHT: i32 = 320;
-
-/// Vertical gaps inside the log column, measured in spacing and margins rather
-/// than guessed wide.
-const LOG_COLUMN_GAPS: i32 = 24;
 
 /// Tallest bar of the header's sparkline, in pixels.
 const SPARK_HEIGHT: i32 = 18;
@@ -156,31 +149,34 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     head.append(&tile_holder);
     head.append(&state_text);
     head.append(&latency_box);
+    // The one action the status card can offer, in the corner where a window
+    // puts its own controls: restarting IBus is about the engine this card
+    // reports on, not about the log under it.
+    let restart_btn = icon_button(
+        "view-refresh-symbolic",
+        &t("misc.restart_button", "Khởi động lại IBus"),
+    );
+    restart_btn.add_css_class("flat");
+    restart_btn.add_css_class("circular");
+    restart_btn.set_valign(gtk4::Align::Center);
+    restart_btn.set_tooltip_text(Some(&t(
+        "tips.restart_engine",
+        "Khởi động lại IBus, bộ gõ sẽ ngắt trong giây lát ở mọi ứng dụng.",
+    )));
+    head.append(&restart_btn);
 
     // --- The log card -----------------------------------------------------
     let filter_entry = gtk4::SearchEntry::new();
     filter_entry.set_placeholder_text(Some(&t("misc.debug_filter_placeholder", "Lọc dòng")));
-    // A fixed width, not the free space: the filter belongs to the box, and the
-    // two action buttons keep the far edge whatever the window does. Fourteen
-    // characters is what a narrow window can spare beside the filter and the
-    // two buttons.
-    filter_entry.set_width_chars(14);
+    // The filter takes whatever space the kind list and the two buttons leave:
+    // an entry sized to its own text leaves a dead gap in the middle of the
+    // bar, and a log line is long.
+    filter_entry.set_hexpand(true);
     filter_entry.set_tooltip_text(Some(&t(
         "tips.debug_filter",
         "Gõ một phần nội dung để lọc, không phân biệt hoa thường.",
     )));
     let clear_btn = icon_button("user-trash-symbolic", &t("misc.debug_clear_log", "Xoá log"));
-    // Follows the newest line, and stops when the reader wants the old ones:
-    // reading a stack while the pane jumps is what this switch is for.
-    let follow = gtk4::ToggleButton::new();
-    follow.set_icon_name("media-playback-pause-symbolic");
-    follow.set_active(true);
-    follow.add_css_class("flat");
-    set_button_label(
-        &follow,
-        &t("misc.debug_follow", "Dừng cuộn"),
-        &t("misc.debug_follow", "Dừng cuộn"),
-    );
     let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
     toolbar.set_margin_top(10);
     toolbar.set_margin_start(10);
@@ -201,47 +197,25 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let kind_names: Vec<&str> = kind_labels.iter().map(String::as_str).collect();
     let kind_choice = gtk4::DropDown::from_strings(&kind_names);
     kind_choice.set_valign(gtk4::Align::Center);
-    follow.set_valign(gtk4::Align::Center);
-    clear_btn.set_valign(gtk4::Align::Center);
     kind_choice.set_tooltip_text(Some(&t(
         "tips.debug_kind",
         "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả các loại.",
     )));
     toolbar.append(&kind_choice);
-    let gap = gtk4::Box::new(Orientation::Horizontal, 0);
-    gap.set_hexpand(true);
-    toolbar.append(&gap);
-    toolbar.append(&follow);
-    toolbar.append(&clear_btn);
 
     // Stops the ENGINE writing, not the pane: whoever is chasing a bug keeps
     // the lines already collected, and the file stops growing (or can be
-    // cleared without the next keystroke filling it again).
-    let log_pause = gtk4::Switch::new();
+    // cleared without the next keystroke filling it again). A button with a
+    // word on it, not a switch: this is an action on the log, and while it is
+    // on the page has to look like it is doing something unusual.
+    let log_pause = gtk4::ToggleButton::new();
     log_pause.set_active(crate::config::Config::load().debug_log_paused);
     log_pause.set_valign(gtk4::Align::Center);
-    log_pause.set_tooltip_text(Some(&t(
-        "tips.debug_log_pause",
-        "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại.",
-    )));
-    log_pause.update_property(&[gtk4::accessible::Property::Label(&t(
-        "misc.debug_log_pause",
-        "Tạm dừng ghi log",
-    ))]);
-    let pause_caption = gtk4::Label::new(Some(&t("misc.debug_pause_short", "Tạm dừng")));
-    pause_caption.add_css_class("caption");
-    pause_caption.add_css_class("dim-label");
-    let pause_group = gtk4::Box::new(Orientation::Horizontal, 6);
-    pause_group.append(&pause_caption);
-    pause_group.append(&log_pause);
-    // Two short rows, always: side by side the kind bar and the switch decided
-    // the whole page's minimum width, and the page could never be narrowed.
-    let filter_row = gtk4::Box::new(Orientation::Vertical, 6);
-    filter_row.set_margin_start(10);
-    filter_row.set_margin_end(10);
-    filter_row.set_margin_bottom(8);
-    pause_group.set_halign(gtk4::Align::End);
-    filter_row.append(&pause_group);
+    refresh_pause_button(&log_pause);
+    toolbar.append(&log_pause);
+
+    clear_btn.set_valign(gtk4::Align::Center);
+    toolbar.append(&clear_btn);
 
     let view = gtk4::TextView::new();
     view.set_editable(false);
@@ -281,14 +255,12 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // The whole log — search, filter, lines — sits in one frame, and that frame
     // is the rounded pane the page used before it was rebuilt, not an Adwaita
     // card: a card here read as a settings card with a terminal dropped in it.
-    let log_column = gtk4::Box::new(Orientation::Vertical, 0);
-    log_column.add_css_class("log-pane");
-    log_column.add_css_class("diag-log");
-    log_column.set_hexpand(true);
-    log_column.set_vexpand(true);
-    log_column.append(&toolbar);
-    log_column.append(&filter_row);
-    log_column.append(&stack);
+    let log_pane = gtk4::Box::new(Orientation::Vertical, 0);
+    log_pane.add_css_class("log-pane");
+    log_pane.add_css_class("diag-log");
+    log_pane.set_height_request(LOG_HEIGHT);
+    log_pane.append(&toolbar);
+    log_pane.append(&stack);
 
     // --- The facts the rows and the report read ---------------------------
     // Two of them come from other processes (`ibus engine`, `gsettings get`)
@@ -336,7 +308,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         })
     };
 
-    let facts: Rc<dyn Fn() -> Vec<Section>> = {
+    // One read, two answers: the rows the page draws and the five checks it
+    // reports. Keeping them in one closure is what stops the screen and the
+    // copied report from disagreeing.
+    let gather: Rc<dyn Fn() -> (Vec<Section>, Vec<super::debug_checks::Check>)> = {
         let ui = ui.clone();
         let path = path.clone();
         let reader = Rc::clone(&reader);
@@ -353,142 +328,240 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             let backend = backend_from_log(&log_lines);
             let backend_why = backend_why_from_log(&log_lines);
             let adaptive = adaptive_from_log(&log_lines);
-            sections(&Facts {
+            let config_path = Config::path();
+            let facts = Facts {
                 preferred: config.preferred_backend,
                 mode: config.mode,
                 extension: (key, fallback, extension == ExtensionState::Running),
-                config_path: Config::path().as_deref(),
+                config_path: config_path.as_deref(),
                 log_path: path.as_deref(),
                 engine: engine.as_ref(),
                 backend: backend.as_deref(),
                 backend_why: backend_why.as_deref(),
                 adaptive: adaptive.as_deref(),
                 machine: &machine,
-            })
+            };
+            let sections = sections(&facts);
+            (sections, super::debug_checks::checks(&facts))
         })
     };
+    let facts: Rc<dyn Fn() -> Vec<Section>> = {
+        let gather = Rc::clone(&gather);
+        Rc::new(move || gather().0)
+    };
+    let checks_now: Rc<dyn Fn() -> Vec<super::debug_checks::Check>> = {
+        let gather = Rc::clone(&gather);
+        Rc::new(move || gather().1)
+    };
 
-    // --- Right column -----------------------------------------------------
+    // --- Groups ------------------------------------------------------------
+    // One column of Adwaita preference groups, in the order the page is read:
+    // what the engine is doing, the log it is writing, the box that makes it
+    // write, then the facts a maintainer asks for, then what to do next.
     let tools = super::debug_tools::build(ui, &toast_overlay, Rc::clone(&facts));
-    // The typing test sits under the log it produces: what you type in it is the
-    // next line in the pane above.
-    log_column.append(&tools.try_box);
-    let side = gtk4::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk4::PolicyType::Never)
-        .vscrollbar_policy(gtk4::PolicyType::Automatic)
-        .child(&tools.body)
-        .build();
-    // Without this the column's natural width is its longest label, and the box
-    // would hand it half the page.
-    side.set_propagate_natural_width(false);
-    // The facts take whatever height the actions leave: they are the part that
-    // may need to scroll.
-    side.set_vexpand(true);
+    // The builder also lays out a grid of fact tiles; the preference groups
+    // below show the same facts as rows, so the grid stays unparented until the
+    // two are reconciled.
+    let _old_tiles = tools.body.clone();
 
-    let body = gtk4::Box::new(Orientation::Horizontal, 14);
-    body.add_css_class("diag-body");
-    body.append(&log_column);
+    // The eye decides what the copied report carries, not what the screen
+    // shows: it sits beside the button that copies the report, one gesture
+    // away from the clipboard.
+    let hide_row = gtk4::ToggleButton::new();
+    hide_row.set_active(crate::config::Config::load().debug_hide_text);
+    hide_row.add_css_class("flat");
+    hide_row.set_valign(gtk4::Align::Center);
+    refresh_hide_button(&hide_row);
 
-    // --- Actions ------------------------------------------------------------
-    let restart_btn =
-        super::widgets::action_button(None, &t("misc.restart_button", "Khởi động lại IBus"));
-    restart_btn.set_tooltip_text(Some(&t(
-        "tips.restart_engine",
-        "Khởi động lại IBus, bộ gõ sẽ ngắt trong giây lát ở mọi ứng dụng.",
-    )));
     let copy_btn = super::widgets::action_button(
         Some("edit-copy-symbolic"),
         &t("misc.debug_copy_report", "Sao chép báo cáo"),
     );
     copy_btn.add_css_class("suggested-action");
-    for btn in [&restart_btn, &copy_btn] {
-        btn.set_size_request(-1, 30);
-    }
-    // Remembered like the pause switch: the window opens the way it was left,
-    // and the default stays on.
-    let hide_switch = gtk4::Switch::new();
-    hide_switch.set_active(crate::config::Config::load().debug_hide_text);
-    hide_switch.set_valign(gtk4::Align::Center);
-    hide_switch.set_tooltip_text(Some(&t(
-        "tips.debug_hide",
-        "Bật thì báo cáo thay chữ đã gõ bằng *** và macro chỉ còn số lượng; tắt thì báo cáo mang cả hai.",
-    )));
-    hide_switch.update_property(&[gtk4::accessible::Property::Label(&t(
-        "misc.debug_hide_text",
-        "Ẩn nội dung gõ và macro khi sao chép",
-    ))]);
-    let hide_label = gtk4::Label::new(Some(&t(
-        "misc.debug_hide_text",
-        "Ẩn nội dung gõ và macro khi sao chép",
-    )));
-    hide_label.set_xalign(0.0);
-    hide_label.set_hexpand(true);
-    hide_label.add_css_class("caption");
-    // Wrapped: on one line this label decides the column's width, and the log
-    // pays for it.
-    hide_label.set_wrap(true);
-    // A wrapped label still asks for its whole text in its natural width, which
-    // would widen the column past the log's share.
-    hide_label.set_max_width_chars(22);
-    let hide_group = gtk4::Box::new(Orientation::Horizontal, 10);
-    hide_group.set_valign(gtk4::Align::Center);
-    hide_group.set_hexpand(true);
-    hide_group.append(&hide_label);
-    hide_group.append(&hide_switch);
-    // One row each, full width, in a card of their own at the foot of the facts:
-    // three controls of different kinds stacked read faster than two rows of
-    // buttons of different widths.
-    for btn in [&restart_btn, &copy_btn] {
-        btn.set_hexpand(true);
-    }
-    let actions_card = gtk4::Box::new(Orientation::Vertical, 6);
-    actions_card.add_css_class("card");
-    actions_card.add_css_class("diag-card");
-    actions_card.append(&hide_group);
-    actions_card.append(&restart_btn);
-    actions_card.append(&copy_btn);
-    // The facts scroll if they must; the actions never do. A button half under
-    // the window's edge is worse than three facts one scroll away.
-    let side_column = gtk4::Box::new(Orientation::Vertical, 10);
-    side_column.set_hexpand(false);
-    // Not expanding: the column is exactly as tall as the page's tallest column,
-    // so its actions bottom ends level with the typing test instead of dropping
-    // to the window's edge.
-    side_column.set_vexpand(false);
-    side_column.append(&side);
-    side_column.append(&actions_card);
-    body.append(&side_column);
+    copy_btn.set_size_request(-1, 34);
+    copy_btn.set_hexpand(true);
+
+    // Untitled: the box below the log needs no heading to say what it is, and
+    // a title over four rows of one entry reads heavier than the entry itself.
+    let try_group = adw::PreferencesGroup::new();
+    try_group.add(&tools.try_box);
+    // The typing test is what produces the last lines of a report, so the
+    // button that copies it sits at the end of the test, not at the foot of
+    // the page — with the eye that decides how much of it travels.
+    let copy_box = gtk4::Box::new(Orientation::Horizontal, 8);
+    copy_box.set_margin_top(8);
+    copy_box.append(&hide_row);
+    copy_box.append(&copy_btn);
+    try_group.add(&copy_box);
+
+    // Untitled: the tab above it carries the name, and the same words twice in
+    // a row read as a mistake.
+    let log_group = adw::PreferencesGroup::new();
+    log_group.add(&log_pane);
+
+    // One report, two doors to it: the button under the typing test and the
+    // link on the check group's header both call this.
+    let copy_report: Rc<dyn Fn()> = {
+        let ui = ui.clone();
+        let overlay = toast_overlay.clone();
+        let path = path.clone();
+        let hide = hide_row.clone();
+        let gather = Rc::clone(&gather);
+        Rc::new(move || {
+            let hiding = hide.is_active();
+            let last = report_log_lines(path.as_deref(), hiding);
+            let mut config = config_lines(&ui);
+            config.extend(macro_lines(hiding));
+            let (sections, checks) = gather();
+            let text = format!(
+                "{}{}",
+                super::debug_checks::report_lines(&checks),
+                crate::gui::debug_report::report(&sections, &config, &last)
+            );
+            overlay.clipboard().set_text(&text);
+            ui.fire_toast(&overlay, &t("debug_report.copied", "Đã sao chép báo cáo"));
+        })
+    };
+    let checks_host = gtk4::Box::new(Orientation::Vertical, 0);
+    let system_group = adw::PreferencesGroup::new();
+    let insert_group = adw::PreferencesGroup::new();
+    let files_group = adw::PreferencesGroup::new();
+    let system_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
+    let insert_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
+    let files_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
+
+    // The three fact groups are rebuilt in place on every refresh: a value can
+    // change (the extension starts answering, the backend appears in the log)
+    // and a row can appear (the adaptive wait) or vanish with it.
+    let refresh_rows: Rc<dyn Fn()> = {
+        let facts = Rc::clone(&facts);
+        let checks_now = Rc::clone(&checks_now);
+        let checks_host = checks_host.clone();
+        let system_group = system_group.clone();
+        let insert_group = insert_group.clone();
+        let files_group = files_group.clone();
+        let system_rows = Rc::clone(&system_rows);
+        let insert_rows = Rc::clone(&insert_rows);
+        let files_rows = Rc::clone(&files_rows);
+        Rc::new(move || {
+            while let Some(child) = checks_host.first_child() {
+                checks_host.remove(&child);
+            }
+            checks_host.append(&super::debug_checks::group(&checks_now()));
+            let all = facts();
+            // The engine's name and version ride in the status card above; a
+            // second copy in the list would be the same fact twice.
+            fill_facts(
+                &system_group,
+                all.first(),
+                &["engine", "version"],
+                &system_rows,
+            );
+            fill_facts(&insert_group, all.get(1), &[], &insert_rows);
+            fill_files(&files_group, all.get(2), &files_rows);
+        })
+    };
+    refresh_rows();
+    let refresh_all: Rc<dyn Fn()> = {
+        let tools_refresh = Rc::clone(&tools.refresh);
+        let rows = Rc::clone(&refresh_rows);
+        Rc::new(move || {
+            tools_refresh();
+            rows();
+        })
+    };
 
     // --- The page ---------------------------------------------------------
-    let page = gtk4::Box::new(Orientation::Vertical, 10);
+    let page = gtk4::Box::new(Orientation::Vertical, 18);
     page.add_css_class("diag-page");
     // The same breathing room every other tab gets: their preferences page
     // centres a column and keeps it off the window edges, and a page that runs
     // edge to edge reads as a different application.
     page.set_margin_top(14);
-    page.set_margin_bottom(14);
-    page.set_margin_start(24);
-    page.set_margin_end(24);
-    // Top-aligned and as tall as its content: the height the log gave up stays
-    // below the whole page, never between the log and the typing test.
+    page.set_margin_bottom(18);
+    page.set_margin_start(18);
+    page.set_margin_end(18);
     page.set_valign(gtk4::Align::Start);
-    page.append(&head);
-    page.append(&body);
+    // Two views of one page: what the engine is writing right now, and what
+    // this machine is. Both are answers to "why is it typing like that", but
+    // nobody reads them at the same time.
+    let log_page = gtk4::Box::new(Orientation::Vertical, 18);
+    log_page.append(&log_group);
+    log_page.append(&try_group);
+    let facts_page = gtk4::Box::new(Orientation::Vertical, 18);
+    facts_page.append(&checks_host);
+    // Two columns of equal width, both top-aligned: the system facts on the
+    // left, the insertion path with the two files under it on the right.
+    let left_column = gtk4::Box::new(Orientation::Vertical, 0);
+    left_column.set_valign(gtk4::Align::Start);
+    left_column.append(&system_group);
+    let right_column = gtk4::Box::new(Orientation::Vertical, 14);
+    right_column.set_valign(gtk4::Align::Start);
+    right_column.append(&insert_group);
+    right_column.append(&files_group);
+    let columns = gtk4::Box::new(Orientation::Horizontal, 14);
+    columns.set_homogeneous(true);
+    columns.set_valign(gtk4::Align::Start);
+    columns.append(&left_column);
+    columns.append(&right_column);
+    facts_page.append(&columns);
+    // One column again below 720 sp, in the reading order: system, insertion,
+    // files. A breakpoint rather than a width handler, so the fold goes
+    // through libadwaita's own condition machinery.
+    {
+        let columns = columns.clone();
+        let installed = Rc::new(Cell::new(false));
+        facts_page.connect_map(move |page| {
+            if installed.replace(true) {
+                return;
+            }
+            let Some(window) = page.root().and_downcast::<adw::Window>() else {
+                return;
+            };
+            let Ok(condition) =
+                adw::BreakpointCondition::parse(&format!("max-width: {FACTS_ONE_COLUMN_SP}sp"))
+            else {
+                return;
+            };
+            let breakpoint = adw::Breakpoint::new(condition);
+            breakpoint.add_setter(
+                &columns,
+                "orientation",
+                Some(&gtk4::Orientation::Vertical.to_value()),
+            );
+            window.add_breakpoint(breakpoint);
+        });
+    }
+    let views = gtk4::Stack::new();
+    views.set_transition_type(gtk4::StackTransitionType::Crossfade);
+    // Each tab keeps its own height: a stack is homogeneous by default, so the
+    // long facts tab was stretching the log tab to match it.
+    views.set_vhomogeneous(false);
+    views.add_titled(
+        &centred(&log_page, PAGE_MAX_WIDTH),
+        Some("log"),
+        &t("misc.tab_log", "Nhật ký trực tiếp"),
+    );
+    views.add_titled(
+        &centred(&facts_page, PAGE_MAX_WIDTH),
+        Some("facts"),
+        &t("misc.tab_system", "Thông tin hệ thống"),
+    );
+    let switcher = gtk4::StackSwitcher::builder()
+        .stack(&views)
+        .halign(gtk4::Align::Center)
+        .build();
 
-    // The page never scrolls while the two columns fit; the stacked column
-    // below `NARROW_WIDTH` is taller than the window, and this keeps it
-    // reachable.
-    let clamp = adw::Clamp::new();
-    clamp.set_maximum_size(MAX_PAGE_WIDTH);
-    clamp.set_tightening_threshold(MAX_PAGE_WIDTH);
-    clamp.set_child(Some(&page));
-    // Horizontally scrollable, unlike every other page: this one's two-column
-    // layout cannot reflow below its own width, and a hard minimum here would
-    // lift the whole window's floor and stop the window shrinking at all.
+    // Each part carries its own measure: the status card and the log keep the
+    // comfortable one, the facts tab is wider because it holds two columns.
+    page.append(&centred(&head, PAGE_MAX_WIDTH));
+    page.append(&switcher);
+    page.append(&views);
+
     let outer = gtk4::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk4::PolicyType::Automatic)
+        .hscrollbar_policy(gtk4::PolicyType::Never)
         .vscrollbar_policy(gtk4::PolicyType::Automatic)
-        .child(&clamp)
+        .child(&page)
         .vexpand(true)
         .build();
 
@@ -509,7 +582,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let bars = bars.clone();
         let composing_label = tools.composing.clone();
         let clear_btn = clear_btn.clone();
-        let follow = follow.clone();
         let path = path.clone();
         Rc::new(move || {
             let cache = parsed.borrow();
@@ -552,10 +624,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 stack.set_visible_child_name("empty");
             } else {
                 stack.set_visible_child_name("log");
-                if follow.is_active() {
-                    let adj = scroller.vadjustment();
-                    adj.set_value(adj.upper() - adj.page_size());
-                }
+                // Always the newest line: the pane is a live view of a file the
+                // engine is writing, and a log that stops moving reads as a
+                // frozen engine.
+                let adj = scroller.vadjustment();
+                adj.set_value(adj.upper() - adj.page_size());
             }
             // The two latency numbers and the bars behind them come from the
             // same walk over the log.
@@ -653,17 +726,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
 
     // --- Wiring -----------------------------------------------------------
     {
-        // The icon is the only thing that says whether the pane is following:
-        // a flat toggle alone changes no colour.
-        follow.connect_toggled(|btn| {
-            btn.set_icon_name(if btn.is_active() {
-                "media-playback-pause-symbolic"
-            } else {
-                "media-playback-start-symbolic"
-            });
-        });
-    }
-    {
         let render = Rc::clone(&render);
         let query = Rc::clone(&query);
         filter_entry.connect_search_changed(move |entry| {
@@ -681,9 +743,10 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     }
     {
         let render = Rc::clone(&render);
-        log_pause.connect_active_notify(move |sw| {
+        log_pause.connect_toggled(move |btn| {
+            refresh_pause_button(btn);
             let mut config = crate::config::Config::load();
-            config.debug_log_paused = sw.is_active();
+            config.debug_log_paused = btn.is_active();
             let _ = config.save();
             render();
         });
@@ -691,22 +754,18 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     {
         // Re-pin when the text view grows: at the moment render() appends, the
         // adjustment still reports the old height, so one scroll inside
-        // render() lands above the newest line and the log looks frozen. The
-        // scroll switch has the last word: a reader who stopped the pane keeps
-        // the lines they were reading.
+        // render() lands above the newest line and the log looks frozen.
         let adj = scroller.vadjustment();
-        let follow = follow.clone();
         adj.connect_changed(move |adj| {
-            if follow.is_active() {
-                adj.set_value(adj.upper() - adj.page_size());
-            }
+            adj.set_value(adj.upper() - adj.page_size());
         });
     }
     {
         let render = Rc::clone(&render);
-        hide_switch.connect_active_notify(move |sw| {
+        hide_row.connect_toggled(move |btn| {
+            refresh_hide_button(btn);
             let mut config = crate::config::Config::load();
-            config.debug_hide_text = sw.is_active();
+            config.debug_hide_text = btn.is_active();
             let _ = config.save();
             render();
         });
@@ -744,96 +803,16 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             dialog.present(btn.root().and_downcast::<gtk4::Window>().as_ref());
         });
     }
-    {
-        // A narrow window stacks the column instead of squeezing both, and the
-        // log keeps four fifths of the height the page has left: on a maximised
-        // window a pane that fills every pixel buries the typing test under the
-        // fold and reads as an unbroken wall.
-        let body = body.clone();
-        let side = side.clone();
-        let side_column = side_column.clone();
-        let log_column = log_column.clone();
-        let stack_ref = stack.clone();
-        let toolbar_ref = toolbar.clone();
-
-        let try_box_ref = tools.try_box.clone();
-        let filter_row_ref = filter_row.clone();
-        let page_ref = page.clone();
-        // Measured against the window, never against the page: the page grows
-        // with the pane, so asking the page would feed the pane its own height.
-        let viewport = outer.clone();
-        let head_ref = head.clone();
-        let laid_out = Rc::new(Cell::new(false));
-        let state = Rc::clone(&laid_out);
-        // A tick callback runs on every frame and keeps the window redrawing
-        // for as long as the page is open; a plain timer costs a comparison and
-        // is quick enough that the columns land where they belong as the window
-        // opens.
-        gtk4::glib::timeout_add_local(std::time::Duration::from_millis(60), move || {
-            let narrow = is_narrow(page_ref.width());
-            if narrow != state.get() {
-                state.set(narrow);
-                if narrow {
-                    body.set_orientation(Orientation::Vertical);
-                    side_column.set_vexpand(false);
-                    side.set_vexpand(false);
-                    // Stacked, the column takes its own height and the page
-                    // scrolls, instead of squeezing it into a few pixels.
-                    side.set_propagate_natural_height(true);
-                    log_column.set_vexpand(false);
-                    // Stacked, the log takes a fixed slice and the page scrolls.
-                    stack_ref.set_vexpand(false);
-                    stack_ref.set_height_request(STACKED_LOG_HEIGHT);
-                } else {
-                    body.set_orientation(Orientation::Horizontal);
-                    side_column.set_vexpand(false);
-                    side.set_propagate_natural_height(false);
-                    side.set_vexpand(true);
-                    log_column.set_vexpand(false);
-                    stack_ref.set_vexpand(false);
-                }
-            }
-            if !narrow {
-                let used = toolbar_ref.height()
-                    + filter_row_ref.height()
-                    + try_box_ref.height()
-                    + LOG_COLUMN_GAPS;
-                let room = viewport.height().max(page_ref.height())
-                    - page_ref.margin_top()
-                    - page_ref.margin_bottom()
-                    - head_ref.height()
-                    - LOG_COLUMN_GAPS;
-                let wanted = (((room - used).max(80) as f64) * LOG_SHARE) as i32;
-                if (stack_ref.height_request() - wanted).abs() > 6 {
-                    stack_ref.set_height_request(wanted);
-                }
-            }
-            gtk4::glib::ControlFlow::Continue
-        });
-    }
-
     // --- Report and restart -----------------------------------------------
     {
-        let ui_clone = ui.clone();
-        let overlay = toast_overlay.clone();
-        let path = path.clone();
-        let hide_switch_copy = hide_switch.clone();
-        let facts = Rc::clone(&facts);
-        copy_btn.connect_clicked(move |btn| {
-            let hide = hide_switch_copy.is_active();
-            let last = report_log_lines(path.as_deref(), hide);
-            let mut config = config_lines(&ui_clone);
-            config.extend(macro_lines(hide));
-            let text = crate::gui::debug_report::report(&facts(), &config, &last);
-            btn.clipboard().set_text(&text);
-            ui_clone.fire_toast(&overlay, &t("debug_report.copied", "Đã sao chép báo cáo"));
-        });
+        let copy_report = Rc::clone(&copy_report);
+        copy_btn.connect_clicked(move |_| copy_report());
     }
     {
         let ui_clone = ui.clone();
         let overlay = toast_overlay.clone();
         let status_refresh = Rc::clone(&status_refresh);
-        let tools_refresh = Rc::clone(&tools.refresh);
+        let tools_refresh = Rc::clone(&refresh_all);
         restart_btn.connect_clicked(move |btn| {
             let dialog = adw::AlertDialog::builder()
                 .heading(t("debug_restart.heading", "Khởi động lại IBus?"))
@@ -862,7 +841,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                         return;
                     }
                     btn.set_sensitive(false);
-                    btn.set_label(&t("debug_restart.running", "Đang khởi động lại…"));
                     ui.fire_toast(
                         &overlay,
                         &t("debug_restart.started", "Đang khởi động lại IBus…"),
@@ -882,7 +860,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                             let back = engine_probe::probe().is_some();
                             if back || ticks.get() >= 20 {
                                 btn.set_sensitive(true);
-                                btn.set_label(&t("misc.restart_button", "Khởi động lại IBus"));
                                 status_refresh();
                                 tools_refresh();
                                 let text = if back {
@@ -911,7 +888,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             let parsed = Rc::clone(&parsed);
             let render = Rc::clone(&render);
             let status_refresh = Rc::clone(&status_refresh);
-            let tools_refresh = Rc::clone(&tools.refresh);
+            let tools_refresh = Rc::clone(&refresh_all);
             let last_probe = Rc::new(Cell::new(std::time::Instant::now()));
             let refresh_slow = Rc::clone(&refresh_slow);
             Rc::new(move |first: bool| {
@@ -969,9 +946,148 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     toast_overlay
 }
 
-/// Below `NARROW_WIDTH` the right column moves under the log.
-fn is_narrow(width: i32) -> bool {
-    width > 0 && width < NARROW_WIDTH
+/// A part of the page at one comfortable measure, centred: the same clamp every
+/// preferences page uses, applied per part so two of them can differ.
+fn centred<W: IsA<gtk4::Widget>>(child: &W, max_width: i32) -> adw::Clamp {
+    let clamp = adw::Clamp::new();
+    clamp.set_maximum_size(max_width);
+    clamp.set_tightening_threshold(max_width - 120);
+    clamp.set_child(Some(child));
+    clamp
+}
+
+/// One fact as a settings row: the name on the left, the value in monospace on
+/// the right. Read-only on purpose — this tab is what the engine is doing, not
+/// a report to hand in, and the copied report keeps its own copy of every value.
+fn fact_row(cell: &crate::gui::debug_report::Cell) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(cell.label.as_str()).build();
+    let value = gtk4::Label::new(Some(&cell.value));
+    value.add_css_class("monospace");
+    value.add_css_class("dim-label");
+    value.set_xalign(1.0);
+    value.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
+    value.set_max_width_chars(28);
+    value.set_valign(gtk4::Align::Center);
+    value.set_selectable(true);
+    value.set_tooltip_text(Some(cell.hint.as_deref().unwrap_or(&cell.value)));
+    row.add_suffix(&value);
+    row
+}
+
+/// Replace one group's rows with a section of facts. `skip` leaves out the
+/// facts the status card already shows.
+fn fill_facts(
+    group: &adw::PreferencesGroup,
+    section: Option<&Section>,
+    skip: &[&str],
+    added: &RefCell<Vec<adw::ActionRow>>,
+) {
+    let mut added = added.borrow_mut();
+    for row in added.drain(..) {
+        group.remove(&row);
+    }
+    let Some(section) = section else {
+        return;
+    };
+    group.set_title(&section.title);
+    for cell in section.rows.iter().filter(|cell| !skip.contains(&cell.id)) {
+        let row = fact_row(cell);
+        group.add(&row);
+        added.push(row);
+    }
+}
+
+/// The two files behind the page: their paths copy, and the folder opens where
+/// the desktop allows it.
+fn fill_files(
+    group: &adw::PreferencesGroup,
+    section: Option<&Section>,
+    added: &RefCell<Vec<adw::ActionRow>>,
+) {
+    let mut added = added.borrow_mut();
+    for row in added.drain(..) {
+        group.remove(&row);
+    }
+    let Some(section) = section else {
+        return;
+    };
+    group.set_title(&section.title);
+    for cell in &section.rows {
+        let row = fact_row(cell);
+        if let Some(folder) = cell.open_dir.clone() {
+            let open = gtk4::Button::from_icon_name("folder-open-symbolic");
+            open.add_css_class("flat");
+            open.set_valign(gtk4::Align::Center);
+            let label = format!(
+                "{}: {}",
+                t("misc.debug_open_folder", "Mở thư mục chứa"),
+                folder.display()
+            );
+            open.set_tooltip_text(Some(&label));
+            open.update_property(&[gtk4::accessible::Property::Label(&label)]);
+            open.connect_clicked(move |_| {
+                let uri = gtk4::gio::File::for_path(&folder).uri();
+                let _ = gtk4::gio::AppInfo::launch_default_for_uri(
+                    &uri,
+                    gtk4::gio::AppLaunchContext::NONE,
+                );
+            });
+            row.add_suffix(&open);
+        }
+        group.add(&row);
+        added.push(row);
+    }
+}
+
+/// An open eye while the report carries what was typed, a crossed eye while it
+/// is masked — the state the switch holds, drawn the way every GNOME password
+/// field draws it.
+fn refresh_hide_button(btn: &gtk4::ToggleButton) {
+    let hiding = btn.is_active();
+    btn.set_icon_name(if hiding {
+        "view-conceal-symbolic"
+    } else {
+        "view-reveal-symbolic"
+    });
+    let label = if hiding {
+        t(
+            "misc.debug_hide_on",
+            "Đang ẩn nội dung gõ và macro khi sao chép",
+        )
+    } else {
+        t(
+            "misc.debug_hide_off",
+            "Báo cáo mang cả nội dung gõ và macro",
+        )
+    };
+    btn.set_tooltip_text(Some(&label));
+    btn.update_property(&[gtk4::accessible::Property::Label(&label)]);
+}
+
+/// A pause sign, and a play sign while the log is stopped — with the accent,
+/// because a stopped log looks exactly like a silent engine.
+fn refresh_pause_button(btn: &gtk4::ToggleButton) {
+    let paused = btn.is_active();
+    btn.set_icon_name(if paused {
+        "media-playback-start-symbolic"
+    } else {
+        "media-playback-pause-symbolic"
+    });
+    let label = if paused {
+        t("misc.debug_resume", "Tiếp tục ghi log")
+    } else {
+        t("misc.debug_pause_log", "Tạm dừng ghi log")
+    };
+    if paused {
+        btn.add_css_class("suggested-action");
+    } else {
+        btn.remove_css_class("suggested-action");
+    }
+    btn.set_tooltip_text(Some(&t(
+        "tips.debug_log_pause",
+        "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại.",
+    )));
+    btn.update_property(&[gtk4::accessible::Property::Label(&label)]);
 }
 
 /// The status square says running or not with its colour and its icon, the same
@@ -1520,15 +1636,6 @@ mod tests {
     }
 
     #[test]
-    fn a_narrow_window_stacks_the_columns() {
-        assert!(is_narrow(NARROW_WIDTH - 1));
-        assert!(
-            !is_narrow(NARROW_WIDTH),
-            "the threshold itself still splits"
-        );
-        assert!(!is_narrow(0), "an unallocated window is not narrow");
-    }
-
     #[test]
     fn an_uptime_reads_the_way_a_person_says_it() {
         assert_eq!(uptime_label(5), "5 giây");

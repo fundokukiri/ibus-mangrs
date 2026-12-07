@@ -129,15 +129,14 @@ fn gtk_widget_scenarios() {
     the_search_button_opens_the_entry();
     close_test_windows();
     every_switch_on_a_page_lands_on_the_same_edge();
-    the_debug_pause_switches_keep_their_places();
     close_test_windows();
     the_debug_tab_row_appears_only_with_debug_mode();
     the_open_log_pane_picks_up_what_is_written();
-    the_debug_page_opens_with_both_columns();
+    the_debug_page_opens_as_one_centred_column();
     close_test_windows();
     the_merged_rows_fit_the_window_width();
     the_about_page_and_its_detail_dialog_split_the_facts();
-    the_debug_page_shows_the_status_the_facts_and_the_action_bar();
+    the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
     close_test_windows();
     close_test_windows();
     every_switch_triggers_save();
@@ -3039,41 +3038,7 @@ fn every_switch_on_a_page_lands_on_the_same_edge() {
     Config::default().save().expect("config back off");
 }
 
-/// The log's own pause sits above the log it stops, and the switch that hides
-/// the typed text sits in the action bar: neither one is a second copy of the
-/// other, and a narrow window may not push either out of reach.
-fn the_debug_pause_switches_keep_their_places() {
-    let ui = widgets();
-    let overlay = pages::debug::build(&ui);
-    let switches = descendants::<gtk4::Switch>(overlay.upcast_ref());
-    assert_eq!(
-        switches.len(),
-        2,
-        "the log pause and the copy masking switch"
-    );
-    let inside_log_column = |switch: &gtk4::Switch| {
-        let mut node = switch.parent();
-        while let Some(ancestor) = node {
-            if ancestor.has_css_class("diag-log") {
-                return true;
-            }
-            node = ancestor.parent();
-        }
-        false
-    };
-    assert!(
-        inside_log_column(&switches[0]),
-        "the log's pause belongs above the log it stops"
-    );
-    assert!(
-        !inside_log_column(&switches[1]),
-        "the masking switch belongs in the action bar"
-    );
-}
-
-/// The window opens wide enough for the two columns: the stacked layout is
-/// for a window the user has narrowed, not for the first look.
-fn the_debug_page_opens_with_both_columns() {
+fn the_debug_page_opens_as_one_centred_column() {
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs.test-open-width")
         .build();
@@ -3101,16 +3066,28 @@ fn the_debug_page_opens_with_both_columns() {
         split_view.iter().all(|view| !view.is_collapsed()),
         "the sidebar stays open at the default size"
     );
-    // The page's own body: the log card beside the tools column.
-    let body = descendants::<gtk4::Box>(win.upcast_ref())
-        .into_iter()
-        .find(|b| b.has_css_class("diag-body"))
-        .expect("the two-column body");
-    assert_eq!(
-        body.orientation(),
-        Orientation::Horizontal,
-        "the log and the tools sit side by side on the first look"
+    // No two-column body is left: the page is one centred column of groups,
+    // the shape every other tab has.
+    assert!(
+        descendants::<gtk4::Box>(win.upcast_ref())
+            .iter()
+            .all(|box_| !box_.has_css_class("diag-body")),
+        "the log and the tools are no longer side by side"
     );
+    let pane = descendants::<gtk4::Box>(win.upcast_ref())
+        .into_iter()
+        .find(|box_| box_.has_css_class("log-pane"))
+        .expect("the log pane");
+    let mut node = pane.parent();
+    let mut in_group = false;
+    while let Some(ancestor) = node {
+        if ancestor.is::<adw::PreferencesGroup>() {
+            in_group = true;
+            break;
+        }
+        node = ancestor.parent();
+    }
+    assert!(in_group, "the log pane sits in a preference group");
     win.close();
     Config::default().save().expect("config back off");
 }
@@ -3301,11 +3278,10 @@ fn the_about_page_and_its_detail_dialog_split_the_facts() {
     assert!(developers[0].contains("fundoku.io.vn"), "{developers:?}");
 }
 
-fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
+fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
     let ui = widgets();
     let overlay = pages::debug::build(&ui);
-    // The kinds are one dropdown beside the search box: six chips of bare
-    // nouns took the page's width and said too little.
+    // One kind dropdown beside the search box.
     let menus = descendants::<gtk4::DropDown>(overlay.upcast_ref());
     assert_eq!(menus.len(), 1, "one kind dropdown");
     let kinds = &menus[0];
@@ -3315,8 +3291,6 @@ fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
         "every kind and the rest"
     );
     assert_eq!(kinds.selected(), 0, "every kind is the default");
-    // Side by side in the log's toolbar, the dropdown right of the search box:
-    // the direct children say so, since the two widgets nest their own parts.
     let row = kinds.parent().expect("the toolbar holding the dropdown");
     let mut siblings = Vec::new();
     let mut child = row.first_child();
@@ -3330,68 +3304,59 @@ fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
         at("GtkSearchEntry").is_some_and(|box_| box_ < menu_at),
         "the dropdown sits to the right of the search box: {siblings:?}"
     );
-    // The two action buttons keep the far edge: something expanding sits
-    // between them and the filter.
-    let follow_at = at("GtkToggleButton").expect("the scroll button");
+    // The pause toggle carries an icon, not a word, and the clear button keeps
+    // the far edge.
+    let pause = descendants::<gtk4::ToggleButton>(overlay.upcast_ref())
+        .into_iter()
+        .find(|btn| btn.icon_name().is_some_and(|icon| icon.contains("pause")))
+        .expect("the log pause toggle");
+    assert!(!pause.is_active(), "the engine writes by default");
     assert!(
-        follow_at > menu_at,
+        pause.tooltip_text().is_some_and(|tip| !tip.is_empty()),
+        "an icon-only button needs a tooltip"
+    );
+    assert!(
+        at("GtkToggleButton").is_some_and(|toggle| toggle > menu_at),
         "the buttons stay right of the filter: {siblings:?}"
     );
-    let children = {
-        let mut out = Vec::new();
-        let mut child = row.first_child();
-        while let Some(widget) = child {
-            out.push(widget.clone());
-            child = widget.next_sibling();
-        }
-        out
-    };
     assert!(
-        children[menu_at + 1..follow_at]
+        descendants::<gtk4::ToggleButton>(overlay.upcast_ref())
             .iter()
-            .any(|child| child.property::<bool>("hexpand")),
-        "a gap pushes the buttons to the edge: {siblings:?}"
+            .all(|btn| btn.label().is_none()),
+        "no labelled toggle is left"
     );
-    let toggles = descendants::<gtk4::ToggleButton>(overlay.upcast_ref());
+    // Two tabs over one column of groups, with the checks on the facts tab in
+    // reading order.
+    let titles: Vec<String> = descendants::<adw::PreferencesGroup>(overlay.upcast_ref())
+        .into_iter()
+        .map(|group| group.title().to_string())
+        .collect();
+    for expected in ["Kiểm tra nhanh", "Hệ thống", "Cách chèn", "Tệp"] {
+        assert!(
+            titles.iter().any(|title| title == expected),
+            "{expected} is missing from {titles:?}"
+        );
+    }
+    let mut order = titles.iter();
+    let mut last = 0;
+    for expected in ["Kiểm tra nhanh", "Hệ thống", "Cách chèn", "Tệp"] {
+        let at = order
+            .by_ref()
+            .position(|title| title == expected)
+            .map(|step| last + step)
+            .unwrap_or_else(|| panic!("{expected} is out of order in {titles:?}"));
+        last = at;
+    }
+    // The facts tab is two equal columns, the log tab is one.
+    let columns = descendants::<gtk4::Box>(overlay.upcast_ref())
+        .into_iter()
+        .find(|box_| box_.is_homogeneous())
+        .expect("the two-column box");
+    assert_eq!(columns.orientation(), Orientation::Horizontal);
     assert!(
-        toggles.iter().all(|btn| btn.label().is_none()),
-        "no labelled chips are left"
+        descendants::<adw::StatusPage>(overlay.upcast_ref()).len() == 1,
+        "an empty log says so instead of showing a blank pane"
     );
-    // The scroll switch sits beside the delete button and starts on: the pane
-    // follows the newest line until the reader says otherwise.
-    let follow = toggles
-        .iter()
-        .find(|btn| {
-            btn.icon_name()
-                .is_some_and(|icon| icon.contains("pause") || icon.contains("play"))
-        })
-        .expect("the scroll switch");
-    assert!(follow.is_active(), "following is the default");
-    // A card each: the engine's state, the typing test, the three blocks, and
-    // the action bar across the bottom. The log sits in its own pane.
-    let cards = descendants::<gtk4::Box>(overlay.upcast_ref())
-        .into_iter()
-        .filter(|box_| box_.has_css_class("card"))
-        .count();
-    assert_eq!(cards, 6, "the page's cards");
-    // Six facts in the grid and the two chips below it, each a value the mouse
-    // can select and copy.
-    let values = descendants::<gtk4::Label>(overlay.upcast_ref())
-        .into_iter()
-        .filter(|label| label.has_css_class("monospace") && label.is_selectable())
-        .count();
-    assert_eq!(values, 8, "six tiles and two pills");
-    assert_eq!(
-        descendants::<adw::StatusPage>(overlay.upcast_ref()).len(),
-        1,
-        "an empty log says so instead of showing a blank card"
-    );
-    // The status card names the engine; the numbers ride beside it.
-    let headings = descendants::<gtk4::Label>(overlay.upcast_ref())
-        .into_iter()
-        .filter(|label| label.has_css_class("heading"))
-        .count();
-    assert_eq!(headings, 1, "one engine state");
 }
 
 /// Every switch wired by `wire_switch_saves` must fire the save funnel
