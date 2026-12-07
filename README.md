@@ -182,10 +182,11 @@ Có lỗi khi gõ thì gửi kèm log — người sửa không đoán được 
 1. Mở cửa sổ cài đặt, vào trang **_Gỡ lỗi_**. Chưa thấy trang này thì bật một trong ba công tắc
    ở trang _Cài đặt nâng cao_ trước (mục đích là bật ghi nhật ký).
 2. Gõ lại đúng chỗ bị lỗi vài lần, rồi **giữ nguyên app đó** mở cửa sổ cài đặt.
-3. Bấm **_Sao chép báo cáo_** — nội dung đã là Markdown để dán thẳng vào issue GitHub: mục
-   _Cách tái hiện_ để trống cho bạn điền (ứng dụng, chế độ gõ, các bước, chữ đã gõ, mong đợi,
-   thực tế), tiếp theo là các hàng môi trường, những mục `config.toml` khác mặc định và 50 dòng
-   nhật ký cuối.
+3. Bấm **_Sao chép báo cáo_** (tab _Nhật ký trực tiếp_) — nội dung đã là Markdown để dán thẳng vào
+   issue GitHub: mở đầu là kết quả _Kiểm tra nhanh_ ở tab _Thông tin hệ thống_ (`[OK]` /
+   `[CẦN CHÚ Ý]` cho engine, extension, phiên, cách chèn, bản mới), rồi mục _Cách tái hiện_ để trống
+   cho bạn điền (ứng dụng, chế độ gõ, các bước, chữ đã gõ, mong đợi, thực tế), tiếp theo là các hàng
+   môi trường, những mục `config.toml` khác mặc định và 50 dòng nhật ký cuối.
 4. Dán vào issue tại <https://github.com/fundokukiri/ibus-mangrs/issues>.
 
 Nếu cần gửi nhiều hơn 50 dòng, đính kèm cả tệp `~/.cache/ibus-mangrs/debug.log` (và
