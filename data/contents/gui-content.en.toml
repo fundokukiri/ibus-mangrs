@@ -446,6 +446,9 @@ tooltip = "Display mode of the new rule"
 [rows.rule_handle]
 tooltip = "Drag to reorder rules"
 
+[groups.macros]
+title = "Shorthand"
+
 [rows.rule_menu]
 tooltip = "Actions for this rule"
 up = "Up"

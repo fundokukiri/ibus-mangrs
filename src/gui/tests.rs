@@ -84,6 +84,7 @@ fn gtk_widget_scenarios() {
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
     a_rule_row_offers_per_app_tuning();
+    the_app_dialog_offers_every_per_app_setting();
     the_tuning_dialog_writes_and_clears_an_app_block();
     the_per_app_tuning_window_can_be_closed();
     closing_the_tuning_popup_saves_the_number();
@@ -1197,6 +1198,85 @@ fn a_rule_row_offers_per_app_tuning() {
         labels.first().map(String::as_str),
         Some("Tùy chỉnh"),
         "the tuning entry leads the menu: {labels:?}"
+    );
+}
+
+/// The per-app dialog offers every setting an app may override, and nothing
+/// else: every row names a real config key, and every key the per-app block
+/// can carry has a row. A new setting added to `Tuning` without a row would
+/// silently be unreachable per app — the drift this test exists to stop.
+fn the_app_dialog_offers_every_per_app_setting() {
+    use crate::gui::pages::app_tuning_dialog::{Row, GROUPS};
+    // The keys the dialog shows.
+    let mut shown: Vec<&str> = Vec::new();
+    for group in GROUPS {
+        for row in group.rows {
+            match row {
+                Row::Bool { key, .. } | Row::Pick { key, .. } => shown.push(key),
+                Row::PickPair { keys, .. } => {
+                    shown.push(keys.0);
+                    shown.push(keys.1);
+                }
+            }
+        }
+    }
+    // Every one of them is a key a fresh config actually has, so a renamed
+    // config key cannot leave a row writing nowhere.
+    let toml = toml::to_string(&crate::config::Config::default()).expect("a config");
+    let real: toml::Table = toml::from_str(&toml).expect("round trip");
+    for key in &shown {
+        assert!(
+            real.contains_key(*key),
+            "the app dialog names {key}, which the config does not have"
+        );
+    }
+    // And the per-app block's own field list (its serialized shape) is
+    // covered: a row or the timing table must reach each key.
+    let timings: Vec<&str> = crate::gui::pages::nhip::catalogue()
+        .iter()
+        .map(|m| m.key)
+        .collect();
+    let per_app = [
+        "modern_tone_style",
+        "free_tone_marking",
+        "auto_correct",
+        "extended_onsets",
+        "extended_finals",
+        "bypass_url",
+        "keep_repeats_raw",
+        "dodge_inline_autocomplete",
+        "auto_capitalize",
+        "double_space_period",
+        "em_dash",
+        "macro_enabled",
+        "capitalize_macro",
+        "macro_in_off_mode",
+        "macro_expand_valid_words",
+        "emoji_enabled",
+        "abbreviations",
+        "hide_underline",
+        "forward_repeat_delete",
+        "preedit_for_xim",
+        "suggest_words",
+        "flow_atomic_rewrite",
+        "retone_committed",
+        "retone_scope",
+        "method",
+        "charset",
+        "bracket",
+        "backspace_tone",
+        "backspace_tone_follow_style",
+        "nav_key_while_preedit",
+    ];
+    let mut missing = Vec::new();
+    for key in per_app.iter().chain(timings.iter()) {
+        if !shown.contains(key) && !timings.contains(key) {
+            missing.push(*key);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "per-app settings with no row in the app dialog: {missing:?}"
     );
 }
 

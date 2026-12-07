@@ -448,6 +448,9 @@ tooltip = "Chế độ gõ của luật mới"
 [rows.rule_handle]
 tooltip = "Kéo để đổi thứ tự luật"
 
+[groups.macros]
+title = "Gõ tắt"
+
 [rows.rule_menu]
 tooltip = "Thao tác với luật này"
 up = "Lên"

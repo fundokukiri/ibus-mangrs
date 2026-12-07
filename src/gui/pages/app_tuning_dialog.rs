@@ -66,6 +66,18 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::CHARSETS,
                 values: crate::gui::CHARSET_VALUES,
             },
+            // How the text reaches the application — the settings the app
+            // itself decides (a terminal, a game, a browser's address bar).
+            Row::Bool {
+                key: "preedit_for_xim",
+                text: "preedit_xim",
+                title: "Gạch chân cho ứng dụng XIM",
+            },
+            Row::Bool {
+                key: "hide_underline",
+                text: "hide_underline",
+                title: "Ẩn gạch chân",
+            },
         ],
     },
     Group {
@@ -117,6 +129,21 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "em_dash",
                 title: "Gạch ngang dài",
             },
+            Row::Bool {
+                key: "modern_tone_style",
+                text: "modern",
+                title: "Kiểu dấu mới",
+            },
+            Row::Bool {
+                key: "free_tone_marking",
+                text: "free",
+                title: "Dấu tự do",
+            },
+            Row::Bool {
+                key: "auto_correct",
+                text: "auto_correct",
+                title: "Từ sai trả phím gốc",
+            },
         ],
     },
     Group {
@@ -124,12 +151,13 @@ pub(crate) const GROUPS: &[Group] = &[
         title: "Dấu & điều hướng",
         experimental: false,
         rows: &[
-            Row::Pick {
-                key: "backspace_tone",
-                text: "backspace_tone",
+            // The six behaviours the window lists: the model and the
+            // whole-character models' tone-key flag travel together.
+            Row::PickPair {
+                keys: ("backspace_tone", "backspace_tone_follow_style"),
                 title: "Xóa dấu bằng Backspace",
-                pairs: crate::gui::BACKSPACE_TONE_MODES,
-                values: crate::gui::BACKSPACE_TONE_MODEL_VALUES,
+                pairs: crate::gui::BACKSPACE_TONE_CHOICES,
+                values: crate::gui::BACKSPACE_TONE_CHOICE_PAIRS,
             },
             Row::Pick {
                 key: "nav_key_while_preedit",
@@ -137,6 +165,45 @@ pub(crate) const GROUPS: &[Group] = &[
                 title: "Điều hướng khi còn từ",
                 pairs: crate::gui::NAV_KEY_MODES,
                 values: crate::gui::NAV_KEY_VALUES,
+            },
+            // On/off only: the fix style (`autocomplete_fix`) stays a shared
+            // answer, so a per-app block never has to carry two keys here.
+            Row::Bool {
+                key: "dodge_inline_autocomplete",
+                text: "dodge_fix",
+                title: "Sửa lỗi gõ trong ô địa chỉ",
+            },
+            Row::Bool {
+                key: "forward_repeat_delete",
+                text: "forward_repeat",
+                title: "Xoá phím lặp ở chế độ chuyển phím",
+            },
+        ],
+    },
+    Group {
+        key: "groups.macros",
+        title: "Gõ tắt",
+        experimental: false,
+        rows: &[
+            Row::Bool {
+                key: "macro_enabled",
+                text: "macro_enabled",
+                title: "Gõ tắt",
+            },
+            Row::Bool {
+                key: "capitalize_macro",
+                text: "capitalize_macro",
+                title: "Viết hoa gõ tắt",
+            },
+            Row::Bool {
+                key: "macro_in_off_mode",
+                text: "macro_in_off_mode",
+                title: "Gõ tắt khi tắt tiếng Việt",
+            },
+            Row::Bool {
+                key: "emoji_enabled",
+                text: "emoji_enabled",
+                title: "Bảng biểu tượng",
             },
         ],
     },

@@ -93,6 +93,10 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backspace_tone: Option<crate::config::BackspaceToneConfig>,
     /// `forward` / `swallow` / `replay`, exactly as `config.toml` spells it.
+    /// The whole-character models' tone-key flag, so an app can carry the
+    /// same six Backspace behaviours the window lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backspace_tone_follow_style: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nav_key_while_preedit: Option<String>,
 }
@@ -151,6 +155,9 @@ impl Tuning {
         if let Some(v) = self.backspace_tone {
             c.backspace_tone = v;
         }
+        if let Some(v) = self.backspace_tone_follow_style {
+            c.backspace_tone_follow_style = v;
+        }
         if let Some(v) = &self.nav_key_while_preedit {
             c.nav_key_while_preedit = v.clone();
         }
@@ -204,6 +211,12 @@ impl Tuning {
             "charset" => is!(self.charset),
             "bracket" => is!(self.bracket),
             "backspace_tone" => is!(self.backspace_tone),
+            // A bool is spelled bare in `config.toml` (`false`), not as the
+            // quoted string `from_value` parses, so it reads back directly.
+            "backspace_tone_follow_style" => match self.backspace_tone_follow_style {
+                Some(have) => value.parse::<bool>().is_ok_and(|want| have == want),
+                None => false,
+            },
             "retone_committed" => is!(self.retone_committed),
             "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
@@ -258,6 +271,7 @@ impl Tuning {
             modern_tone_style,
             free_tone_marking,
             auto_correct,
+            backspace_tone_follow_style,
             extended_onsets,
             extended_finals,
             bypass_url,
@@ -277,6 +291,7 @@ impl Tuning {
             preedit_for_xim,
             suggest_words,
             flow_atomic_rewrite,
+            backspace_tone_follow_style,
         )
     }
 
@@ -288,6 +303,9 @@ impl Tuning {
             "charset" => self.charset = value.and_then(from_value),
             "bracket" => self.bracket = value.and_then(from_value),
             "backspace_tone" => self.backspace_tone = value.and_then(from_value),
+            "backspace_tone_follow_style" => {
+                self.backspace_tone_follow_style = value.and_then(|v| v.parse::<bool>().ok());
+            }
             "retone_committed" => self.retone_committed = value.and_then(from_value),
             "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
