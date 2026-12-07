@@ -90,6 +90,50 @@ fn stale_report(s: &mut common::Sess) {
     assert_eq!(buf.text(), "tiên", "composition must survive");
 }
 
+/// A client that reports its buffer but never applies `DeleteSurroundingText`:
+/// in Surrounding the engine keeps asking for protocol deletes, so the screen
+/// only grows (`toool` + Backspace + space leaves `toôool ` instead of `too `).
+/// Measured on the real engine over D-Bus (the same shape as the headless
+/// client with `DeleteSurroundingText` ignored).
+///
+/// Known bug, so it is ignored to keep the suite green: the reproduction is
+/// one command away (`tests/e2e/run.sh surrounding`), and the attribute comes
+/// off with the fix.
+#[test]
+#[ignore = "known bug: a delete-swallowing client never has its deletes delivered"]
+fn e2e_surrounding_swallowing_client() {
+    let Some(bin) = std::env::var_os("MANGRS_E2E_BIN").map(std::path::PathBuf::from) else {
+        println!("skip: MANGRS_E2E_BIN not set — run through tests/e2e/run.sh");
+        return;
+    };
+    if std::env::var_os("MANGRS_E2E").is_none() {
+        println!("skip: MANGRS_E2E not set — refusing to fire engines at the real session bus");
+        return;
+    }
+    // A red case must not ride in the gate: it runs only when asked for.
+    if std::env::var_os("MANGRS_E2E_KNOWN_BUG").is_none() {
+        println!("skip: MANGRS_E2E_KNOWN_BUG not set — this case reproduces a known bug");
+        return;
+    }
+    let case = Case {
+        name: "swallowing client",
+        cfg: &[("mode", "\"surrounding\"")],
+        macros: &[],
+        raw: "",
+        dict: "",
+        f: |_| {},
+    };
+    let mut s = common::Sess::spawn(&bin, &case, 0);
+    s.focus(CAPS_BOTH, "gtk4-im:test");
+    s.drain();
+    let (buf, _) = s.type_reported_swallowing("toool\u{8} ");
+    s.stop();
+    assert_eq!(
+        buf, "too ",
+        "a client that swallows protocol deletes must still lose the letters the user deleted"
+    );
+}
+
 #[test]
 #[ignore]
 fn e2e_surrounding() {
