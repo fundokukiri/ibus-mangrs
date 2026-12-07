@@ -1309,25 +1309,13 @@ pub(super) enum ExtensionRequest {
     /// An older copy is on disk.
     Update,
     Enable,
-    Disable,
-    Remove,
     Logout,
 }
 
-/// The two buttons a running extension offers: switch it off, or delete it.
-pub(super) const RUNNING_BUTTONS: [((&str, &str), ExtensionRequest); 2] = [
-    (
-        ("misc.extension_disable_button", "Tắt"),
-        ExtensionRequest::Disable,
-    ),
-    (
-        ("misc.extension_remove_button", "Gỡ"),
-        ExtensionRequest::Remove,
-    ),
-];
-
 /// What the row shows for a state: the subtitle names the situation, the
-/// button offers the one action that fixes it. Keys plus their code
+/// button offers the one action that fixes it. A working extension offers
+/// nothing at all — switching it off or removing it is left to GNOME's own
+/// Extensions app, so the row never carries a way to break per-app rules. Keys plus their code
 /// fallbacks, so the mapping is unit-testable.
 pub(super) struct ExtensionRowText {
     pub subtitle: (&'static str, &'static str),
@@ -1421,26 +1409,6 @@ fn extension_enabled() -> bool {
         return false;
     };
     String::from_utf8_lossy(&out.stdout).contains(FOCUS_EXT_UUID)
-}
-
-/// Switch an installed extension off. GNOME forgets the module on the next
-/// focus, so the row drops back to "Bật".
-pub(super) fn disable_focus_extension() -> Result<(), String> {
-    gnome_extensions(&["disable", FOCUS_EXT_UUID])?;
-    // The shell writes its enabled list a moment after answering, so a state
-    // read taken now still says "enabled and silent" and the row offers a
-    // logout for something that is simply off.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while extension_enabled() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    Ok(())
-}
-
-/// Delete an installed extension from disk. GNOME loads whatever is left on
-/// the next session, so the row drops back to "Chưa cài".
-pub(super) fn remove_focus_extension() -> Result<(), String> {
-    gnome_extensions(&["uninstall", FOCUS_EXT_UUID])
 }
 
 /// One `gnome-extensions <verb>` call, with the command's own error text.
