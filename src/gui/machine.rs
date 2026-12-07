@@ -5,13 +5,16 @@
 
 use std::process::Command;
 
-/// The four answers, empty when they could not be read.
+/// The answers, empty when they could not be read. The session type lives here
+/// too, so the check list stays a pure function of its input instead of reading
+/// the environment itself.
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub(super) struct Machine {
     pub os: String,
     pub kernel: String,
     pub desktop: String,
     pub ibus: String,
+    pub session: String,
 }
 
 /// Reads files, the environment and asks two programs: call it off the UI
@@ -33,6 +36,7 @@ pub(super) fn collect() -> Machine {
         ibus: command_version(&["ibus", "version"])
             .map(|text| version_from_ibus(&text).unwrap_or(text))
             .unwrap_or_else(|| "?".to_string()),
+        session: std::env::var("XDG_SESSION_TYPE").unwrap_or_default(),
     }
 }
 

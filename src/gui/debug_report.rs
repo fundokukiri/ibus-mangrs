@@ -501,6 +501,7 @@ mod tests {
             kernel: "6.12.1".to_string(),
             desktop: "GNOME 47.1".to_string(),
             ibus: "1.5.35".to_string(),
+            session: "wayland".to_string(),
         })
     }
 

@@ -61,8 +61,7 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
         ok: running,
     });
 
-    let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
-    let (title, subtitle, ok) = match session.to_ascii_lowercase().as_str() {
+    let (title, subtitle, ok) = match facts.machine.session.to_ascii_lowercase().as_str() {
         "wayland" => (
             t("checks.session_wayland", "Phiên wayland"),
             t(
@@ -209,6 +208,7 @@ mod tests {
             kernel: "7.3".into(),
             desktop: "GNOME".into(),
             ibus: "1.5.35".into(),
+            session: "wayland".into(),
         }
     }
 
