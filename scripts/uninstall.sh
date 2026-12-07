@@ -87,6 +87,28 @@ else
 fi
 ok
 
+step "Removing the focus extension"
+# The settings window installs it under the user's own directory, never with
+# sudo, so it is removed the same way; nothing here is system-wide.
+ext_uuid=mangrs-focus@fundokukiri
+ext_dir="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$ext_uuid"
+if [ -n "$DEMO" ]; then
+    if [ -d "$ext_dir" ]; then
+        echo "(demo) would remove $ext_dir"
+    else
+        echo "(demo) no focus extension installed"
+    fi
+elif [ -d "$ext_dir" ]; then
+    # gnome-extensions is the only way GNOME forgets the module it already
+    # loaded; without it the folder itself goes, and a re-login clears the rest.
+    if command -v gnome-extensions >/dev/null; then
+        gnome-extensions uninstall "$ext_uuid" 2>/dev/null || rm -rf "$ext_dir"
+    else
+        rm -rf "$ext_dir"
+    fi
+fi
+ok
+
 step "Removing uinput rule and module autoload"
 if [ -n "$DEMO" ]; then
     echo "(demo) nothing is removed"

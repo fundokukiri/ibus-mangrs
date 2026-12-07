@@ -88,8 +88,9 @@ ibus restart
 
 The install script copies the engine to `/usr/lib/ibus-mangrs/`, registers the IBus component,
 installs the udev rule and removes your user from the `input` group if an older version added it
-(effective at next login). Uninstall: `sudo ./scripts/uninstall.sh` (keeps your config). On
-Arch: `makepkg -si`.
+(effective at next login). Uninstall: `sudo ./scripts/uninstall.sh` (keeps your config); it also
+removes the focus extension `mangrs-focus@fundokukiri` if you installed it from the settings
+window. On Arch: `makepkg -si`.
 
 ### Prediction model (word suggestions)
 
