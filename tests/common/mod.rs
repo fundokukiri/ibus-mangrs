@@ -137,6 +137,10 @@ pub fn has_member(sigs: &[Sig], name: &str) -> bool {
 pub struct Buffer {
     chars: Vec<char>,
     caret: usize,
+    /// The application reports its text but never applies
+    /// `DeleteSurroundingText` — the client kind the engine keeps a repair
+    /// for. Off by default: every existing case is a well-behaved client.
+    pub swallow_deletes: bool,
 }
 
 impl Buffer {
@@ -162,7 +166,11 @@ impl Buffer {
     pub fn apply(&mut self, sig: &Sig) {
         match sig {
             Sig::Commit(t) => self.insert(t),
-            Sig::Delete { offset, n } => self.delete_surrounding(*offset, *n),
+            Sig::Delete { offset, n } => {
+                if !self.swallow_deletes {
+                    self.delete_surrounding(*offset, *n);
+                }
+            }
             // ForwardKeyEvent mode: the client's IM context applies the
             // forwarded Backspace like a real key press.
             Sig::ForwardKeyEvent { state: 0, .. } if self.caret > 0 => {
@@ -196,7 +204,7 @@ pub(crate) fn engine_msg(member: &str) -> Message {
 }
 
 impl Sess {
-    fn spawn(bin: &PathBuf, case: &Case, index: usize) -> Sess {
+    pub fn spawn(bin: &PathBuf, case: &Case, index: usize) -> Sess {
         let Case {
             name: _,
             cfg,
@@ -453,7 +461,19 @@ impl Sess {
     /// SetSurroundingText report. This keeps every delete on the safe protocol
     /// path (never key injection). Returns the final buffer and every signal.
     pub fn type_reported(&mut self, s: &str) -> (String, Vec<Sig>) {
-        let mut buf = Buffer::default();
+        self.type_reported_with(s, false)
+    }
+
+    /// The same loop against a client that ignores the protocol delete.
+    pub fn type_reported_swallowing(&mut self, s: &str) -> (String, Vec<Sig>) {
+        self.type_reported_with(s, true)
+    }
+
+    fn type_reported_with(&mut self, s: &str, swallow: bool) -> (String, Vec<Sig>) {
+        let mut buf = Buffer {
+            swallow_deletes: swallow,
+            ..Buffer::default()
+        };
         let mut all = Vec::new();
         for ch in s.chars() {
             let consumed = self.key(ch as u32, 0);
