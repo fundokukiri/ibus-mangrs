@@ -69,6 +69,11 @@ sudo dnf install ./ibus-mangrs-1.3.4-1.x86_64.rpm    # Fedora
 ibus restart
 ```
 
+**Debian 12** chỉ có bản **chỉ engine** (`ibus-mangrs_1.3.4~bookworm_amd64.deb`): Debian 12 giữ
+glibc 2.36 và libadwaita 1.2, không đủ cho cửa sổ cài đặt GTK4, nên bản này không có giao diện —
+chỉnh bằng `~/.config/ibus-mangrs/config.toml`. Bản đầy đủ từ chối cài trên Debian 12 thay vì
+cài rồi không chạy.
+
 Gói đã lo phần đăng ký IBus, icon, mục ứng dụng và quyền `/dev/uinput` (udev rule + nạp module).
 Gói **không** kèm model dự phòng đoán 96 MB: engine vẫn gõ bình thường, chỉ mất phần gợi ý từ.
 Muốn có gợi ý, chạy `sudo ./scripts/install.sh` một lần từ tarball phát hành, nó tải model về.
