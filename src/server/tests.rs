@@ -1435,18 +1435,26 @@ fn burst_buffer_cap_drops_the_newest_and_logs_once() {
 
     // The drain resets the gate: a fresh overflow logs again.
     buffer.take();
+    // `rep=` folds consecutive twins only, so whether the second episode is
+    // written fresh or counted onto the first depends on whether anything else
+    // logged in between. This line makes that interleaving deterministic
+    // instead of left to timing, and both shapes mean the gate re-armed.
+    crate::debug_log::log("st cur=0 len=0 comp=true");
     for i in 0..=BURST_BUFFER_CAP as u32 {
         buffer.push(0x61 + i, 30, 0);
     }
-    // The second episode says the same thing, so the writer counted it into
-    // the run instead of writing a twin; the count lands on the line that
-    // ends the run.
     crate::debug_log::log("ctx step=closes-the-run");
     crate::debug_log::test_reset();
     let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let episodes = text
+        .lines()
+        .filter(|l| l.contains("buf ok=0 why=burst_full"))
+        .count();
     assert!(
-        text.lines()
-            .any(|l| l.contains("buf ok=0 why=burst_full") && l.ends_with("rep=2")),
+        episodes >= 2
+            || text
+                .lines()
+                .any(|l| l.contains("buf ok=0 why=burst_full") && l.ends_with("rep=2")),
         "a fresh episode logs again: {text}"
     );
     let _ = std::fs::remove_file(&path);
