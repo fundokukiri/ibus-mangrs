@@ -1,0 +1,19 @@
+Package: ibus-mangrs
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Fundoku <51053965+fundokukiri@users.noreply.github.com>
+Section: utils
+Priority: optional
+Homepage: https://github.com/fundokukiri/ibus-mangrs
+Depends: libc6 (>= 2.36), libdbus-1-3, libsystemd0, ibus
+Description: Vietnamese input method engine for IBus (engine only)
+ MăngRS is an IBus engine for Vietnamese built on bamboo-core, with five
+ display modes (Preedit, Surrounding, Flow, ForwardBackspace, OFF).
+ .
+ This build is for Debian 12 and other systems older than GTK 4.10: it has no
+ settings window. Configure the engine through
+ ~/.config/ibus-mangrs/config.toml, and use a newer system, the tarball or the
+ full package for the GTK4 settings window.
+ .
+ The prediction model is not part of this package: without it the engine types
+ normally and only loses the word suggestions.
