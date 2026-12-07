@@ -298,6 +298,16 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
     ui.fire_save();
 }
 
+/// The row's "this app answers differently" marker: one word in the reading
+/// language, shown only while the row really differs from the shared answer.
+fn modify_badge() -> gtk4::Label {
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
+    badge.add_css_class("accent");
+    badge.add_css_class("caption");
+    badge.set_visible(false);
+    badge
+}
+
 /// Build (without presenting) the window for one rule's pattern. Every change
 /// saves at once, like the table: there is no apply button. A plain
 /// `adw::Window`, not `adw::PreferencesDialog`: the latter's floating sheet
@@ -410,6 +420,20 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                             }),
                         ));
                     }
+                    let badge = modify_badge();
+                    badge.set_visible(current.carries(key));
+                    {
+                        let badge = badge.clone();
+                        let globals = globals.clone();
+                        let values: Vec<&str> = values.to_vec();
+                        pick.connect_selected_notify(move |dd| {
+                            let same = values
+                                .get(dd.selected() as usize)
+                                .is_some_and(|v| globals.choice_is(key, v));
+                            badge.set_visible(!same);
+                        });
+                    }
+                    row.add_suffix(&badge);
                     row.add_suffix(&pick);
                     card.add(&row);
                     choices.push(ChoiceRow {
@@ -450,6 +474,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                         let pattern = pattern.to_string();
                         let values: Vec<(&str, &str)> = values.to_vec();
                         let globals = globals.clone();
+                        let keys = *keys;
                         pick.connect_selected_notify(move |dd| {
                             let Some((mode, scope)) = values.get(dd.selected() as usize).copied()
                             else {
@@ -459,12 +484,12 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                             // instead of pinning what already applies.
                             let shared = (0..values.len()).any(|i| {
                                 values[i] == (mode, scope)
-                                    && globals.choice_is("retone_committed", mode)
-                                    && globals.choice_is("retone_scope", scope)
+                                    && globals.choice_is(keys.0, mode)
+                                    && globals.choice_is(keys.1, scope)
                             });
                             write(&ui, &pattern, |t| {
-                                t.set_choice("retone_committed", (!shared).then_some(mode));
-                                t.set_choice("retone_scope", (!shared).then_some(scope));
+                                t.set_choice(keys.0, (!shared).then_some(mode));
+                                t.set_choice(keys.1, (!shared).then_some(scope));
                             });
                         });
                     }
@@ -491,6 +516,21 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                             }),
                         ));
                     }
+                    let badge = modify_badge();
+                    badge.set_visible(current.carries(keys.0) || current.carries(keys.1));
+                    {
+                        let badge = badge.clone();
+                        let globals = globals.clone();
+                        let values: Vec<(&str, &str)> = values.to_vec();
+                        pick.connect_selected_notify(move |dd| {
+                            let same = values.get(dd.selected() as usize).is_some_and(|pair| {
+                                globals.choice_is(keys.0, pair.0)
+                                    && globals.choice_is(keys.1, pair.1)
+                            });
+                            badge.set_visible(!same);
+                        });
+                    }
+                    row.add_suffix(&badge);
                     row.add_suffix(&pick);
                     card.add(&row);
                     choices.push(ChoiceRow {
@@ -574,6 +614,12 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         let switch = gtk4::Switch::new();
         switch.set_valign(gtk4::Align::Center);
         switch.set_active(current.get(meta.config).is_some());
+        let badge = modify_badge();
+        badge.set_visible(current.get(meta.config).is_some());
+        {
+            let badge = badge.clone();
+            switch.connect_active_notify(move |sw| badge.set_visible(sw.is_active()));
+        }
         // Off: the number still shows the global value, but dimmed and locked.
         spin.set_sensitive(switch.is_active());
 
@@ -632,6 +678,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 }),
             ));
         }
+        row.add_suffix(&badge);
         row.add_suffix(&spin);
         row.add_suffix(&switch);
         group.add(&row);

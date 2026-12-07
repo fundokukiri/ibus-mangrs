@@ -253,6 +253,11 @@ impl Tuning {
             retone_committed: Some(c.retone_committed),
             retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
+            method: Some(c.method),
+            charset: Some(c.charset),
+            bracket: Some(c.bracket),
+            backspace_tone: Some(c.backspace_tone),
+            backspace_tone_follow_style: Some(c.backspace_tone_follow_style),
             ..Self::default()
         }
     }
@@ -293,6 +298,22 @@ impl Tuning {
             flow_atomic_rewrite,
             backspace_tone_follow_style,
         )
+    }
+
+    /// Whether this block carries `key` at all, whatever its type — the
+    /// dialog's one question before it shows a row's "modified" marker.
+    pub fn carries(&self, key: &str) -> bool {
+        match key {
+            "method" => self.method.is_some(),
+            "charset" => self.charset.is_some(),
+            "bracket" => self.bracket.is_some(),
+            "backspace_tone" => self.backspace_tone.is_some(),
+            "backspace_tone_follow_style" => self.backspace_tone_follow_style.is_some(),
+            "retone_committed" => self.retone_committed.is_some(),
+            "retone_scope" => self.retone_scope.is_some(),
+            "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
+            other => self.bool_of(other).is_some() || self.get(other).is_some(),
+        }
     }
 
     /// A choice by its config key. The value travels as the string
@@ -394,6 +415,58 @@ mod tests {
 
     /// The retone fix and its scope are one answer for the user, so an app's
     /// block has to carry both keys and hand them back together.
+    #[test]
+    fn from_config_carries_every_per_app_key() {
+        // A key missing here reads as "no override and no global answer", so
+        // the dialog falls back to the first entry instead of the value in
+        // force — the reported bug where a row showed the wrong default.
+        let c = crate::config::Config::default();
+        let all = Tuning::from_config(&c);
+        for key in [
+            "method",
+            "charset",
+            "bracket",
+            "backspace_tone",
+            "backspace_tone_follow_style",
+            "retone_committed",
+            "retone_scope",
+            "nav_key_while_preedit",
+            "modern_tone_style",
+            "free_tone_marking",
+            "auto_correct",
+            "keep_repeats_raw",
+            "dodge_inline_autocomplete",
+            "macro_enabled",
+            "capitalize_macro",
+            "macro_in_off_mode",
+            "emoji_enabled",
+            "hide_underline",
+            "forward_repeat_delete",
+            "preedit_for_xim",
+            "suggest_words",
+            "flow_atomic_rewrite",
+        ] {
+            assert!(
+                all.carries(key),
+                "{key} is missing from Tuning::from_config"
+            );
+        }
+    }
+
+    #[test]
+    fn carries_answers_for_every_kind_of_key() {
+        let mut t = Tuning::default();
+        assert!(!t.carries("method"));
+        t.method = Some(crate::config::MethodConfig::Vni);
+        assert!(t.carries("method"));
+        t.set("marker_wait_ms", Some(9));
+        assert!(t.carries("marker_wait_ms"));
+        t.set_bool("em_dash", Some(true));
+        assert!(t.carries("em_dash"));
+        t.set_choice("backspace_tone_follow_style", Some("false"));
+        assert!(t.carries("backspace_tone_follow_style"));
+    }
+
     #[test]
     fn the_retone_pair_travels_together() {
         let mut t = Tuning::default();
