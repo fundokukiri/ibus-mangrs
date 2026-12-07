@@ -377,9 +377,15 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("bypass_url", "actions.hotkey_bypass_url"),
     ("double_space", "actions.hotkey_double_space"),
     ("em_dash", "actions.hotkey_em_dash"),
+    ("free_tone", "actions.hotkey_free_tone"),
+    ("modern_tone", "actions.hotkey_modern_tone"),
+    ("hide_underline", "actions.hotkey_hide_underline"),
+    ("macro", "actions.hotkey_macro"),
     ("macro_editor", "actions.hotkey_macro_editor"),
     ("settings", "actions.hotkey_settings"),
 ];
+/// One label per `CUSTOM_ACTION_KEYS` entry, in the same order: the two
+/// tables are zipped, so a name left behind shifts every label after it.
 const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
     "Đổi chế độ gõ",
     "Mở bảng emoji",
@@ -387,12 +393,14 @@ const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
     "Xoay kiểu gõ",
     "Tự viết hoa",
     "Viết tắt",
-    "Khôi phục từ nước ngoài",
     "Từ sai trả phím gốc",
     "Không dấu sau URL",
-    "Từ điển của tôi",
     "2 dấu cách = chấm",
     "Gạch ngang dài",
+    "Dấu tự do",
+    "Kiểu dấu mới",
+    "Ẩn gạch chân",
+    "Gõ tắt",
     "Mở trang Gõ tắt",
     "Mở Cài đặt",
 ];

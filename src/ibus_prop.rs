@@ -52,6 +52,7 @@ pub const KEY_EM_DASH: &str = "em_dash";
 pub const KEY_FREE_TONE: &str = "free_tone";
 pub const KEY_MODERN_TONE: &str = "modern_tone";
 pub const KEY_HIDE_UNDERLINE: &str = "hide_underline";
+pub const KEY_EMOJI_SHORTCODE: &str = "emoji_enabled";
 
 /// (menu key, Vietnamese label, English label) for every output charset.
 pub const CHARSETS: &[(&str, &str, &str)] = &[
@@ -303,6 +304,16 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         get: |c| c.hide_underline,
         set: |c, on| c.hide_underline = on,
     },
+    QuickToggle {
+        key: KEY_EMOJI_SHORTCODE,
+        label: ("Emoji :tên:", "Emoji :name:"),
+        tooltip: (
+            "Gõ :tên: ở cuối từ thì đổi thành emoji (bảng emoji mở bằng phím tắt)",
+            "A word-ending :name: becomes its emoji (the picker has its own shortcut)",
+        ),
+        get: |c| c.emoji_enabled,
+        set: |c, on| c.emoji_enabled = on,
+    },
 ];
 
 /// Shipped default folder labels (stored Vietnamese, English display). The
@@ -376,6 +387,40 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
         set: |c, on| c.idle_commit_enabled = on,
     },
 ];
+
+#[cfg(test)]
+mod hotkey_action_tests {
+    use super::*;
+
+    /// Every action the shortcut picker offers must reach a handler: one of
+    /// the fixed names the dispatcher matches, or a registered toggle. A key
+    /// with neither registers a shortcut that silently does nothing.
+    #[test]
+    fn every_custom_hotkey_action_reaches_a_handler() {
+        const FIXED: [&str; 9] = [
+            "enabled",
+            "mode",
+            "charset",
+            "method",
+            "rule",
+            "emoji",
+            "macro_editor",
+            "settings",
+            "about",
+        ];
+        let dead: Vec<&str> = crate::config::CUSTOM_HOTKEY_ACTIONS
+            .iter()
+            .chain(crate::config::EXPERIMENTAL_HOTKEY_ACTIONS)
+            .copied()
+            .filter(|key| {
+                !FIXED.contains(key)
+                    && quick_toggle(key).is_none()
+                    && experimental_toggle(key).is_none()
+            })
+            .collect();
+        assert!(dead.is_empty(), "{dead:?} would register a dead shortcut");
+    }
+}
 
 #[cfg(test)]
 mod experimental_toggle_tests {

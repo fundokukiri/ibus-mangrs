@@ -3477,6 +3477,22 @@ fn experimental_gate_locks_rows_and_preserves_values() {
     Config::default().save().expect("reset sandbox config");
 }
 
+/// The picker's two label tables are zipped by position, so a name left
+/// behind after a feature is dropped renames every entry under it.
+fn the_custom_action_names_line_up() {
+    assert_eq!(
+        CUSTOM_ACTION_KEYS.len(),
+        CUSTOM_ACTION_DEFAULTS.len(),
+        "one label per action, in the same order"
+    );
+    let keys: Vec<&str> = CUSTOM_ACTION_KEYS.iter().map(|(key, _)| *key).collect();
+    assert_eq!(
+        keys,
+        crate::config::CUSTOM_HOTKEY_ACTIONS,
+        "the picker offers exactly the actions the dispatcher knows"
+    );
+}
+
 /// The add-shortcut picker offers an experimental switch only while the
 /// gate is open and that switch is on: the engine ignores the others, so a
 /// shortcut for them would do nothing.
