@@ -1,0 +1,84 @@
+name: Đề xuất tính năng
+description: Một kiểu gõ, một phím tắt, một mục trong cài đặt mà bạn muốn MăngRS làm thêm.
+title: "[Tính năng] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã góp ý. Một đề xuất dễ được làm nhất khi nó nói rõ **đang vướng gì** trước khi
+        nói **muốn thêm gì**: người đọc hiểu vấn đề sẽ tự tìm ra cách làm gọn hơn cách bạn nghĩ.
+
+        Trước khi gửi, bạn tìm qua [danh sách issue](https://github.com/fundokukiri/ibus-mangrs/issues?q=is%3Aissue)
+        xem đã có đề xuất tương tự chưa; trùng thì góp ý vào issue cũ sẽ tốt hơn mở issue mới.
+
+        Đây là dự án cá nhân làm trong thời gian rảnh, nên không có thời hạn cam kết — nhưng đề xuất
+        nào nêu được tình huống thật thì đều được đọc và trả lời.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Bạn đang vướng gì
+      description: Tình huống thật, càng cụ thể càng tốt — bạn đang gõ gì, ở ứng dụng nào, và điều gì bất tiện.
+      placeholder: |
+        Mình hay gõ tiếng Việt lẫn tiếng Anh trong cùng một câu. Mỗi lần chuyển sang từ tiếng Anh
+        phải bấm tắt bộ gõ rồi bật lại, khá phiền khi chat.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Bạn muốn thêm gì
+      description: Mô tả tính năng bằng lời thường. Nếu nghĩ được cách nó hiện trong cửa sổ cài đặt thì ghi luôn.
+      placeholder: Một công tắc "Tạm ngừng bộ gõ trong N giây" ở trang Nhịp gõ, hoặc một phím tắt.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Liên quan tới phần nào
+      description: Chọn phần gần nhất; không chắc thì chọn "Không rõ".
+      options:
+        - Kiểu gõ và dấu
+        - Gõ tắt và macro
+        - Emoji
+        - Bảng mã
+        - Giao diện cài đặt
+        - Trang Gỡ lỗi
+        - Cài đặt / đóng gói
+        - Không rõ
+    validations:
+      required: true
+
+  - type: input
+    id: example
+    attributes:
+      label: Ví dụ
+      description: Phím bạn bấm và kết quả mong muốn, nếu tính năng đụng tới việc gõ.
+      placeholder: gõ "hello" trong câu "chào hello" thì ra đúng "hello", không thành "hẻllo"
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Chế độ hiển thị đang dùng
+      description: Nếu đề xuất chỉ liên quan một chế độ, chọn chế độ đó.
+      options:
+        - Mọi chế độ
+        - Preedit (mặc định)
+        - Surrounding
+        - Flow
+        - ForwardBackspace
+        - OFF
+        - Không rõ
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tôi đã tìm trong danh sách issue và chưa thấy đề xuất tương tự.
+          required: true
+        - label: Tôi sẵn sàng thử bản thử nghiệm và báo lại kết quả khi tính năng có.
+          required: false
