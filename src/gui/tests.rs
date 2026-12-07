@@ -3248,11 +3248,32 @@ fn the_debug_page_shows_the_status_the_facts_and_the_action_bar() {
         child = widget.next_sibling();
     }
     let at = |name: &str| siblings.iter().position(|kind| kind == name);
+    let menu_at = at("GtkDropDown").expect("the dropdown");
     assert!(
-        at("GtkSearchEntry")
-            .zip(at("GtkDropDown"))
-            .is_some_and(|(box_, menu)| box_ < menu),
+        at("GtkSearchEntry").is_some_and(|box_| box_ < menu_at),
         "the dropdown sits to the right of the search box: {siblings:?}"
+    );
+    // The two action buttons keep the far edge: something expanding sits
+    // between them and the filter.
+    let follow_at = at("GtkToggleButton").expect("the scroll button");
+    assert!(
+        follow_at > menu_at,
+        "the buttons stay right of the filter: {siblings:?}"
+    );
+    let children = {
+        let mut out = Vec::new();
+        let mut child = row.first_child();
+        while let Some(widget) = child {
+            out.push(widget.clone());
+            child = widget.next_sibling();
+        }
+        out
+    };
+    assert!(
+        children[menu_at + 1..follow_at]
+            .iter()
+            .any(|child| child.property::<bool>("hexpand")),
+        "a gap pushes the buttons to the edge: {siblings:?}"
     );
     let toggles = descendants::<gtk4::ToggleButton>(overlay.upcast_ref());
     assert!(

@@ -160,7 +160,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // --- The log card -----------------------------------------------------
     let filter_entry = gtk4::SearchEntry::new();
     filter_entry.set_placeholder_text(Some(&t("misc.debug_filter_placeholder", "Lọc dòng")));
-    filter_entry.set_hexpand(true);
+    // A fixed width, not the free space: the filter belongs to the box, and the
+    // two action buttons keep the far edge whatever the window does.
+    filter_entry.set_width_chars(26);
     filter_entry.set_tooltip_text(Some(&t(
         "tips.debug_filter",
         "Gõ một phần nội dung để lọc, không phân biệt hoa thường.",
@@ -183,8 +185,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     toolbar.set_margin_end(10);
     toolbar.set_margin_bottom(8);
     toolbar.append(&filter_entry);
-    toolbar.append(&follow);
-    toolbar.append(&clear_btn);
 
     // A dropdown beside the search box: six chips of bare nouns took the
     // page's minimum width and still said too little, and the search box was
@@ -199,11 +199,18 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let kind_names: Vec<&str> = kind_labels.iter().map(String::as_str).collect();
     let kind_choice = gtk4::DropDown::from_strings(&kind_names);
     kind_choice.set_valign(gtk4::Align::Center);
+    follow.set_valign(gtk4::Align::Center);
+    clear_btn.set_valign(gtk4::Align::Center);
     kind_choice.set_tooltip_text(Some(&t(
         "tips.debug_kind",
         "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả các loại.",
     )));
     toolbar.append(&kind_choice);
+    let gap = gtk4::Box::new(Orientation::Horizontal, 0);
+    gap.set_hexpand(true);
+    toolbar.append(&gap);
+    toolbar.append(&follow);
+    toolbar.append(&clear_btn);
 
     // Stops the ENGINE writing, not the pane: whoever is chasing a bug keeps
     // the lines already collected, and the file stops growing (or can be
