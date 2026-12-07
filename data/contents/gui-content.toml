@@ -458,6 +458,7 @@ down = "Xuống"
 delete = "Xoá"
 
 [app_tuning]
+overridden = "Modify"
 title = "Tùy chỉnh riêng cho {app}"
 import.window = "Lấy thiết lập từ ứng dụng khác"
 import.into = "Áp dụng cho {app}"

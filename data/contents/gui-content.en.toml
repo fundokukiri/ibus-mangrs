@@ -456,6 +456,7 @@ down = "Down"
 delete = "Delete"
 
 [app_tuning]
+overridden = "Modify"
 title = "Customize for {app}"
 import.window = "Take settings from another app"
 import.into = "Apply to {app}"
