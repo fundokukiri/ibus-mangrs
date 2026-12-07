@@ -1855,8 +1855,6 @@ fn the_extension_row_offers_one_action_per_state() {
         ExtensionRequest::InstallNew,
         ExtensionRequest::Update,
         ExtensionRequest::Enable,
-        ExtensionRequest::Disable,
-        ExtensionRequest::Remove,
         ExtensionRequest::Logout,
     ] {
         let (heading, body, apply) = crate::gui::pages::other::extension_dialog(request);
@@ -1864,14 +1862,10 @@ fn the_extension_row_offers_one_action_per_state() {
         assert!(!headings.contains(&heading), "{request:?} reuses a heading");
         headings.push(heading);
     }
-    // A running extension asks nothing to fix; it offers its two undo
-    // buttons instead.
+    // A running extension asks nothing to fix and offers no button: turning it
+    // off or removing it is GNOME's Extensions app job, not this window's.
     let running = extension_row_for(ExtensionState::Running);
     assert!(running.button.is_none());
-    assert_eq!(
-        crate::gui::RUNNING_BUTTONS.map(|(_, request)| request),
-        [ExtensionRequest::Disable, ExtensionRequest::Remove]
-    );
 }
 
 /// "Chế độ gỡ lỗi" is one switch: the two log tiers come from its dialog,
