@@ -185,16 +185,6 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
-/// The four tone models alone, for the per-app dialog: it overrides the model
-/// only (the tone-key flag has no per-app key).
-pub(crate) const BACKSPACE_TONE_MODEL_VALUES: &[&str] =
-    &["tonefirst", "wholechar", "unikeywalk", "wholechar_restore"];
-pub(crate) const BACKSPACE_TONE_MODES: &[(&str, &str)] = &[
-    ("Gỡ dấu trước", "Remove the mark"),
-    ("Xóa từng ký tự", "Delete one character"),
-    ("Lùi từng phím", "Walk back a key"),
-    ("Xóa & hoàn dấu", "Delete & restore the mark"),
-];
 /// The Backspace tone models as the user meets them: one entry per behaviour
 /// instead of a model plus a second switch. The tone-key flag only moves the
 /// two whole-character models (the mark-first ones ignore it), so those two
@@ -214,8 +204,18 @@ pub(crate) const BACKSPACE_TONE_CHOICE_VALUES: &[(&str, bool)] = &[
     ("unikeywalk", true),
     ("wholechar", true),
     ("wholechar", false),
-    ("wholecharrestore", true),
-    ("wholecharrestore", false),
+    ("wholechar_restore", true),
+    ("wholechar_restore", false),
+];
+/// The same table as `(model, flag)` strings, for the per-app dialog's
+/// two-key row: its values travel as the spelling `config.toml` uses.
+pub(crate) const BACKSPACE_TONE_CHOICE_PAIRS: &[(&str, &str)] = &[
+    ("tonefirst", "true"),
+    ("unikeywalk", "true"),
+    ("wholechar", "true"),
+    ("wholechar", "false"),
+    ("wholechar_restore", "true"),
+    ("wholechar_restore", "false"),
 ];
 /// The stored pair maps back to its one visible entry. The flag is dead for
 /// the mark-first models, so their entry is the same whichever way it is set.
@@ -236,7 +236,7 @@ fn backspace_tone_name(model: BackspaceToneConfig) -> &'static str {
         BackspaceToneConfig::ToneFirst => "tonefirst",
         BackspaceToneConfig::UnikeyWalk => "unikeywalk",
         BackspaceToneConfig::WholeChar => "wholechar",
-        BackspaceToneConfig::WholeCharRestore => "wholecharrestore",
+        BackspaceToneConfig::WholeCharRestore => "wholechar_restore",
     }
 }
 
@@ -249,7 +249,7 @@ pub(crate) fn backspace_tone_value(choice: u32) -> (BackspaceToneConfig, bool) {
     let model = match name {
         "unikeywalk" => BackspaceToneConfig::UnikeyWalk,
         "wholechar" => BackspaceToneConfig::WholeChar,
-        "wholecharrestore" => BackspaceToneConfig::WholeCharRestore,
+        "wholechar_restore" => BackspaceToneConfig::WholeCharRestore,
         _ => BackspaceToneConfig::ToneFirst,
     };
     (model, follow)
