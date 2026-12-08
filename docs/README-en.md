@@ -94,50 +94,25 @@ window. On Arch: `makepkg -si`.
 
 ### Prediction model (word suggestions)
 
-The engine runs without the model: without it the suggestion strip only offers emoji by
-keyword. Vietnamese and English word suggestions need a model file of about **100 MB**, and the
-engine reads exactly one place:
+The engine runs without the model: without it the suggestion strip only offers emoji by keyword.
+Vietnamese and English word suggestions need a model file of about **100 MB**, and the settings
+window takes care of it:
 
-```
-~/.config/ibus-mangrs/model/mangrs-ngram-v1.1.bin
-```
-
-No root, nothing under `/usr/share`. Ways to get it:
-
-- Open the settings window and switch **Gợi ý từ khi gõ** on — with no model present it asks and
-  downloads it for you.
+- Turn **Gợi ý từ khi gõ** on: with no model present the window asks and downloads it, with a
+  progress bar and a cancel button.
 - Or press **Tải về** on the "Model gợi ý từ" row of the **Gỡ lỗi** page.
-- Or let `scripts/install.sh` fetch and place it (below).
 
-The `model/` folder may hold several versions: the engine uses the highest version number
-(`v1.10` beats `v1.9`) and never deletes an older one — remove it yourself if you want the space
-back. `MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments).
+No root, and nothing goes under `/usr/share`: the model lives at
+`~/.config/ibus-mangrs/model/mangrs-ngram-v1.1.bin`. That folder may hold several versions — the
+engine uses the highest version number (`v1.10` beats `v1.9`) and never deletes an older one.
+`MANGRS_MODEL_PATH=/path/to/model.bin` forces a different file (handy for experiments).
 
-The model is **not in the source repository**: it lives in its own repository,
-[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), split into 96 parts of
-1 MB inside `model/` to stay under GitHub's file limit. The source repository carries only a
-submodule pointing there, which keeps its source zips small.
-
-- Cloning: `git clone --recurse-submodules` (or `git submodule update --init` afterwards).
-- A source zip or tarball from GitHub carries **no** model: `sudo ./scripts/install.sh` fetches
-  it, joins the parts and places it in `~/.config/ibus-mangrs/model/` of **the user who ran
-  sudo**; with no network it skips that step and the engine still installs (word suggestions are
-  the only thing lost).
-- `sudo ./scripts/uninstall.sh` **keeps** the model and `~/.config/ibus-mangrs`: they are yours,
-  not the package's. A copy an older version installed under `/usr/share/ibus-mangrs/model/` is
-  cleaned up.
-
-By hand, from the model repository:
-
-```sh
-git clone https://github.com/fundokukiri/ibus-mangrs-model
-ibus-mangrs-model/merge_chunks.sh /tmp/model
-install -Dm644 /tmp/model/mangrs-ngram-v1.1.bin ~/.config/ibus-mangrs/model/
-```
-
-The Arch package (`makepkg -si`) installs the engine only; the model comes from the settings
-window as above. The model is only re-read when the configuration reloads, so run
-`ibus restart` after placing the file (or change any setting in the settings window).
+The model is **not in the source repository** (it lives in its own repository,
+[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), and this one carries only a
+submodule pointing there), so cloning needs `git clone --recurse-submodules`.
+`sudo ./scripts/install.sh` also fetches and places it; with no network it skips that step and the
+engine still installs — only word suggestions are lost. `uninstall.sh` keeps the model and your
+`~/.config/ibus-mangrs`.
 
 ### /dev/uinput permissions (manual fallback)
 
