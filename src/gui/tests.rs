@@ -3330,12 +3330,29 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         "no labelled toggle is left"
     );
     // Two tabs over one column of groups, with the checks on the facts tab in
-    // reading order.
+    // reading order. The insert and file groups carry no header: their rows say
+    // what they are, and a title over them only repeated it.
     let titles: Vec<String> = descendants::<adw::PreferencesGroup>(overlay.upcast_ref())
         .into_iter()
         .map(|group| group.title().to_string())
         .collect();
-    for expected in ["Kiểm tra nhanh", "Hệ thống", "Cách chèn", "Tệp"] {
+    for banner in ["Cách chèn", "Tệp"] {
+        assert!(
+            !titles.iter().any(|title| title == banner),
+            "{banner} still heads a group: {titles:?}"
+        );
+    }
+    // The rows are still there: the headers went, the content did not.
+    let rows: Vec<String> = descendants::<adw::ActionRow>(overlay.upcast_ref())
+        .into_iter()
+        .map(|row| row.title().to_string())
+        .collect();
+    let model_row = crate::gui::text::t("misc.debug_model_title", "Model gợi ý từ");
+    assert!(
+        rows.iter().any(|row| row == &model_row),
+        "{model_row} vanished with its header: {rows:?}"
+    );
+    for expected in ["Kiểm tra nhanh", "Hệ thống"] {
         assert!(
             titles.iter().any(|title| title == expected),
             "{expected} is missing from {titles:?}"
@@ -3343,7 +3360,7 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
     }
     let mut order = titles.iter();
     let mut last = 0;
-    for expected in ["Kiểm tra nhanh", "Hệ thống", "Cách chèn", "Tệp"] {
+    for expected in ["Kiểm tra nhanh", "Hệ thống"] {
         let at = order
             .by_ref()
             .position(|title| title == expected)

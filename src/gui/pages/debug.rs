@@ -464,8 +464,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 all.first(),
                 &["engine", "version"],
                 &system_rows,
+                true,
             );
-            fill_facts(&insert_group, all.get(1), &[], &insert_rows);
+            fill_facts(&insert_group, all.get(1), &[], &insert_rows, false);
             fill_files(&files_group, all.get(2), &files_rows, &overlay);
         })
     };
@@ -1013,6 +1014,7 @@ fn fill_facts(
     section: Option<&Section>,
     skip: &[&str],
     added: &RefCell<Vec<adw::ActionRow>>,
+    titled: bool,
 ) {
     let mut added = added.borrow_mut();
     for row in added.drain(..) {
@@ -1021,7 +1023,9 @@ fn fill_facts(
     let Some(section) = section else {
         return;
     };
-    group.set_title(&section.title);
+    // Two of the three groups stand for themselves: a header on "Cách chèn" or
+    // "Tệp" only repeats what its rows say.
+    group.set_title(if titled { &section.title } else { "" });
     for cell in section.rows.iter().filter(|cell| !skip.contains(&cell.id)) {
         let row = fact_row(cell);
         group.add(&row);
@@ -1075,7 +1079,8 @@ fn fill_files(
     let Some(section) = section else {
         return;
     };
-    group.set_title(&section.title);
+    // No header: the model row and the two file rows read as one list.
+    group.set_title("");
     model_row(group, &mut added, overlay);
     for cell in &section.rows {
         let row = fact_row(cell);
