@@ -13,7 +13,7 @@
 # spec section "License decision — WAITING ON OWNER"; until then the
 # release build is BLOCKED.
 
-output = "mangrs-predict-v1.bin"
+output = "mangrs-ngram-v1.1.bin"
 whitelist = "data/vietnamese-freq.dict"
 
 # English vocabulary rows (surface + frequency). Leipzig eng_web_2014_1M.

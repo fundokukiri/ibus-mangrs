@@ -1,10 +1,10 @@
 //! Downloading the prediction model from the settings window.
 //!
-//! The engine reads the model from the user's config directory first
-//! (`predict::located_path`), so this needs no root: fetch the fourteen parts,
-//! join them, verify the size, and move the result into place. Everything that
-//! decides — part names, which downloader exists, joining — is a pure function
-//! with a test; only `offer` and `run` touch widgets.
+//! The engine reads the model from the user's config directory only
+//! (`predict::located_path`), so this needs no root: fetch the parts, join them,
+//! verify the size, and move the result into place. Everything that decides —
+//! part names, which downloader exists, joining — is a pure function with a
+//! test; only `offer` and `run` touch widgets.
 
 use super::*;
 use std::io::Write;
@@ -12,19 +12,19 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-pub(super) const FILE_NAME: &str = "mangrs-predict-v1.bin";
-pub(super) const PARTS: usize = 14;
-const PART_BYTES: u64 = 7_340_032;
-const LAST_PART_BYTES: u64 = 4_579_438;
-/// What the fourteen parts add up to. A truncated or missing part is caught here
-/// and never replaces a working model.
+pub(super) const FILE_NAME: &str = "mangrs-ngram-v1.1.bin";
+pub(super) const PARTS: usize = 96;
+const PART_BYTES: u64 = 1_048_576;
+const LAST_PART_BYTES: u64 = 385_134;
+/// What the parts add up to. A truncated or missing part is caught here and
+/// never replaces a working model.
 pub(super) const TOTAL_BYTES: u64 = PART_BYTES * (PARTS as u64 - 1) + LAST_PART_BYTES;
-const BASE_URL: &str = "https://raw.githubusercontent.com/fundokukiri/ibus-mangrs-model/master";
+const BASE_URL: &str = "https://raw.githubusercontent.com/fundokukiri/ibus-mangrs-model/main/model";
 
-/// The copy the engine prefers, beside `config.toml`: no root needed, and
-/// `uninstall.sh` leaves a user's own model alone.
+/// Where the engine looks: the `model` folder beside `config.toml`. No root
+/// needed, and `uninstall.sh` leaves a user's own model alone.
 pub(super) fn target_path() -> Option<PathBuf> {
-    crate::user_dirs::config_dir().map(|dir| dir.join("ibus-mangrs").join(FILE_NAME))
+    crate::user_dirs::config_dir().map(|dir| dir.join("ibus-mangrs").join("model").join(FILE_NAME))
 }
 
 pub(super) fn part_name(index: usize) -> String {
@@ -319,10 +319,10 @@ mod tests {
 
     #[test]
     fn parts_are_zero_padded_so_they_sort_and_download_in_order() {
-        assert_eq!(part_name(0), "mangrs-predict-v1.bin.part000");
-        assert_eq!(part_name(9), "mangrs-predict-v1.bin.part009");
-        assert_eq!(part_name(13), "mangrs-predict-v1.bin.part013");
-        assert!(part_url(13).ends_with("/mangrs-predict-v1.bin.part013"));
+        assert_eq!(part_name(0), "mangrs-ngram-v1.1.bin.part000");
+        assert_eq!(part_name(9), "mangrs-ngram-v1.1.bin.part009");
+        assert_eq!(part_name(95), "mangrs-ngram-v1.1.bin.part095");
+        assert!(part_url(95).ends_with("/model/mangrs-ngram-v1.1.bin.part095"));
     }
 
     #[test]
@@ -385,8 +385,8 @@ for a in "$@"; do
   prev="$a"
 done
 case "$out" in
-*part013*) size=4579438 ;;
-*) size=7340032 ;;
+*part095*) size=385134 ;;
+*) size=1048576 ;;
 esac
 head -c 0 /dev/zero > "$out"
 truncate -s "$size" "$out"
@@ -465,6 +465,14 @@ truncate -s "$size" "$out"
     fn the_target_sits_where_the_engine_looks_first() {
         let path = target_path().expect("a config directory");
         assert!(path.ends_with(FILE_NAME));
-        assert!(path.parent().unwrap().ends_with("ibus-mangrs"));
+        assert!(
+            path.parent().unwrap().ends_with("ibus-mangrs/model"),
+            "the engine reads ~/.config/ibus-mangrs/model, not the folder beside config.toml"
+        );
+        assert_eq!(
+            Some(path.parent().unwrap().to_path_buf()),
+            crate::predict::model_dir(),
+            "the download must land in the one folder the engine reads"
+        );
     }
 }

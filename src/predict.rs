@@ -83,33 +83,59 @@ fn u64_le(b: &[u8]) -> Option<u64> {
 }
 
 /// The model file search order: an env override for dev and tests, then the
-/// user config dir, then the system install path — the v1 name first: the
-/// benchmark verdict picked the v1 full model, so a leftover installed v2
-/// must not outrank it. `None` when no file exists — callers log that and
-/// the strip falls back to the legacy embedded table.
+/// user's own copy under the config dir. Nothing system-wide is read — the
+/// settings window installs the model per user, so no root is ever involved and
+/// an uninstall leaves the download where the user put it. `None` when no file
+/// exists: callers log that and the strip falls back to the legacy table.
 pub fn located_path() -> Option<PathBuf> {
-    const NAMES: [&str; 2] = ["mangrs-predict-v1.bin", "mangrs-predict-v2.bin"];
     if let Ok(path) = std::env::var("MANGRS_MODEL_PATH") {
         let path = PathBuf::from(path);
         if path.is_file() {
             return Some(path);
         }
     }
-    if let Some(dir) = dirs::config_dir() {
-        for name in NAMES {
-            let path = dir.join("ibus-mangrs").join(name);
-            if path.is_file() {
-                return Some(path);
-            }
+    newest_in(&model_dir()?)
+}
+
+/// Where a downloaded model lives: `~/.config/ibus-mangrs/model/`.
+pub fn model_dir() -> Option<PathBuf> {
+    Some(
+        crate::user_dirs::config_dir()?
+            .join("ibus-mangrs")
+            .join("model"),
+    )
+}
+
+/// The newest `mangrs-ngram-vX.Y.bin` in `dir`. A download never deletes the
+/// file it replaces, so a folder can hold several versions and the highest one
+/// has to win — read as numbers, or `v1.10` would lose to `v1.9`.
+fn newest_in(dir: &Path) -> Option<PathBuf> {
+    let mut best: Option<((u32, u32), PathBuf)> = None;
+    for entry in std::fs::read_dir(dir).ok()? {
+        let Ok(entry) = entry else { continue };
+        let path = entry.path();
+        let Some(version) = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(version_of)
+        else {
+            continue;
+        };
+        if !path.is_file() {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(seen, _)| version > *seen) {
+            best = Some((version, path));
         }
     }
-    for name in NAMES {
-        let path = PathBuf::from("/usr/share/ibus-mangrs/model").join(name);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    None
+    best.map(|(_, path)| path)
+}
+
+/// `mangrs-ngram-v1.1.bin` → `(1, 1)`; anything else is not a model file.
+fn version_of(name: &str) -> Option<(u32, u32)> {
+    let rest = name.strip_prefix("mangrs-ngram-v")?.strip_suffix(".bin")?;
+    let (major, minor) = rest.split_once('.')?;
+    Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
 /// The parsed models shared per process: `apply_config` re-opens on every
@@ -516,26 +542,78 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_installer_puts_the_model_with_the_package() {
-        // The model is package data: an uninstall must take it with the engine,
-        // and every account shares one copy (owner's rule). A round that moves
-        // it back into a user's home would leave ~100 MB behind per account and
-        // outlive the package, so the destination is pinned here.
+    fn the_installer_puts_the_model_in_the_users_config_dir() {
+        // The model is per user now: the download lives in the config dir, so
+        // an install script that writes under /usr/share would install a copy
+        // the engine no longer reads, and would need root to do it.
         let install = std::fs::read_to_string("scripts/install.sh").expect("scripts/install.sh");
         assert!(
-            install.contains(r#"model_dst="$PREFIX/share/ibus-mangrs/model/$model_name""#),
-            "install.sh must install the model under $PREFIX/share/ibus-mangrs/model"
+            install.contains(".config/ibus-mangrs/model"),
+            "install.sh must install the model into the user's config dir"
         );
         assert!(
-            !install.contains(".config/ibus-mangrs/mangrs-predict"),
-            "install.sh still writes the model into a user's config dir"
+            !install.contains("share/ibus-mangrs/model"),
+            "install.sh still writes the model under /usr/share"
         );
-        let uninstall =
-            std::fs::read_to_string("scripts/uninstall.sh").expect("scripts/uninstall.sh");
         assert!(
-            uninstall.contains("share/ibus-mangrs/model/mangrs-predict-v1.bin"),
-            "uninstall.sh must remove the model with the package"
+            !located_path_fallback_mentions_share(),
+            "predict.rs still searches /usr/share"
         );
+    }
+
+    /// The engine reads one place now; a leftover search path is how a machine
+    /// silently keeps using a model nobody installed on purpose.
+    fn located_path_fallback_mentions_share() -> bool {
+        let source = std::fs::read_to_string("src/predict.rs").expect("src/predict.rs");
+        let body = source
+            .split("pub fn located_path()")
+            .nth(1)
+            .unwrap_or_default();
+        let end = body.find("pub fn model_dir()").unwrap_or(body.len());
+        body[..end].contains("/usr/share")
+    }
+
+    fn scratch_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("mangrs-predict-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_newest_model_version_wins() {
+        let dir = scratch_dir("newest");
+        for name in [
+            "mangrs-ngram-v1.9.bin",
+            "mangrs-ngram-v1.10.bin",
+            "mangrs-ngram-v1.1.bin",
+        ] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        // Not models: ignored whatever they are numbered.
+        std::fs::write(dir.join("mangrs-ngram-v9.9.bin.part000"), b"x").unwrap();
+        std::fs::write(dir.join("mangrs-predict-v2.bin"), b"x").unwrap();
+        let chosen = newest_in(&dir).expect("a model is present");
+        assert_eq!(chosen.file_name().unwrap(), "mangrs-ngram-v1.10.bin");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_empty_model_dir_reads_as_missing() {
+        let dir = scratch_dir("empty");
+        assert_eq!(newest_in(&dir), None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(newest_in(Path::new("/nonexistent-mangrs-model")), None);
+    }
+
+    #[test]
+    fn only_the_versioned_name_parses() {
+        assert_eq!(version_of("mangrs-ngram-v1.1.bin"), Some((1, 1)));
+        assert_eq!(version_of("mangrs-ngram-v2.0.bin"), Some((2, 0)));
+        assert_eq!(version_of("mangrs-ngram-v1.1.bin.part000"), None);
+        assert_eq!(version_of("mangrs-predict-v1.bin"), None);
+        assert_eq!(version_of("mangrs-ngram-v1.bin"), None);
     }
 
     fn sample_path() -> PathBuf {

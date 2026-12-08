@@ -16,15 +16,17 @@ bin="$here/target/release/ibus-engine-mangrs"
     exit 1
 }
 
-# Prediction model: package data, so it lives beside the engine under
-# /usr/share/ibus-mangrs and an uninstall takes it with the package. The engine
-# still prefers a user's own copy in ~/.config/ibus-mangrs (see README).
-model_dir="$here/data/model"
-model_name=mangrs-predict-v1.bin
+# Prediction model: per user, in the config dir the engine reads, so nothing
+# search-wide is installed and no account shares another's copy. Under sudo the
+# model belongs to the user who ran sudo, not to root.
+model_dir="$here/data/model/model"
+model_name=mangrs-ngram-v1.1.bin
 model_url=https://github.com/fundokukiri/ibus-mangrs-model
+model_user=${SUDO_USER:-$(id -un)}
+model_home=$(getent passwd "$model_user" 2>/dev/null | cut -d: -f6)
+model_dst="${model_home:-$HOME}/.config/ibus-mangrs/model/$model_name"
 model_src="$model_dir/$model_name"
 model_parts=
-model_dst="$PREFIX/share/ibus-mangrs/model/$model_name"
 cleanup=
 trap 'rm -rf $cleanup' EXIT INT TERM
 if [ ! -f "$model_src" ]; then
@@ -45,10 +47,9 @@ if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
     fi
     if [ -z "$model_parts" ] && command -v curl >/dev/null 2>&1; then
         echo "fetching the prediction model"
-        if curl -fsSL -o "$fetch/m.tar.gz" "$model_url/archive/refs/heads/master.tar.gz" 2>/dev/null &&
+        if curl -fsSL -o "$fetch/m.tar.gz" "$model_url/archive/refs/heads/main.tar.gz" 2>/dev/null &&
             tar -xzf "$fetch/m.tar.gz" -C "$fetch" 2>/dev/null; then
-            cp "$fetch"/ibus-mangrs-model-master/*.part* \
-                "$fetch"/ibus-mangrs-model-master/merge_chunks.sh "$fetch"/ 2>/dev/null || true
+            cp "$fetch"/ibus-mangrs-model-main/model/*.part* "$fetch"/ 2>/dev/null || true
         fi
         model_parts=$(ls "$fetch/$model_name".part* 2>/dev/null || true)
         [ -n "$model_parts" ] && model_dir="$fetch"
@@ -82,8 +83,8 @@ elif command -v gtk-update-icon-cache >/dev/null; then
 fi
 update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 
-# The model ships as 7 MB parts. The join itself lives in data/model/merge_chunks.sh,
-# which deletes its inputs, so it runs on a temp copy and never touches the checkout.
+# The model ships as 1 MiB parts and is joined here: the parts sort correctly by
+# name, and a temp copy keeps the checkout free of root-owned files.
 if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
     echo "no prediction model in data/model/; the strip will offer emoji only"
 else
@@ -98,11 +99,14 @@ else
         if [ -z "$model_file" ]; then
             model_tmp=$(mktemp -d)
             cleanup="$cleanup $model_tmp"
-            cp "$model_dir/$model_name".part* "$model_tmp"/
-            bash "$model_dir/merge_chunks.sh" "$model_tmp" >/dev/null
+            # Zero-padded part names sort numerically, so the glob is the order.
+            cat "$model_dir/$model_name".part* > "$model_tmp/$model_name"
             model_file="$model_tmp/$model_name"
         fi
+        # Under sudo the file must stay readable for the account that types, not
+        # for root: a root-owned 96 MB model in a user's home breaks the engine.
         install -Dm644 "$model_file" "$model_dst"
+        [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && chown "$model_user" "$model_dst"
         echo "prediction model installed: $model_dst"
     fi
 fi

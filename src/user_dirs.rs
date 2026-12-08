@@ -89,10 +89,9 @@ mod tests {
     /// The call sites that may keep `dirs::` directly, one entry each: they
     /// only read files MăngRS never writes (`.desktop` entries, the
     /// prediction model, the IBus registry, the focus extension).
-    const DIRECT_READERS: [(&str, &str); 5] = [
+    const DIRECT_READERS: [(&str, &str); 4] = [
         ("appname.rs", "dirs::data_dir()"),
         ("appname.rs", "dirs::home_dir()"),
-        ("predict.rs", "dirs::config_dir()"),
         ("server/mod.rs", "dirs::config_dir()"),
         ("server/picker.rs", "dirs::data_dir()"),
     ];
