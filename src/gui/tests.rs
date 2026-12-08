@@ -1158,8 +1158,12 @@ fn the_per_app_tuning_window_can_be_closed() {
         .into_iter()
         .map(|g| visible(&g.title()))
         .collect();
+    // The trial group is not drawn while the gate is shut, so it is not
+    // expected either: the window shows what can apply right now.
+    let gate = crate::config::Config::load().experimental_features;
     let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
+        .filter(|g| gate || !g.experimental)
         .map(|g| visible(&crate::gui::t(&format!("{}.title", g.key), g.title)))
         .chain(std::iter::once(visible(&crate::gui::t(
             "groups.tune.nhip.title",
@@ -1484,8 +1488,8 @@ fn the_behaviour_rows_write_and_drop_overrides() {
     assert!(!ui.read().app_tuning.contains_key("chrome"));
 }
 
-/// The trial rows in the per-app window are read-only while the trial switch
-/// is off: a row must not pretend to change what cannot apply.
+/// The trial rows in the per-app window are absent while the trial switch is
+/// off: a greyed row still asks the reader to work out why it is grey.
 fn the_trial_rows_follow_the_trial_gate() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
@@ -1499,13 +1503,10 @@ fn the_trial_rows_follow_the_trial_gate() {
     ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
-    let trial = choices
-        .iter()
-        .find(|r| r.key == "suggest_words")
-        .expect("a trial row");
-    let switch = trial.switch.clone().expect("a switch");
-    assert!(!switch.is_sensitive(), "the trial switch is locked");
-    assert!(!switch.is_active(), "and shows the shipped answer");
+    assert!(
+        !choices.iter().any(|r| r.key == "suggest_words"),
+        "a trial row is drawn while the gate is shut"
+    );
 
     crate::config::Config {
         experimental_features: true,
@@ -1520,10 +1521,26 @@ fn the_trial_rows_follow_the_trial_gate() {
         .iter()
         .find(|r| r.key == "suggest_words")
         .expect("a trial row");
-    assert!(
-        trial.switch.clone().expect("a switch").is_sensitive(),
-        "gate on makes it editable again"
-    );
+    let strip = trial.switch.clone().expect("a switch");
+    assert!(strip.is_sensitive(), "gate on makes it editable again");
+    // The language picker answers the strip's question, so it hides with the
+    // switch here exactly as it does on the experimental page.
+    let picker = choices
+        .iter()
+        .find(|r| r.key == "suggest_language")
+        .and_then(|r| r.choice.clone())
+        .expect("the language picker");
+    let row = picker
+        .ancestor(adw::ActionRow::static_type())
+        .and_downcast::<adw::ActionRow>()
+        .expect("the row holding the picker");
+    // The row leaves the group while the strip is off and comes back with it.
+    let attached = |row: &adw::ActionRow| row.parent().is_some();
+    assert!(!attached(&row), "the picker is gone while the strip is off");
+    strip.set_active(true);
+    assert!(attached(&row), "and is back with the strip");
+    strip.set_active(false);
+    assert!(!attached(&row), "hidden again when the strip goes off");
 }
 
 /// Every choice row lists the settings window's own items, and every value it
@@ -3701,36 +3718,32 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     let base = Config::default();
     let macros = Macros::load();
 
-    // Gate closed: every trial action is still listed, each one marked, and the
-    // picker refuses them all.
+    // Gate closed: the trial actions are not offered at all — the picker
+    // lists what it can hand out, and a shut gate hands out none of them.
     ui.refresh(&base, &macros);
     let closed = pages::hotkeys::action_choices(&ui);
     assert_eq!(
         closed.len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
-            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
-    );
-    let trial = &closed[crate::config::CUSTOM_HOTKEY_ACTIONS.len()..];
-    assert_eq!(
-        trial.iter().map(|(action, _)| *action).collect::<Vec<_>>(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len(),
+        "no trial action while the gate is shut: {closed:?}"
     );
     assert!(
-        trial
+        !closed
             .iter()
-            .all(|(_, label)| label.contains("cần bật Thử nghiệm")),
-        "every trial action is marked while the gate is shut: {trial:?}"
-    );
-    assert_eq!(
-        pages::hotkeys::locked_actions(&ui).len(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len(),
-        "all of them are refused"
+            .any(|(action, _)| crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.contains(action)),
+        "a trial action survived the shut gate"
     );
 
-    // Gate open, every trial switch off: same list, still marked.
+    // Gate open, every trial switch off: the whole list is back, marked,
+    // and refused until its own switch is on.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
     ui.refresh(&gate_only, &macros);
+    assert_eq!(
+        pages::hotkeys::action_choices(&ui).len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
+            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
+    );
     assert_eq!(
         pages::hotkeys::locked_actions(&ui).len(),
         crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()

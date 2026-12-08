@@ -703,22 +703,18 @@ impl Ui {
             t("menu.toggle_enabled", "Bật tiếng Việt"),
         ));
         let en = crate::gui::text::is_english();
-        // Trial switches are listed like any other, marked while the gate is
-        // shut: the panel greys them out rather than hiding a feature the
-        // settings window still offers.
+        // A shut gate hides the trial switches here: the panel drops them too,
+        // so an entry offered by this list would be a row that never shows.
         let gate = crate::config::Config::load().experimental_features;
-        let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
         for quick in crate::ibus_prop::QUICK_TOGGLES
             .iter()
             .chain(crate::ibus_prop::EXPERIMENTAL_TOGGLES)
         {
+            if crate::ibus_prop::is_trial(quick.key) && !gate {
+                continue;
+            }
             let label = if en { quick.label.1 } else { quick.label.0 }.to_string();
-            let entry = if crate::ibus_prop::is_trial(quick.key) && !gate {
-                format!("{label} · {mark}")
-            } else {
-                label
-            };
-            out.push((format!("toggle:{}", quick.key), entry));
+            out.push((format!("toggle:{}", quick.key), label));
         }
         out.push((
             "radios:charset".into(),
@@ -732,24 +728,20 @@ impl Ui {
             "radios:display".into(),
             t("menu.radios_display", "Chế độ gõ (nhóm chọn)"),
         ));
-        // Trial groups: listed like the trial switches, marked while the gate
-        // is shut, and the panel greys them out.
-        let trial_mark = if gate {
-            String::new()
-        } else {
-            format!(" · {mark}")
-        };
-        for (key, label) in [
-            (
-                "retone",
-                t("menu.radios_retone", "Sửa dấu từ đã gõ (nhóm chọn)"),
-            ),
-            (
-                "backend",
-                t("menu.radios_backend", "Cách chèn phím (nhóm chọn)"),
-            ),
-        ] {
-            out.push((format!("radios:{key}"), format!("{label}{trial_mark}")));
+        // Trial groups follow the trial switches: gone while the gate is shut.
+        if gate {
+            for (key, label) in [
+                (
+                    "retone",
+                    t("menu.radios_retone", "Sửa dấu từ đã gõ (nhóm chọn)"),
+                ),
+                (
+                    "backend",
+                    t("menu.radios_backend", "Cách chèn phím (nhóm chọn)"),
+                ),
+            ] {
+                out.push((format!("radios:{key}"), label));
+            }
         }
         out.push((
             "action:macro_editor".into(),

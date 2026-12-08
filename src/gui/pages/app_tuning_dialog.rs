@@ -338,6 +338,10 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
 
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
+    // The group that ends up holding the language picker: the row leaves it
+    // while the strip is off (see the wiring at the end).
+    let language_card: std::rc::Rc<std::cell::RefCell<Option<adw::PreferencesGroup>>> =
+        std::rc::Rc::new(std::cell::RefCell::new(None));
     // Undoing a row means driving its own widget back to the shared answer:
     // the row's handler then clears the override, so the model and what the
     // owner sees can never disagree.
@@ -346,20 +350,14 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     let experimental = saved.experimental_features;
     let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(&saved));
     for group in GROUPS {
+        // A trial group is not drawn at all while the trial switch is off: a
+        // greyed row still takes the eye, and it answers nothing then.
+        if group.experimental && !experimental {
+            continue;
+        }
         let card = adw::PreferencesGroup::builder()
             .title(t(&format!("{}.title", group.key), group.title))
             .build();
-        // A trial group is read-only while the trial switch is off: the row
-        // must not pretend to change something that cannot apply.
-        let editable = !group.experimental || experimental;
-
-        let lock = |row: &adw::ActionRow| {
-            if !editable {
-                row.set_sensitive(false);
-                let text = t("app_tuning.needs_trial", "Cần bật Thử nghiệm để dùng");
-                row.set_subtitle(text.as_str());
-            }
-        };
         for spec in group.rows {
             match spec {
                 Row::Pick {
@@ -375,7 +373,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
                     }
-                    lock(&row);
                     // No "inherit" entry: the menu shows the answer in force,
                     // and picking the global one again drops the override.
                     let labels = crate::gui::labels(pairs);
@@ -443,6 +440,9 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     row.add_suffix(&badge);
                     row.add_suffix(&pick);
                     card.add(&row);
+                    if *key == "suggest_language" {
+                        *language_card.borrow_mut() = Some(card.clone());
+                    }
                     choices.push(ChoiceRow {
                         key,
                         choice: Some(pick),
@@ -457,7 +457,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 } => {
                     let row = adw::ActionRow::new();
                     row.set_title(title);
-                    lock(&row);
                     let labels = crate::gui::labels(pairs);
                     let pick = gtk4::DropDown::from_strings(&labels);
                     pick.set_valign(gtk4::Align::Center);
@@ -553,7 +552,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
                     }
-                    lock(&row);
                     let set = current.bool_of(key);
                     let global = globals.bool_of(key).unwrap_or(false);
                     let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
@@ -785,6 +783,53 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         });
     }
     window.add_controller(esc);
+    // The strip's language only means something with the strip on, so its row
+    // follows this dialog's own switch: off hides it here as it does on the
+    // experimental page.
+    if let (Some(strip), Some(picker), Some(card)) = (
+        choices
+            .iter()
+            .find(|row| row.key == "suggest_words")
+            .and_then(|row| row.switch.clone()),
+        choices
+            .iter()
+            .find(|row| row.key == "suggest_language")
+            .and_then(|row| row.choice.clone()),
+        language_card.borrow().clone(),
+    ) {
+        // The dropdown sits inside the row's suffix box, so the row is an
+        // ancestor rather than the parent.
+        if let Some(row) = picker
+            .ancestor(adw::ActionRow::static_type())
+            .and_downcast::<adw::ActionRow>()
+        {
+            // Removing the row is what hides it here: a preferences group
+            // rebuilds its list around its children, and a row flipped
+            // invisible in place never comes back.
+            let sync = |on: bool| {
+                if on {
+                    if row.parent().is_none() {
+                        card.add(&row);
+                    }
+                } else if row.parent().is_some() {
+                    card.remove(&row);
+                }
+            };
+            sync(strip.is_active());
+            let row_for = row.clone();
+            let card_for = card.clone();
+            strip.connect_active_notify(move |switch| {
+                let on = switch.is_active();
+                if on {
+                    if row_for.parent().is_none() {
+                        card_for.add(&row_for);
+                    }
+                } else if row_for.parent().is_some() {
+                    card_for.remove(&row_for);
+                }
+            });
+        }
+    }
     (window, rows, choices, resets)
 }
 
