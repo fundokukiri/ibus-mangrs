@@ -112,51 +112,22 @@ Script copy engine vào `/usr/lib/ibus-mangrs/`, đăng ký component cho IBus, 
 
 ### Model dự đoán (gợi ý từ)
 
-Bộ gõ chạy được ngay mà không cần model — thiếu model thì bảng gợi ý chỉ còn emoji theo từ
-khóa. Gợi ý từ tiếng Việt/Anh cần file model khoảng **100 MB**, và bộ gõ chỉ đọc đúng một chỗ:
+Bộ gõ chạy được ngay mà không cần model — thiếu model thì bảng gợi ý chỉ còn emoji theo từ khóa.
+Gợi ý từ tiếng Việt/Anh cần file model khoảng **100 MB**, và cửa sổ cài đặt tự lo việc đó:
 
-```
-~/.config/ibus-mangrs/model/mangrs-ngram-v1.1.bin
-```
-
-Không cần root, không đặt gì vào `/usr/share`. Cách lấy model:
-
-- Mở cửa sổ cài đặt, bật **Gợi ý từ khi gõ** — chưa có model thì cửa sổ hỏi và tải giúp.
+- Bật **Gợi ý từ khi gõ**: chưa có model thì cửa sổ hỏi và tải giúp, có thanh tiến trình và huỷ được.
 - Hoặc bấm **Tải về** ở hàng "Model gợi ý từ" trong trang **Gỡ lỗi**.
-- Hoặc để `scripts/install.sh` tải và đặt giúp (xem dưới).
 
-Thư mục `model/` giữ được nhiều phiên bản: engine dùng bản có số phiên bản cao nhất (`v1.10`
-thắng `v1.9`) và không xoá bản cũ — muốn dọn thì tự xoá. `MANGRS_MODEL_PATH=/đường/dẫn/model.bin`
-ép engine dùng một file khác (tiện cho việc thử nghiệm).
+Không cần root và không đặt gì vào `/usr/share`: model nằm ở
+`~/.config/ibus-mangrs/model/mangrs-ngram-v1.1.bin`. Thư mục đó giữ được nhiều phiên bản — engine
+dùng bản có số phiên bản cao nhất (`v1.10` thắng `v1.9`) và không xoá bản cũ.
+`MANGRS_MODEL_PATH=/đường/dẫn/model.bin` ép engine dùng một file khác (tiện cho việc thử nghiệm).
 
-Model **không nằm trong repo mã nguồn**: nó ở repo riêng
-[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), chia 96 phần 1 MB trong
-thư mục `model/` cho vừa giới hạn file của GitHub. Repo mã nguồn chỉ giữ một submodule trỏ sang
-đó, nên zip mã nguồn nhẹ.
-
-- Clone mã nguồn: `git clone --recurse-submodules` (hoặc chạy `git submodule update --init`
-  sau khi clone).
-- Tải zip/tarball từ GitHub thì **không** có model: `sudo ./scripts/install.sh` tự tải model về,
-  nối phần và đặt vào `~/.config/ibus-mangrs/model/` **của người chạy sudo**; không có mạng thì bỏ
-  qua và bộ gõ vẫn cài xong (chỉ mất gợi ý từ).
-- `sudo ./scripts/uninstall.sh` **giữ** model và `~/.config/ibus-mangrs`: chúng là của bạn, không
-  phải của gói. Bản cũ từng cài dưới `/usr/share/ibus-mangrs/model/` thì được dọn.
-
-Nối tay từ repo model:
-
-```sh
-git clone https://github.com/fundokukiri/ibus-mangrs-model
-ibus-mangrs-model/merge_chunks.sh /tmp/model
-install -Dm644 /tmp/model/mangrs-ngram-v1.1.bin ~/.config/ibus-mangrs/model/
-```
-
-Gói `makepkg -si` trên Arch chỉ cài bộ gõ, model lấy từ cửa sổ cài đặt như trên. File model chỉ
-được đọc lại khi cấu hình nạp lại, nên sau khi đặt file hãy chạy `ibus restart` (hoặc đổi một mục
-bất kỳ trong cửa sổ cài đặt).
-
-Gói `makepkg -si` trên Arch tải model từ repo đó (`source=("…::git+https://…")`). File model chỉ
-được đọc lại khi cấu hình nạp lại, nên sau khi đặt file hãy chạy `ibus restart` (hoặc đổi một mục
-bất kỳ trong cửa sổ cài đặt).
+Model **không nằm trong repo mã nguồn** (nó ở repo riêng
+[ibus-mangrs-model](https://github.com/fundokukiri/ibus-mangrs-model), repo này chỉ giữ một
+submodule trỏ sang), nên clone cần `git clone --recurse-submodules`. `sudo ./scripts/install.sh`
+cũng tải và đặt model giúp; không có mạng thì bỏ qua và bộ gõ vẫn cài xong — chỉ mất gợi ý từ.
+`uninstall.sh` để nguyên model và `~/.config/ibus-mangrs` của bạn.
 
 ### Cấp quyền `/dev/uinput` (làm tay)
 
