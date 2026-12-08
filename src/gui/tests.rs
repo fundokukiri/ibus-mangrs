@@ -3378,6 +3378,34 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         descendants::<adw::StatusPage>(overlay.upcast_ref()).len() == 1,
         "an empty log says so instead of showing a blank pane"
     );
+    // The download button belongs to a model that is missing: with the file in
+    // place it would read as "update me" while fetching the same version.
+    let model_title = crate::gui::text::t("misc.debug_model_title", "Model gợi ý từ");
+    let model_row = |overlay: &adw::ToastOverlay| {
+        descendants::<adw::ActionRow>(overlay.upcast_ref())
+            .into_iter()
+            .find(|row| row.title() == model_title)
+            .expect("the model row")
+    };
+    let has_button =
+        |row: &adw::ActionRow| !descendants::<gtk4::Button>(row.upcast_ref()).is_empty();
+    assert!(
+        has_button(&model_row(&overlay)),
+        "no model installed, so the row offers the download"
+    );
+    // Install one (a stand-in file: only its presence is read here) and rebuild.
+    let config = std::path::PathBuf::from(std::env::var("XDG_CONFIG_HOME").expect("sandbox"));
+    let model_dir = config.join("ibus-mangrs").join("model");
+    std::fs::create_dir_all(&model_dir).unwrap();
+    let stand_in = model_dir.join("mangrs-ngram-v1.1.bin");
+    std::fs::write(&stand_in, b"x").unwrap();
+    let installed = pages::debug::build(&ui);
+    let row = model_row(&installed);
+    assert!(
+        !has_button(&row),
+        "an installed model keeps its row but offers no download"
+    );
+    std::fs::remove_file(&stand_in).unwrap();
 }
 
 /// Every switch wired by `wire_switch_saves` must fire the save funnel

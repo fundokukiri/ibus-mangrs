@@ -248,25 +248,16 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
     // Wayland, xtest on X11, the virtual keyboard or libei elsewhere. Only a
     // backend the user forced and this machine refused is worth a warning.
     let denied = facts.backend_why == Some("denied");
-    // Both rows carry the same tint when they disagree: the pair is the
-    // evidence, and one of them alone says nothing.
-    let configured_cell = Cell::info(
+    // One row: the choice and the backend the log names, joined the way the
+    // pill on the other tab reads (`auto → uinput`). Two rows said the same
+    // thing twice and left the column ragged.
+    let mut backend = Cell::info(
         "backend",
         &t("rows.debug_info.backend", "Backend"),
-        configured.to_string(),
+        format!("{configured} → {shown}"),
     );
-    insert.push(if denied {
-        configured_cell.with_status(Status::Warn, "")
-    } else {
-        configured_cell
-    });
-    let actual = Cell::info(
-        "actual",
-        &t("rows.debug_transport.title", "Backend thực tế"),
-        shown,
-    );
-    insert.push(if denied {
-        actual.with_status(
+    if denied {
+        backend = backend.with_status(
             Status::Warn,
             &format!(
                 "{} {}. {}",
@@ -280,10 +271,9 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
                     "Chọn Tự động để bộ gõ tự đi theo phiên đang đăng nhập.",
                 )
             ),
-        )
-    } else {
-        actual
-    });
+        );
+    }
+    insert.push(backend);
     // Only shown once the engine has actually moved the wait: a row reading
     // "0 ms" beside a binary that could not do it would be a lie.
     if let Some(moved) = facts.adaptive {
@@ -557,9 +547,34 @@ mod tests {
             8,
             "four install rows and four for the machine"
         );
-        assert_eq!(groups[1].rows.len(), 3);
+        assert_eq!(
+            groups[1].rows.len(),
+            2,
+            "the mode and the one joined backend row"
+        );
         assert_eq!(groups[2].rows.len(), 2);
         assert!(!groups[1].report && !groups[2].report, "screen only");
+    }
+
+    #[test]
+    fn the_backend_is_one_row_not_a_pair() {
+        // Two rows ("Backend" and "Backend thực tế") said the same thing twice
+        // and left the column ragged; the pill on the other tab already read
+        // "auto → uinput", so the list reads that way too.
+        let rows = flat(&sections(&facts(
+            Some(&status(false)),
+            Some("uinput"),
+            crate::config::PreferredBackendConfig::Auto,
+        )));
+        assert!(
+            rows.iter().all(|c| c.label != "Backend thực tế"),
+            "the second backend row is back"
+        );
+        assert_eq!(
+            rows.iter().filter(|c| c.label == "Backend").count(),
+            1,
+            "exactly one backend row"
+        );
     }
 
     #[test]
@@ -623,9 +638,9 @@ mod tests {
             crate::config::PreferredBackendConfig::Auto,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend thực tế")
+        .find(|c| c.label == "Backend")
         .expect("a backend row");
-        assert_eq!(auto.value, "uinput");
+        assert_eq!(auto.value, "auto → uinput");
         assert_eq!(auto.status, Status::Info, "{auto:?}");
         assert_eq!(auto.hint, None, "{auto:?}");
 
@@ -637,8 +652,9 @@ mod tests {
             crate::config::PreferredBackendConfig::Uinput,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend thực tế")
+        .find(|c| c.label == "Backend")
         .expect("a backend row");
+        assert_eq!(explicit.value, "uinput → uinput");
         assert_eq!(explicit.status, Status::Info, "{explicit:?}");
 
         // The choice that could not be built is.
@@ -649,7 +665,7 @@ mod tests {
             crate::config::PreferredBackendConfig::Libei,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend thực tế")
+        .find(|c| c.label == "Backend")
         .expect("a backend row");
         assert_eq!(denied.status, Status::Warn, "{denied:?}");
         assert!(
