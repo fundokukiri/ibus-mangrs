@@ -308,6 +308,21 @@ fn build_inner(
     // The pinned About group keeps the same separator style above it.
     about_list.append(&separator_row());
     about_list.append(&about_row);
+    // The download icon rides at the right edge of the About row, so a release
+    // is offered where a release is looked for, without a row of its own.
+    {
+        let badge = crate::gui::update_check::badge();
+        if let Some(row_box) = about_row.child().and_downcast::<gtk4::Box>() {
+            row_box.append(&badge);
+        }
+        let badge_for_watch = badge.clone();
+        gtk4::glib::idle_add_local_once(move || {
+            crate::gui::update_check::watch(&badge_for_watch);
+        });
+        // A click on the badge belongs to it: the row would otherwise also
+        // open the About page and hide the browser launch.
+        badge.connect_clicked(|_| {});
+    }
     page_rows.push(("about".to_string(), about_row.clone()));
     // refresh() ran before the sidebar existed: apply the gate presentation
     // once more now that every page row is in place (lock/defaults only —

@@ -121,5 +121,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         widen_value(row);
     }
 
+    // The one place that asks the website on demand: the sidebar badge only
+    // appears once a check found something.
+    page.add(&super::update_check::check_group(&ui.rules_overlay));
+
     page
 }

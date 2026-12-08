@@ -1,0 +1,535 @@
+//! Installing a newer release from the window.
+//!
+//! The badge and the general tab only say a release exists; this module is what
+//! "Cập nhật ngay" does. It downloads the package this machine can install,
+//! verifies its SHA-256 against the release's own `SHA256SUMS`, and then hands
+//! it to the system: a `.deb`/`.rpm` opens in the desktop's installer (which
+//! asks for root through polkit), and on Arch the tarball's `install.sh` runs
+//! under `pkexec`. Nothing here executes an unverified byte.
+
+use super::*;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+const RELEASES: &str = "https://github.com/fundokukiri/ibus-mangrs/releases/download";
+
+/// What this machine can install.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Format {
+    Deb,
+    /// Debian 12: glibc 2.36 and no GTK settings window in the package.
+    DebBookworm,
+    Rpm,
+    /// A source tarball with a prebuilt engine; Arch and the untested distros.
+    Tar,
+}
+
+pub(crate) fn asset_name(format: Format, version: &str) -> String {
+    match format {
+        Format::Deb => format!("ibus-mangrs_{version}_amd64.deb"),
+        Format::DebBookworm => format!("ibus-mangrs_{version}.bookworm_amd64.deb"),
+        Format::Rpm => format!("ibus-mangrs-{version}-1.x86_64.rpm"),
+        Format::Tar => format!("ibus-mangrs-v{version}-x86_64-linux.tar.gz"),
+    }
+}
+
+pub(crate) fn asset_url(version: &str, name: &str) -> String {
+    format!("{}/v{version}/{name}", release_base())
+}
+
+/// `MANGRS_RELEASE_URL` points the downloader at a local mirror, so the whole
+/// verify-then-hand-over path can be shown without publishing a release.
+fn release_base() -> String {
+    std::env::var("MANGRS_RELEASE_URL").unwrap_or_else(|_| RELEASES.to_string())
+}
+
+/// Which package to fetch, from `/etc/os-release` and the glibc the machine
+/// runs. `None` means the distro is unknown: the window then opens the release
+/// page instead of guessing a package that cannot install.
+pub(crate) fn detect(os_release: &str, glibc: Option<(u32, u32)>) -> Option<Format> {
+    let field = |key: &str| {
+        os_release
+            .lines()
+            .find_map(|line| line.strip_prefix(key))
+            .map(|value| value.trim().trim_matches('"').to_ascii_lowercase())
+            .unwrap_or_default()
+    };
+    let id = field("ID=");
+    let like = field("ID_LIKE=");
+    let has = |needles: &[&str]| {
+        needles
+            .iter()
+            .any(|needle| id == *needle || like.split_whitespace().any(|word| word == *needle))
+    };
+    if has(&[
+        "debian",
+        "ubuntu",
+        "linuxmint",
+        "pop",
+        "elementary",
+        "zorin",
+        "kali",
+        "raspbian",
+        "neon",
+    ]) {
+        // Debian 12 keeps glibc 2.36, and the full package refuses to install
+        // there; the engine-only build is the one that starts.
+        return Some(match glibc {
+            Some((major, minor)) if (major, minor) < (2, 39) => Format::DebBookworm,
+            _ => Format::Deb,
+        });
+    }
+    if has(&[
+        "fedora",
+        "rhel",
+        "centos",
+        "rocky",
+        "almalinux",
+        "opensuse",
+        "opensuse-leap",
+        "opensuse-tumbleweed",
+        "mageia",
+    ]) {
+        return Some(Format::Rpm);
+    }
+    if has(&[
+        "arch",
+        "manjaro",
+        "endeavouros",
+        "cachyos",
+        "garuda",
+        "artix",
+    ]) {
+        return Some(Format::Tar);
+    }
+    None
+}
+
+/// The first line of `ldd --version` carries the glibc: `ldd (GNU libc) 2.39`.
+pub(crate) fn glibc_version(text: &str) -> Option<(u32, u32)> {
+    let version = text.lines().next()?.split_whitespace().last()?;
+    let mut parts = version.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().unwrap_or("0").parse().unwrap_or(0);
+    Some((major, minor))
+}
+
+/// The hash `SHA256SUMS` publishes for this file, read the way `sha256sum`
+/// prints it: the digest first, two spaces, the file name.
+pub(crate) fn checksum_for(sums: &str, name: &str) -> Option<String> {
+    sums.lines().find_map(|line| {
+        let mut fields = line.split_whitespace();
+        let digest = fields.next()?;
+        let file = fields.next()?.trim_start_matches('*');
+        (file == name && digest.len() == 64).then(|| digest.to_ascii_lowercase())
+    })
+}
+
+fn downloader() -> Option<PathBuf> {
+    let path_env = std::env::var("PATH").unwrap_or_default();
+    ["curl", "wget"].into_iter().find_map(|tool| {
+        path_env
+            .split(':')
+            .map(|dir| Path::new(dir).join(tool))
+            .find(|path| path.is_file())
+    })
+}
+
+fn fetch(tool: &Path, url: &str, out: &Path) -> bool {
+    let mut command = std::process::Command::new(tool);
+    if tool
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy() == "curl")
+    {
+        command.args(["-fsSL", "--retry", "2", "-o"]);
+    } else {
+        command.args(["-q", "-O"]);
+    }
+    command
+        .arg(out)
+        .arg(url)
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+fn sha256_of(path: &Path) -> Option<String> {
+    let out = std::process::Command::new("sha256sum")
+        .arg(path)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    text.split_whitespace().next().map(str::to_ascii_lowercase)
+}
+
+fn workspace() -> Option<PathBuf> {
+    let dir = crate::user_dirs::cache_dir()?
+        .join("ibus-mangrs")
+        .join("update");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+enum Step {
+    Done(String),
+    Failed(String),
+}
+
+/// Download, verify, install. The window shows a small dialog with a cancel
+/// button while the thread works, then either a toast or the fallback link.
+pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::Release) {
+    let Some(window) = anchor
+        .root()
+        .and_then(|root| root.downcast::<adw::ApplicationWindow>().ok())
+    else {
+        return;
+    };
+    let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let glibc = std::process::Command::new("ldd")
+        .arg("--version")
+        .output()
+        .ok()
+        .and_then(|out| update_install_glibc(&String::from_utf8_lossy(&out.stdout)));
+    let Some(format) = detect(&os_release, glibc) else {
+        // Nothing we can install without guessing: the page is the honest answer.
+        update_check::open_page(&release.url);
+        return;
+    };
+    let Some(work) = workspace() else {
+        update_check::open_page(&release.url);
+        return;
+    };
+
+    let dialog = adw::Dialog::builder()
+        .title(t("update.installing_title", "Đang tải bản mới"))
+        .content_width(420)
+        .build();
+    let content = gtk4::Box::new(Orientation::Vertical, 12);
+    content.set_margin_top(24);
+    content.set_margin_bottom(24);
+    content.set_margin_start(24);
+    content.set_margin_end(24);
+    let status = gtk4::Label::new(Some(&t("update.installing_step", "Đang tải gói cài…")));
+    status.set_xalign(0.0);
+    content.append(&status);
+    let cancel = gtk4::Button::with_label(&t("update.later", "Hủy"));
+    content.append(&cancel);
+    dialog.set_child(Some(&content));
+    let stopped = Arc::new(AtomicBool::new(false));
+    {
+        let stopped = stopped.clone();
+        let dialog = dialog.clone();
+        cancel.connect_clicked(move |_| {
+            stopped.store(true, Ordering::Relaxed);
+            dialog.close();
+        });
+    }
+    dialog.present(Some(&window));
+
+    let version = release.version.clone();
+    let url = release.url.clone();
+    let (tx, rx) = std::sync::mpsc::channel::<Step>();
+    std::thread::spawn(move || {
+        let result = prepare(format, &version, &work, &stopped);
+        let _ = tx.send(match result {
+            Ok(path) => Step::Done(path.display().to_string()),
+            Err(why) => Step::Failed(why),
+        });
+    });
+
+    let window_for_poll = window.clone();
+    let dialog_for_poll = dialog.clone();
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
+        match rx.try_recv() {
+            Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
+            Ok(Step::Done(path)) => {
+                dialog_for_poll.close();
+                match hand_off(Path::new(&path)) {
+                    Ok(message) => toast(&window_for_poll, &message),
+                    Err(why) => failed(&window_for_poll, &why, &url),
+                }
+                gtk4::glib::ControlFlow::Break
+            }
+            Ok(Step::Failed(why)) => {
+                dialog_for_poll.close();
+                failed(&window_for_poll, &why, &url);
+                gtk4::glib::ControlFlow::Break
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                dialog_for_poll.close();
+                gtk4::glib::ControlFlow::Break
+            }
+        }
+    });
+}
+
+fn update_install_glibc(text: &str) -> Option<(u32, u32)> {
+    glibc_version(text)
+}
+
+/// Download the package and its checksum list, verify, and leave the file in
+/// the cache. Runs on the worker thread, so it returns the path and nothing
+/// that touches a widget.
+fn prepare(
+    format: Format,
+    version: &str,
+    work: &Path,
+    stopped: &AtomicBool,
+) -> Result<PathBuf, String> {
+    let tool = downloader().ok_or_else(|| {
+        t(
+            "update.no_tool",
+            "Máy không có curl hoặc wget để tải bản mới.",
+        )
+    })?;
+    let name = asset_name(format, version);
+    let package = work.join(&name);
+    let _ = std::fs::remove_file(&package);
+    let sums_path = work.join("SHA256SUMS");
+    let sums_url = asset_url(version, "SHA256SUMS");
+    if !fetch(&tool, &sums_url, &sums_path) {
+        return Err(t(
+            "update.no_checksums",
+            "Bản phát hành này chưa có danh sách mã kiểm tra, nên không cài tự động.",
+        ));
+    }
+    if stopped.load(Ordering::Relaxed) {
+        return Err(t("update.later", "Hủy"));
+    }
+    let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
+    let want = checksum_for(&sums, &name).ok_or_else(|| {
+        t(
+            "update.not_published",
+            "Bản phát hành này không có gói cho máy của bạn.",
+        )
+    })?;
+    if !fetch(&tool, &asset_url(version, &name), &package) {
+        return Err(t(
+            "update.download_failed",
+            "Tải gói cài thất bại — kiểm tra mạng rồi thử lại.",
+        ));
+    }
+    if stopped.load(Ordering::Relaxed) {
+        let _ = std::fs::remove_file(&package);
+        return Err(t("update.later", "Hủy"));
+    }
+    let got = sha256_of(&package).ok_or_else(|| {
+        t(
+            "update.no_sha_tool",
+            "Máy không có sha256sum để kiểm tra gói tải về.",
+        )
+    })?;
+    if got != want {
+        let _ = std::fs::remove_file(&package);
+        return Err(t(
+            "update.bad_checksum",
+            "Gói tải về không khớp mã kiểm tra — đã xoá, không cài.",
+        ));
+    }
+    Ok(package)
+}
+
+/// Hand the verified file to whatever installs it here, and say what happens
+/// next. Two of the three paths end in a password prompt owned by the system.
+fn hand_off(path: &Path) -> Result<String, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if name.ends_with(".deb") || name.ends_with(".rpm") {
+        let uri = gtk4::gio::File::for_path(path).uri();
+        gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE)
+            .map_err(|e| e.to_string())?;
+        return Ok(t(
+            "update.handed_to_installer",
+            "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
+        )
+        .to_string());
+    }
+    // Arch and friends: the tarball carries a prebuilt engine and install.sh.
+    let dir = path
+        .parent()
+        .ok_or_else(|| "no parent".to_string())?
+        .join("unpacked");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let status = std::process::Command::new("tar")
+        .args(["-xzf"])
+        .arg(path)
+        .arg("-C")
+        .arg(&dir)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err(t("update.unpack_failed", "Không mở được gói tarball.").to_string());
+    }
+    let root = std::fs::read_dir(&dir)
+        .ok()
+        .and_then(|mut entries| entries.next())
+        .map(|entry| entry.map(|e| e.path()))
+        .transpose()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| t("update.unpack_failed", "Không mở được gói tarball.").to_string())?;
+    let status = std::process::Command::new("pkexec")
+        .arg("sh")
+        .arg("-c")
+        .arg(format!("cd '{}' && ./scripts/install.sh", root.display()))
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err(t(
+            "update.install_failed",
+            "Bộ cài không chạy xong — thử lại từ trang phát hành.",
+        )
+        .to_string());
+    }
+    Ok(t(
+        "update.installed",
+        "Đã cài bản mới. Khởi động lại IBus để dùng.",
+    )
+    .to_string())
+}
+
+fn toast(window: &adw::ApplicationWindow, message: &str) {
+    // The window shell owns the toast overlay; a window without one still gets
+    // the sentence through the popup below.
+    let Some(overlay) = window.child().and_then(|child| find_overlay(&child)) else {
+        return;
+    };
+    let toast = adw::Toast::new(message);
+    toast.set_timeout(8);
+    overlay.add_toast(toast);
+}
+
+fn find_overlay(widget: &gtk4::Widget) -> Option<adw::ToastOverlay> {
+    if let Some(overlay) = widget.downcast_ref::<adw::ToastOverlay>() {
+        return Some(overlay.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(found) = find_overlay(&current) {
+            return Some(found);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+/// The one way out of a failed update: the page that lists every file.
+fn failed(window: &adw::ApplicationWindow, why: &str, page: &str) {
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("update.failed_title", "Không cập nhật được"))
+        .body(why)
+        .build();
+    dialog.add_response("close", &t("update.close", "Đóng"));
+    dialog.add_response("page", &t("update.open_page", "Mở trang tải"));
+    dialog.set_response_appearance("page", adw::ResponseAppearance::Suggested);
+    dialog.set_close_response("close");
+    let page = page.to_string();
+    dialog.connect_response(None, move |_, response| {
+        if response == "page" {
+            update_check::open_page(&page);
+        }
+    });
+    dialog.present(Some(window));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_package_name_follows_what_the_release_publishes() {
+        assert_eq!(
+            asset_name(Format::Deb, "1.3.5"),
+            "ibus-mangrs_1.3.5_amd64.deb"
+        );
+        assert_eq!(
+            asset_name(Format::DebBookworm, "1.3.5"),
+            "ibus-mangrs_1.3.5.bookworm_amd64.deb"
+        );
+        assert_eq!(
+            asset_name(Format::Rpm, "1.3.5"),
+            "ibus-mangrs-1.3.5-1.x86_64.rpm"
+        );
+        assert_eq!(
+            asset_name(Format::Tar, "1.3.5"),
+            "ibus-mangrs-v1.3.5-x86_64-linux.tar.gz"
+        );
+        let url = asset_url("1.3.5", "SHA256SUMS");
+        assert!(
+            url.ends_with("/v1.3.5/SHA256SUMS"),
+            "the checksum list rides beside the package: {url}"
+        );
+        assert!(
+            url.starts_with("https://") || std::env::var("MANGRS_RELEASE_URL").is_ok(),
+            "a plain-http update feed is a downgrade: {url}"
+        );
+    }
+
+    #[test]
+    fn each_family_gets_the_package_it_can_install() {
+        let deb = "ID=ubuntu\nID_LIKE=debian\n";
+        assert_eq!(detect(deb, Some((2, 39))), Some(Format::Deb));
+        assert_eq!(
+            detect(deb, Some((2, 36))),
+            Some(Format::DebBookworm),
+            "Debian 12 cannot install the full package"
+        );
+        assert_eq!(
+            detect("ID=debian\nVERSION_ID=\"12\"\n", Some((2, 36))),
+            Some(Format::DebBookworm)
+        );
+        assert_eq!(
+            detect("ID=fedora\n", Some((2, 40))),
+            Some(Format::Rpm),
+            "Fedora"
+        );
+        assert_eq!(
+            detect("ID=rocky\nID_LIKE=\"rhel centos fedora\"\n", Some((2, 34))),
+            Some(Format::Rpm)
+        );
+        assert_eq!(
+            detect("ID=arch\nNAME=\"Arch Linux\"\n", Some((2, 41))),
+            Some(Format::Tar),
+            "Arch installs from the tarball"
+        );
+        assert_eq!(
+            detect("ID=manjaro\nID_LIKE=arch\n", Some((2, 39))),
+            Some(Format::Tar)
+        );
+        // A distro we have never tested gets the page, not a package that may
+        // not install.
+        assert_eq!(detect("ID=gentoo\n", Some((2, 40))), None);
+    }
+
+    #[test]
+    fn glibc_is_read_from_the_ldd_headline() {
+        assert_eq!(
+            glibc_version("ldd (GNU libc) 2.39\nCopyright (C) 2024 Free Software Foundation"),
+            Some((2, 39))
+        );
+        assert_eq!(
+            glibc_version("ldd (Ubuntu GLIBC 2.35-0ubuntu3) 2.35"),
+            Some((2, 35))
+        );
+        assert_eq!(glibc_version(""), None);
+    }
+
+    #[test]
+    fn the_checksum_is_taken_only_for_the_file_we_asked_for() {
+        let deb = "a".repeat(64);
+        let rpm = "b".repeat(64);
+        let sums =
+            format!("{deb}  ibus-mangrs_1.3.5_amd64.deb\n{rpm}  ibus-mangrs-1.3.5-1.x86_64.rpm\n");
+        assert_eq!(
+            checksum_for(&sums, "ibus-mangrs_1.3.5_amd64.deb").as_deref(),
+            Some(deb.as_str())
+        );
+        assert_eq!(
+            checksum_for(&sums, "ibus-mangrs-1.3.5-1.x86_64.rpm").as_deref(),
+            Some(rpm.as_str())
+        );
+        assert_eq!(checksum_for(&sums, "ibus-mangrs_9.9.9_amd64.deb"), None);
+        // A truncated digest is not a match: it would pass any file.
+        let short = format!("abcd  ibus-mangrs_1.3.5_amd64.deb\n");
+        assert_eq!(checksum_for(&short, "ibus-mangrs_1.3.5_amd64.deb"), None);
+    }
+}

@@ -137,6 +137,7 @@ fn gtk_widget_scenarios() {
     the_merged_rows_fit_the_window_width();
     the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
+    the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
     every_switch_triggers_save();
@@ -2785,6 +2786,29 @@ fn every_sidebar_row_names_a_page() {
         .map(|row| row.widget_name().to_string())
         .collect();
     assert!(!names.is_empty(), "the sidebar has rows");
+    // The update icon rides on the About row and stays hidden until a check
+    // finds a release: an offer on every launch would be noise.
+    let update = descendants::<gtk4::Button>(win.upcast_ref())
+        .into_iter()
+        .find(|button| button.has_css_class("update-badge"))
+        .expect("the update icon on the About row");
+    assert!(!update.is_visible(), "no release, no icon");
+    // Reported once, from a window that said "Cập nhật 1.4.0": a label on this
+    // button replaces the circle, so the child has to stay the icon.
+    assert!(
+        update
+            .child()
+            .is_some_and(|child| child.is::<gtk4::Image>()),
+        "the badge carries an icon, never text"
+    );
+    let about = descendants::<gtk4::ListBoxRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.widget_name() == "about")
+        .expect("the About row");
+    assert!(
+        update.is_ancestor(&about),
+        "the update icon belongs to the About row, not a row of its own"
+    );
     for name in names {
         assert!(!name.is_empty(), "a sidebar row carries no page name");
         assert!(
@@ -3425,6 +3449,39 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         "an installed model keeps its row but offers no download"
     );
     std::fs::remove_file(&stand_in).unwrap();
+}
+
+/// The general tab's last row is the only on-demand check: the sidebar badge
+/// appears a day late by design, so the window needs one place that asks now.
+fn the_general_tab_offers_an_update_check() {
+    let ui = widgets();
+    let page = pages::typing::build(&ui);
+    let title = crate::gui::text::t("update.check_title", "Kiểm tra phiên bản mới");
+    let row = descendants::<adw::ActionRow>(page.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == title)
+        .expect("the check row");
+    assert!(
+        row.subtitle().is_some_and(|text| !text.is_empty()),
+        "the row says what it asks and where"
+    );
+    let button = descendants::<gtk4::Button>(row.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the check button");
+    assert_eq!(
+        button.label().unwrap_or_default(),
+        crate::gui::text::t("update.check_button", "Kiểm tra ngay")
+    );
+    assert!(
+        button.tooltip_text().is_some(),
+        "the button explains itself"
+    );
+    assert!(button.is_sensitive());
+    assert!(
+        !button.has_css_class("flat") && !button.has_css_class("suggested-action"),
+        "the button wears the window's own button background, not an accent colour"
+    );
 }
 
 /// Every switch wired by `wire_switch_saves` must fire the save funnel
