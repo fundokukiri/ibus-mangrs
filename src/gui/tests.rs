@@ -3352,15 +3352,34 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         rows.iter().any(|row| row == &model_row),
         "{model_row} vanished with its header: {rows:?}"
     );
-    for expected in ["Kiểm tra nhanh", "Hệ thống"] {
-        assert!(
-            titles.iter().any(|title| title == expected),
-            "{expected} is missing from {titles:?}"
+    assert!(
+        titles.iter().any(|title| title == "Kiểm tra nhanh"),
+        "the check group keeps its header: {titles:?}"
+    );
+    // Both columns must start at the same height, so neither of their first
+    // groups may carry a header: a title sits above the card and pushes that
+    // card down.
+    let columns = descendants::<gtk4::Box>(overlay.upcast_ref())
+        .into_iter()
+        .find(|box_| box_.is_homogeneous() && box_.orientation() == Orientation::Horizontal)
+        .expect("the two columns");
+    for (side, column) in [
+        ("left", columns.first_child()),
+        ("right", columns.last_child()),
+    ] {
+        let first = column
+            .and_then(|c| c.first_child())
+            .and_then(|c| c.downcast::<adw::PreferencesGroup>().ok())
+            .unwrap_or_else(|| panic!("{side} column starts with a group"));
+        assert_eq!(
+            first.title(),
+            "",
+            "the {side} column starts under a header, which misaligns the two cards"
         );
     }
     let mut order = titles.iter();
     let mut last = 0;
-    for expected in ["Kiểm tra nhanh", "Hệ thống"] {
+    for expected in ["Kiểm tra nhanh"] {
         let at = order
             .by_ref()
             .position(|title| title == expected)
@@ -3406,20 +3425,6 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         "an installed model keeps its row but offers no download"
     );
     std::fs::remove_file(&stand_in).unwrap();
-    // Both columns start at the top, so a right column taller than the left
-    // leaves a ragged bottom under "Hệ thống" — reported once, when the model
-    // row's subtitle wrapped its whole path onto a second line.
-    let columns = descendants::<gtk4::Box>(overlay.upcast_ref())
-        .into_iter()
-        .find(|box_| box_.is_homogeneous() && box_.orientation() == Orientation::Horizontal)
-        .expect("the two columns");
-    let height = |column: &gtk4::Widget| column.measure(Orientation::Vertical, 313).1;
-    let left = height(&columns.first_child().expect("left"));
-    let right = height(&columns.last_child().expect("right"));
-    assert!(
-        right <= left,
-        "the right column is {right} px against {left} on the left"
-    );
 }
 
 /// Every switch wired by `wire_switch_saves` must fire the save funnel
