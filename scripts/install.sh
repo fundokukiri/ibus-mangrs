@@ -16,6 +16,20 @@ bin="$here/target/release/ibus-engine-mangrs"
     exit 1
 }
 
+# Package data is replaced only when its bytes changed: a re-run of the
+# installer should not rewrite mtimes, rebuild the icon cache or reload udev for
+# a tree that is already in place. Returns 1 when the destination was left
+# alone, so a caller can skip the work that hangs off a change.
+install_if_changed() {
+    mode=$1 src=$2 dst=$3
+    if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
+        echo "already up to date: $dst"
+        return 1
+    fi
+    install -Dm"$mode" "$src" "$dst"
+    return 0
+}
+
 # Prediction model: per user, in the config dir the engine reads, so nothing
 # search-wide is installed and no account shares another's copy. Under sudo the
 # model belongs to the user who ran sudo, not to root.
@@ -64,24 +78,36 @@ rm -f "$COMPONENT_DIR/ibus-mangrs.xml" \
 
 # IBus runs engines as the logged-in user, not as root, so the binary must be
 # world-readable and executable.
-install -Dm755 "$bin" "$LIBDIR/ibus-engine-mangrs"
-install -Dm644 "$here/data/system/mangrs.xml" "$COMPONENT_DIR/mangrs.xml"
+install_if_changed 755 "$bin" "$LIBDIR/ibus-engine-mangrs" || true
+install_if_changed 644 "$here/data/system/mangrs.xml" "$COMPONENT_DIR/mangrs.xml" || true
 
 # Rebuild the registry cache; without -t refresh the daemon serves the old list.
 ibus write-cache --system 2>/dev/null || true
 
 # App icon + desktop entry for the settings window (the Wayland window icon
 # comes from the desktop file matching the app id, not from the binary).
-install -Dm644 "$here/data/icons/logo.png"     "$PREFIX/share/icons/hicolor/512x512/apps/mangrs.png"
-install -Dm644 "$here/data/system/org.freedesktop.IBus.mangrs.desktop"     "$PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
+icon_changed=0
+if install_if_changed 644 "$here/data/icons/logo.png" \
+    "$PREFIX/share/icons/hicolor/512x512/apps/mangrs.png"; then
+    icon_changed=1
+fi
+desktop_changed=0
+if install_if_changed 644 "$here/data/system/org.freedesktop.IBus.mangrs.desktop" \
+    "$PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"; then
+    desktop_changed=1
+fi
 # GTK4 ships the tool as gtk4-update-icon-cache; the GTK3 name only exists
 # where GTK3 is installed, so try both instead of silently skipping the cache.
-if command -v gtk4-update-icon-cache >/dev/null; then
-    gtk4-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
-elif command -v gtk-update-icon-cache >/dev/null; then
-    gtk-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+if [ "$icon_changed" = 1 ]; then
+    if command -v gtk4-update-icon-cache >/dev/null; then
+        gtk4-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+    elif command -v gtk-update-icon-cache >/dev/null; then
+        gtk-update-icon-cache -f -t "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+    fi
 fi
-update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+if [ "$desktop_changed" = 1 ]; then
+    update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
+fi
 
 # The model ships as 1 MiB parts and is joined here: the parts sort correctly by
 # name, and a temp copy keeps the checkout free of root-owned files.
@@ -140,9 +166,15 @@ for legacy in /etc/udev/rules.d/80-uinput.rules "$PREFIX/lib/udev/rules.d/80-uin
 done
 
 if [ -f "$rule_src" ]; then
-    install -Dm644 "$rule_src" "$rule_dst"
-    udevadm control --reload-rules ||
+    rule_changed=0
+    if install_if_changed 644 "$rule_src" "$rule_dst"; then
+        rule_changed=1
+    fi
+    if [ "$rule_changed" = 0 ]; then
+        echo "uinput rule already in place: $rule_dst"
+    elif ! udevadm control --reload-rules; then
         echo "warning: udevadm control --reload-rules failed" >&2
+    fi
     # Distros like Arch never autoload uinput: without the module /dev/uinput
     # cannot be opened and the trigger below matches nothing.
     modprobe uinput 2>/dev/null ||

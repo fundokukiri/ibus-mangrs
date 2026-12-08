@@ -1040,18 +1040,38 @@ fn model_row(
     added: &mut Vec<adw::ActionRow>,
     overlay: &adw::ToastOverlay,
 ) {
-    let row = adw::ActionRow::new();
-    row.set_title(&t("misc.debug_model_title", "Model gợi ý từ"));
-    match crate::predict::located_path() {
-        Some(path) => row.set_subtitle(&path.display().to_string()),
-        None => row.set_subtitle(&t(
-            "misc.debug_model_missing",
-            "Chưa cài — gợi ý từ sẽ không chạy",
-        )),
+    let row = adw::ActionRow::builder()
+        .title(t("misc.debug_model_title", "Model gợi ý từ"))
+        .build();
+    // The path rides in a suffix label like the other rows carry their value: a
+    // subtitle wraps the whole ~45-character path onto a second line and made
+    // the right column taller than the left one.
+    let installed = crate::predict::located_path();
+    let value = gtk4::Label::new(Some(
+        &installed
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| {
+                t(
+                    "misc.debug_model_missing",
+                    "Chưa cài — gợi ý từ sẽ không chạy",
+                )
+            }),
+    ));
+    value.add_css_class("monospace");
+    value.add_css_class("dim-label");
+    value.set_xalign(1.0);
+    value.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
+    value.set_max_width_chars(28);
+    value.set_valign(gtk4::Align::Center);
+    value.set_selectable(true);
+    if let Some(path) = &installed {
+        value.set_tooltip_text(Some(&path.display().to_string()));
     }
+    row.add_suffix(&value);
     // The button only appears when there is something to fetch: an installed
     // model makes it a no-op that misreads as "update me".
-    if crate::predict::located_path().is_none() {
+    if installed.is_none() {
         let button = gtk4::Button::with_label(&t("model.ask_install", "Tải về"));
         button.add_css_class("flat");
         button.set_valign(gtk4::Align::Center);
