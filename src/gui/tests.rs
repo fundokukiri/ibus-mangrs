@@ -3406,6 +3406,20 @@ fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         "an installed model keeps its row but offers no download"
     );
     std::fs::remove_file(&stand_in).unwrap();
+    // Both columns start at the top, so a right column taller than the left
+    // leaves a ragged bottom under "Hệ thống" — reported once, when the model
+    // row's subtitle wrapped its whole path onto a second line.
+    let columns = descendants::<gtk4::Box>(overlay.upcast_ref())
+        .into_iter()
+        .find(|box_| box_.is_homogeneous() && box_.orientation() == Orientation::Horizontal)
+        .expect("the two columns");
+    let height = |column: &gtk4::Widget| column.measure(Orientation::Vertical, 313).1;
+    let left = height(&columns.first_child().expect("left"));
+    let right = height(&columns.last_child().expect("right"));
+    assert!(
+        right <= left,
+        "the right column is {right} px against {left} on the left"
+    );
 }
 
 /// Every switch wired by `wire_switch_saves` must fire the save funnel

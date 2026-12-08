@@ -584,6 +584,28 @@ mod tests {
         body[..end].contains("/usr/share")
     }
 
+    #[test]
+    fn the_installer_leaves_identical_files_alone() {
+        // Re-running the installer rewrote the engine, the component, the icon
+        // and the udev rule every time, which moved their mtimes and reloaded
+        // udev for a tree that was already in place.
+        let install = std::fs::read_to_string("scripts/install.sh").expect("scripts/install.sh");
+        assert!(
+            install.contains("cmp -s \"$src\" \"$dst\""),
+            "install.sh needs the content check before writing anything"
+        );
+        for written in [
+            "install_if_changed 755 \"$bin\"",
+            "install_if_changed 644 \"$here/data/system/mangrs.xml\"",
+            "install_if_changed 644 \"$here/data/icons/logo.png\"",
+            "install_if_changed 644 \"$rule_src\"",
+        ] {
+            assert!(install.contains(written), "{written} bypasses the check");
+        }
+        // The clean-up removals stay: a stale file under the old name has to go.
+        assert!(install.contains("rm -f \"$COMPONENT_DIR/ibus-mangrs.xml\""));
+    }
+
     fn scratch_dir(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("mangrs-predict-{name}-{}", std::process::id()));
