@@ -476,18 +476,21 @@ mod tests {
             "a plain-http check is a downgrade"
         );
         assert!(SITE_URL.ends_with("/version.json"));
-        let site =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mangrs-site/version.json");
-        let text = std::fs::read_to_string(&site).expect("mangrs-site/version.json");
-        let release: Release = serde_json::from_str(&text).expect("the site file parses");
-        assert!(
-            parse_version(&release.version).is_some(),
-            "the site carries a version the app can compare: {release:?}"
-        );
-        assert!(
-            release.url.starts_with("https://"),
-            "the link behind the button: {release:?}"
-        );
+        // The site source is private and never part of the public tree this
+        // suite also runs in (CI caught exactly that), so the shipped file is
+        // only inspected where it exists.
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("mangrs-site/version.json");
+        if let Ok(text) = std::fs::read_to_string(&site) {
+            let release: Release = serde_json::from_str(&text).expect("the site file parses");
+            assert!(
+                parse_version(&release.version).is_some(),
+                "the site carries a version the app can compare: {release:?}"
+            );
+            assert!(
+                release.url.starts_with("https://"),
+                "the link behind the button: {release:?}"
+            );
+        }
     }
 
     #[test]
