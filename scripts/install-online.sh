@@ -1,8 +1,10 @@
 #!/bin/sh
-# One-line online installer: auto-installs dependencies, downloads the source,
-# builds, and installs.
+# One-line online installer. Installs the compiled package of the newest
+# release when the distro has one, and falls back to building from source when
+# it does not (or when --source asks for it).
 #
 #   curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
+#   ... | sh -s -- --source     # always build from source
 #
 # Installs everything the build needs on Debian/Ubuntu (apt), Arch (pacman),
 # Fedora (dnf) and openSUSE (zypper): build toolchain, IBus, GTK4, DBus
@@ -29,15 +31,18 @@ die() {
 }
 
 DEMO=${MANGRS_DEMO:-}
+PREFER_SOURCE=${MANGRS_SOURCE_INSTALL:-}
 for arg in "$@"; do
     case "$arg" in
         --demo) DEMO=1 ;;
+        --source) PREFER_SOURCE=1 ;;
         -h|--help)
-            echo "usage: install-online.sh [--demo]"
-            echo "  --demo  simulate the whole install; nothing is installed or touched"
+            echo "usage: install-online.sh [--demo] [--source]"
+            echo "  --demo    simulate the whole install; nothing is installed or touched"
+            echo "  --source  build from source instead of installing the compiled package"
             exit 0
             ;;
-        *) die "unknown option '$arg': usage install-online.sh [--demo]" ;;
+        *) die "unknown option '$arg': usage install-online.sh [--demo] [--source]" ;;
     esac
 done
 
@@ -120,6 +125,133 @@ else
     SUDO=sudo
 fi
 
+# ---- enable the input source (GNOME) ----
+# The one-liner promises a working keyboard when it returns: put MăngRS first
+# in the GNOME input sources instead of asking for the Settings dance. Other
+# desktops keep the printed manual step.
+enable_gnome_input_source() {
+    if [ -n "$DEMO" ]; then
+        return 0
+    fi
+    command -v gsettings >/dev/null || return 0
+    current=$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) || return 0
+    case "$current" in
+        *"ibus-mangrs"*)
+            echo ">> GNOME input sources already contain MăngRS"
+            return 0
+            ;;
+    esac
+    # "@a(ss) [('xkb', 'us')]" -> "('xkb', 'us')" (the type annotation and the
+    # brackets do not survive a plain string append; strip in this exact order
+    # or the bracket hides behind the padding space)
+    list=${current#*@a\(ss\)}
+    list=${list# }
+    list=${list#[}
+    list=${list%]}
+    list=${list% }
+    if [ -z "$(printf '%s' "$list" | tr -d ' ')" ]; then
+        new="[('ibus', 'ibus-mangrs')]"
+    else
+        new="[('ibus', 'ibus-mangrs'), $list]"
+    fi
+    if gsettings set org.gnome.desktop.input-sources sources "$new" 2>/dev/null; then
+        echo ">> MăngRS put first in GNOME input sources"
+    fi
+}
+
+# The closing words, shared by the package path and the source path.
+finish_message() {
+    echo
+    echo "done. enable the input source:"
+    echo "  GNOME: done automatically above — switch with Super+Space if needed"
+    echo "  other desktops: Settings -> Keyboard -> Input Sources -> + -> Vietnamese -> MăngRS"
+    echo "  (log out and back in once if the installer removed you from the input group)"
+    if [ -n "$RUSTUP_INSTALLED" ]; then
+        echo "  (Rust was installed via rustup and stays; remove with 'rustup self uninstall' if unwanted)"
+    fi
+    if [ -n "$DEMO" ]; then
+        echo "demo complete — nothing was installed"
+    fi
+}
+
+# ---- the compiled package of the newest release ----
+# The release publishes a .deb, a Debian 12 .deb, a .rpm and a tarball with a
+# prebuilt engine, next to SHA256SUMS. Installing one of those needs no
+# toolchain and takes seconds; --source skips this on purpose.
+if [ -z "$DEMO" ]; then
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+fi
+
+release_version() {
+    curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+        | sed -n 's/.*"tag_name": *"v\{0,1\}\([0-9][0-9.]*\)".*/\1/p' | head -1
+}
+
+# Debian 12 runs glibc 2.36 and cannot install the full package.
+glibc_older_than_239() {
+    ver=$(ldd --version 2>/dev/null | head -1 | awk '{print $NF}')
+    awk -v v="$ver" 'BEGIN { split(v, a, "."); exit !((a[1] < 2) || (a[1] == 2 && a[2] < 39)) }'
+}
+
+prebuilt_asset() {
+    case "$DISTRO" in
+        debian)
+            if glibc_older_than_239; then
+                echo "ibus-mangrs_${1}.bookworm_amd64.deb"
+            else
+                echo "ibus-mangrs_${1}_amd64.deb"
+            fi
+            ;;
+        fedora|suse) echo "ibus-mangrs-${1}-1.x86_64.rpm" ;;
+        arch) echo "ibus-mangrs-v${1}-x86_64-linux.tar.gz" ;;
+        *) return 1 ;;
+    esac
+}
+
+# 0 when a verified package was installed, 1 when the caller should build.
+try_prebuilt() {
+    ver=$(release_version)
+    [ -n "$ver" ] || { echo ">> no release found"; return 1; }
+    asset=$(prebuilt_asset "$ver") || { echo ">> no package is published for $DISTRO"; return 1; }
+    echo ">> newest release: v$ver ($asset)"
+    if [ -n "$DEMO" ]; then
+        echo "(demo) would install $asset from v$ver, no build"
+        return 1
+    fi
+    dir="$tmp/prebuilt"
+    mkdir -p "$dir"
+    base="https://github.com/$REPO/releases/download/v$ver"
+    curl -fsSL -o "$dir/$asset" "$base/$asset" || { echo ">> package download failed"; return 1; }
+    curl -fsSL -o "$dir/SHA256SUMS" "$base/SHA256SUMS" || {
+        echo ">> the release publishes no checksums; refusing to install it"
+        return 1
+    }
+    if ! (cd "$dir" && grep -F " $asset" SHA256SUMS > one.txt && sha256sum -c one.txt >/dev/null); then
+        echo ">> checksum mismatch: the download is not the published file"
+        return 1
+    fi
+    echo ">> checksum verified"
+    case "$asset" in
+        *.deb)
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "$dir/$asset" || return 1
+            ;;
+        *.rpm)
+            if [ "$DISTRO" = suse ]; then
+                $SUDO zypper --non-interactive install "$dir/$asset" || return 1
+            else
+                $SUDO dnf install -y "$dir/$asset" || return 1
+            fi
+            ;;
+        *.tar.gz)
+            tar -xzf "$dir/$asset" -C "$dir" || return 1
+            ( cd "$dir"/ibus-mangrs-v*-x86_64-linux && $SUDO ./scripts/install.sh ) || return 1
+            ;;
+        *) return 1 ;;
+    esac
+    return 0
+}
+
 # ---- package helpers ----
 pkg_installed() {
     case "$DISTRO" in
@@ -193,6 +325,29 @@ case "$DISTRO" in
             libadwaita-devel desktop-file-utils"
         ;;
 esac
+
+# ---- package first, source only when needed ----
+if [ -n "$PREFER_SOURCE" ]; then
+    echo ">> --source: building from source"
+else
+    step "Installing the compiled package"
+    if try_prebuilt; then
+        ok
+        step "Configuring GNOME input source"
+        enable_gnome_input_source
+        ok
+        step "Restarting IBus"
+        if [ -n "$DEMO" ]; then
+            sleep 0.5
+        else
+            ibus-daemon -r --replace 2>/dev/null || ibus restart 2>/dev/null || true
+        fi
+        ok
+        finish_message
+        exit 0
+    fi
+    echo ">> no package to install here; building from source"
+fi
 
 step "Preparing dependencies"
 # shellcheck disable=SC2086
@@ -295,40 +450,6 @@ cleanup_build_deps() {
     esac
 }
 
-# ---- enable the input source (GNOME) ----
-# The one-liner promises a working keyboard when it returns: put MăngRS first
-# in the GNOME input sources instead of asking for the Settings dance. Other
-# desktops keep the printed manual step.
-enable_gnome_input_source() {
-    if [ -n "$DEMO" ]; then
-        return 0
-    fi
-    command -v gsettings >/dev/null || return 0
-    current=$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) || return 0
-    case "$current" in
-        *"ibus-mangrs"*)
-            echo ">> GNOME input sources already contain MăngRS"
-            return 0
-            ;;
-    esac
-    # "@a(ss) [('xkb', 'us')]" -> "('xkb', 'us')" (the type annotation and the
-    # brackets do not survive a plain string append; strip in this exact order
-    # or the bracket hides behind the padding space)
-    list=${current#*@a\(ss\)}
-    list=${list# }
-    list=${list#[}
-    list=${list%]}
-    list=${list% }
-    if [ -z "$(printf '%s' "$list" | tr -d ' ')" ]; then
-        new="[('ibus', 'ibus-mangrs')]"
-    else
-        new="[('ibus', 'ibus-mangrs'), $list]"
-    fi
-    if gsettings set org.gnome.desktop.input-sources sources "$new" 2>/dev/null; then
-        echo ">> MăngRS put first in GNOME input sources"
-    fi
-}
-
 # ---- download (a real percentage bar when the size is known) ----
 download_src() {
     url="https://github.com/$REPO/archive/refs/heads/$REF.tar.gz"
@@ -375,10 +496,6 @@ download_src() {
 
 # ---- download, build, install ----
 step "Downloading source"
-if [ -z "$DEMO" ]; then
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-fi
 download_src
 ok
 if [ -z "$DEMO" ]; then
@@ -417,15 +534,4 @@ else
     ibus-daemon -r --replace 2>/dev/null || ibus restart 2>/dev/null || true
 fi
 ok
-
-echo
-echo "done. enable the input source:"
-echo "  GNOME: done automatically above — switch with Super+Space if needed"
-echo "  other desktops: Settings -> Keyboard -> Input Sources -> + -> Vietnamese -> MăngRS"
-echo "  (log out and back in once if the installer removed you from the input group)"
-if [ -n "$RUSTUP_INSTALLED" ]; then
-    echo "  (Rust was installed via rustup and stays; remove with 'rustup self uninstall' if unwanted)"
-fi
-if [ -n "$DEMO" ]; then
-    echo "demo complete — nothing was installed"
-fi
+finish_message

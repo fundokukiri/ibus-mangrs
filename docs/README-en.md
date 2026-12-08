@@ -37,7 +37,10 @@ it is).
 ### One line (online)
 
 Downloads the source, builds and installs; missing dependencies are installed too, so only
-`curl` (or `wget`) and `sudo` are needed up front. The `/dev/uinput` udev rule is set up (the
+By default it installs the **compiled package** of the newest release (`.deb`, `.rpm`, or the
+tarball with a prebuilt engine on Arch), verifies its SHA-256 and installs it — no Rust, done in
+seconds. A distro without a package falls back to downloading and building the source; pass
+`--source` to build from source anyway. `curl` (or `wget`) and `sudo` are needed up front. The `/dev/uinput` udev rule is set up (the
 session's user gets the device through logind, no group membership) and the `uinput` module is
 loaded right away and at every boot, build-only packages
 installed by the run are removed afterwards, and re-running installs nothing twice. `--demo`
