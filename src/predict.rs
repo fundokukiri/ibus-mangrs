@@ -585,6 +585,32 @@ mod tests {
     }
 
     #[test]
+    fn the_online_installer_prefers_the_compiled_package() {
+        // Building on the user's machine takes minutes and needs a toolchain;
+        // the release already ships the same code, so the script takes the
+        // package first and only builds when there is none (or --source).
+        let script = std::fs::read_to_string("scripts/install-online.sh")
+            .expect("scripts/install-online.sh");
+        assert!(script.contains("--source"), "no way to ask for a build");
+        assert!(
+            script.contains("releases/latest/download")
+                || script.contains("releases/download/v$ver")
+        );
+        assert!(
+            script.contains("sha256sum -c"),
+            "a package must be verified before it is installed"
+        );
+        let attempt = script.find("try_prebuilt").expect("the package attempt");
+        let deps = script
+            .find("step \"Preparing dependencies\"")
+            .expect("the dependency step");
+        assert!(
+            attempt < deps,
+            "the package is tried before any build dependency is installed"
+        );
+    }
+
+    #[test]
     fn the_installer_leaves_identical_files_alone() {
         // Re-running the installer rewrote the engine, the component, the icon
         // and the udev rule every time, which moved their mtimes and reloaded
