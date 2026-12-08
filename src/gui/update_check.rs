@@ -367,9 +367,8 @@ pub(crate) fn check_group(overlay: &adw::ToastOverlay) -> adw::PreferencesGroup 
             match answer {
                 Answer::Newer(release) => offer(&row, &release),
                 Answer::Current => {
-                    let text = t("update.up_to_date", "Bạn đang dùng bản mới nhất ({v}).")
-                        .replace("{v}", &current_version());
-                    let toast = adw::Toast::new(&text);
+                    let toast =
+                        adw::Toast::new(&t("update.up_to_date", "Không có cập nhật phiên bản mới"));
                     toast.set_timeout(5);
                     overlay.add_toast(toast);
                 }
