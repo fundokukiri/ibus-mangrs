@@ -319,9 +319,25 @@ fn window_of(anchor: &impl IsA<gtk4::Widget>) -> Option<adw::ApplicationWindow> 
         .and_then(|root| root.downcast::<adw::ApplicationWindow>().ok())
 }
 
-/// The button at the foot of the general tab: check now, then either the popup
-/// or a toast that says there is nothing to install.
-pub(crate) fn check_group(overlay: &adw::ToastOverlay) -> adw::PreferencesGroup {
+/// One line of news, in a dialog: a toast added to a page that is not the one
+/// on screen is never drawn, and the answer to a button press has to land.
+fn say(anchor: &impl IsA<gtk4::Widget>, heading: &str, body: &str) {
+    let Some(window) = window_of(anchor) else {
+        return;
+    };
+    let dialog = adw::AlertDialog::builder()
+        .heading(heading)
+        .body(body)
+        .build();
+    dialog.add_response("close", &t("update.close", "Đóng"));
+    dialog.set_default_response(Some("close"));
+    dialog.set_close_response("close");
+    dialog.present(Some(&window));
+}
+
+/// The button at the foot of the general tab: check now, then either the release
+/// popup or a dialog that says there is nothing to install.
+pub(crate) fn check_group() -> adw::PreferencesGroup {
     let row = adw::ActionRow::builder()
         .title(t("update.check_title", "Kiểm tra phiên bản mới"))
         .subtitle(t(
@@ -342,7 +358,6 @@ pub(crate) fn check_group(overlay: &adw::ToastOverlay) -> adw::PreferencesGroup 
     row.add_suffix(&button);
 
     let anchor_row = row.clone();
-    let overlay = overlay.clone();
     let idle = gtk4::Label::new(None);
     button.connect_clicked(move |button| {
         button.set_sensitive(false);
@@ -352,7 +367,6 @@ pub(crate) fn check_group(overlay: &adw::ToastOverlay) -> adw::PreferencesGroup 
             let _ = tx.send(check_now());
         });
         let row = anchor_row.clone();
-        let overlay = overlay.clone();
         let button_for_poll = button.clone();
         gtk4::glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
             let answer = match rx.try_recv() {
@@ -366,20 +380,23 @@ pub(crate) fn check_group(overlay: &adw::ToastOverlay) -> adw::PreferencesGroup 
             button_for_poll.set_label(&t("update.check_button", "Kiểm tra ngay"));
             match answer {
                 Answer::Newer(release) => offer(&row, &release),
-                Answer::Current => {
-                    let toast =
-                        adw::Toast::new(&t("update.up_to_date", "Không có cập nhật phiên bản mới"));
-                    toast.set_timeout(5);
-                    overlay.add_toast(toast);
-                }
-                Answer::Failed => {
-                    let toast = adw::Toast::new(&t(
+                Answer::Current => say(
+                    &row,
+                    &t("update.up_to_date", "Không có cập nhật phiên bản mới"),
+                    &t(
+                        "update.up_to_date_body",
+                        "Bạn đang chạy bản mới nhất, {v}. Khi có bản mới, cửa sổ sẽ báo lúc mở.",
+                    )
+                    .replace("{v}", &current_version()),
+                ),
+                Answer::Failed => say(
+                    &row,
+                    &t("update.failed_title", "Không kiểm tra được"),
+                    &t(
                         "update.check_failed",
                         "Không kiểm tra được — thử lại khi có mạng.",
-                    ));
-                    toast.set_timeout(5);
-                    overlay.add_toast(toast);
-                }
+                    ),
+                ),
             }
             gtk4::glib::ControlFlow::Break
         });
