@@ -194,3 +194,18 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   differ from the default and the last 100 log lines. The eye beside it replaces the text you typed
   with `***` while it is crossed.
 - The log file lives at `~/.cache/ibus-mangrs/debug.log` and moves to `debug.log.old` past 5 MB.
+
+## Prediction model and updates
+
+- **The prediction model** (~100 MB) downloads from the window itself: turning _Gợi ý từ khi gõ_ on
+  with no model present asks first, then fetches it with a progress bar and a _Huỷ_ button (cancelling
+  or answering _Để sau_ switches the row back off). The _Model gợi ý từ_ row on the _Gỡ lỗi_ page
+  carries its own _Tải về_ button, shown only while no model is installed. The model lives in
+  `~/.config/ibus-mangrs/model/`, needs no root, may keep several versions, and the engine uses the
+  highest version number.
+- **Update check**: the _Giới thiệu_ row in the sidebar shows a round cyan badge when a release is
+  out; clicking it opens a _Đã có bản x.y.z_ dialog with _Huỷ_ and _Cập nhật ngay_. The _Chung_ tab
+  adds a _Kiểm tra phiên bản mới_ row with a _Kiểm tra ngay_ button, which checks immediately instead
+  of waiting for the daily look and answers with a toast when nothing is new. _Cập nhật ngay_ fetches
+  the package for this machine, verifies its SHA-256 against the release's `SHA256SUMS` and only then
+  installs it (Arch: `install.sh` under `pkexec`); a distro without a package gets the download page.

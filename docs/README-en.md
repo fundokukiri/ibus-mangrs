@@ -117,6 +117,14 @@ submodule pointing there), so cloning needs `git clone --recurse-submodules`.
 engine still installs — only word suggestions are lost. `uninstall.sh` keeps the model and your
 `~/.config/ibus-mangrs`.
 
+### Updating
+
+The settings window checks on its own: the **Giới thiệu** row in the sidebar shows a round cyan badge
+when a release is out, and the **Chung** tab carries a **Kiểm tra phiên bản mới** row with a
+**Kiểm tra ngay** button. **Cập nhật ngay** fetches the package for this machine, verifies its SHA-256
+against the release's `SHA256SUMS` and only then installs it; a distro without a package gets the
+download page. A source install updates with `git pull` and `sudo ./scripts/install.sh` as before.
+
 ### /dev/uinput permissions (manual fallback)
 
 The engine presses **real Backspace keys** through `/dev/uinput` for apps that cannot delete

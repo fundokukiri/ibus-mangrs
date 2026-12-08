@@ -30,8 +30,18 @@ larger than what those channels already give an ordinary process of the account.
 | Commit text | IBus `CommitText` to the focused input context | the focused client only |
 | Write files | `~/.config/ibus-mangrs/`, `~/.cache/ibus-mangrs/`, exports from the settings window | nothing under `/usr`, `/etc`, or another user's home |
 
-The engine opens no network connections. The debug log (`debug_log = true`) is off by default
-and created `0600`; its separate typed-text tier (`debug_log_text`) can contain what you typed.
+The engine opens no network connections. The **settings window** does, for exactly three things and
+only when you use them:
+
+| Task | Sent | Received |
+| --- | --- | --- |
+| Downloading the prediction model | a `GET` for 96 parts from `raw.githubusercontent.com/fundokukiri/ibus-mangrs-model` | the model, accepted only at exactly 99,999,854 bytes before it is written to `~/.config/ibus-mangrs/model/` |
+| Checking for a release | `GET https://mangrs.fundoku.io.vn/version.json`, at most once a day (and when you press **Kiểm tra ngay**) | a version number; nothing beyond the request is sent |
+| Installing a release (when you press **Cập nhật ngay**) | a `GET` for the package and its `SHA256SUMS` from that release | the package, **verified with SHA-256 before anything is run**; a mismatch is deleted |
+
+Every request is HTTPS to GitHub or the project's own site; no machine identifier, no telemetry, no
+typed text. The debug log (`debug_log = true`) is off by default and created `0600`; its separate
+typed-text tier (`debug_log_text`) can contain what you typed.
 
 ## libei on GNOME
 

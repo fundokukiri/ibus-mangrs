@@ -30,7 +30,16 @@ kênh trên đã cho một tiến trình thường của tài khoản.
 | Đưa chữ vào văn bản | IBus `CommitText` tới input context đang focus | chỉ client đang focus |
 | Ghi file | `~/.config/ibus-mangrs/`, `~/.cache/ibus-mangrs/`, các file xuất từ cửa sổ cài đặt | không đụng `/usr`, `/etc`, hay home của người khác |
 
-Engine không mở kết nối mạng nào. Log gỡ lỗi (`debug_log = true`) mặc định tắt, được tạo với
+Engine không mở kết nối mạng nào. **Cửa sổ cài đặt** thì có, đúng ba việc và chỉ khi bạn dùng:
+
+| Việc | Gửi đi | Nhận về |
+| --- | --- | --- |
+| Tải model gợi ý từ | `GET` 96 phần từ `raw.githubusercontent.com/fundokukiri/ibus-mangrs-model` | file model, kiểm đúng 99.999.854 byte rồi mới ghi vào `~/.config/ibus-mangrs/model/` |
+| Kiểm tra cập nhật | `GET https://mangrs.fundoku.io.vn/version.json`, tối đa một lần mỗi ngày (và khi bạn bấm **Kiểm tra ngay**) | số phiên bản; không gửi gì ngoài yêu cầu |
+| Cài bản mới (khi bạn bấm **Cập nhật ngay**) | `GET` gói cài + `SHA256SUMS` của đúng bản phát hành | gói cài, **đối chiếu SHA-256 trước khi cài**; lệch là xoá, không chạy |
+
+Mọi yêu cầu đều là HTTPS tới GitHub hoặc trang chủ của dự án; không có mã định danh máy, không
+telemetry, không gửi nội dung bạn gõ. Log gỡ lỗi (`debug_log = true`) mặc định tắt, được tạo với
 quyền `0600`; tier riêng cho nội dung gõ (`debug_log_text`) mới có thể chứa những gì bạn gõ.
 
 ## libei trên GNOME
