@@ -563,6 +563,9 @@ pub struct Engine {
     /// one strip switch: the model's compounds, single words and next-word
     /// lists all serve under it.
     suggest_words: bool,
+    /// Which languages the strip may offer (`suggest_language`), mirrored like
+    /// the switch above; `both` is the shipped behaviour.
+    suggest_language: crate::config::SuggestLanguageConfig,
     /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
     /// the experimental features.
     dodge_inline_autocomplete: bool,
@@ -819,6 +822,7 @@ impl Engine {
             last_committed_word: None,
             prev_committed_word: None,
             suggest_words: false,
+            suggest_language: crate::config::SuggestLanguageConfig::Both,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             learn_dir: std::path::PathBuf::new(),
@@ -932,6 +936,13 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
+        // The language picker rides the same gate: a closed gate keeps the
+        // shipped both-languages list.
+        self.suggest_language = if experimental {
+            config.suggest_language
+        } else {
+            crate::config::SuggestLanguageConfig::Both
+        };
         self.retone = if experimental {
             config.retone_committed
         } else {
@@ -1771,6 +1782,11 @@ impl Engine {
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
         self.suggest_words = gated("suggest_words", effective.suggest_words);
+        self.suggest_language = if experimental {
+            effective.suggest_language
+        } else {
+            crate::config::SuggestLanguageConfig::Both
+        };
         self.retone = effective.retone_committed;
         if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
             self.retone = crate::config::RetoneMode::Off;
@@ -2615,8 +2631,20 @@ impl Engine {
     /// never drift apart: the pick indexes into the list the strip emitted.
     fn state_a_candidates(&self, word: &str) -> Vec<String> {
         let cap = crate::suggest::MAX_CANDIDATES;
-        let (singles, compounds) = self.vn_material(word);
-        let en = self.en_candidates(word);
+        // A strip pinned to one language never asks the other band: an
+        // English-only editor keeps its slots for English instead of the
+        // Vietnamese syllables of a half-typed word.
+        let wants = |language| self.suggest_language == language;
+        let (singles, compounds) = if wants(crate::config::SuggestLanguageConfig::English) {
+            (Vec::new(), Vec::new())
+        } else {
+            self.vn_material(word)
+        };
+        let en = if wants(crate::config::SuggestLanguageConfig::Vietnamese) {
+            Vec::new()
+        } else {
+            self.en_candidates(word)
+        };
         // A prefix the model knows nothing about is a mistyped word: the
         // embedded syllable table's distance-1 neighbours ("sinhh" finds
         // "sinh") fill the slots the model left empty. The table scan is the
@@ -2626,6 +2654,7 @@ impl Engine {
         let corrections: Vec<(String, u32)> = if singles.is_empty()
             && compounds.is_empty()
             && en.is_empty()
+            && !wants(crate::config::SuggestLanguageConfig::English)
             && word.chars().count() >= 3
         {
             crate::suggest::SuggestTable::embedded()

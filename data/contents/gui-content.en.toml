@@ -282,6 +282,10 @@ line_any = "inside too, line end"
 title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
 
+[rows.suggest_language]
+title = "Suggestion language"
+subtitle = "Which language the strip draws on"
+
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
 subtitle = "Used to type oỏ, now ỏ"

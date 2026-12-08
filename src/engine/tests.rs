@@ -7341,6 +7341,40 @@ fn suggest_digit_still_ends_the_word_and_hides() {
 // --- prediction tier (state A) ---
 
 #[test]
+fn the_strip_offers_only_the_language_it_is_pinned_to() {
+    // A window pinned to one language never sees the other band: the same
+    // prefix `h` finds English words and the Vietnamese band side by side by
+    // default, and one of them at a time once the choice is narrowed.
+    use crate::config::SuggestLanguageConfig;
+    let of = |language| {
+        let mut e = predict_engine(Method::Telex, Mode::Preedit);
+        e.suggest_language = language;
+        let keys = suggest_keys(&mut e, "h");
+        candidates_of(keys.last().unwrap())
+            .expect("the strip opens on h")
+            .clone()
+    };
+    let both = of(SuggestLanguageConfig::Both);
+    assert!(both.iter().any(|word| word == "học"), "{both:?}");
+    assert!(both.iter().any(|word| word == "hello"), "{both:?}");
+    let english = of(SuggestLanguageConfig::English);
+    assert!(english.iter().any(|word| word == "hello"), "{english:?}");
+    assert!(
+        !english.iter().any(|word| word == "học"),
+        "Vietnamese words survive an English-only strip: {english:?}"
+    );
+    let vietnamese = of(SuggestLanguageConfig::Vietnamese);
+    assert!(
+        vietnamese.iter().any(|word| word == "học"),
+        "{vietnamese:?}"
+    );
+    assert!(
+        !vietnamese.iter().any(|word| word == "hello"),
+        "English words survive a Vietnamese-only strip: {vietnamese:?}"
+    );
+}
+
+#[test]
 fn page_one_is_the_most_common_words() {
     // Page 1 fills by how common each candidate is, single words and
     // compounds ranked together: for `h` the compound `học sinh` beats the

@@ -74,6 +74,11 @@ pub struct Config {
     /// default. Serves every preset: the pick keys are `Alt`+digits and
     /// `` ` ``, leaving each preset's own digit tone keys alone.
     pub suggest_words: bool,
+    /// Which languages the strip may suggest in, beside the switch above: an
+    /// English-only editor can keep the strip without Vietnamese words
+    /// crowding its English ones. No effect while `suggest_words` is off.
+    #[serde(default)]
+    pub suggest_language: SuggestLanguageConfig,
     /// Experimental: a browser's deletes for the ForwardBackspace mode ride
     /// real Backspace keys through the injection backend instead of forwarded
     /// key events. Measured on Ubuntu 26.04 with IBus 1.5.34: Chrome drops both
@@ -798,6 +803,20 @@ pub enum W2uConfig {
     Everywhere,
 }
 
+/// Which languages the suggestion strip may draw on. `both` is the shipped
+/// behaviour: the model's Vietnamese syllables and compounds first, its
+/// English words after them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum SuggestLanguageConfig {
+    #[default]
+    #[serde(rename = "both")]
+    Both,
+    #[serde(rename = "vi")]
+    Vietnamese,
+    #[serde(rename = "en")]
+    English,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BracketConfig {
@@ -1109,6 +1128,7 @@ impl Default for Config {
             retone_committed: RetoneMode::Off,
             retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
+            suggest_language: SuggestLanguageConfig::Both,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
@@ -2190,6 +2210,25 @@ children = ["preedit", "flow"]
         assert!(!c.suggest_words);
         let c: Config = toml::from_str("suggest_words = true").unwrap();
         assert!(c.suggest_words);
+    }
+
+    #[test]
+    fn suggest_language_defaults_to_both_and_reads_its_three_spellings() {
+        // A config written before the key existed keeps the shipped
+        // behaviour, which is both languages.
+        let c: Config = toml::from_str("").unwrap();
+        assert_eq!(c.suggest_language, SuggestLanguageConfig::Both);
+        for (text, want) in [
+            ("suggest_language = \"both\"", SuggestLanguageConfig::Both),
+            (
+                "suggest_language = \"vi\"",
+                SuggestLanguageConfig::Vietnamese,
+            ),
+            ("suggest_language = \"en\"", SuggestLanguageConfig::English),
+        ] {
+            let c: Config = toml::from_str(text).unwrap();
+            assert_eq!(c.suggest_language, want, "{text}");
+        }
     }
 
     #[test]
