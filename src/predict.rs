@@ -559,6 +559,17 @@ mod tests {
             !located_path_fallback_mentions_share(),
             "predict.rs still searches /usr/share"
         );
+        // Under sudo the folder, not only the file, has to end up owned by the
+        // user who types: a root-owned model/ shows a padlock in the file
+        // manager and blocks the settings window from replacing the file.
+        assert!(
+            install.contains(r#"chown -R "$model_user""#),
+            "install.sh must hand the whole model folder to the user"
+        );
+        assert!(
+            install.contains(r#"model_home_dir=$(dirname "$model_dst")"#),
+            "install.sh must create the model folder itself, not through install -D"
+        );
     }
 
     /// The engine reads one place now; a leftover search path is how a machine

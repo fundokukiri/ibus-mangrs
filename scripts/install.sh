@@ -103,10 +103,15 @@ else
             cat "$model_dir/$model_name".part* > "$model_tmp/$model_name"
             model_file="$model_tmp/$model_name"
         fi
-        # Under sudo the file must stay readable for the account that types, not
-        # for root: a root-owned 96 MB model in a user's home breaks the engine.
-        install -Dm644 "$model_file" "$model_dst"
-        [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && chown "$model_user" "$model_dst"
+        model_home_dir=$(dirname "$model_dst")
+        install -d -m755 "$model_home_dir"
+        install -m644 "$model_file" "$model_dst"
+        # Under sudo the whole folder belongs to the account that types: a
+        # root-owned model/ in a user's config shows a padlock and stops the
+        # settings window from ever replacing the file.
+        if [ "$(id -u)" = 0 ]; then
+            chown -R "$model_user" "$model_home_dir"
+        fi
         echo "prediction model installed: $model_dst"
     fi
 fi
