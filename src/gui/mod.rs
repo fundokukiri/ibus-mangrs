@@ -322,6 +322,20 @@ pub(crate) fn mode_label(mode: ModeConfig) -> &'static str {
 }
 
 /// The labels of an ordered mode list, for a combo/dropdown model.
+/// Whether `model` already lists exactly `labels`, which is the case on every
+/// reload that does not touch the visible-mode setting.
+fn holds_labels(model: Option<StringList>, labels: &[&str]) -> bool {
+    let Some(list) = model else {
+        return false;
+    };
+    list.n_items() as usize == labels.len()
+        && (0..list.n_items()).all(|at| {
+            list.item(at)
+                .and_downcast::<gtk4::StringObject>()
+                .is_some_and(|text| text.string().as_str() == labels[at as usize])
+        })
+}
+
 pub(crate) fn mode_labels(choices: &[ModeConfig]) -> Vec<&'static str> {
     choices.iter().map(|m| mode_label(*m)).collect()
 }
@@ -763,10 +777,22 @@ impl Ui {
         let labels = mode_labels(&choices);
         let selected = selected.unwrap_or_else(|| mode_at(&choices, self.mode.selected()));
         let add_selected = mode_at(&choices, self.rule_add_mode_pick.selected());
-        self.mode.set_model(Some(&StringList::new(&labels)));
+        // Leave the model alone when the row already lists these labels:
+        // reinstalling a model under a realised row crashes inside GTK 4.24's
+        // list view (an item it no longer owns gets unparented), and the
+        // live-reload path runs this on every external config edit with the
+        // same list.
+        if !holds_labels(self.mode.model().and_downcast::<StringList>(), &labels) {
+            self.mode.set_model(Some(&StringList::new(&labels)));
+        }
         self.mode.set_selected(mode_index(&choices, selected));
-        self.rule_add_mode_pick
-            .set_model(Some(&StringList::new(&labels)));
+        if !holds_labels(
+            self.rule_add_mode_pick.model().and_downcast::<StringList>(),
+            &labels,
+        ) {
+            self.rule_add_mode_pick
+                .set_model(Some(&StringList::new(&labels)));
+        }
         self.rule_add_mode_pick
             .set_selected(mode_index(&choices, add_selected));
     }
