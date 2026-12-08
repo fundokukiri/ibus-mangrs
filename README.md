@@ -205,13 +205,15 @@ Có lỗi khi gõ thì gửi kèm log — người sửa không đoán được 
 2. Gõ lại đúng chỗ bị lỗi vài lần, rồi **giữ nguyên app đó** mở cửa sổ cài đặt.
 3. Bấm **_Sao chép báo cáo_** (tab _Nhật ký trực tiếp_) — nội dung đã là Markdown để dán thẳng vào
    issue GitHub: mở đầu là kết quả _Kiểm tra nhanh_ ở tab _Thông tin hệ thống_ (`[OK]` /
-   `[CẦN CHÚ Ý]` cho engine, extension, phiên, cách chèn, bản mới), rồi mục _Cách tái hiện_ để trống
-   cho bạn điền (ứng dụng, chế độ gõ, các bước, chữ đã gõ, mong đợi, thực tế), tiếp theo là các hàng
-   môi trường, những mục `config.toml` khác mặc định và 100 dòng nhật ký cuối.
+   `[CẦN CHÚ Ý]` cho engine, extension, phiên, cách chèn, bản mới), tiếp theo là các hàng môi trường,
+   những mục `config.toml` khác mặc định và 100 dòng nhật ký cuối.
 4. Dán vào biểu mẫu báo lỗi <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
 Nếu cần gửi nhiều hơn 100 dòng, đính kèm cả tệp `~/.cache/ibus-mangrs/debug.log` (và
 `debug.log.old` nếu có), thêm `journalctl --user -b | grep -i mangrs`.
+
+Chưa chắc là lỗi, hoặc muốn bàn một đề xuất trước khi mở issue:
+<https://github.com/fundokukiri/ibus-mangrs/discussions>.
 
 Những điều nên biết trước khi gửi:
 

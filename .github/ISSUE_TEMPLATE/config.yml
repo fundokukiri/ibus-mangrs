@@ -3,6 +3,6 @@ contact_links:
   - name: Hướng dẫn cài đặt và sử dụng
     url: https://mangrs.fundoku.io.vn/
     about: Cài đặt, phím tắt, cách lấy báo cáo từ trang Gỡ lỗi.
-  - name: Câu hỏi và trao đổi
-    url: https://github.com/fundokukiri/ibus-mangrs/issues?q=is%3Aissue
-    about: Tìm xem câu hỏi của bạn đã có người hỏi chưa trước khi mở issue mới.
+  - name: Hỏi đáp và ý tưởng
+    url: https://github.com/fundokukiri/ibus-mangrs/discussions
+    about: Câu hỏi cài đặt, cấu hình, hoặc đề xuất còn đang bàn — chưa cần mở issue.

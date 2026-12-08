@@ -186,14 +186,16 @@ A typing bug needs the log — nobody can reconstruct it from a description. Qui
    the three switches under _Advanced settings_ first (that is what turns logging on).
 2. Reproduce the bug a few times, then open the settings window **without closing that
    application**.
-3. Press **_Sao chép báo cáo_**. The clipboard already holds Markdown for a GitHub issue: a
-   _Cách tái hiện_ block left blank for you (application, typing mode, steps, the text you typed,
-   what you expected, what happened), then the environment rows, the `config.toml` entries that
-   differ from the default and the last 100 log lines.
+3. Press **_Sao chép báo cáo_**. The clipboard already holds Markdown for a GitHub issue: the
+   _Kiểm tra nhanh_ findings first, then the environment rows, the `config.toml` entries that differ
+   from the default and the last 100 log lines.
 4. Paste it into the bug report form at <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
 When 100 lines are not enough, attach `~/.cache/ibus-mangrs/debug.log` (and `debug.log.old` if it
 exists), plus `journalctl --user -b | grep -i mangrs`.
+
+Not sure it is a bug, or want to discuss a proposal before opening an issue:
+<https://github.com/fundokukiri/ibus-mangrs/discussions>.
 
 Worth knowing before you send:
 
