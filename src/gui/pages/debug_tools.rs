@@ -266,20 +266,10 @@ fn cell<'a>(sections: &'a [Section], id: &str) -> Option<&'a Cell> {
         .find(|row| row.id == id)
 }
 
-/// The configured backend and the one the log names, joined the way the pill
-/// reads: `auto → uinput`.
+/// The pill reads the engine's choice and the backend the log names, which the
+/// report joins into one row: `auto → uinput`.
 fn backend_cell(sections: &[Section]) -> Option<Cell> {
-    let configured = cell(sections, "backend")?;
-    let actual = cell(sections, "actual")?;
-    let mut joined = configured.clone();
-    joined.value = format!("{} → {}", configured.value, actual.value);
-    // Both rows carry the same warning when they disagree: the pair is the
-    // evidence, and one of them alone says nothing.
-    if actual.status == Status::Warn {
-        joined.status = Status::Warn;
-        joined.hint.clone_from(&actual.hint);
-    }
-    Some(joined)
+    cell(sections, "backend").cloned()
 }
 
 /// The grid's reading order: the local facts first, then the machine, then the
@@ -345,7 +335,7 @@ fn fill_blocks(
 /// The sentences behind the warnings this column shows, once each.
 fn warning_hints(sections: &[Section]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for id in ["extension", "backend", "actual"] {
+    for id in ["extension", "backend"] {
         let Some(row) = cell(sections, id) else {
             continue;
         };

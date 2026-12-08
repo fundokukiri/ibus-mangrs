@@ -1049,17 +1049,19 @@ fn model_row(
             "Chưa cài — gợi ý từ sẽ không chạy",
         )),
     }
-    let button = gtk4::Button::with_label(&t("model.ask_install", "Tải về"));
-    button.add_css_class("flat");
-    button.set_valign(gtk4::Align::Center);
-    {
+    // The button only appears when there is something to fetch: an installed
+    // model makes it a no-op that misreads as "update me".
+    if crate::predict::located_path().is_none() {
+        let button = gtk4::Button::with_label(&t("model.ask_install", "Tải về"));
+        button.add_css_class("flat");
+        button.set_valign(gtk4::Align::Center);
         let anchor = row.clone();
         let overlay = overlay.clone();
         button.connect_clicked(move |_| {
             crate::gui::pages::model_install::start(&anchor, &overlay);
         });
+        row.add_suffix(&button);
     }
-    row.add_suffix(&button);
     group.add(&row);
     added.push(row);
 }
