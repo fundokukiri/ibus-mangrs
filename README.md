@@ -131,6 +131,14 @@ submodule trỏ sang), nên clone cần `git clone --recurse-submodules`. `sudo 
 cũng tải và đặt model giúp; không có mạng thì bỏ qua và bộ gõ vẫn cài xong — chỉ mất gợi ý từ.
 `uninstall.sh` để nguyên model và `~/.config/ibus-mangrs` của bạn.
 
+### Cập nhật bản mới
+
+Cửa sổ cài đặt tự kiểm tra giúp: hàng **Giới thiệu** ở thanh bên hiện một biểu tượng tròn màu cyan khi
+có bản mới, và tab **Chung** có hàng **Kiểm tra phiên bản mới** với nút **Kiểm tra ngay**. Bấm
+**Cập nhật ngay** thì nó tải đúng gói của máy, đối chiếu SHA-256 với `SHA256SUMS` của bản phát hành
+rồi mới cài; distro không có gói thì mở trang tải. Cài từ mã nguồn thì `git pull` rồi
+`sudo ./scripts/install.sh` như trước.
+
 ### Cấp quyền `/dev/uinput` (làm tay)
 
 Bộ gõ nhấn **phím thật** qua `/dev/uinput` cho những app không xoá chữ được qua IBus; thiếu

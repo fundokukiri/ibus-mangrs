@@ -177,11 +177,26 @@ phải phím tắt của MăngRS.
   được không, và có bản mới hơn bản đang chạy không. Báo cáo sao chép mở đầu bằng chính các kết quả
   đó dưới dạng `[OK]` / `[CẦN CHÚ Ý]`.
 - **Ba nhóm thông tin** đọc như phần còn lại của cửa sổ: _Hệ thống_ (phiên bản IBus, extension, hệ
-  điều hành, kernel, DE/WM, phiên), _Cách chèn_ (chế độ gõ toàn cục, backend cấu hình, backend thực
-  tế) và _Tệp_ (`config.toml`, `debug.log`). Cửa sổ rộng thì _Hệ thống_ đứng một cột, _Cách chèn_ và
+  điều hành, kernel, DE/WM, phiên), _Cách chèn_ (chế độ gõ toàn cục, một hàng _Backend_ ghép
+  `lựa chọn → đang dùng`) và _Tệp_ (_Model gợi ý từ_, `config.toml`, `debug.log`); cả ba không có
+  tiêu đề nhóm để hai cột thẳng mép trên. Cửa sổ rộng thì _Hệ thống_ đứng một cột, _Cách chèn_ và
   _Tệp_ xếp cột còn lại; cửa sổ hẹp hơn 720sp thì gập về một cột theo đúng thứ tự đó. Giá trị hiện
   monospace căn phải, cắt giữa bằng `…` khi dài; hàng _Tệp_ có nút mở thư mục chứa.
 - **_Sao chép báo cáo_** tạo Markdown để dán thẳng vào biểu mẫu báo lỗi trên GitHub: kết quả _Kiểm
   tra nhanh_, các hàng môi trường (chỉ hàng đáng xem), những mục `config.toml` khác mặc định và 100
   dòng nhật ký cuối. Nút hình con mắt cạnh đó thay chữ bạn gõ bằng `***` khi đang gạch chéo.
 - Tệp nhật ký nằm ở `~/.cache/ibus-mangrs/debug.log` và tự chuyển sang `debug.log.old` khi quá 5 MB.
+
+## Model gợi ý từ và cập nhật
+
+- **Model gợi ý từ** (~100 MB) tải ngay trong cửa sổ: bật _Gợi ý từ khi gõ_ khi chưa có model thì
+  cửa sổ hỏi rồi tải, có thanh tiến trình và nút _Huỷ_ (huỷ hoặc chọn _Để sau_ thì công tắc tắt lại).
+  Hàng _Model gợi ý từ_ ở trang _Gỡ lỗi_ có nút _Tải về_ riêng, chỉ hiện khi chưa có model. Model nằm
+  ở `~/.config/ibus-mangrs/model/`, không cần root; thư mục giữ được nhiều phiên bản và engine dùng
+  bản có số phiên bản cao nhất.
+- **Kiểm tra cập nhật**: hàng _Giới thiệu_ ở thanh bên hiện một biểu tượng tròn màu cyan khi có bản
+  mới; bấm vào mở hộp thoại _Đã có bản x.y.z_ với hai nút _Huỷ_ và _Cập nhật ngay_. Tab _Chung_ có
+  hàng _Kiểm tra phiên bản mới_ với nút _Kiểm tra ngay_ — kiểm tra ngay, không chờ lần tự động trong
+  ngày; không có bản mới thì báo bằng toast. _Cập nhật ngay_ tải đúng gói của máy, đối chiếu SHA-256
+  với `SHA256SUMS` của bản phát hành rồi mới cài (Arch: chạy `install.sh` qua `pkexec`); máy không có
+  gói phù hợp thì mở trang tải.
