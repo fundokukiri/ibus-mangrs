@@ -36,6 +36,8 @@ mod log_tail;
 mod machine;
 mod pages;
 mod text;
+mod update_check;
+mod update_install;
 mod widgets;
 
 use text::{is_english, set_language, t};
