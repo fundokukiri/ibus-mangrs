@@ -90,7 +90,11 @@ pub(super) fn join(parts: &[PathBuf], out: &Path) -> std::io::Result<u64> {
 
 /// Asks first, then downloads. Called when the user turns suggestions on and no
 /// model is installed. `anchor` only locates the window and its toast host.
-pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
+pub(crate) fn offer(
+    anchor: &impl IsA<gtk4::Widget>,
+    overlay: &adw::ToastOverlay,
+    revert: Rc<dyn Fn()>,
+) {
     // `MANGRS_MODEL_MISSING=1` pretends the model is gone: a machine that has it
     // installed could otherwise never see this dialog to check it, and the tests
     // drive the same path.
@@ -117,7 +121,10 @@ pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay
     let overlay_for_answer = overlay.clone();
     dialog.connect_response(None, move |_, response| {
         if response == "install" {
-            run(&parent_for_answer, &overlay_for_answer);
+            run(&parent_for_answer, &overlay_for_answer, revert.clone());
+        } else {
+            // "Để sau" leaves no model behind, so the switch goes back.
+            revert();
         }
     });
     dialog.present(Some(&parent));
@@ -133,7 +140,7 @@ fn window_of(anchor: &impl IsA<gtk4::Widget>) -> Option<adw::ApplicationWindow> 
 /// Downloads without asking: the Debug page's own button.
 pub(crate) fn start(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
     if let Some(parent) = window_of(anchor) {
-        run(&parent, overlay);
+        run(&parent, overlay, Rc::new(|| {}));
     }
 }
 
@@ -146,7 +153,7 @@ enum Msg {
 /// The download itself: a small dialog with a progress line and a cancel
 /// button, and the work on a thread that reports through a channel — GTK
 /// widgets are not `Send`, so the thread never touches one.
-fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay) {
+fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<dyn Fn()>) {
     let dialog = adw::Dialog::builder()
         .title(t("model.progress_title", "Đang tải model gợi ý từ"))
         .content_width(420)
@@ -167,12 +174,30 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay) {
     dialog.set_child(Some(&content));
 
     let stopped = Arc::new(AtomicBool::new(false));
+    // Set once the download reported its own result: a dialog closed after that
+    // is not a cancel and must not undo what the user just got.
+    let settled = Arc::new(AtomicBool::new(false));
     {
         let stopped = stopped.clone();
         let dialog = dialog.clone();
+        let revert = revert.clone();
         cancel.connect_clicked(move |_| {
             stopped.store(true, Ordering::Relaxed);
+            revert();
             dialog.close();
+        });
+    }
+    {
+        // Closing the window is a cancel too: leaving the switch on would claim
+        // suggestions that have no model behind them.
+        let stopped = stopped.clone();
+        let settled = settled.clone();
+        let revert = revert.clone();
+        dialog.connect_closed(move |_| {
+            if !settled.load(Ordering::Relaxed) {
+                stopped.store(true, Ordering::Relaxed);
+                revert();
+            }
         });
     }
     dialog.present(Some(parent));
@@ -202,43 +227,60 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay) {
 
     let dialog_for_poll = dialog.clone();
     let overlay_for_poll = overlay.clone();
+    let settled_for_poll = settled.clone();
+    let revert_for_poll = revert.clone();
     gtk4::glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
-        let mut finished = true;
-        while let Ok(message) = rx.try_recv() {
-            match message {
-                Msg::Part(done) => {
-                    finished = false;
-                    status.set_text(
-                        &t("model.progress_part", "Đang tải phần {n}/{all}")
-                            .replace("{n}", &(done + 1).to_string())
-                            .replace("{all}", &PARTS.to_string()),
-                    );
-                    bar.set_fraction((done + 1) as f64 / PARTS as f64);
-                }
-                Msg::Done(outcome) => {
-                    dialog_for_poll.close();
-                    let message = match outcome {
-                        Ok(path) => format!(
-                            "{} {}",
-                            t("model.done", "Đã cài model gợi ý từ:"),
-                            path.display()
-                        ),
-                        Err(why) => {
-                            format!("{} {}", t("model.failed", "Không tải được model:"), why)
-                        }
-                    };
-                    let toast = adw::Toast::new(&message);
-                    toast.set_timeout(6);
-                    overlay_for_poll.add_toast(toast);
-                }
+        let tick = drain(&rx);
+        if let Some(done) = tick.part {
+            status.set_text(
+                &t("model.progress_part", "Đang tải phần {n}/{all}")
+                    .replace("{n}", &(done + 1).to_string())
+                    .replace("{all}", &PARTS.to_string()),
+            );
+            bar.set_fraction((done + 1) as f64 / PARTS as f64);
+        }
+        let Some(outcome) = tick.outcome else {
+            return gtk4::glib::ControlFlow::Continue;
+        };
+        settled_for_poll.store(true, Ordering::Relaxed);
+        dialog_for_poll.close();
+        let message = match outcome {
+            Ok(path) => format!(
+                "{} {}",
+                t("model.done", "Đã cài model gợi ý từ:"),
+                path.display()
+            ),
+            Err(why) => {
+                // Nothing was installed, so the switch must not stay on.
+                revert_for_poll();
+                format!("{} {}", t("model.failed", "Không tải được model:"), why)
             }
-        }
-        if finished {
-            gtk4::glib::ControlFlow::Break
-        } else {
-            gtk4::glib::ControlFlow::Continue
-        }
+        };
+        let toast = adw::Toast::new(&message);
+        toast.set_timeout(6);
+        overlay_for_poll.add_toast(toast);
+        gtk4::glib::ControlFlow::Break
     });
+}
+
+/// What one poll tick learned: the part to show, and whether the download
+/// reported its result. A tick that learned nothing is not an end — an early
+/// poll that stopped on a quiet tick left the dialog open at "1/96" forever.
+#[derive(Default)]
+struct Tick {
+    part: Option<usize>,
+    outcome: Option<Result<PathBuf, String>>,
+}
+
+fn drain(rx: &std::sync::mpsc::Receiver<Msg>) -> Tick {
+    let mut tick = Tick::default();
+    while let Ok(message) = rx.try_recv() {
+        match message {
+            Msg::Part(done) => tick.part = Some(done),
+            Msg::Done(outcome) => tick.outcome = Some(outcome),
+        }
+    }
+    tick
 }
 
 /// Download every part, join them, and move the result into place. Returns the
@@ -293,7 +335,14 @@ fn fetch(
     }
 
     if let Some(dir) = target.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        // A folder an older install left owned by root lands here: say so
+        // instead of passing on a bare io error.
+        std::fs::create_dir_all(dir).map_err(|_| {
+            t(
+                "model.error_cannot_write",
+                "không ghi được vào thư mục model — kiểm tra quyền của ~/.config/ibus-mangrs",
+            )
+        })?;
     }
     // A rename keeps a half-written file from ever being seen by the engine; the
     // temp directory may sit on another filesystem, so fall back to a copy.
@@ -311,6 +360,36 @@ mod tests {
     /// The download tests share nothing but /tmp; running them one at a time
     /// keeps a failing tool from one test out of another's readings.
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn a_tick_of_progress_alone_is_not_the_end() {
+        // Reported from a real download: the poll used to stop on its first
+        // quiet tick, so the dialog sat at "1/96" while the rest downloaded.
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Msg::Part(0)).unwrap();
+        let tick = drain(&rx);
+        assert_eq!(tick.part, Some(0));
+        assert!(
+            tick.outcome.is_none(),
+            "progress alone must keep the poll running"
+        );
+        let quiet = drain(&rx);
+        assert_eq!(quiet.part, None);
+        assert!(
+            quiet.outcome.is_none(),
+            "an empty tick must keep it running too"
+        );
+    }
+
+    #[test]
+    fn only_the_result_ends_the_poll() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Msg::Part(94)).unwrap();
+        tx.send(Msg::Done(Err("huỷ".to_string()))).unwrap();
+        let tick = drain(&rx);
+        assert_eq!(tick.part, Some(94));
+        assert_eq!(tick.outcome.expect("the result").unwrap_err(), "huỷ");
+    }
 
     #[test]
     fn the_size_added_up_matches_the_published_parts() {

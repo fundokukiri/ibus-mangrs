@@ -1071,10 +1071,14 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
         let s = Rc::clone(&save);
         let row_anchor = ui.suggest_words.clone();
         let overlay = ui.rules_overlay.clone();
+        let back = ui.suggest_words.clone();
+        // Cancelling or declining the download puts the switch back where it
+        // was: on, it claims word suggestions the engine cannot produce.
+        let revert: Rc<dyn Fn()> = Rc::new(move || back.set_active(false));
         ui.suggest_words.connect_active_notify(move |row| {
             s();
             if row.is_active() {
-                crate::gui::pages::model_install::offer(&row_anchor, &overlay);
+                crate::gui::pages::model_install::offer(&row_anchor, &overlay, Rc::clone(&revert));
             }
         });
     }
