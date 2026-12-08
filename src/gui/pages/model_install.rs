@@ -1,0 +1,470 @@
+//! Downloading the prediction model from the settings window.
+//!
+//! The engine reads the model from the user's config directory first
+//! (`predict::located_path`), so this needs no root: fetch the fourteen parts,
+//! join them, verify the size, and move the result into place. Everything that
+//! decides — part names, which downloader exists, joining — is a pure function
+//! with a test; only `offer` and `run` touch widgets.
+
+use super::*;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+pub(super) const FILE_NAME: &str = "mangrs-predict-v1.bin";
+pub(super) const PARTS: usize = 14;
+const PART_BYTES: u64 = 7_340_032;
+const LAST_PART_BYTES: u64 = 4_579_438;
+/// What the fourteen parts add up to. A truncated or missing part is caught here
+/// and never replaces a working model.
+pub(super) const TOTAL_BYTES: u64 = PART_BYTES * (PARTS as u64 - 1) + LAST_PART_BYTES;
+const BASE_URL: &str = "https://raw.githubusercontent.com/fundokukiri/ibus-mangrs-model/master";
+
+/// The copy the engine prefers, beside `config.toml`: no root needed, and
+/// `uninstall.sh` leaves a user's own model alone.
+pub(super) fn target_path() -> Option<PathBuf> {
+    crate::user_dirs::config_dir().map(|dir| dir.join("ibus-mangrs").join(FILE_NAME))
+}
+
+pub(super) fn part_name(index: usize) -> String {
+    format!("{FILE_NAME}.part{index:03}")
+}
+
+pub(super) fn part_url(index: usize) -> String {
+    format!("{BASE_URL}/{}", part_name(index))
+}
+
+/// curl when it is there, wget otherwise: `install-online.sh` already assumes
+/// one of them, and an HTTP client crate is not worth adding for fourteen files
+/// fetched once.
+pub(super) fn downloader(path_env: &str) -> Option<PathBuf> {
+    ["curl", "wget"].into_iter().find_map(|tool| {
+        path_env
+            .split(':')
+            .map(|dir| Path::new(dir).join(tool))
+            .find(|path| path.is_file())
+    })
+}
+
+/// The name the argument list is chosen by: the resolved path's last segment.
+pub(super) fn tool_name(tool: &Path) -> String {
+    tool.file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+pub(super) fn download_args(tool: &str, url: &str, out: &Path) -> Option<Vec<String>> {
+    let out = out.display().to_string();
+    match tool {
+        "curl" => Some(vec![
+            "-fsSL".to_string(),
+            "--retry".to_string(),
+            "3".to_string(),
+            "-o".to_string(),
+            out,
+            url.to_string(),
+        ]),
+        "wget" => Some(vec![
+            "-q".to_string(),
+            "-O".to_string(),
+            out,
+            url.to_string(),
+        ]),
+        _ => None,
+    }
+}
+
+/// Joins the parts in order into `out`, returning how many bytes landed there.
+pub(super) fn join(parts: &[PathBuf], out: &Path) -> std::io::Result<u64> {
+    let mut file = std::fs::File::create(out)?;
+    let mut total = 0u64;
+    for part in parts {
+        let bytes = std::fs::read(part)?;
+        total += bytes.len() as u64;
+        file.write_all(&bytes)?;
+    }
+    file.flush()?;
+    Ok(total)
+}
+
+/// Asks first, then downloads. Called when the user turns suggestions on and no
+/// model is installed. `anchor` only locates the window and its toast host.
+pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
+    // `MANGRS_MODEL_MISSING=1` pretends the model is gone: a machine that has it
+    // installed could otherwise never see this dialog to check it, and the tests
+    // drive the same path.
+    let pretend_missing = std::env::var("MANGRS_MODEL_MISSING").as_deref() == Ok("1");
+    if !pretend_missing && crate::predict::located_path().is_some() {
+        return;
+    }
+    let Some(parent) = window_of(anchor) else {
+        return;
+    };
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("model.ask_title", "Chưa có model gợi ý từ"))
+        .body(t(
+            "model.ask_body",
+            "Gợi ý từ cần một tệp model khoảng 100 MB, tải một lần từ kho của MăngRS.",
+        ))
+        .build();
+    dialog.add_response("later", &t("model.ask_later", "Để sau"));
+    dialog.add_response("install", &t("model.ask_install", "Tải về"));
+    dialog.set_response_appearance("install", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("later"));
+    dialog.set_close_response("later");
+    let parent_for_answer = parent.clone();
+    let overlay_for_answer = overlay.clone();
+    dialog.connect_response(None, move |_, response| {
+        if response == "install" {
+            run(&parent_for_answer, &overlay_for_answer);
+        }
+    });
+    dialog.present(Some(&parent));
+}
+
+/// The window the dialog presents over, found from any widget inside it.
+fn window_of(anchor: &impl IsA<gtk4::Widget>) -> Option<adw::ApplicationWindow> {
+    anchor
+        .root()
+        .and_then(|root| root.downcast::<adw::ApplicationWindow>().ok())
+}
+
+/// Downloads without asking: the Debug page's own button.
+pub(crate) fn start(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
+    if let Some(parent) = window_of(anchor) {
+        run(&parent, overlay);
+    }
+}
+
+/// What the worker sends back to the window: a part finished, or the result.
+enum Msg {
+    Part(usize),
+    Done(Result<PathBuf, String>),
+}
+
+/// The download itself: a small dialog with a progress line and a cancel
+/// button, and the work on a thread that reports through a channel — GTK
+/// widgets are not `Send`, so the thread never touches one.
+fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay) {
+    let dialog = adw::Dialog::builder()
+        .title(t("model.progress_title", "Đang tải model gợi ý từ"))
+        .content_width(420)
+        .build();
+    let content = gtk4::Box::new(Orientation::Vertical, 12);
+    content.set_margin_top(24);
+    content.set_margin_bottom(24);
+    content.set_margin_start(24);
+    content.set_margin_end(24);
+    let status = gtk4::Label::new(Some(&t("model.progress_starting", "Đang chuẩn bị…")));
+    status.set_xalign(0.0);
+    let bar = gtk4::ProgressBar::new();
+    bar.set_show_text(false);
+    let cancel = gtk4::Button::with_label(&t("model.cancel", "Huỷ"));
+    content.append(&status);
+    content.append(&bar);
+    content.append(&cancel);
+    dialog.set_child(Some(&content));
+
+    let stopped = Arc::new(AtomicBool::new(false));
+    {
+        let stopped = stopped.clone();
+        let dialog = dialog.clone();
+        cancel.connect_clicked(move |_| {
+            stopped.store(true, Ordering::Relaxed);
+            dialog.close();
+        });
+    }
+    dialog.present(Some(parent));
+
+    let (tx, rx) = std::sync::mpsc::channel::<Msg>();
+    let target = match target_path() {
+        Some(path) => path,
+        None => {
+            let toast = adw::Toast::new(&t(
+                "model.error_no_config",
+                "không xác định được thư mục cấu hình.",
+            ));
+            overlay.add_toast(toast);
+            dialog.close();
+            return;
+        }
+    };
+    let path_env = std::env::var("PATH").unwrap_or_default();
+    let stopped_for_work = stopped.clone();
+    let progress_tx = tx.clone();
+    std::thread::spawn(move || {
+        let outcome = fetch(&stopped_for_work, &target, &path_env, |done, _total| {
+            let _ = progress_tx.send(Msg::Part(done));
+        });
+        let _ = tx.send(Msg::Done(outcome));
+    });
+
+    let dialog_for_poll = dialog.clone();
+    let overlay_for_poll = overlay.clone();
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
+        let mut finished = true;
+        while let Ok(message) = rx.try_recv() {
+            match message {
+                Msg::Part(done) => {
+                    finished = false;
+                    status.set_text(
+                        &t("model.progress_part", "Đang tải phần {n}/{all}")
+                            .replace("{n}", &(done + 1).to_string())
+                            .replace("{all}", &PARTS.to_string()),
+                    );
+                    bar.set_fraction((done + 1) as f64 / PARTS as f64);
+                }
+                Msg::Done(outcome) => {
+                    dialog_for_poll.close();
+                    let message = match outcome {
+                        Ok(path) => format!(
+                            "{} {}",
+                            t("model.done", "Đã cài model gợi ý từ:"),
+                            path.display()
+                        ),
+                        Err(why) => {
+                            format!("{} {}", t("model.failed", "Không tải được model:"), why)
+                        }
+                    };
+                    let toast = adw::Toast::new(&message);
+                    toast.set_timeout(6);
+                    overlay_for_poll.add_toast(toast);
+                }
+            }
+        }
+        if finished {
+            gtk4::glib::ControlFlow::Break
+        } else {
+            gtk4::glib::ControlFlow::Continue
+        }
+    });
+}
+
+/// Download every part, join them, and move the result into place. Returns the
+/// installed path or the sentence shown to the user.
+fn fetch(
+    stopped: &AtomicBool,
+    target: &Path,
+    path_env: &str,
+    mut progress: impl FnMut(usize, usize),
+) -> Result<PathBuf, String> {
+    let tool = downloader(path_env)
+        .ok_or_else(|| t("model.error_no_tool", "máy không có curl hoặc wget để tải."))?;
+    // Unique per call: two downloads (or two tests) must not share a scratch
+    // directory, or one removes the parts the other is joining.
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let dir = std::env::temp_dir().join(format!("mangrs-model-{}-{}", std::process::id(), stamp));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let mut parts = Vec::with_capacity(PARTS);
+    for index in 0..PARTS {
+        if stopped.load(Ordering::Relaxed) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(t("model.error_cancelled", "đã huỷ."));
+        }
+        progress(index, PARTS);
+        let out = dir.join(part_name(index));
+        let args = download_args(&tool_name(&tool), &part_url(index), &out)
+            .ok_or_else(|| t("model.error_no_tool", "máy không có curl hoặc wget để tải."))?;
+        let status = std::process::Command::new(&tool)
+            .args(&args)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(t("model.error_network", "kết nối tới kho model thất bại."));
+        }
+        parts.push(out);
+    }
+
+    let joined = dir.join(FILE_NAME);
+    let bytes = join(&parts, &joined).map_err(|e| e.to_string())?;
+    if bytes != TOTAL_BYTES {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(t(
+            "model.error_size",
+            "tệp tải về không đủ dung lượng, thử lại sau.",
+        ));
+    }
+
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    // A rename keeps a half-written file from ever being seen by the engine; the
+    // temp directory may sit on another filesystem, so fall back to a copy.
+    if std::fs::rename(&joined, target).is_err() {
+        std::fs::copy(&joined, &target).map_err(|e| e.to_string())?;
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(target.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The download tests share nothing but /tmp; running them one at a time
+    /// keeps a failing tool from one test out of another's readings.
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn the_size_added_up_matches_the_published_parts() {
+        assert_eq!(TOTAL_BYTES, 99_999_854);
+    }
+
+    #[test]
+    fn parts_are_zero_padded_so_they_sort_and_download_in_order() {
+        assert_eq!(part_name(0), "mangrs-predict-v1.bin.part000");
+        assert_eq!(part_name(9), "mangrs-predict-v1.bin.part009");
+        assert_eq!(part_name(13), "mangrs-predict-v1.bin.part013");
+        assert!(part_url(13).ends_with("/mangrs-predict-v1.bin.part013"));
+    }
+
+    #[test]
+    fn curl_wins_over_wget_and_an_unknown_tool_is_refused() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = std::env::temp_dir().join(format!("mangrs-tools-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.display().to_string();
+        assert_eq!(downloader(&path), None);
+        std::fs::write(dir.join("wget"), b"").unwrap();
+        assert_eq!(tool_name(&downloader(&path).unwrap()), "wget");
+        std::fs::write(dir.join("curl"), b"").unwrap();
+        assert_eq!(tool_name(&downloader(&path).unwrap()), "curl");
+        assert_eq!(
+            download_args("curl", "u", Path::new("/t")),
+            Some(vec![
+                "-fsSL".to_string(),
+                "--retry".to_string(),
+                "3".to_string(),
+                "-o".to_string(),
+                "/t".to_string(),
+                "u".to_string(),
+            ])
+        );
+        assert!(download_args("wget", "u", Path::new("/t"))
+            .unwrap()
+            .contains(&"-O".to_string()));
+        assert_eq!(download_args("cp", "u", Path::new("/t")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn joining_keeps_the_parts_in_order_and_counts_them() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = std::env::temp_dir().join(format!("mangrs-join-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut parts = Vec::new();
+        for (index, text) in ["aaa", "bb", "c"].iter().enumerate() {
+            let part = dir.join(part_name(index));
+            std::fs::write(&part, text).unwrap();
+            parts.push(part);
+        }
+        let joined = dir.join("joined.bin");
+        assert_eq!(join(&parts, &joined).unwrap(), 6);
+        assert_eq!(std::fs::read_to_string(&joined).unwrap(), "aaabbc");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A fake `curl` that writes a sparse file of the size its `-o` path asks
+    /// for: the parts carry the real sizes, so the size check is the real one
+    /// without downloading a hundred megabytes in a test.
+    fn fake_curl(dir: &Path) -> String {
+        let tool = dir.join("curl");
+        let script = r#"#!/bin/sh
+out=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then out="$a"; fi
+  prev="$a"
+done
+case "$out" in
+*part013*) size=4579438 ;;
+*) size=7340032 ;;
+esac
+head -c 0 /dev/zero > "$out"
+truncate -s "$size" "$out"
+"#;
+        std::fs::write(&tool, script).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        dir.display().to_string()
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("mangrs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_complete_download_lands_at_the_target() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = scratch("fetch-ok");
+        let path_env = fake_curl(&dir);
+        let target = dir.join("ibus-mangrs").join(FILE_NAME);
+        let mut seen = Vec::new();
+        let outcome = fetch(&AtomicBool::new(false), &target, &path_env, |part, all| {
+            seen.push((part, all));
+        });
+        let path = outcome.expect("the download succeeds");
+        assert_eq!(path, target);
+        assert_eq!(std::fs::metadata(&target).unwrap().len(), TOTAL_BYTES);
+        assert_eq!(seen.len(), PARTS, "one progress report per part");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_short_part_is_refused_and_nothing_lands() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = scratch("fetch-short");
+        let tool = dir.join("curl");
+        // Half the bytes the last part should carry.
+        std::fs::write(
+            &tool,
+            "#!/bin/sh\nwhile [ $# -gt 0 ]; do\nif [ \"$1\" = \"-o\" ]; then out=$2; shift 2; else shift; fi\ndone\nhead -c 0 /dev/zero > \"$out\"\ntruncate -s 1000 \"$out\"\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let target = dir.join("ibus-mangrs").join(FILE_NAME);
+        let outcome = fetch(
+            &AtomicBool::new(false),
+            &target,
+            &dir.display().to_string(),
+            |_, _| {},
+        );
+        assert!(outcome.is_err());
+        assert!(
+            !target.exists(),
+            "a short download never replaces the model"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cancelling_stops_before_the_first_part() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = scratch("fetch-cancel");
+        let path_env = fake_curl(&dir);
+        let target = dir.join("ibus-mangrs").join(FILE_NAME);
+        let outcome = fetch(&AtomicBool::new(true), &target, &path_env, |_, _| {});
+        assert!(outcome.is_err());
+        assert!(!target.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_target_sits_where_the_engine_looks_first() {
+        let path = target_path().expect("a config directory");
+        assert!(path.ends_with(FILE_NAME));
+        assert!(path.parent().unwrap().ends_with("ibus-mangrs"));
+    }
+}

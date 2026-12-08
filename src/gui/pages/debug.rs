@@ -450,6 +450,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let system_rows = Rc::clone(&system_rows);
         let insert_rows = Rc::clone(&insert_rows);
         let files_rows = Rc::clone(&files_rows);
+        let overlay = toast_overlay.clone();
         Rc::new(move || {
             while let Some(child) = checks_host.first_child() {
                 checks_host.remove(&child);
@@ -465,7 +466,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 &system_rows,
             );
             fill_facts(&insert_group, all.get(1), &[], &insert_rows);
-            fill_files(&files_group, all.get(2), &files_rows);
+            fill_files(&files_group, all.get(2), &files_rows, &overlay);
         })
     };
     refresh_rows();
@@ -1028,12 +1029,44 @@ fn fill_facts(
     }
 }
 
+/// The prediction model is the one file nothing writes for you: its row carries
+/// the download instead of only a path.
+fn model_row(
+    group: &adw::PreferencesGroup,
+    added: &mut Vec<adw::ActionRow>,
+    overlay: &adw::ToastOverlay,
+) {
+    let row = adw::ActionRow::new();
+    row.set_title(&t("misc.debug_model_title", "Model gợi ý từ"));
+    match crate::predict::located_path() {
+        Some(path) => row.set_subtitle(&path.display().to_string()),
+        None => row.set_subtitle(&t(
+            "misc.debug_model_missing",
+            "Chưa cài — gợi ý từ sẽ không chạy",
+        )),
+    }
+    let button = gtk4::Button::with_label(&t("model.ask_install", "Tải về"));
+    button.add_css_class("flat");
+    button.set_valign(gtk4::Align::Center);
+    {
+        let anchor = row.clone();
+        let overlay = overlay.clone();
+        button.connect_clicked(move |_| {
+            crate::gui::pages::model_install::start(&anchor, &overlay);
+        });
+    }
+    row.add_suffix(&button);
+    group.add(&row);
+    added.push(row);
+}
+
 /// The two files behind the page: their paths copy, and the folder opens where
 /// the desktop allows it.
 fn fill_files(
     group: &adw::PreferencesGroup,
     section: Option<&Section>,
     added: &RefCell<Vec<adw::ActionRow>>,
+    overlay: &adw::ToastOverlay,
 ) {
     let mut added = added.borrow_mut();
     for row in added.drain(..) {
@@ -1043,6 +1076,7 @@ fn fill_files(
         return;
     };
     group.set_title(&section.title);
+    model_row(group, &mut added, overlay);
     for cell in &section.rows {
         let row = fact_row(cell);
         if let Some(folder) = cell.open_dir.clone() {

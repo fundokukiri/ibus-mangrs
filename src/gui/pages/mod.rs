@@ -17,6 +17,7 @@ pub(super) mod hotkeys;
 pub(super) mod import_dialog;
 pub(super) mod key_value_editor;
 pub(super) mod macros;
+pub(super) mod model_install;
 pub(super) mod nhip;
 pub(super) mod other;
 pub(super) mod panel;

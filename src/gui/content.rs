@@ -1064,7 +1064,20 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
         let s = save.clone();
         ui.retone_choice.connect_selected_notify(move |_| s());
     }
-    on_change!(ui.suggest_words);
+    {
+        // Suggestions are useless without the model file, and the engine prefers
+        // the copy in the user's config directory, so the switch offers to fetch
+        // it when none is installed.
+        let s = Rc::clone(&save);
+        let row_anchor = ui.suggest_words.clone();
+        let overlay = ui.rules_overlay.clone();
+        ui.suggest_words.connect_active_notify(move |row| {
+            s();
+            if row.is_active() {
+                crate::gui::pages::model_install::offer(&row_anchor, &overlay);
+            }
+        });
+    }
     on_change!(ui.forward_repeat);
     let s = Rc::clone(&save);
     ui.dodge_fix.connect_selected_notify(move |_| s());
