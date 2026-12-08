@@ -137,6 +137,7 @@ fn gtk_widget_scenarios() {
     the_merged_rows_fit_the_window_width();
     the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
+    the_debug_toggles_survive_the_live_reload();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -2762,6 +2763,34 @@ fn the_debug_tab_row_appears_only_with_debug_mode() {
     );
     win.close();
     Config::default().save().expect("config back off");
+    // The same rebuild, twice in a row on a bare Ui — the import path does
+    // exactly that, and the second `set_model` is the one GTK crashed on.
+    let ui = widgets();
+    ui.rebuild_mode_choices(None);
+    ui.rebuild_mode_choices(None);
+    let modes = ui.mode.model().expect("the mode dropdown keeps a model");
+    assert_eq!(
+        modes.n_items() as usize,
+        ModeConfig::ALL.len(),
+        "the rebuild leaves every visible mode in the list"
+    );
+    // A language switch rewrites every label, so the reload has to install a
+    // new model on a row that is on screen: the change the guard cannot skip.
+    crate::gui::text::set_language("en");
+    ui.rebuild_mode_choices(None);
+    crate::gui::text::set_language("vi");
+    ui.rebuild_mode_choices(None);
+    // A real change does install a new list, and lands on the row.
+    *ui.mode_choices.borrow_mut() = ModeConfig::ALL[..2].to_vec();
+    ui.rebuild_mode_choices(Some(ModeConfig::ALL[0]));
+    assert_eq!(
+        ui.mode
+            .model()
+            .expect("the mode dropdown keeps a model")
+            .n_items(),
+        2,
+        "hiding three modes leaves two in the list"
+    );
 }
 
 /// Every sidebar row must point at a page that exists. A row left behind by
@@ -4373,4 +4402,79 @@ fn the_retone_switch_saves_its_key() {
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
     assert_eq!(ui.read().retone_scope, crate::config::RetoneScope::Anywhere);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
+}
+
+/// The pause toggle and the report's eye write `config.toml` themselves, so
+/// the live-reload poll sees a fresh mtime half a second later and refreshes
+/// every row — which rebuilt the mode dropdown's model by installing a new
+/// one. That `set_model` on a realised row crashes inside GTK 4.24
+/// (`gtk_list_view_set_model` unparents an item it no longer owns) and took
+/// the whole window down while the user was only pausing a log. The model is
+/// refilled in place now; this walks the exact path a click takes.
+fn the_debug_toggles_survive_the_live_reload() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-live-reload")
+        .build();
+    Config {
+        debug_log: true,
+        ..Config::default()
+    }
+    .save()
+    .expect("debug on");
+    let win = crate::gui::content::build(&app, Some("debugging"));
+    win.present();
+    // The poller runs on a 500 ms timeout, so the test has to let the loop
+    // turn: emitting the signal alone never reaches the reload.
+    let pump = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            while gtk4::glib::MainContext::default().iteration(false) {}
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    pump(200);
+    let toggles = descendants::<gtk4::ToggleButton>(win.upcast_ref());
+    let pause = toggles
+        .iter()
+        .find(|btn| btn.icon_name().is_some_and(|icon| icon.contains("pause")))
+        .expect("the log pause toggle")
+        .clone();
+    pause.emit_clicked();
+    pump(1200);
+    pause.emit_clicked();
+    pump(1200);
+    assert!(
+        !pause.is_active(),
+        "the toggle keeps the state it was given"
+    );
+    assert!(
+        pause
+            .icon_name()
+            .is_some_and(|icon| icon.contains("media-playback-pause")),
+        "a running log offers the pause sign again"
+    );
+    let eye = toggles
+        .iter()
+        .find(|btn| btn.icon_name().is_some_and(|icon| icon.contains("view-")))
+        .expect("the report eye")
+        .clone();
+    let before = eye.is_active();
+    eye.emit_clicked();
+    pump(1200);
+    eye.emit_clicked();
+    pump(1200);
+    assert_eq!(eye.is_active(), before, "the eye follows its own click");
+    // The reload rebuilt both mode dropdowns: they still list every mode.
+    let lists: Vec<u32> = descendants::<adw::ComboRow>(win.upcast_ref())
+        .into_iter()
+        .filter_map(|row| row.model().map(|model| model.n_items()))
+        .collect();
+    assert!(
+        lists
+            .iter()
+            .any(|count| *count as usize == ModeConfig::ALL.len()),
+        "the mode dropdown kept its choices: {lists:?}"
+    );
+    win.close();
+    Config::default().save().expect("config back off");
 }
