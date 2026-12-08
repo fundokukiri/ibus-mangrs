@@ -284,6 +284,10 @@ line_any = "trong từ, về cuối"
 title = "Gợi ý từ khi gõ"
 subtitle = "Dải gợi ý cạnh con trỏ"
 
+[rows.suggest_language]
+title = "Ngôn ngữ gợi ý"
+subtitle = "Dải gợi ý lấy từ ngôn ngữ nào"
+
 [rows.dodge_fix]
 title = "Sửa lỗi gõ trong ô địa chỉ"
 subtitle = "Trước ra oỏ, giờ ra ỏ"

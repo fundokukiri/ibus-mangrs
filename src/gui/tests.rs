@@ -139,6 +139,7 @@ fn gtk_widget_scenarios() {
     the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
     the_debug_toggles_survive_the_live_reload();
     the_check_button_answers_in_a_dialog();
+    the_suggestion_language_row_follows_the_strip_switch();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -1333,6 +1334,7 @@ fn the_app_dialog_offers_every_per_app_setting() {
         "forward_repeat_delete",
         "preedit_for_xim",
         "suggest_words",
+        "suggest_language",
         "flow_atomic_rewrite",
         "retone_committed",
         "retone_scope",
@@ -2030,6 +2032,7 @@ fn refresh_round_trips_every_widget() {
     let config = Config {
         debug_log_paused: false,
         debug_hide_text: true,
+        suggest_language: crate::config::SuggestLanguageConfig::English,
         enabled: false,
         method: MethodConfig::Vni,
         mode: ModeConfig::ForwardBackspace,
@@ -4532,6 +4535,70 @@ fn the_check_button_answers_in_a_dialog() {
     for dialog in &shown {
         dialog.close();
     }
+    win.close();
+    Config::default().save().expect("config back off");
+}
+
+/// The strip's language picker sits under the switch and disappears with it:
+/// three choices, the shipped both-languages one selected by default. Driven
+/// through the real window, because the visibility rule lives in the wiring.
+fn the_suggestion_language_row_follows_the_strip_switch() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-suggest-language")
+        .build();
+    Config {
+        experimental_features: true,
+        suggest_words: true,
+        ..Config::default()
+    }
+    .save()
+    .expect("experimental on");
+    let win = crate::gui::content::build(&app, Some("experimental"));
+    let picker = descendants::<adw::ComboRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == crate::gui::text::t("rows.suggest_language.title", ""))
+        .expect("the suggestion language picker");
+    let labels: Vec<String> = crate::gui::SUGGEST_LANGUAGE_CHOICES
+        .iter()
+        .map(|(vi, en)| {
+            if crate::gui::text::is_english() {
+                en
+            } else {
+                vi
+            }
+        })
+        .map(|text| text.to_string())
+        .collect();
+    let model = picker.model().expect("the picker keeps a model");
+    let shown: Vec<String> = (0..model.n_items())
+        .filter_map(|at| model.item(at))
+        .filter_map(|item| item.downcast::<gtk4::StringObject>().ok())
+        .map(|text| text.string().to_string())
+        .collect();
+    assert_eq!(
+        shown, labels,
+        "three choices, in the order the window lists"
+    );
+    assert_eq!(
+        picker.selected(),
+        0,
+        "both languages lead, the shipped answer"
+    );
+    assert!(
+        picker.is_visible(),
+        "the picker shows while the strip is on"
+    );
+    let switch = descendants::<adw::SwitchRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == crate::gui::text::t("rows.suggest_words.title", ""))
+        .expect("the strip switch");
+    switch.set_active(false);
+    assert!(
+        !picker.is_visible(),
+        "the picker hides with the switch: it answers nothing then"
+    );
+    switch.set_active(true);
+    assert!(picker.is_visible(), "and comes back with it");
     win.close();
     Config::default().save().expect("config back off");
 }

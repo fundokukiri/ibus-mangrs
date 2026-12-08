@@ -194,6 +194,10 @@ phải phím tắt của MăngRS.
   Hàng _Model gợi ý từ_ ở trang _Gỡ lỗi_ có nút _Tải về_ riêng, chỉ hiện khi chưa có model. Model nằm
   ở `~/.config/ibus-mangrs/model/`, không cần root; thư mục giữ được nhiều phiên bản và engine dùng
   bản có số phiên bản cao nhất.
+- **Ngôn ngữ gợi ý** nằm ngay dưới công tắc _Gợi ý từ khi gõ_ (và ẩn đi khi công tắc tắt): _Cả tiếng
+  Anh và tiếng Việt_ (mặc định), _Chỉ tiếng Việt_, _Chỉ tiếng Anh_. Chọn một tiếng thì dải gợi ý chỉ
+  lấy từ tiếng đó — hữu ích cho ô soạn tiếng Anh. Hộp thoại riêng của từng ứng dụng cũng có hàng này,
+  nên một app có thể chỉ gợi ý tiếng Anh trong khi phần còn lại vẫn cả hai.
 - **Kiểm tra cập nhật**: hàng _Giới thiệu_ ở thanh bên hiện một biểu tượng tròn màu cyan khi có bản
   mới; bấm vào mở hộp thoại _Đã có bản x.y.z_ với hai nút _Huỷ_ và _Cập nhật ngay_. Tab _Chung_ có
   hàng _Kiểm tra phiên bản mới_ với nút _Kiểm tra ngay_ — kiểm tra ngay, không chờ lần tự động trong

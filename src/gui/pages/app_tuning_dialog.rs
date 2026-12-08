@@ -227,6 +227,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "suggest_words",
                 title: "Gợi ý từ khi gõ",
             },
+            Row::Pick {
+                key: "suggest_language",
+                text: "suggest_language",
+                title: "Ngôn ngữ gợi ý",
+                pairs: crate::gui::SUGGEST_LANGUAGE_CHOICES,
+                values: crate::gui::SUGGEST_LANGUAGE_VALUES,
+            },
             Row::Bool {
                 key: "flow_atomic_rewrite",
                 text: "flow_atomic_rewrite",

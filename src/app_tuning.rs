@@ -78,6 +78,8 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggest_words: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggest_language: Option<crate::config::SuggestLanguageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow_atomic_rewrite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_committed: Option<crate::config::RetoneMode>,
@@ -137,6 +139,9 @@ impl Tuning {
             suggest_words,
             flow_atomic_rewrite,
         );
+        if let Some(v) = self.suggest_language {
+            c.suggest_language = v;
+        }
         if let Some(v) = self.retone_committed {
             c.retone_committed = v;
         }
@@ -217,6 +222,7 @@ impl Tuning {
                 Some(have) => value.parse::<bool>().is_ok_and(|want| have == want),
                 None => false,
             },
+            "suggest_language" => is!(self.suggest_language),
             "retone_committed" => is!(self.retone_committed),
             "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
@@ -249,6 +255,7 @@ impl Tuning {
             forward_repeat_delete: Some(c.forward_repeat_delete),
             preedit_for_xim: Some(c.preedit_for_xim),
             suggest_words: Some(c.suggest_words),
+            suggest_language: Some(c.suggest_language),
             flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
             retone_committed: Some(c.retone_committed),
             retone_scope: Some(c.retone_scope),
@@ -309,6 +316,7 @@ impl Tuning {
             "bracket" => self.bracket.is_some(),
             "backspace_tone" => self.backspace_tone.is_some(),
             "backspace_tone_follow_style" => self.backspace_tone_follow_style.is_some(),
+            "suggest_language" => self.suggest_language.is_some(),
             "retone_committed" => self.retone_committed.is_some(),
             "retone_scope" => self.retone_scope.is_some(),
             "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
@@ -327,6 +335,7 @@ impl Tuning {
             "backspace_tone_follow_style" => {
                 self.backspace_tone_follow_style = value.and_then(|v| v.parse::<bool>().ok());
             }
+            "suggest_language" => self.suggest_language = value.and_then(from_value),
             "retone_committed" => self.retone_committed = value.and_then(from_value),
             "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
@@ -444,6 +453,7 @@ mod tests {
             "forward_repeat_delete",
             "preedit_for_xim",
             "suggest_words",
+            "suggest_language",
             "flow_atomic_rewrite",
         ] {
             assert!(
@@ -465,6 +475,32 @@ mod tests {
         assert!(t.carries("em_dash"));
         t.set_choice("backspace_tone_follow_style", Some("false"));
         assert!(t.carries("backspace_tone_follow_style"));
+        t.set_choice("suggest_language", Some("en"));
+        assert!(t.carries("suggest_language"));
+        assert!(t.choice_is("suggest_language", "en"));
+    }
+
+    /// One app can keep its strip English-only while every other window
+    /// follows the shared answer.
+    #[test]
+    fn an_app_can_pin_the_suggestion_language() {
+        let mut block = Tuning::default();
+        assert!(block.set_choice("suggest_language", Some("en")));
+        let mut c = crate::config::Config {
+            suggest_language: crate::config::SuggestLanguageConfig::Vietnamese,
+            ..crate::config::Config::default()
+        };
+        block.apply_to(&mut c);
+        assert_eq!(
+            c.suggest_language,
+            crate::config::SuggestLanguageConfig::English
+        );
+        // A block that says nothing leaves the shared answer alone.
+        Tuning::default().apply_to(&mut c);
+        assert_eq!(
+            c.suggest_language,
+            crate::config::SuggestLanguageConfig::English
+        );
     }
 
     #[test]

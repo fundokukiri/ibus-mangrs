@@ -267,6 +267,37 @@ pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Cuối từ, về cuối", "Word end, line end"),
     ("Trong từ, về cuối", "Inside, line end"),
 ];
+/// Which languages the suggestion strip may offer, in the order the combo
+/// shows them (`suggest_language` config value order: both, vi, en).
+pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[
+    ("Cả tiếng Anh và tiếng Việt", "English and Vietnamese"),
+    ("Chỉ tiếng Việt", "Vietnamese only"),
+    ("Chỉ tiếng Anh", "English only"),
+];
+/// The config value behind each entry of `SUGGEST_LANGUAGE_CHOICES`.
+pub(crate) const SUGGEST_LANGUAGE_VALUES: &[&str] = &["both", "vi", "en"];
+/// The combo index for a stored choice; an unknown value reads as the
+/// shipped both-languages list.
+pub(crate) fn suggest_language_index(language: crate::config::SuggestLanguageConfig) -> u32 {
+    let value = match language {
+        crate::config::SuggestLanguageConfig::Both => "both",
+        crate::config::SuggestLanguageConfig::Vietnamese => "vi",
+        crate::config::SuggestLanguageConfig::English => "en",
+    };
+    SUGGEST_LANGUAGE_VALUES
+        .iter()
+        .position(|known| *known == value)
+        .unwrap_or(0) as u32
+}
+/// The choice a combo index stores.
+pub(crate) fn suggest_language_at(index: u32) -> crate::config::SuggestLanguageConfig {
+    match SUGGEST_LANGUAGE_VALUES.get(index as usize) {
+        Some(&"vi") => crate::config::SuggestLanguageConfig::Vietnamese,
+        Some(&"en") => crate::config::SuggestLanguageConfig::English,
+        _ => crate::config::SuggestLanguageConfig::Both,
+    }
+}
+
 /// The two config values behind each entry of `RETONE_CHOICES`.
 pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
     ("off", "word_end"),
@@ -473,6 +504,9 @@ struct Ui {
     /// default-displayed and restored with them; needs the prediction
     /// model file to do anything.
     suggest_words: adw::SwitchRow,
+    /// Which languages that strip may offer, under the switch and hidden while
+    /// it is off: the two answer one question.
+    suggest_language: adw::ComboRow,
     forward_repeat: adw::SwitchRow,
     dodge_fix: adw::ComboRow,
     preferred_backend: adw::ComboRow,
@@ -880,6 +914,8 @@ impl Ui {
         self.retone_choice
             .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(config.suggest_words);
+        self.suggest_language
+            .set_selected(suggest_language_index(config.suggest_language));
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
             config.dodge_inline_autocomplete,
@@ -1077,6 +1113,7 @@ impl Ui {
             crate::config::RetoneScope::WordEnd
         };
         config.suggest_words = self.suggest_words.is_active();
+        config.suggest_language = suggest_language_at(self.suggest_language.selected());
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
         config.dodge_inline_autocomplete = dodge;
@@ -1160,12 +1197,13 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 6] = [
+        let rows: [&gtk4::Widget; 7] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.retone_choice.upcast_ref(),
             self.suggest_words.upcast_ref(),
+            self.suggest_language.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
@@ -1190,6 +1228,8 @@ impl Ui {
         self.retone_choice
             .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(d.suggest_words);
+        self.suggest_language
+            .set_selected(suggest_language_index(d.suggest_language));
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
