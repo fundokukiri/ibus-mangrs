@@ -266,15 +266,19 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
             ui.flow_atomic_rewrite.is_active(),
         ),
     ];
-    out.extend(experimental.iter().map(|(action, content, fallback, _)| {
-        let label = t(content, fallback);
-        if locked.contains(action) {
-            let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
-            (*action, format!("{label} · {mark}"))
-        } else {
-            (*action, label)
-        }
-    }));
+    // A shut gate hides the trial functions outright: the picker lists what
+    // can be handed out, and a marked row still asks the reader to decode it.
+    if ui.experimental_features.is_active() {
+        out.extend(experimental.iter().map(|(action, content, fallback, _)| {
+            let label = t(content, fallback);
+            if locked.contains(action) {
+                let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
+                (*action, format!("{label} · {mark}"))
+            } else {
+                (*action, label)
+            }
+        }));
+    }
     out
 }
 
