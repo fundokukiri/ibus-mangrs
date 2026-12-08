@@ -138,6 +138,7 @@ fn gtk_widget_scenarios() {
     the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
     the_debug_toggles_survive_the_live_reload();
+    the_check_button_answers_in_a_dialog();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -4475,6 +4476,62 @@ fn the_debug_toggles_survive_the_live_reload() {
             .any(|count| *count as usize == ModeConfig::ALL.len()),
         "the mode dropdown kept its choices: {lists:?}"
     );
+    win.close();
+    Config::default().save().expect("config back off");
+}
+
+/// "Kiểm tra ngay" with nothing to install has to answer in a dialog: the toast
+/// it used to add landed on the rules page's overlay, which is not the page on
+/// screen, so the button looked dead.
+fn the_check_button_answers_in_a_dialog() {
+    // The check reaches the network with no seam of its own; this variable pins
+    // the answer to "you are current".
+    std::env::set_var("MANGRS_UPDATE_VERSION", env!("CARGO_PKG_VERSION"));
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-check-dialog")
+        .build();
+    Config::default().save().expect("config back off");
+    let win = crate::gui::content::build(&app, Some("typing"));
+    win.present();
+    let pump = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            while gtk4::glib::MainContext::default().iteration(false) {}
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    pump(200);
+    let label = crate::gui::text::t("update.check_button", "Kiểm tra ngay");
+    let button = descendants::<gtk4::Button>(win.upcast_ref())
+        .into_iter()
+        .find(|btn| btn.label().is_some_and(|text| text == label))
+        .expect("the check button");
+    button.emit_clicked();
+    let heading = crate::gui::text::t("update.up_to_date", "Không có cập nhật phiên bản mới");
+    // An AdwDialog is a widget in the window's dialog host, not a toplevel of
+    // its own, so it turns up in the tree rather than in `list_toplevels`. The
+    // answer travels through a worker thread and a poll, so the wait is sliced
+    // and ends as soon as the dialog appears: one fixed timeout went red on a
+    // loaded machine.
+    let mut shown: Vec<adw::AlertDialog> = Vec::new();
+    for _ in 0..40 {
+        pump(150);
+        shown = gtk4::Window::list_toplevels()
+            .into_iter()
+            .flat_map(|window| descendants::<adw::AlertDialog>(window.upcast_ref()))
+            .filter(|dialog| {
+                dialog.is_visible() && dialog.heading().as_deref() == Some(heading.as_str())
+            })
+            .collect();
+        if !shown.is_empty() {
+            break;
+        }
+    }
+    std::env::remove_var("MANGRS_UPDATE_VERSION");
+    assert!(!shown.is_empty(), "the answer is a dialog saying {heading}");
+    for dialog in &shown {
+        dialog.close();
+    }
     win.close();
     Config::default().save().expect("config back off");
 }
