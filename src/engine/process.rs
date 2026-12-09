@@ -73,6 +73,7 @@ impl Engine {
             && crate::bamboo_wrapper::is_word_terminator(c)
         {
             self.suggestions = false;
+            self.completion_selection = false;
         }
 
         let mode = self.key_mode();
@@ -425,6 +426,13 @@ impl Engine {
             // and with the switch off this whole branch is skipped.
             if self.marker_delete() {
                 return Action::ForwardBackspaces(n);
+            }
+            // "Xoá thẳng" types nothing: the first Backspace takes Chrome's
+            // completion selection (log 09/12 09:52 — `del mode=flow n=1
+            // op=inject` left `d` on screen, the suggestion gone), so one more
+            // removes our own characters.
+            if self.completion_selection_stands() {
+                return Action::ForwardBackspaces(n + 1);
             }
             return self.tracked_delete(n, insert_len);
         }

@@ -506,6 +506,10 @@ pub struct Engine {
     /// inline autocomplete). Its rewrite delete is dropped and repairs crash
     /// mutter, so show the following words as preedit — no delete needed.
     suggestions: bool,
+    /// The armed completion arrived as the user's own text followed by a
+    /// selection to the end of the line: one Backspace then takes that
+    /// selection, so the raw style needs one more than its own characters.
+    completion_selection: bool,
     /// Cached `client_rule_mode` result keyed on the name pair that produced
     /// it. Resolution lowercases the pattern and the target and the key path
     /// asks for the mode more than once per keystroke; the cache turns that
@@ -778,6 +782,7 @@ impl Engine {
             emojis: UserEmoji::load(),
             emoji_mtime: None,
             suggestions: false,
+            completion_selection: false,
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
@@ -1495,6 +1500,7 @@ impl Engine {
         self.delete_dropped = false;
         self.report_tracks_tail = false;
         self.suggestions = false;
+        self.completion_selection = false;
         self.awaiting_delete_proof = None;
     }
 
@@ -1884,6 +1890,14 @@ impl Engine {
 
     fn autocomplete_selection(&self) -> bool {
         self.dodge_inline_autocomplete && self.suggestions && self.protocol_delete_ok()
+    }
+
+    /// The armed completion is Chrome's own suggestion: a selection that starts
+    /// where our text ends and runs to the end of the line. One Backspace then
+    /// removes that selection, so the raw style needs one more than its own
+    /// characters — see `delete_action`.
+    pub(super) fn completion_selection_stands(&self) -> bool {
+        self.dodge_inline_autocomplete && self.suggestions && self.completion_selection
     }
 
     /// A browser-family client whose report never described the word we

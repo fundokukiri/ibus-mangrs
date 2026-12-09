@@ -35,12 +35,21 @@ impl Engine {
             // cursor=11`), and today the other way (`anchor=15 cursor=1`).
             // Reading only the anchor left the fix dead in the omnibox, which
             // stacked `dđ` again (log 09/12 07:52, `anchor=selection ...`).
+            // ArecaIME's rule for the same report: the selection starts exactly
+            // where our own text ends and runs to the end of the line. A
+            // selection anywhere else is the user's, and acting on it would
+            // delete their text.
             let tail_len = self.tail.chars().count();
             let caret = usize::try_from(cursor).unwrap_or(usize::MAX);
             let anchored = usize::try_from(anchor).unwrap_or(usize::MAX);
+            let start = caret.min(anchored);
+            let end = caret.max(anchored);
+            let line_end = text.chars().take_while(|c| *c != '\n').count();
             if self.dodge_inline_autocomplete
                 && !self.tail.is_empty()
-                && (caret == tail_len || anchored == tail_len)
+                && start == tail_len
+                && end == line_end
+                && end > start
                 && text.starts_with(self.tail.as_str())
             {
                 self.suggestions = true;
@@ -51,6 +60,7 @@ impl Engine {
                 // refused, and the delete rides a forwarded Backspace over the
                 // completion instead — `đóc` came out as `dđóc`.
                 self.report_tracks_tail = true;
+                self.completion_selection = true;
                 // Caret-aligned and truthful about everything before the
                 // caret: the clamp and the delete-proof rule both read it,
                 // and the protocol delete needs a report to be allowed. Our
