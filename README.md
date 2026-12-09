@@ -22,7 +22,7 @@ gợi ý từ. Tính năng và cách dùng: **[FEATURES-vi.md](docs/FEATURES-vi.
 ## Mục lục
 
 [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Sau khi cài](#sau-khi-cài) · [Bật bộ gõ](#bật-bộ-gõ) ·
-[Tệp cấu hình](#tệp-cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Gửi báo lỗi](#gửi-báo-lỗi) ·
+[Tệp cấu hình](#tệp-cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Báo lỗi](#báo-lỗi) ·
 [Đóng góp](#đóng-góp) · [Tài liệu](#tài-liệu) · [Ghi công](#ghi-công) · [Giấy phép](#giấy-phép)
 
 ## Yêu cầu
@@ -33,8 +33,8 @@ gợi ý từ. Tính năng và cách dùng: **[FEATURES-vi.md](docs/FEATURES-vi.
 | GTK 4 / libadwaita | 4.10 / 1.5 | Chỉ cho cửa sổ cài đặt; Ubuntu 22.04 chưa đủ |
 | Kernel | có uinput | Để nhấn phím thật ở những chế độ cần chèn trực tiếp |
 
-Trình cài tự nhận diện distro và cài phần thiếu. **Đã chạy thật:** Arch Linux, IBus 1.5.35, GNOME,
-Wayland. **Chưa chạy trên X11 (Xorg)**. Báo lỗi trên X11 là thông tin mới, không phải hồi quy.
+Trình cài tự nhận diện distro và cài phần còn thiếu. **Đã thử thật** trên Arch Linux, IBus 1.5.35,
+GNOME, Wayland. **Chưa thử trên X11 (Xorg)**: báo lỗi trên X11 là thông tin mới, không phải hồi quy.
 
 ## Cài đặt
 
@@ -56,8 +56,7 @@ wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scrip
 ```
 
 Cần sudo; script cấp quyền `/dev/uinput` bằng ACL của phiên (không thêm bạn vào nhóm nào) và gỡ
-các gói chỉ dùng để biên dịch. Chạy script từ mạng là chạy code của người khác, nên không yên tâm thì đọc
-trước.
+các gói chỉ dùng để biên dịch. Script chạy thẳng từ mạng, tức là chạy code của người khác. Không yên tâm thì tải về đọc trước.
 
 Gỡ:
 
@@ -72,7 +71,7 @@ Thêm `PURGE_CONFIG=1` phía trước để xoá luôn `~/.config/ibus-mangrs`.
 | Gói | Dùng cho |
 |---|---|
 | `ibus-mangrs_1.3.6_amd64.deb` | Ubuntu 24.04+, Debian 13+ |
-| `ibus-mangrs_1.3.6.bookworm_amd64.deb` | Debian 12, **chỉ engine** (không có cửa sổ cài đặt) |
+| `ibus-mangrs_1.3.6.bookworm_amd64.deb` | Debian 12, **chỉ bộ gõ** (không có cửa sổ cài đặt) |
 | `ibus-mangrs-1.3.6-1.x86_64.rpm` | Fedora 41+ |
 | `ibus-mangrs-v1.3.6-x86_64-linux.tar.gz` | Distro khác, cài bằng `scripts/install.sh` |
 
@@ -95,12 +94,12 @@ ibus restart
 ```
 
 Gói khai báo phiên bản tối thiểu của glibc, GTK và libadwaita nên trên bản cũ hơn nó từ chối cài
-thay vì cài rồi không chạy. Gói đã lo đăng ký IBus, icon, mục ứng dụng và quyền `/dev/uinput`. Gói
+thay vì cài rồi không chạy. Gói đã làm sẵn việc đăng ký với IBus, icon, mục ứng dụng và quyền `/dev/uinput`. Gói
 **không** kèm model gợi ý từ (96 MB), xem [Sau khi cài](#sau-khi-cài).
 
 ### Từ mã nguồn
 
-Cài gói phụ thuộc theo distro:
+Cài thư viện cần thiết theo distro:
 
 **Arch / Manjaro / EndeavourOS**
 
@@ -126,7 +125,7 @@ sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-de
 sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
 ```
 
-Rồi build và cài (Rust chưa có thì cài bằng <https://rustup.rs>):
+Rồi biên dịch và cài (chưa có Rust thì cài từ <https://rustup.rs>):
 
 ```sh
 git clone --recurse-submodules https://github.com/fundokukiri/ibus-mangrs.git
@@ -136,18 +135,18 @@ sudo ./scripts/install.sh
 ibus restart
 ```
 
-`install.sh` chép engine vào `/usr/lib/ibus-mangrs/`, đăng ký component, cài udev rule và gỡ bạn khỏi
+`install.sh` chép bộ thực thi vào `/usr/lib/ibus-mangrs/`, đăng ký component, cài udev rule và gỡ bạn khỏi
 nhóm input nếu bản cũ đã thêm. Trên Arch, `makepkg -si` ngắn hơn. Gỡ bằng
 `sudo ./scripts/uninstall.sh` (giữ cấu hình). `data/model` là submodule trỏ sang repo model riêng, thiếu nó thì build vẫn chạy, chỉ mất gợi ý từ.
 
 ## Sau khi cài
 
-**Model gợi ý từ.** Engine chạy được khi chưa có model; khi đó bảng gợi ý chỉ còn emoji theo từ khoá.
+**Model gợi ý từ.** Bộ gõ chạy được khi chưa có model; khi đó bảng gợi ý chỉ còn emoji theo từ khoá.
 Bật **Gợi ý từ khi gõ** thì cửa sổ hỏi và tải giúp (~100 MB, có thanh tiến trình), hoặc bấm **Tải
 về** ở hàng *Model gợi ý từ* trong trang **Gỡ lỗi**. Không cần root; model nằm ở
 `~/.config/ibus-mangrs/model/`, thư mục giữ được nhiều phiên bản.
 
-**Cập nhật.** Cửa sổ tự kiểm tra mỗi giờ khi mở: chấm cyan ở hàng **Giới thiệu** là có bản mới, và
+**Cập nhật.** Cửa sổ tự kiểm tra mỗi giờ khi mở: chấm xanh ở hàng **Giới thiệu** là có bản mới, và
 tab **Chung** có nút **Kiểm tra ngay**. **Cập nhật ngay** tải đúng gói của máy, đối chiếu SHA-256 với
 SHA256SUMS rồi mới cài; xong thì hỏi có khởi động lại MăngRS (ibus restart) không.
 
@@ -183,7 +182,7 @@ input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím c�
 | Tệp | Nội dung |
 |---|---|
 | `~/.config/ibus-mangrs/config.toml` | Toàn bộ cài đặt; sửa xong áp dụng sau khoảng 1 giây |
-| `~/.config/ibus-mangrs/macros.toml` | Gõ tắt, mỗi dòng `key=nội dung`, có `$TIME` / `$DATE` |
+| `~/.config/ibus-mangrs/macros.toml` | Gõ tắt, mỗi dòng `key=chữ thay vào`, có `$TIME` / `$DATE` |
 | `~/.config/ibus-mangrs/emoji.toml` | Emoji riêng, dạng `tên = "ký tự"` |
 | `~/.cache/ibus-mangrs/debug.log` | Nhật ký gỡ lỗi (khi bật *Chế độ gỡ lỗi*), xoá trắng ở 25 MB |
 | `~/.cache/ibus-mangrs/updater.toml` | Mốc lần cuối kiểm tra bản mới |
@@ -193,12 +192,12 @@ input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím c�
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Không thấy bộ gõ trong Input Sources | `ibus write-cache --system` rồi `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/mangrs.xml` |
-| Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Engine đang chạy vẫn là code cũ: ibus restart |
+| Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Bộ gõ đang chạy vẫn là bản cũ: ibus restart |
 | Không gõ được dấu trong vài ứng dụng (Sublime, app XWayland) | Thiếu quyền `/dev/uinput`; kiểm tra bằng `getfacl -p /dev/uinput` |
 | Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng đè chế độ chung, xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
 | App XIM (JetBrains) hoặc app X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tinh chỉnh* |
 
-## Gửi báo lỗi
+## Báo lỗi
 
 Báo lỗi gõ cần kèm nhật ký; mô tả bằng lời thường không đủ để tái hiện.
 
@@ -209,8 +208,8 @@ Báo lỗi gõ cần kèm nhật ký; mô tả bằng lời thường không đ�
    tra nhanh**, môi trường, những mục `config.toml` khác mặc định và 100 dòng nhật ký cuối.
 4. Dán vào biểu mẫu <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
-Mặc định nhật ký **không ghi nội dung bạn gõ**, và nút hình con mắt thay chữ đã gõ bằng `***`. Nếu
-bạn tự bật mức ghi nội dung gõ, đừng dán thông tin nhạy cảm. Cần gửi dài hơn thì đính kèm
+Mặc định nhật ký **không ghi chữ bạn gõ**, và nút hình con mắt che chữ đã gõ bằng `***`. Nếu bạn tự
+bật mức ghi chữ đã gõ, đừng dán thông tin nhạy cảm. Cần gửi dài hơn thì đính kèm
 `~/.cache/ibus-mangrs/debug.log` và `journalctl --user -b | grep -i mangrs`.
 
 Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
@@ -218,8 +217,8 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 
 ## Đóng góp
 
-- Cách gửi báo lỗi, dựng thử và gate trước khi gửi PR: [CONTRIBUTING.md](CONTRIBUTING.md).
-- Quy tắc trao đổi: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Cách dựng bản thử, chạy bộ kiểm tra và gửi pull request: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Quy tắc ứng xử: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Lỗ hổng bảo mật: [SECURITY.md](SECURITY.md), đừng mở issue công khai.
 
 ## Tài liệu
@@ -228,7 +227,7 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 - [README-en.md](docs/README-en.md): English readme.
 - [SECURITY.md](SECURITY.md): ranh giới tin cậy, rủi ro còn lại, cách tự kiểm tra và thu hồi quyền
   ([bản tiếng Anh](docs/SECURITY-en.md)).
-- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md): cách engine ghép lại, dành cho người đọc code.
+- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md): cách bộ gõ ghép lại, dành cho người đọc code.
 - [Bản phát hành](https://github.com/fundokukiri/ibus-mangrs/releases): thay đổi từng bản, gói cài
   và SHA256SUMS.
 - Luật cho Chrome/Firefox trên GNOME Wayland cần extension kèm theo, xem data/extension/README.md.

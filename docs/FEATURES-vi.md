@@ -30,9 +30,9 @@ từng app qua **Luật theo app**.
 Cả năm chế độ luôn có mặt ở mọi nơi: menu bộ gõ, hàng chọn chế độ, luật theo app và phím tắt
 xoay vòng. File cấu hình cũ còn khoá `visible_modes` vẫn nạp bình thường và khoá đó bị bỏ qua.
 
-- **Flow** cần một backend bơm phím hoạt động (kernel `/dev/uinput` mặc định, hoặc giao thức
+- **Flow** cần một đường chèn phím bơm phím hoạt động (kernel `/dev/uinput` mặc định, hoặc giao thức
   virtual-keyboard của compositor trên Hyprland/wlroots); không có thì **Forward Backspace**
-  gánh thay và engine tự xin lại backend sau một khoảng chờ.
+  gánh thay và bộ gõ tự xin lại đường chèn phím sau một khoảng chờ.
 - **Forward Backspace** không cần gì ngoài IBus: phần xoá đi bằng sự kiện phím gửi tiếp, nên
   chạy được trên GNOME Wayland (nơi cấm bơm phím) và app XIM.
 - Config hay luật còn giữ giá trị cũ tự chuyển khi nạp: `nonpreedit` → `surrounding`,
@@ -105,7 +105,7 @@ dở — preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa
 
 ### Gõ tắt và từ điển
 
-- **Gõ tắt** (`macros.toml`): mỗi dòng `key=nội dung`, hỗ trợ `$TIME` / `$DATE` và viết hoa
+- **Gõ tắt** (`macros.toml`): mỗi dòng `key=chữ thay vào`, hỗ trợ `$TIME` / `$DATE` và viết hoa
   thông minh. Từ khoá trùng từ tiếng Việt thật chỉ nở khi bật *Gõ tắt nở cả trên từ hợp lệ*
   (trang *Thử nghiệm*).
 
@@ -141,7 +141,7 @@ nhưng bị bỏ qua cho tới khi chế độ đó hiện lại.
 
 Bộ gõ không mang luật nào sẵn. Engine có sẵn cơ chế bảo vệ cho các client hay nuốt thao tác
 xoá (Chrome, Chromium, Edge, Brave, Vivaldi và các app Electron như VS Code, Slack, Discord):
-nếu một chế độ có xoá-ghi-lại đang bật ở đó, engine gõ bằng preedit thay vì để chữ bị lặp.
+nếu một chế độ có xoá-ghi-lại đang bật ở đó, bộ gõ dùng preedit thay vì để chữ bị lặp.
 Muốn app đó dùng chế độ khác, tự thêm luật.
 
 Chrome và Firefox trên GNOME Wayland chỉ hiện với IBus như một relay vô danh: muốn đặt luật
@@ -170,11 +170,11 @@ phải phím tắt của MăngRS.
 ### Gỡ lỗi
 
 - **Trang _Gỡ lỗi_** (hiện ra khi bật một trong ba công tắc ở _Cài đặt nâng cao_) là **một cột** giữa
-  cửa sổ, chia hai tab: _Nhật ký trực tiếp_ và _Thông tin hệ thống_. Thẻ trên cùng cho biết engine có
+  cửa sổ, chia hai tab: _Nhật ký trực tiếp_ và _Thông tin hệ thống_. Thẻ trên cùng cho biết bộ gõ có
   đang chạy (PID, thời gian chạy, phiên bản), độ trễ trung bình và lớn nhất của 200 phím gần nhất
   kèm biểu đồ cột nhỏ, và nút làm mới để khởi động lại IBus.
 - **Nhật ký**: ô lọc theo chữ bất kỳ, danh sách chọn loại dòng (_Tất cả các loại_, _Phím gõ_, _Chèn
-  chữ_, _Xoá chữ_, _Sự kiện bộ đệm_, _Dòng báo lỗi_), nút _Tạm dừng ghi log_ (engine ngừng ghi, nút
+  chữ_, _Xoá chữ_, _Sự kiện bộ đệm_, _Dòng báo lỗi_), nút _Tạm dừng ghi log_ (bộ gõ ngừng ghi, nút
   đổi sang màu nhấn khi đang tạm dừng, trạng thái được nhớ trong `config.toml`) và _Xoá log_ (hỏi
   trước). Khung log cao cố định và luôn bám dòng mới nhất; mỗi dòng cho biết nó đến sau dòng trên bao
   nhiêu mili-giây, thuộc loại nào, và phím đã giải mã (`BackSpace (0xff08) thả`). Mỗi dòng mở đầu
@@ -182,11 +182,11 @@ phải phím tắt của MăngRS.
   dòng lỗi mang `ok=0`, dòng lặp liền nhau được gộp kèm `rep=N` — nhờ vậy một câu hỏi chỉ cần một lần
   `grep`.
 - **_Thử gõ_** là ô nhập đi qua IBus như mọi ứng dụng, nên nhật ký và hai số độ trễ chạy theo ngay;
-  dòng `Bộ đệm` dưới ô cho biết nội dung ô và engine có đang soạn từ hay không. Cạnh nút _Sao chép
+  dòng `Bộ đệm` dưới ô cho biết trong ô đang có gì và bộ gõ có đang soạn từ hay không. Cạnh nút _Sao chép
   báo cáo_ là nút hình con mắt: mắt gạch chéo (mặc định) thì báo cáo thay chữ đã gõ bằng `***` và
-  macro chỉ còn số lượng, mắt mở thì báo cáo mang đủ nội dung.
+  macro chỉ còn số lượng, mắt mở thì báo cáo giữ nguyên chữ đã gõ.
 - **Tab _Thông tin hệ thống_** mở đầu bằng nhóm _Kiểm tra nhanh_: năm hàng, mỗi hàng một chấm màu,
-  nói ngay engine có chạy, extension có trả lời, phiên là wayland hay X11, cách chèn đã chọn có dựng
+  nói ngay bộ gõ có chạy, extension có trả lời, phiên là wayland hay X11, cách chèn đã chọn có dựng
   được không, và có bản mới hơn bản đang chạy không. Báo cáo sao chép mở đầu bằng chính các kết quả
   đó dưới dạng `[OK]` / `[CẦN CHÚ Ý]`.
 - **Ba nhóm thông tin** đọc như phần còn lại của cửa sổ: _Hệ thống_ (phiên bản IBus, extension, hệ
@@ -205,7 +205,7 @@ phải phím tắt của MăngRS.
 - **Model gợi ý từ** (~100 MB) tải ngay trong cửa sổ: bật _Gợi ý từ khi gõ_ khi chưa có model thì
   cửa sổ hỏi rồi tải, có thanh tiến trình và nút _Huỷ_ (huỷ hoặc chọn _Để sau_ thì công tắc tắt lại).
   Hàng _Model gợi ý từ_ ở trang _Gỡ lỗi_ có nút _Tải về_ riêng, chỉ hiện khi chưa có model. Model nằm
-  ở `~/.config/ibus-mangrs/model/`, không cần root; thư mục giữ được nhiều phiên bản và engine dùng
+  ở `~/.config/ibus-mangrs/model/`, không cần root; thư mục giữ được nhiều phiên bản và bộ gõ dùng
   bản có số phiên bản cao nhất.
 - **Ngôn ngữ gợi ý** nằm ngay dưới công tắc _Gợi ý từ khi gõ_ (và ẩn đi khi công tắc tắt): _Cả tiếng
   Anh và tiếng Việt_ (mặc định), _Chỉ tiếng Việt_, _Chỉ tiếng Anh_. Chọn một tiếng thì dải gợi ý chỉ

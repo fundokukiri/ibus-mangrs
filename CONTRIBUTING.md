@@ -1,13 +1,13 @@
-# Góp ý và gửi code
+# Đóng góp cho MăngRS
 
-File này nói gửi cái gì ở đâu, chạy gì trước khi gửi, và những gì sẽ được hỏi lại khi review.
+Tệp này nói gửi cái gì ở đâu, chạy gì trước khi gửi, và những gì sẽ được hỏi lại khi duyệt.
 
 ## Nhánh
 
-Việc phát triển nằm trên **`dev`**; `master` chỉ nhận bản đã xong và là thứ dùng để phát hành. Gửi
-pull request vào **`dev`**, và rebase lên `dev` mới nhất trước khi gửi.
+Nhánh **`dev`** là nơi phát triển; `master` chỉ nhận bản đã xong và dùng để phát hành. Gửi pull
+request vào **`dev`**, và rebase lên `dev` mới nhất trước khi gửi.
 
-Các bước: fork repository, tạo nhánh từ `dev` (`fix/ten-loi` hay `feat/ten-tinh-nang`), sửa và commit,
+Các bước: fork kho mã, tạo nhánh từ `dev` (`fix/ten-loi` hay `feat/ten-tinh-nang`), sửa và commit,
 rồi mở pull request vào `dev`. Nhánh không cần sạch tuyệt đối, người duyệt có thể yêu cầu squash.
 
 ## Gửi ở đâu
@@ -31,7 +31,7 @@ Yêu cầu: Rust stable, GTK4 và libadwaita (bản phát triển), `libdbus-1`.
 sudo pacman -S --needed base-devel rust gtk4 libadwaita dbus
 ```
 
-Build:
+Biên dịch:
 
 ```sh
 cargo build --release --features gui
@@ -43,14 +43,14 @@ Mở riêng cửa sổ cài đặt:
 ./target/release/ibus-engine-mangrs -gui
 ```
 
-Cài vào hệ thống cần root: `sudo ./scripts/install.sh`. Script này không tải model dự đoán; cửa sổ cài đặt tải khi bạn bật tính năng gợi ý.
+Cài vào hệ thống cần root: `sudo ./scripts/install.sh`. Script này không tải model gợi ý từ; cửa sổ cài đặt tải khi bạn bật tính năng đó.
 
-Đã chạy thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
+Đã thử thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
 trên X11 là thông tin mới, không phải hồi quy.
 
 ## Trước khi gửi pull request
 
-Gate là điều kiện để một PR được xem:
+Chạy ba lệnh sau trước khi gửi; pull request chỉ được duyệt khi cả ba cùng xanh:
 
 ```sh
 ./scripts/gui-test.sh
@@ -59,19 +59,19 @@ cargo fmt --check
 ```
 
 `./scripts/gui-test.sh` mở cửa sổ GTK thật, nên nó dùng display ảo (broadway) chứ không vẽ lên màn
-hình đang dùng. Ghi kết quả gate vào mô tả PR.
+hình đang dùng. Ghi kết quả vào mô tả pull request.
 
 Cấu trúc code: [docs/ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md).
 
 ## Nguyên tắc code
 
-- **Bug fix phải có test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói trong PR rằng
+- **Sửa lỗi phải kèm test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói trong PR rằng
   bạn đã thử đảo lại bản sửa để thấy test đỏ.
-- **Một thay đổi logic cho một commit.** Conventional Commits, dòng đầu không quá 72 ký tự, nội dung
+- **Một thay đổi logic cho một commit.** Conventional Commits, dòng đầu không quá 72 ký tự, phần thân
   nói người dùng thấy gì thay đổi và tại sao.
 - **Code và comment bằng tiếng Anh**; tài liệu người dùng bằng tiếng Việt (bản `-en` khi có cặp).
-- **Không panic trong đường gõ phím**: một panic ở engine làm hỏng việc gõ của cả desktop.
-- **Engine không biết tới D-Bus**: phần `engine` phải test được mà không cần daemon; chỉ `server` chạm IBus.
+- **Không panic trong đường gõ phím**: một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền.
+- **Bộ gõ không biết tới D-Bus**: phần `engine` phải test được mà không cần daemon; chỉ `server` chạm IBus.
 - **Không log chữ người dùng gõ** trong nhật ký mặc định.
 - **Thêm tuỳ chọn mới là việc cần bàn trước**: mỗi công tắc là một tổ hợp hành vi phải kiểm.
 - **Giữ thay đổi nhỏ**: sửa đúng chỗ hỏng, đừng refactor kèm theo.
