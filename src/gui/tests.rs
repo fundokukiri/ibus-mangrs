@@ -140,6 +140,8 @@ fn gtk_widget_scenarios() {
     the_debug_toggles_survive_the_live_reload();
     the_check_button_answers_in_a_dialog();
     the_suggestion_language_row_follows_the_strip_switch();
+    the_shortcut_picker_groups_every_function_once();
+    the_function_picker_marks_a_selected_row();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -4614,4 +4616,126 @@ fn the_suggestion_language_row_follows_the_strip_switch() {
     assert!(picker.is_visible(), "and comes back with it");
     win.close();
     Config::default().save().expect("config back off");
+}
+
+/// The shortcut picker groups the functions the way the window does, and every
+/// function the flat list carries lands in exactly one section.
+fn the_shortcut_picker_groups_every_function_once() {
+    let ui = widgets();
+    let macros = Macros::load();
+    let with_gate = |gate: bool| {
+        let config = Config {
+            experimental_features: gate,
+            ..Config::default()
+        };
+        ui.refresh(&config, &macros);
+        pages::hotkeys::action_sections(&ui)
+    };
+    let shut = with_gate(false);
+    let titles: Vec<&str> = shut.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Chế độ & bảng mã", "Bật/tắt tính năng", "Mở trang"]
+    );
+    let open = with_gate(true);
+    assert!(
+        open.iter().any(|s| s.title == "Thử nghiệm"),
+        "{:?}",
+        open.iter().map(|s| &s.title).collect::<Vec<_>>()
+    );
+    let mut seen: Vec<String> = Vec::new();
+    for section in &open {
+        assert!(!section.items.is_empty(), "{} is empty", section.title);
+        seen.extend(section.items.iter().map(|(action, _)| action.clone()));
+    }
+    let unique: std::collections::HashSet<&String> = seen.iter().collect();
+    assert_eq!(unique.len(), seen.len(), "a function is offered twice");
+    assert_eq!(
+        unique.len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
+            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len(),
+        "a function went missing from the sections: {seen:?}"
+    );
+}
+
+/// Picking a function is a selection, and the list says which one — the same
+/// shape a menu uses. The first shape nested a tick box inside a plain button
+/// and pressing a row took the window down.
+fn the_function_picker_marks_a_selected_row() {
+    let ui = widgets();
+    let macros = Macros::load();
+    ui.refresh(
+        &Config {
+            experimental_features: true,
+            ..Config::default()
+        },
+        &macros,
+    );
+    let (picker, chosen, actions) = pages::hotkeys::function_picker(&ui);
+    let list = descendants::<gtk4::ListBox>(&picker)
+        .into_iter()
+        .next()
+        .expect("the selection list");
+    // Heading rows carry the sections, so only the selectable ones are
+    // functions.
+    let rows: Vec<gtk4::ListBoxRow> = descendants::<gtk4::ListBoxRow>(&picker)
+        .into_iter()
+        .filter(gtk4::prelude::ListBoxRowExt::is_selectable)
+        .collect();
+    assert_eq!(rows.len(), actions.len(), "one row per function");
+    assert_eq!(chosen.get(), 0, "the first function starts chosen");
+    assert!(
+        list.selected_row().is_some_and(|r| r == rows[0]),
+        "and the list shows it"
+    );
+    list.select_row(Some(&rows[3]));
+    assert_eq!(chosen.get(), 3, "the selected row is the chosen one");
+    // The search entry draws its own icons; only the ticks say "chosen".
+    let ticks: Vec<gtk4::Image> = descendants::<gtk4::Image>(&picker)
+        .into_iter()
+        .filter(|image| image.icon_name().as_deref() == Some("object-select-symbolic"))
+        .collect();
+    assert_eq!(ticks.len(), rows.len(), "a tick on every row, shown on one");
+    assert_eq!(
+        ticks.iter().filter(|tick| tick.is_visible()).count(),
+        1,
+        "one tick, on the chosen row"
+    );
+    assert!(
+        ticks[3].is_visible(),
+        "the tick sits on the row the list selected"
+    );
+
+    // The search narrows the rows and drops a heading with nothing under it.
+    let search = descendants::<gtk4::SearchEntry>(&picker)
+        .into_iter()
+        .next()
+        .expect("the search box");
+    search.set_text("moji");
+    assert!(
+        rows.iter().any(|row| row.is_visible()),
+        "a search that matches something leaves those rows on screen"
+    );
+    search.set_text("không có chức năng nào tên thế này");
+    assert!(
+        rows.iter().all(|row| !row.is_visible()),
+        "no match hides every row"
+    );
+    search.set_text("");
+    assert!(
+        rows.iter().all(|row| row.is_visible()),
+        "clearing the box brings them back"
+    );
+
+    // The panel's add dialog sizes itself to this: a natural height taller
+    // than a small window is what hid the bottom half of the frame.
+    let (width, height) = picker.preferred_size();
+    assert!(
+        height.height() <= 320,
+        "the picker stays short enough to fit: {height:?}"
+    );
+    assert!(
+        width.width() <= 400,
+        "and no wider than the dialog: {width:?}"
+    );
 }

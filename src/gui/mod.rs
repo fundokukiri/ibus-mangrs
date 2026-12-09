@@ -35,6 +35,7 @@ mod log_decode;
 mod log_tail;
 mod machine;
 mod pages;
+mod pick;
 mod text;
 mod update_check;
 mod update_install;
@@ -183,6 +184,15 @@ pub(crate) const CHARSETS: &[(&str, &str)] = &[
 ];
 /// `bracket`: off, not at word start, everywhere.
 pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"];
+/// The address-bar fix as one three-way row: off, then the two fix styles.
+pub(crate) const DODGE_CHOICES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Xoá thẳng", "Rewrite while typing"),
+    ("Chèn dấu ·", "Type a · first"),
+];
+/// The (dodge, fix) config spellings behind each entry of `DODGE_CHOICES`.
+pub(crate) const DODGE_VALUES: &[(&str, &str)] =
+    &[("false", "raw"), ("true", "raw"), ("true", "marker")];
 pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Trừ đầu từ", "Not at word start"),
@@ -267,6 +277,14 @@ pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Cuối từ, về cuối", "Word end, line end"),
     ("Trong từ, về cuối", "Inside, line end"),
 ];
+/// One heading of a picker list: the entries that belong together, under a
+/// title and a rule — the shape both the panel menu's add list and the
+/// shortcut picker draw.
+pub(crate) struct PickSection {
+    pub title: String,
+    pub items: Vec<(String, String)>,
+}
+
 /// Which languages the suggestion strip may offer, in the order the combo
 /// shows them (`suggest_language` config value order: both, vi, en).
 pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[

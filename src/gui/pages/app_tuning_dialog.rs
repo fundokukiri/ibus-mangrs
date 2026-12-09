@@ -124,6 +124,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::ON_OFF_MODES,
                 values: crate::gui::ON_OFF_VALUES,
             },
+            Row::Pick {
+                key: "w2u",
+                text: "w2u",
+                title: "W thành ư",
+                pairs: crate::gui::ON_OFF_MODES,
+                values: crate::gui::ON_OFF_VALUES,
+            },
             Row::Bool {
                 key: "em_dash",
                 text: "em_dash",
@@ -166,12 +173,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::NAV_KEY_MODES,
                 values: crate::gui::NAV_KEY_VALUES,
             },
-            // On/off only: the fix style (`autocomplete_fix`) stays a shared
-            // answer, so a per-app block never has to carry two keys here.
-            Row::Bool {
-                key: "dodge_inline_autocomplete",
-                text: "dodge_fix",
+            // The window's own three-way row, both keys: an app that needs
+            // the `·` marker could not ask for it while this was a switch.
+            Row::PickPair {
+                keys: ("dodge_inline_autocomplete", "autocomplete_fix"),
                 title: "Sửa lỗi gõ trong ô địa chỉ",
+                pairs: crate::gui::DODGE_CHOICES,
+                values: crate::gui::DODGE_VALUES,
             },
             Row::Bool {
                 key: "forward_repeat_delete",
@@ -912,5 +920,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The window draws the address-bar fix as three answers; this row drew it
+    /// as a switch, so an app could not ask for the `·` marker at all.
+    #[test]
+    fn the_address_bar_row_keeps_the_windows_three_answers() {
+        let row = GROUPS
+            .iter()
+            .flat_map(|group| group.rows)
+            .find(|spec| {
+                matches!(spec, Row::PickPair { keys, .. }
+                    if *keys == ("dodge_inline_autocomplete", "autocomplete_fix"))
+            })
+            .expect("the address-bar row");
+        let Row::PickPair { pairs, .. } = row else {
+            unreachable!("found as a pair row")
+        };
+        assert_eq!(pairs.len(), 3, "off, rewrite, marker");
+        let mut t = crate::app_tuning::Tuning::default();
+        assert!(t.set_choice("dodge_inline_autocomplete", Some("true")));
+        assert!(t.set_choice("autocomplete_fix", Some("marker")));
+        assert!(t.choice_is("dodge_inline_autocomplete", "true"));
+        let mut c = crate::config::Config::default();
+        t.apply_to(&mut c);
+        assert_eq!(c.autocomplete_fix, crate::config::AutocompleteFix::Marker);
+        assert!(c.dodge_inline_autocomplete);
     }
 }

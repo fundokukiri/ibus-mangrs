@@ -42,9 +42,39 @@ fn menu_row(node: &MenuNode) -> (String, String, String, String) {
     }
 }
 
+/// The settings row each panel toggle stands for: the menu names a switch the
+/// same way the window does, and the popup's terse label stays in the popup.
+fn toggle_row_key(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "enabled" => "rows.enabled",
+        "macro" => "rows.macro_enabled",
+        "auto_capitalize" => "rows.auto_capitalize",
+        "abbrev" => "rows.abbrev",
+        "auto_correct" => "rows.auto_correct",
+        "bypass_url" => "rows.bypass_url",
+        "double_space" => "rows.double_space",
+        "em_dash" => "rows.em_dash",
+        "free_tone" => "rows.free",
+        "modern_tone" => "rows.modern",
+        "hide_underline" => "rows.hide_underline",
+        "emoji_shortcode" => "rows.emoji_enabled",
+        "suggest_words" => "rows.suggest_words",
+        "keep_repeats_raw" => "rows.keep_repeats_raw",
+        "macro_expand_valid_words" => "rows.macro_valid_words",
+        "echo_stale_enabled" => "rows.echo_stale",
+        "idle_commit_enabled" => "rows.idle_commit",
+        "flow_atomic_rewrite" => "rows.flow_atomic_rewrite",
+        _ => return None,
+    })
+}
+
 fn menu_toggle_label(key: &str) -> String {
-    if key == "enabled" {
-        return t("menu.toggle_enabled", "Bật tiếng Việt");
+    // The window's own title first: it is the name the user has to recognise.
+    if let Some(row) = toggle_row_key(key) {
+        let title = t(&format!("{row}.title"), "");
+        if !title.is_empty() {
+            return title;
+        }
     }
     crate::ibus_prop::quick_toggle(key)
         .map(|tg| {
@@ -57,18 +87,20 @@ fn menu_toggle_label(key: &str) -> String {
 
 fn menu_radios_label(group: &str) -> String {
     match group {
-        "charset" => t("menu.label_charset", "Bảng mã"),
-        "method" => t("menu.label_method", "Kiểu gõ"),
-        "display" => t("menu.label_display", "Chế độ gõ"),
+        "charset" => t("rows.charset.title", "Bảng mã"),
+        "method" => t("rows.method.title", "Kiểu gõ"),
+        "display" => t("rows.mode.title", "Chế độ gõ"),
+        "retone" => t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
+        "backend" => t("rows.preferred_backend.title", "Cách chèn phím"),
         other => other.into(),
     }
 }
 
 fn menu_action_label(key: &str) -> String {
     match key {
-        "macro_editor" => t("menu.action_macro_editor", "Mở bảng gõ tắt…"),
-        "settings" => t("menu.action_settings", "Cấu hình"),
-        "about" => t("menu.action_about", "Giới thiệu (About)"),
+        "macro_editor" => t("actions.hotkey_macro_editor", "Mở trang Gõ tắt"),
+        "settings" => t("actions.hotkey_settings", "Mở Cài đặt"),
+        "about" => t("pages.about", "Giới thiệu"),
         other => other.into(),
     }
 }
@@ -570,18 +602,16 @@ impl Ui {
             }
         }
         if (kind == "folder" || kind == "radios") && path.len() == 1 {
-            let add_here = gtk4::MenuButton::new();
-            add_here.set_label(&t("panel.add_here", "Thêm"));
-            // No dropdown arrow: inside the row's popover the arrow read as a
-            // second menu opening off the first.
-            add_here.set_always_show_arrow(false);
-            add_here.set_direction(gtk4::ArrowType::None);
-            add_here.add_css_class("flat");
-            let add_popover = gtk4::Popover::new();
-            add_popover.set_child(Some(
-                &self.menu_add_list(&MenuScope::Container(vec![path[0]]), &add_popover),
-            ));
-            add_here.set_popover(Some(&add_popover));
+            let add_here = widgets::list_button(&t("panel.add_here", "Thêm"));
+            {
+                let ui = self.clone();
+                let scope = MenuScope::Container(vec![path[0]]);
+                let popover = popover.clone();
+                add_here.connect_clicked(move |btn| {
+                    popover.popdown();
+                    ui.menu_add_dialog(&scope, btn);
+                });
+            }
             list.append(&add_here);
         }
         let del = item(&list, &t("panel.item_delete", "Xóa"), "destructive-action");
@@ -612,23 +642,32 @@ impl Ui {
         more
     }
 
-    /// The addable-item list for `scope` (root, or one root container):
+    /// The addable-item dialog for `scope` (root, or one root container):
     /// everything generic for root/folder, a radio group's own entries for
-    /// that group — the old type picker's rule. Buttons append, re-render,
-    /// save, toast and close `popover`.
-    pub(super) fn menu_add_list(
+    /// that group — the old type picker's rule. The list is the one the
+    /// shortcut picker draws (search, headings, a tick on the row); a row
+    /// press appends, re-renders, saves, toasts and closes.
+    pub(super) fn menu_add_dialog(
         self: &Rc<Self>,
         scope: &MenuScope,
-        popover: &gtk4::Popover,
-    ) -> gtk4::Widget {
-        let list = gtk4::Box::new(Orientation::Vertical, 0);
-        for (id, label) in self.menu_addable_items(scope) {
-            let btn = widgets::list_button(&label);
+        anchor: &impl IsA<gtk4::Widget>,
+    ) {
+        // The same chrome the shortcut picker uses — an alert dialog with the
+        // list as its extra child — so both pickers read as one control.
+        let dialog = adw::AlertDialog::builder()
+            .heading(&t("panel.add_button", "Thêm mục"))
+            .body(&t("panel.add_body", "Chọn một mục để thêm vào cuối menu."))
+            .build();
+        dialog.add_response("cancel", &t("misc.cancel", "Hủy"));
+        dialog.set_close_response("cancel");
+        let picker = crate::gui::pick::build(
+            &self.menu_addable_items(scope),
+            &crate::gui::pick::search_hint(),
             {
                 let ui = self.clone();
                 let scope = scope.clone();
-                let popover = popover.clone();
-                btn.connect_clicked(move |_| {
+                let dialog = dialog.clone();
+                move |id| {
                     let Some((kind, key)) = id.split_once(':') else {
                         return;
                     };
@@ -641,18 +680,16 @@ impl Ui {
                         ui.fire_save();
                         ui.fire_toast(&ui.menu_overlay, &t("panel.added_toast", "Đã thêm mục"));
                     }
-                    popover.popdown();
-                });
-            }
-            list.append(&btn);
-        }
-        let scroll = gtk4::ScrolledWindow::new();
-        scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-        // Tall enough that the generic item list barely scrolls.
-        scroll.set_max_content_height(520);
-        scroll.set_propagate_natural_height(true);
-        scroll.set_child(Some(&list));
-        scroll.upcast::<gtk4::Widget>()
+                    dialog.close();
+                }
+            },
+        );
+        dialog.set_extra_child(Some(&picker.root));
+        // The window, not the button: the row that opened this is rebuilt the
+        // moment the item lands, and a dialog parented to it would lose its
+        // parent mid-flight.
+        let window = anchor.root().and_downcast::<gtk4::Window>();
+        dialog.present(window.as_ref());
     }
 
     /// The design path the next append lands on in `scope` — the new row
@@ -673,95 +710,121 @@ impl Ui {
         })
     }
 
-    /// The items addable in `scope` (id "kind:key", display label).
-    fn menu_addable_items(&self, scope: &MenuScope) -> Vec<(String, String)> {
-        let mut out = Vec::new();
-        if let MenuScope::Container(path) = scope {
-            let group = self.menu.borrow().get(path[0]).and_then(|n| match n {
-                MenuNode::Radios { group, .. } => Some(group.clone()),
-                _ => None,
-            });
-            if let Some(group) = group {
-                let en = crate::gui::text::is_english();
-                let entries: &[(&str, &str, &str)] = match group.as_str() {
-                    "charset" => crate::ibus_prop::CHARSETS,
-                    "method" => crate::ibus_prop::METHODS,
-                    "display" => crate::ibus_prop::MODES,
-                    _ => &[],
-                };
-                for (key, vi, en_label) in entries {
-                    out.push((
-                        format!("entry:{key}"),
-                        if en { *en_label } else { *vi }.to_string(),
-                    ));
+    /// The items addable in `scope` (id "kind:key", display label), grouped
+    /// under the headings the popup draws.
+    fn menu_addable_items(&self, scope: &MenuScope) -> Vec<PickSection> {
+        let group = match scope {
+            MenuScope::Container(path) => {
+                let menu = self.menu.borrow();
+                match menu.get(path[0]) {
+                    Some(MenuNode::Radios { group, .. }) => Some(group.clone()),
+                    _ => None,
                 }
-                return out;
             }
-        }
-        out.push((
-            "toggle:enabled".into(),
-            t("menu.toggle_enabled", "Bật tiếng Việt"),
-        ));
-        let en = crate::gui::text::is_english();
-        // A shut gate hides the trial switches here: the panel drops them too,
-        // so an entry offered by this list would be a row that never shows.
-        let gate = crate::config::Config::load().experimental_features;
-        for quick in crate::ibus_prop::QUICK_TOGGLES
-            .iter()
-            .chain(crate::ibus_prop::EXPERIMENTAL_TOGGLES)
-        {
-            if crate::ibus_prop::is_trial(quick.key) && !gate {
-                continue;
-            }
-            let label = if en { quick.label.1 } else { quick.label.0 }.to_string();
-            out.push((format!("toggle:{}", quick.key), label));
-        }
-        out.push((
-            "radios:charset".into(),
-            t("menu.radios_charset", "Bảng mã (nhóm chọn)"),
-        ));
-        out.push((
-            "radios:method".into(),
-            t("menu.radios_method", "Kiểu gõ (nhóm chọn)"),
-        ));
-        out.push((
-            "radios:display".into(),
-            t("menu.radios_display", "Chế độ gõ (nhóm chọn)"),
-        ));
-        // Trial groups follow the trial switches: gone while the gate is shut.
-        if gate {
-            for (key, label) in [
-                (
-                    "retone",
-                    t("menu.radios_retone", "Sửa dấu từ đã gõ (nhóm chọn)"),
-                ),
-                (
-                    "backend",
-                    t("menu.radios_backend", "Cách chèn phím (nhóm chọn)"),
-                ),
-            ] {
-                out.push((format!("radios:{key}"), label));
-            }
-        }
-        out.push((
-            "action:macro_editor".into(),
-            t("menu.action_macro_editor", "Mở bảng gõ tắt…"),
-        ));
-        out.push((
-            "action:settings".into(),
-            t("menu.action_settings", "Cấu hình"),
-        ));
-        out.push((
-            "action:about".into(),
-            t("menu.action_about", "Giới thiệu (About)"),
-        ));
-        out.push(("sep:".into(), t("menu.sep", "Gạch ngang phân cách")));
-        // Last, so the frequently used kinds keep their default (first)
-        // spot like the old picker.
-        out.push(("folder:".into(), t("menu.folder", "Thư mục mới")));
-        out
+            MenuScope::Root => None,
+        };
+        add_sections(group.as_deref())
     }
+}
 
+/// The add list for a scope: the entries of one radio group when `group` names
+/// one, otherwise every kind the root menu takes, under headings.
+fn add_sections(group: Option<&str>) -> Vec<PickSection> {
+    let mut out = Vec::new();
+    if let Some(group) = group {
+        let en = crate::gui::text::is_english();
+        let entries: &[(&str, &str, &str)] = match group {
+            "charset" => crate::ibus_prop::CHARSETS,
+            "method" => crate::ibus_prop::METHODS,
+            "display" => crate::ibus_prop::MODES,
+            _ => &[],
+        };
+        let items: Vec<(String, String)> = entries
+            .iter()
+            .map(|(key, vi, en_label)| {
+                (
+                    format!("entry:{key}"),
+                    if en { *en_label } else { *vi }.to_string(),
+                )
+            })
+            .collect();
+        return vec![PickSection {
+            title: menu_radios_label(group),
+            items,
+        }];
+    }
+    let mut switches: Vec<(String, String)> = vec![(
+        "toggle:enabled".to_string(),
+        t("rows.enabled.title", "Bật tiếng Việt"),
+    )];
+    // A shut gate hides the trial switches here: the panel drops them too,
+    // so an entry offered by this list would be a row that never shows.
+    let gate = crate::config::Config::load().experimental_features;
+    let mut trials: Vec<(String, String)> = Vec::new();
+    for quick in crate::ibus_prop::QUICK_TOGGLES
+        .iter()
+        .chain(crate::ibus_prop::EXPERIMENTAL_TOGGLES)
+    {
+        let entry = (
+            format!("toggle:{}", quick.key),
+            menu_toggle_label(quick.key),
+        );
+        if crate::ibus_prop::is_trial(quick.key) {
+            // A shut gate hides the trial switches here: the panel drops
+            // them too, so an offered entry would be a row that never shows.
+            if gate {
+                trials.push(entry);
+            }
+            continue;
+        }
+        switches.push(entry);
+    }
+    out.push(PickSection {
+        title: t("menu.add_switches", "Bật/tắt"),
+        items: switches,
+    });
+    if !trials.is_empty() {
+        out.push(PickSection {
+            title: t("menu.add_trials", "Thử nghiệm"),
+            items: trials,
+        });
+    }
+    let mut groups: Vec<(String, String)> = ["charset", "method", "display"]
+        .iter()
+        .map(|key| (format!("radios:{key}"), menu_radios_label(key)))
+        .collect();
+    // Trial groups follow the trial switches: gone while the gate is shut.
+    if gate {
+        groups.extend(
+            ["retone", "backend"]
+                .iter()
+                .map(|key| (format!("radios:{key}"), menu_radios_label(key))),
+        );
+    }
+    out.push(PickSection {
+        title: t("menu.add_groups", "Nhóm chọn"),
+        items: groups,
+    });
+    out.push(PickSection {
+        title: t("menu.add_actions", "Hành động"),
+        items: ["macro_editor", "settings", "about"]
+            .iter()
+            .map(|key| (format!("action:{key}"), menu_action_label(key)))
+            .collect(),
+    });
+    out.push(PickSection {
+        title: t("menu.add_other", "Khác"),
+        items: vec![
+            ("sep:".to_string(), t("menu.sep", "Gạch ngang phân cách")),
+            // Last of the section, so the frequently used kinds keep their
+            // default (first) spot like the old picker.
+            ("folder:".to_string(), t("menu.folder", "Thư mục mới")),
+        ],
+    });
+    out
+}
+
+impl Ui {
     /// Append the picked item to its scope (root end, or the container's
     /// end — the tree editor inserted at the container's end too). A radio
     /// group takes only its own entries.
@@ -972,5 +1035,58 @@ impl Ui {
     pub(super) fn menu_reset(&self) {
         let default = Config::load().default_menu();
         *self.menu.borrow_mut() = normalize_menu(&default);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The add list is grouped, and every kind still has exactly one home:
+    /// the headings are what a reader scans instead of twenty flat rows.
+    #[test]
+    fn the_add_list_groups_every_kind_under_a_heading() {
+        let gate_shut = Config {
+            experimental_features: false,
+            ..Config::default()
+        };
+        gate_shut.save().expect("gate off");
+        let sections = add_sections(None);
+        let titles: Vec<&str> = sections.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["Bật/tắt", "Nhóm chọn", "Hành động", "Khác"]);
+        let mut ids: Vec<String> = Vec::new();
+        for section in &sections {
+            assert!(!section.items.is_empty(), "{} is empty", section.title);
+            ids.extend(section.items.iter().map(|(id, _)| id.clone()));
+        }
+        let unique: std::collections::HashSet<&String> = ids.iter().collect();
+        assert_eq!(unique.len(), ids.len(), "a kind is offered twice: {ids:?}");
+        assert!(ids.contains(&"toggle:enabled".to_string()));
+        assert!(ids.contains(&"folder:".to_string()));
+        assert!(
+            !ids.iter().any(|id| id == "toggle:suggest_words"),
+            "a trial switch is listed while the gate is shut"
+        );
+
+        let gate_open = Config {
+            experimental_features: true,
+            ..Config::default()
+        };
+        gate_open.save().expect("gate on");
+        let sections = add_sections(None);
+        let trials = sections
+            .iter()
+            .find(|s| s.title == "Thử nghiệm")
+            .expect("the trial heading");
+        assert!(
+            trials
+                .items
+                .iter()
+                .any(|(id, _)| id == "toggle:suggest_words"),
+            "{:?}",
+            trials.items
+        );
+
+        Config::default().save().expect("config back off");
     }
 }
