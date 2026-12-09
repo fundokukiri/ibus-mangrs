@@ -1097,6 +1097,16 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
             }
         });
     }
+    {
+        // The language picker answers the strip's question, so it appears and
+        // disappears with the switch — set here, where that switch is live.
+        let picker = ui.suggest_language.clone();
+        let follow = ui.suggest_words.clone();
+        picker.set_visible(follow.is_active());
+        follow.connect_active_notify(move |row| picker.set_visible(row.is_active()));
+        let s = Rc::clone(&save);
+        ui.suggest_language.connect_selected_notify(move |_| s());
+    }
     on_change!(ui.forward_repeat);
     let s = Rc::clone(&save);
     ui.dodge_fix.connect_selected_notify(move |_| s());

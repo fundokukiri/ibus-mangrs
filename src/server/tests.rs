@@ -2651,6 +2651,14 @@ fn the_marker_fix_commits_a_dot_before_the_deletes() {
         e.set_client(Some("gtk4-im:test".into()));
         e.set_app_name(Some("wayland:google-chrome".into()));
         e.set_uinput_available(true);
+        // The dot belongs to the browser's completion selection, so the engine
+        // has to have seen one: a report of our own word, then the selection
+        // running to the end of the line.
+        e.set_capabilities(64 | 32); // CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        e.set_surrounding("opencode.ai".into(), 1);
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
         let sent = std::cell::RefCell::new(Vec::new());
         let base = fake_transports(&|_, _| true);
         let t = Transports {

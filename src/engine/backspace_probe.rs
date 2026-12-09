@@ -118,6 +118,7 @@ impl Sim {
                 Action::DeleteBefore(n)
                 | Action::DeleteSurrounding { n, .. }
                 | Action::InjectBackspaces(n)
+                | Action::InjectMarkerBackspaces(n)
                 | Action::ForwardBackspaces(n) => {
                     self.buf
                         .truncate(self.buf.len().saturating_sub(*n as usize));

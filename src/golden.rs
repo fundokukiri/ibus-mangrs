@@ -591,7 +591,7 @@ impl FakeClient {
                     );
                     self.caret += commit.chars().count();
                 }
-                Action::InjectBackspaces(n) => {
+                Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) => {
                     let start = self.caret.saturating_sub(*n as usize);
                     self.buf.drain(start..self.caret);
                     self.caret = start;

@@ -71,6 +71,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     typing.add(&ui.keep_repeats_raw);
     typing.add(&ui.flow_atomic_rewrite);
     typing.add(&ui.suggest_words);
+    typing.add(&ui.suggest_language);
     typing.add(&ui.retone_choice);
     page.add(&typing);
 

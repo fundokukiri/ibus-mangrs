@@ -250,6 +250,18 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.suggest_words.title", "Gợi ý từ khi gõ"),
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
     );
+    let suggest_language = combo_row(
+        &t("rows.suggest_language.title", "Ngôn ngữ gợi ý"),
+        &t(
+            "rows.suggest_language.subtitle",
+            "Dải gợi ý lấy từ ngôn ngữ nào",
+        ),
+        &labels(SUGGEST_LANGUAGE_CHOICES),
+    );
+    // Hidden while the strip is off: the choice says nothing then, and an
+    // answer to a question nobody asked reads as a second switch. The write
+    // that keeps it in step lives in content.rs, beside the switch's own.
+    suggest_language.set_visible(suggest_words.is_active());
     // One row instead of a switch plus a dropdown: off is the first choice,
     // and the row wears the feature's name rather than the mechanism's.
     let dodge_fix = combo_row(
@@ -750,6 +762,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         flow_atomic_rewrite,
         retone_choice,
         suggest_words,
+        suggest_language,
         forward_repeat,
         dodge_fix,
         preferred_backend,

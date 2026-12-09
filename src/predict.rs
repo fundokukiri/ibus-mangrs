@@ -542,14 +542,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_installer_puts_the_model_in_the_users_config_dir() {
-        // The model is per user now: the download lives in the config dir, so
-        // an install script that writes under /usr/share would install a copy
-        // the engine no longer reads, and would need root to do it.
+    fn the_installer_leaves_the_model_to_the_settings_window() {
+        // The settings window downloads the model on demand into the user's own
+        // config dir. A system install that also fetches it would write into an
+        // account's files as root, so the script must stay out of it.
         let install = std::fs::read_to_string("scripts/install.sh").expect("scripts/install.sh");
         assert!(
-            install.contains(".config/ibus-mangrs/model"),
-            "install.sh must install the model into the user's config dir"
+            !install.contains("github.com/fundokukiri/ibus-mangrs-model"),
+            "install.sh must not download the model any more"
+        );
+        assert!(
+            !install.contains("chown -R \"$model_user\""),
+            "install.sh must not write into a user's config dir"
+        );
+        assert!(
+            install.contains("settings window"),
+            "install.sh must tell the owner where the model comes from"
         );
         assert!(
             !install.contains("share/ibus-mangrs/model"),
@@ -558,17 +566,6 @@ mod tests {
         assert!(
             !located_path_fallback_mentions_share(),
             "predict.rs still searches /usr/share"
-        );
-        // Under sudo the folder, not only the file, has to end up owned by the
-        // user who types: a root-owned model/ shows a padlock in the file
-        // manager and blocks the settings window from replacing the file.
-        assert!(
-            install.contains(r#"chown -R "$model_user""#),
-            "install.sh must hand the whole model folder to the user"
-        );
-        assert!(
-            install.contains(r#"model_home_dir=$(dirname "$model_dst")"#),
-            "install.sh must create the model folder itself, not through install -D"
         );
     }
 

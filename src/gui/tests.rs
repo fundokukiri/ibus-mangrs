@@ -137,6 +137,12 @@ fn gtk_widget_scenarios() {
     the_merged_rows_fit_the_window_width();
     the_about_page_and_its_detail_dialog_split_the_facts();
     the_debug_page_shows_the_log_the_two_tabs_and_the_facts();
+    the_debug_toggles_survive_the_live_reload();
+    the_check_button_answers_in_a_dialog();
+    the_suggestion_language_row_follows_the_strip_switch();
+    the_shortcut_picker_groups_every_function_once();
+    the_function_picker_marks_a_selected_row();
+    the_dodge_row_saves_the_style_it_shows();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -1155,8 +1161,12 @@ fn the_per_app_tuning_window_can_be_closed() {
         .into_iter()
         .map(|g| visible(&g.title()))
         .collect();
+    // The trial group is not drawn while the gate is shut, so it is not
+    // expected either: the window shows what can apply right now.
+    let gate = crate::config::Config::load().experimental_features;
     let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
+        .filter(|g| gate || !g.experimental)
         .map(|g| visible(&crate::gui::t(&format!("{}.title", g.key), g.title)))
         .chain(std::iter::once(visible(&crate::gui::t(
             "groups.tune.nhip.title",
@@ -1331,6 +1341,7 @@ fn the_app_dialog_offers_every_per_app_setting() {
         "forward_repeat_delete",
         "preedit_for_xim",
         "suggest_words",
+        "suggest_language",
         "flow_atomic_rewrite",
         "retone_committed",
         "retone_scope",
@@ -1480,8 +1491,8 @@ fn the_behaviour_rows_write_and_drop_overrides() {
     assert!(!ui.read().app_tuning.contains_key("chrome"));
 }
 
-/// The trial rows in the per-app window are read-only while the trial switch
-/// is off: a row must not pretend to change what cannot apply.
+/// The trial rows in the per-app window are absent while the trial switch is
+/// off: a greyed row still asks the reader to work out why it is grey.
 fn the_trial_rows_follow_the_trial_gate() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
@@ -1495,13 +1506,10 @@ fn the_trial_rows_follow_the_trial_gate() {
     ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
-    let trial = choices
-        .iter()
-        .find(|r| r.key == "suggest_words")
-        .expect("a trial row");
-    let switch = trial.switch.clone().expect("a switch");
-    assert!(!switch.is_sensitive(), "the trial switch is locked");
-    assert!(!switch.is_active(), "and shows the shipped answer");
+    assert!(
+        !choices.iter().any(|r| r.key == "suggest_words"),
+        "a trial row is drawn while the gate is shut"
+    );
 
     crate::config::Config {
         experimental_features: true,
@@ -1516,10 +1524,26 @@ fn the_trial_rows_follow_the_trial_gate() {
         .iter()
         .find(|r| r.key == "suggest_words")
         .expect("a trial row");
-    assert!(
-        trial.switch.clone().expect("a switch").is_sensitive(),
-        "gate on makes it editable again"
-    );
+    let strip = trial.switch.clone().expect("a switch");
+    assert!(strip.is_sensitive(), "gate on makes it editable again");
+    // The language picker answers the strip's question, so it hides with the
+    // switch here exactly as it does on the experimental page.
+    let picker = choices
+        .iter()
+        .find(|r| r.key == "suggest_language")
+        .and_then(|r| r.choice.clone())
+        .expect("the language picker");
+    let row = picker
+        .ancestor(adw::ActionRow::static_type())
+        .and_downcast::<adw::ActionRow>()
+        .expect("the row holding the picker");
+    // The row leaves the group while the strip is off and comes back with it.
+    let attached = |row: &adw::ActionRow| row.parent().is_some();
+    assert!(!attached(&row), "the picker is gone while the strip is off");
+    strip.set_active(true);
+    assert!(attached(&row), "and is back with the strip");
+    strip.set_active(false);
+    assert!(!attached(&row), "hidden again when the strip goes off");
 }
 
 /// Every choice row lists the settings window's own items, and every value it
@@ -2028,6 +2052,7 @@ fn refresh_round_trips_every_widget() {
     let config = Config {
         debug_log_paused: false,
         debug_hide_text: true,
+        suggest_language: crate::config::SuggestLanguageConfig::English,
         enabled: false,
         method: MethodConfig::Vni,
         mode: ModeConfig::ForwardBackspace,
@@ -2762,6 +2787,34 @@ fn the_debug_tab_row_appears_only_with_debug_mode() {
     );
     win.close();
     Config::default().save().expect("config back off");
+    // The same rebuild, twice in a row on a bare Ui — the import path does
+    // exactly that, and the second `set_model` is the one GTK crashed on.
+    let ui = widgets();
+    ui.rebuild_mode_choices(None);
+    ui.rebuild_mode_choices(None);
+    let modes = ui.mode.model().expect("the mode dropdown keeps a model");
+    assert_eq!(
+        modes.n_items() as usize,
+        ModeConfig::ALL.len(),
+        "the rebuild leaves every visible mode in the list"
+    );
+    // A language switch rewrites every label, so the reload has to install a
+    // new model on a row that is on screen: the change the guard cannot skip.
+    crate::gui::text::set_language("en");
+    ui.rebuild_mode_choices(None);
+    crate::gui::text::set_language("vi");
+    ui.rebuild_mode_choices(None);
+    // A real change does install a new list, and lands on the row.
+    *ui.mode_choices.borrow_mut() = ModeConfig::ALL[..2].to_vec();
+    ui.rebuild_mode_choices(Some(ModeConfig::ALL[0]));
+    assert_eq!(
+        ui.mode
+            .model()
+            .expect("the mode dropdown keeps a model")
+            .n_items(),
+        2,
+        "hiding three modes leaves two in the list"
+    );
 }
 
 /// Every sidebar row must point at a page that exists. A row left behind by
@@ -3668,39 +3721,34 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     let base = Config::default();
     let macros = Macros::load();
 
-    // Gate closed: every trial action is still listed, each one marked, and the
-    // picker refuses them all.
+    // Gate closed: the trial actions are not offered at all — the picker
+    // lists what it can hand out, and a shut gate hands out none of them.
     ui.refresh(&base, &macros);
     let closed = pages::hotkeys::action_choices(&ui);
     assert_eq!(
         closed.len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
-            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
-    );
-    let trial = &closed[crate::config::CUSTOM_HOTKEY_ACTIONS.len()..];
-    assert_eq!(
-        trial.iter().map(|(action, _)| *action).collect::<Vec<_>>(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len(),
+        "no trial action while the gate is shut: {closed:?}"
     );
     assert!(
-        trial
+        !closed
             .iter()
-            .all(|(_, label)| label.contains("cần bật Thử nghiệm")),
-        "every trial action is marked while the gate is shut: {trial:?}"
-    );
-    assert_eq!(
-        pages::hotkeys::locked_actions(&ui).len(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len(),
-        "all of them are refused"
+            .any(|(action, _)| crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.contains(action)),
+        "a trial action survived the shut gate"
     );
 
-    // Gate open, every trial switch off: same list, still marked.
+    // Gate open, every trial switch off: the whole list is back, marked,
+    // and refused until its own switch is on.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
     ui.refresh(&gate_only, &macros);
     assert_eq!(
+        pages::hotkeys::action_choices(&ui).len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len() + pages::hotkeys::assignable_trials().len()
+    );
+    assert_eq!(
         pages::hotkeys::locked_actions(&ui).len(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
+        pages::hotkeys::assignable_trials().len()
     );
 
     // Two switches on: exactly those two lose the mark and become assignable.
@@ -3710,12 +3758,7 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     ui.refresh(&two, &macros);
     assert_eq!(
         pages::hotkeys::locked_actions(&ui),
-        vec![
-            "macro_expand_valid_words",
-            "echo_stale_enabled",
-            "idle_commit_enabled",
-            "flow_atomic_rewrite"
-        ]
+        vec!["macro_expand_valid_words", "flow_atomic_rewrite"]
     );
     let listed = pages::hotkeys::action_choices(&ui);
     let label = |action: &str| {
@@ -3726,7 +3769,7 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
             .expect("the action is listed")
     };
     assert!(!label("suggest_words").contains("cần bật Thử nghiệm"));
-    assert!(label("echo_stale_enabled").contains("cần bật Thử nghiệm"));
+    assert!(label("flow_atomic_rewrite").contains("cần bật Thử nghiệm"));
 }
 
 /// The new trial switch: the gate locks it, and with the gate on its value
@@ -4373,4 +4416,346 @@ fn the_retone_switch_saves_its_key() {
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
     assert_eq!(ui.read().retone_scope, crate::config::RetoneScope::Anywhere);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
+}
+
+/// The pause toggle and the report's eye write `config.toml` themselves, so
+/// the live-reload poll sees a fresh mtime half a second later and refreshes
+/// every row — which rebuilt the mode dropdown's model by installing a new
+/// one. That `set_model` on a realised row crashes inside GTK 4.24
+/// (`gtk_list_view_set_model` unparents an item it no longer owns) and took
+/// the whole window down while the user was only pausing a log. The model is
+/// refilled in place now; this walks the exact path a click takes.
+fn the_debug_toggles_survive_the_live_reload() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-live-reload")
+        .build();
+    Config {
+        debug_log: true,
+        ..Config::default()
+    }
+    .save()
+    .expect("debug on");
+    let win = crate::gui::content::build(&app, Some("debugging"));
+    win.present();
+    // The poller runs on a 500 ms timeout, so the test has to let the loop
+    // turn: emitting the signal alone never reaches the reload.
+    let pump = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            while gtk4::glib::MainContext::default().iteration(false) {}
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    pump(200);
+    let toggles = descendants::<gtk4::ToggleButton>(win.upcast_ref());
+    let pause = toggles
+        .iter()
+        .find(|btn| btn.icon_name().is_some_and(|icon| icon.contains("pause")))
+        .expect("the log pause toggle")
+        .clone();
+    pause.emit_clicked();
+    pump(1200);
+    pause.emit_clicked();
+    pump(1200);
+    assert!(
+        !pause.is_active(),
+        "the toggle keeps the state it was given"
+    );
+    assert!(
+        pause
+            .icon_name()
+            .is_some_and(|icon| icon.contains("media-playback-pause")),
+        "a running log offers the pause sign again"
+    );
+    let eye = toggles
+        .iter()
+        .find(|btn| btn.icon_name().is_some_and(|icon| icon.contains("view-")))
+        .expect("the report eye")
+        .clone();
+    let before = eye.is_active();
+    eye.emit_clicked();
+    pump(1200);
+    eye.emit_clicked();
+    pump(1200);
+    assert_eq!(eye.is_active(), before, "the eye follows its own click");
+    // The reload rebuilt both mode dropdowns: they still list every mode.
+    let lists: Vec<u32> = descendants::<adw::ComboRow>(win.upcast_ref())
+        .into_iter()
+        .filter_map(|row| row.model().map(|model| model.n_items()))
+        .collect();
+    assert!(
+        lists
+            .iter()
+            .any(|count| *count as usize == ModeConfig::ALL.len()),
+        "the mode dropdown kept its choices: {lists:?}"
+    );
+    win.close();
+    Config::default().save().expect("config back off");
+}
+
+/// "Kiểm tra ngay" with nothing to install has to answer in a dialog: the toast
+/// it used to add landed on the rules page's overlay, which is not the page on
+/// screen, so the button looked dead.
+fn the_check_button_answers_in_a_dialog() {
+    // The check reaches the network with no seam of its own; this variable pins
+    // the answer to "you are current".
+    std::env::set_var("MANGRS_UPDATE_VERSION", env!("CARGO_PKG_VERSION"));
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-check-dialog")
+        .build();
+    Config::default().save().expect("config back off");
+    let win = crate::gui::content::build(&app, Some("typing"));
+    win.present();
+    let pump = |ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            while gtk4::glib::MainContext::default().iteration(false) {}
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    pump(200);
+    let label = crate::gui::text::t("update.check_button", "Kiểm tra ngay");
+    let button = descendants::<gtk4::Button>(win.upcast_ref())
+        .into_iter()
+        .find(|btn| btn.label().is_some_and(|text| text == label))
+        .expect("the check button");
+    button.emit_clicked();
+    let heading = crate::gui::text::t("update.up_to_date", "Không có cập nhật phiên bản mới");
+    // An AdwDialog is a widget in the window's dialog host, not a toplevel of
+    // its own, so it turns up in the tree rather than in `list_toplevels`. The
+    // answer travels through a worker thread and a poll, so the wait is sliced
+    // and ends as soon as the dialog appears: one fixed timeout went red on a
+    // loaded machine.
+    let mut shown: Vec<adw::AlertDialog> = Vec::new();
+    for _ in 0..40 {
+        pump(150);
+        shown = gtk4::Window::list_toplevels()
+            .into_iter()
+            .flat_map(|window| descendants::<adw::AlertDialog>(window.upcast_ref()))
+            .filter(|dialog| {
+                dialog.is_visible() && dialog.heading().as_deref() == Some(heading.as_str())
+            })
+            .collect();
+        if !shown.is_empty() {
+            break;
+        }
+    }
+    std::env::remove_var("MANGRS_UPDATE_VERSION");
+    assert!(!shown.is_empty(), "the answer is a dialog saying {heading}");
+    for dialog in &shown {
+        dialog.close();
+    }
+    win.close();
+    Config::default().save().expect("config back off");
+}
+
+/// The strip's language picker sits under the switch and disappears with it:
+/// three choices, the shipped both-languages one selected by default. Driven
+/// through the real window, because the visibility rule lives in the wiring.
+fn the_suggestion_language_row_follows_the_strip_switch() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-suggest-language")
+        .build();
+    Config {
+        experimental_features: true,
+        suggest_words: true,
+        ..Config::default()
+    }
+    .save()
+    .expect("experimental on");
+    let win = crate::gui::content::build(&app, Some("experimental"));
+    let picker = descendants::<adw::ComboRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == crate::gui::text::t("rows.suggest_language.title", ""))
+        .expect("the suggestion language picker");
+    let labels: Vec<String> = crate::gui::SUGGEST_LANGUAGE_CHOICES
+        .iter()
+        .map(|(vi, en)| {
+            if crate::gui::text::is_english() {
+                en
+            } else {
+                vi
+            }
+        })
+        .map(|text| text.to_string())
+        .collect();
+    let model = picker.model().expect("the picker keeps a model");
+    let shown: Vec<String> = (0..model.n_items())
+        .filter_map(|at| model.item(at))
+        .filter_map(|item| item.downcast::<gtk4::StringObject>().ok())
+        .map(|text| text.string().to_string())
+        .collect();
+    assert_eq!(
+        shown, labels,
+        "three choices, in the order the window lists"
+    );
+    assert_eq!(
+        picker.selected(),
+        0,
+        "both languages lead, the shipped answer"
+    );
+    assert!(
+        picker.is_visible(),
+        "the picker shows while the strip is on"
+    );
+    let switch = descendants::<adw::SwitchRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.title() == crate::gui::text::t("rows.suggest_words.title", ""))
+        .expect("the strip switch");
+    switch.set_active(false);
+    assert!(
+        !picker.is_visible(),
+        "the picker hides with the switch: it answers nothing then"
+    );
+    switch.set_active(true);
+    assert!(picker.is_visible(), "and comes back with it");
+    win.close();
+    Config::default().save().expect("config back off");
+}
+
+/// The shortcut picker groups the functions the way the window does, and every
+/// function the flat list carries lands in exactly one section.
+fn the_shortcut_picker_groups_every_function_once() {
+    let ui = widgets();
+    let macros = Macros::load();
+    let with_gate = |gate: bool| {
+        let config = Config {
+            experimental_features: gate,
+            ..Config::default()
+        };
+        ui.refresh(&config, &macros);
+        pages::hotkeys::action_sections(&ui)
+    };
+    let shut = with_gate(false);
+    let titles: Vec<&str> = shut.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Chế độ & bảng mã", "Bật/tắt tính năng", "Mở trang"]
+    );
+    let open = with_gate(true);
+    assert!(
+        open.iter().any(|s| s.title == "Thử nghiệm"),
+        "{:?}",
+        open.iter().map(|s| &s.title).collect::<Vec<_>>()
+    );
+    let mut seen: Vec<String> = Vec::new();
+    for section in &open {
+        assert!(!section.items.is_empty(), "{} is empty", section.title);
+        seen.extend(section.items.iter().map(|(action, _)| action.clone()));
+    }
+    let unique: std::collections::HashSet<&String> = seen.iter().collect();
+    assert_eq!(unique.len(), seen.len(), "a function is offered twice");
+    assert_eq!(
+        unique.len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len() + pages::hotkeys::assignable_trials().len(),
+        "a function went missing from the sections: {seen:?}"
+    );
+}
+
+/// Picking a function is a selection, and the list says which one — the same
+/// shape a menu uses. The first shape nested a tick box inside a plain button
+/// and pressing a row took the window down.
+fn the_function_picker_marks_a_selected_row() {
+    let ui = widgets();
+    let macros = Macros::load();
+    ui.refresh(
+        &Config {
+            experimental_features: true,
+            ..Config::default()
+        },
+        &macros,
+    );
+    let (picker, chosen, actions) = pages::hotkeys::function_picker(&ui);
+    let list = descendants::<gtk4::ListBox>(&picker)
+        .into_iter()
+        .next()
+        .expect("the selection list");
+    // Heading rows carry the sections, so only the selectable ones are
+    // functions.
+    let rows: Vec<gtk4::ListBoxRow> = descendants::<gtk4::ListBoxRow>(&picker)
+        .into_iter()
+        .filter(gtk4::prelude::ListBoxRowExt::is_selectable)
+        .collect();
+    assert_eq!(rows.len(), actions.len(), "one row per function");
+    assert_eq!(chosen.get(), 0, "the first function starts chosen");
+    assert!(
+        list.selected_row().is_some_and(|r| r == rows[0]),
+        "and the list shows it"
+    );
+    list.select_row(Some(&rows[3]));
+    assert_eq!(chosen.get(), 3, "the selected row is the chosen one");
+    // The search entry draws its own icons; only the ticks say "chosen".
+    let ticks: Vec<gtk4::Image> = descendants::<gtk4::Image>(&picker)
+        .into_iter()
+        .filter(|image| image.icon_name().as_deref() == Some("object-select-symbolic"))
+        .collect();
+    assert_eq!(ticks.len(), rows.len(), "a tick on every row, shown on one");
+    assert_eq!(
+        ticks.iter().filter(|tick| tick.is_visible()).count(),
+        1,
+        "one tick, on the chosen row"
+    );
+    assert!(
+        ticks[3].is_visible(),
+        "the tick sits on the row the list selected"
+    );
+
+    // The search narrows the rows and drops a heading with nothing under it.
+    let search = descendants::<gtk4::SearchEntry>(&picker)
+        .into_iter()
+        .next()
+        .expect("the search box");
+    search.set_text("moji");
+    assert!(
+        rows.iter().any(|row| row.is_visible()),
+        "a search that matches something leaves those rows on screen"
+    );
+    search.set_text("không có chức năng nào tên thế này");
+    assert!(
+        rows.iter().all(|row| !row.is_visible()),
+        "no match hides every row"
+    );
+    search.set_text("");
+    assert!(
+        rows.iter().all(|row| row.is_visible()),
+        "clearing the box brings them back"
+    );
+
+    // The panel's add dialog sizes itself to this: a natural height taller
+    // than a small window is what hid the bottom half of the frame.
+    let (width, height) = picker.preferred_size();
+    assert!(
+        height.height() <= 320,
+        "the picker stays short enough to fit: {height:?}"
+    );
+    assert!(
+        width.width() <= 400,
+        "and no wider than the dialog: {width:?}"
+    );
+}
+
+/// The address-bar row must write the style it shows. The owner reported that
+/// picking "Xoá thẳng" never reached config.toml.
+
+fn the_dodge_row_saves_the_style_it_shows() {
+    let ui = widgets();
+    let mut c = Config::default();
+    c.dodge_inline_autocomplete = true;
+    c.autocomplete_fix = crate::config::AutocompleteFix::Marker;
+    ui.refresh(&c, &crate::gui::Macros::load());
+    assert_eq!(ui.dodge_fix.selected(), 2, "the row shows the marker style");
+
+    ui.dodge_fix.set_selected(1);
+    ui.save_all().expect("save");
+    let saved = Config::load();
+    assert_eq!(
+        saved.autocomplete_fix,
+        crate::config::AutocompleteFix::Raw,
+        "picking Xoá thẳng must be what config.toml holds"
+    );
+    assert!(saved.dodge_inline_autocomplete, "and the fix stays on");
+
+    ui.dodge_fix.set_selected(0);
+    ui.save_all().expect("save");
+    assert!(!Config::load().dodge_inline_autocomplete, "off is off");
 }

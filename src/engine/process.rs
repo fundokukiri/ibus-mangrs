@@ -426,6 +426,18 @@ impl Engine {
             if self.marker_delete() {
                 return Action::ForwardBackspaces(n);
             }
+            // "Xoá thẳng" types nothing: the first Backspace takes Chrome's
+            // completion selection (log 09/12 09:52 — `del mode=flow n=1
+            // op=inject` left `d` on screen, the suggestion gone), so one more
+            // removes our own characters.
+            if self.completion_selection_stands() {
+                self.completion_selection = false;
+                // One shot: the selection is deleted here, so a later rewrite
+                // in the same word has nothing left to pay for (`đóc` arrived
+                // as `óc` when the extra survived).
+                self.completion_selection = false;
+                return Action::ForwardBackspaces(n + 1);
+            }
             return self.tracked_delete(n, insert_len);
         }
         if self.forward_by_keys(mode) {
@@ -990,9 +1002,23 @@ impl Engine {
             // This word rewrites through the per-key route: no later keystroke
             // may switch it to the protocol delete mid-word.
             self.atomic_word = Some(false);
-            if self.autocomplete_selection() {
-                actions.push(Action::DeleteBefore(d as u32));
+            if self.completion_selection_stands() {
+                // The per-key route faces the same completion selection as the
+                // one-shot one: the first Backspace takes it, the rest remove
+                // our own characters. Flow used to skip this branch entirely and
+                // kept Chrome's suggestion, so `đóc` came out `dđóc` in both
+                // styles (owner, 09/12 10:5x).
+                if self.marker_delete() {
+                    actions.push(Action::InjectMarkerBackspaces(d as u32 + 1));
+                } else {
+                    actions.push(Action::InjectBackspaces(d as u32 + 1));
+                }
             } else {
+                // Never the protocol delete here: this route exists because the
+                // client is one whose protocol deletes cannot be trusted, and a
+                // dropped one turns the rewrite into an append — Chrome's search
+                // box showed `pus` + `ú` = `pusú` from a `DeleteBefore(2)` that
+                // never landed (log 09/12 12:08).
                 actions.push(Action::InjectBackspaces(d as u32));
             }
         }
@@ -1188,6 +1214,11 @@ impl Engine {
         let region_len = self.tail.chars().count();
         if self.backspace_tone == BackspaceToneConfig::ToneFirst
             && self.wrapper.has_composition()
+            // A word that is not Vietnamese is on screen as its raw keys
+            // (`push`): popping the last key and recomposing turns the delete
+            // into a tone edit (`pus` reads as `pú`), so one Backspace painted
+            // `pusú`. Plain text is deleted one character at a time instead.
+            && self.wrapper.is_valid()
             && !(self.url_word || self.emoji_word)
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its
@@ -1307,6 +1338,9 @@ impl Engine {
             actions.push(Action::CommitNow(text));
         }
         let target = replace_tail(&self.tail, 1, "");
+        // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
+        // (`push`) alone: no recomposition, no correction queued for it.
+        let plain_text = self.wrapper.raw() == self.tail;
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
@@ -1336,9 +1370,21 @@ impl Engine {
         } else {
             // No prefix of the raw keys deletes to the screen's text, because
             // the recomposition changes an earlier character: `push` minus
-            // one letter recomposes `pus` to `pú`, which is what every other
-            // mode shows. One key pops (the unikey convention) and the
-            // correction lands past this key's release.
+            // one letter recomposes `pus` to `pú`. "Xóa từng ký tự" wants plain
+            // text deleted one character at a time there; the other models keep
+            // the correction.
+            if self.backspace_tone == BackspaceToneConfig::WholeChar && plain_text {
+                if !self.wrapper.retrack_from_screen(&target) {
+                    self.wrapper.reset();
+                    self.release_word_mode();
+                }
+                self.tail = target.clone();
+                self.idle_committed = None;
+                self.note_backspace_forwarded();
+                debug_log::log("del mode=per_key fix=plain why=not_matched");
+                actions.push(Action::Forward);
+                return actions;
+            }
             self.wrapper.replay_raw(&original);
             let old_len = self.tail.chars().count();
             let want = match self.wrapper.backspace() {

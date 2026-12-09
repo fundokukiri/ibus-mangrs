@@ -232,10 +232,12 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<
     gtk4::glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
         let tick = drain(&rx);
         if let Some(done) = tick.part {
+            // A percentage reads at a glance; the part numbers only said how
+            // far along the script was.
+            let percent = (done + 1) * 100 / PARTS;
             status.set_text(
-                &t("model.progress_part", "Đang tải phần {n}/{all}")
-                    .replace("{n}", &(done + 1).to_string())
-                    .replace("{all}", &PARTS.to_string()),
+                &t("model.progress_percent", "Đang tải model… {n}%")
+                    .replace("{n}", &percent.to_string()),
             );
             bar.set_fraction((done + 1) as f64 / PARTS as f64);
         }

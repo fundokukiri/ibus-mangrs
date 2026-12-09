@@ -124,6 +124,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::ON_OFF_MODES,
                 values: crate::gui::ON_OFF_VALUES,
             },
+            Row::Pick {
+                key: "w2u",
+                text: "w2u",
+                title: "W thành ư",
+                pairs: crate::gui::ON_OFF_MODES,
+                values: crate::gui::ON_OFF_VALUES,
+            },
             Row::Bool {
                 key: "em_dash",
                 text: "em_dash",
@@ -166,12 +173,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::NAV_KEY_MODES,
                 values: crate::gui::NAV_KEY_VALUES,
             },
-            // On/off only: the fix style (`autocomplete_fix`) stays a shared
-            // answer, so a per-app block never has to carry two keys here.
-            Row::Bool {
-                key: "dodge_inline_autocomplete",
-                text: "dodge_fix",
+            // The window's own three-way row, both keys: an app that needs
+            // the `·` marker could not ask for it while this was a switch.
+            Row::PickPair {
+                keys: ("dodge_inline_autocomplete", "autocomplete_fix"),
                 title: "Sửa lỗi gõ trong ô địa chỉ",
+                pairs: crate::gui::DODGE_CHOICES,
+                values: crate::gui::DODGE_VALUES,
             },
             Row::Bool {
                 key: "forward_repeat_delete",
@@ -227,6 +235,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "suggest_words",
                 title: "Gợi ý từ khi gõ",
             },
+            Row::Pick {
+                key: "suggest_language",
+                text: "suggest_language",
+                title: "Ngôn ngữ gợi ý",
+                pairs: crate::gui::SUGGEST_LANGUAGE_CHOICES,
+                values: crate::gui::SUGGEST_LANGUAGE_VALUES,
+            },
             Row::Bool {
                 key: "flow_atomic_rewrite",
                 text: "flow_atomic_rewrite",
@@ -281,6 +296,70 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
     ui.fire_save();
 }
 
+/// One switch row: the window's shape (title, subtitle, a "Modify" badge and
+/// the switch), writing the per-app override and clearing it again when the
+/// answer matches the shared one. Used by the switch groups and by the two
+/// timings that carry an on/off switch in the window.
+#[allow(clippy::too_many_arguments)]
+fn bool_row(
+    card: &adw::PreferencesGroup,
+    choices: &mut Vec<ChoiceRow>,
+    resets: &mut Resets,
+    ui: &Rc<Ui>,
+    pattern: &str,
+    key: &'static str,
+    text: &str,
+    title: &str,
+    current: &crate::app_tuning::Tuning,
+    globals: &crate::app_tuning::Tuning,
+) {
+    let row = adw::ActionRow::new();
+    row.set_title(&t(&format!("rows.{text}.title"), title));
+    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
+    if !row_subtitle.is_empty() {
+        row.set_subtitle(&row_subtitle);
+    }
+    let set = current.bool_of(key);
+    let global = globals.bool_of(key).unwrap_or(false);
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
+    badge.add_css_class("accent");
+    badge.add_css_class("caption");
+    badge.set_visible(set.is_some());
+    let switch = gtk4::Switch::new();
+    switch.set_valign(gtk4::Align::Center);
+    switch.set_active(set.unwrap_or(global));
+    {
+        let ui = ui.clone();
+        let pattern = pattern.to_string();
+        let badge = badge.clone();
+        switch.connect_active_notify(move |sw| {
+            let on = sw.is_active();
+            let value = (on != global).then_some(on);
+            write(&ui, &pattern, |t| {
+                t.set_bool(key, value);
+            });
+            badge.set_visible(value.is_some());
+        });
+    }
+    {
+        let switch = switch.clone();
+        resets.push((
+            key,
+            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                switch.set_active(block.bool_of(key).unwrap_or(global))
+            }),
+        ));
+    }
+    row.add_suffix(&badge);
+    row.add_suffix(&switch);
+    card.add(&row);
+    choices.push(ChoiceRow {
+        key,
+        choice: None,
+        switch: Some(switch),
+    });
+}
+
 /// Copy one app's block onto another rule's pattern; an empty source clears
 /// the target instead of writing an empty table.
 pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
@@ -331,6 +410,10 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
 
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
+    // The group that ends up holding the language picker: the row leaves it
+    // while the strip is off (see the wiring at the end).
+    let language_card: std::rc::Rc<std::cell::RefCell<Option<adw::PreferencesGroup>>> =
+        std::rc::Rc::new(std::cell::RefCell::new(None));
     // Undoing a row means driving its own widget back to the shared answer:
     // the row's handler then clears the override, so the model and what the
     // owner sees can never disagree.
@@ -339,20 +422,14 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     let experimental = saved.experimental_features;
     let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(&saved));
     for group in GROUPS {
+        // A trial group is not drawn at all while the trial switch is off: a
+        // greyed row still takes the eye, and it answers nothing then.
+        if group.experimental && !experimental {
+            continue;
+        }
         let card = adw::PreferencesGroup::builder()
             .title(t(&format!("{}.title", group.key), group.title))
             .build();
-        // A trial group is read-only while the trial switch is off: the row
-        // must not pretend to change something that cannot apply.
-        let editable = !group.experimental || experimental;
-
-        let lock = |row: &adw::ActionRow| {
-            if !editable {
-                row.set_sensitive(false);
-                let text = t("app_tuning.needs_trial", "Cần bật Thử nghiệm để dùng");
-                row.set_subtitle(text.as_str());
-            }
-        };
         for spec in group.rows {
             match spec {
                 Row::Pick {
@@ -368,7 +445,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
                     }
-                    lock(&row);
                     // No "inherit" entry: the menu shows the answer in force,
                     // and picking the global one again drops the override.
                     let labels = crate::gui::labels(pairs);
@@ -436,6 +512,9 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     row.add_suffix(&badge);
                     row.add_suffix(&pick);
                     card.add(&row);
+                    if *key == "suggest_language" {
+                        *language_card.borrow_mut() = Some(card.clone());
+                    }
                     choices.push(ChoiceRow {
                         key,
                         choice: Some(pick),
@@ -450,7 +529,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 } => {
                     let row = adw::ActionRow::new();
                     row.set_title(title);
-                    lock(&row);
                     let labels = crate::gui::labels(pairs);
                     let pick = gtk4::DropDown::from_strings(&labels);
                     pick.set_valign(gtk4::Align::Center);
@@ -540,53 +618,18 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     });
                 }
                 Row::Bool { key, text, title } => {
-                    let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("rows.{text}.title"), title));
-                    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
-                    if !row_subtitle.is_empty() {
-                        row.set_subtitle(&row_subtitle);
-                    }
-                    lock(&row);
-                    let set = current.bool_of(key);
-                    let global = globals.bool_of(key).unwrap_or(false);
-                    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
-                    badge.add_css_class("accent");
-                    badge.add_css_class("caption");
-                    badge.set_visible(set.is_some());
-                    let switch = gtk4::Switch::new();
-                    switch.set_valign(gtk4::Align::Center);
-                    switch.set_active(set.unwrap_or(global));
-                    {
-                        let ui = ui.clone();
-                        let pattern = pattern.to_string();
-                        let key = *key;
-                        let badge = badge.clone();
-                        switch.connect_active_notify(move |sw| {
-                            let on = sw.is_active();
-                            let value = (on != global).then_some(on);
-                            write(&ui, &pattern, |t| {
-                                t.set_bool(key, value);
-                            });
-                            badge.set_visible(value.is_some());
-                        });
-                    }
-                    {
-                        let switch = switch.clone();
-                        resets.push((
-                            key,
-                            Rc::new(move |block: &crate::app_tuning::Tuning| {
-                                switch.set_active(block.bool_of(key).unwrap_or(global))
-                            }),
-                        ));
-                    }
-                    row.add_suffix(&badge);
-                    row.add_suffix(&switch);
-                    card.add(&row);
-                    choices.push(ChoiceRow {
-                        key,
-                        choice: None,
-                        switch: Some(switch),
-                    });
+                    bool_row(
+                        &card,
+                        &mut choices,
+                        &mut resets,
+                        ui,
+                        pattern,
+                        *key,
+                        text,
+                        title,
+                        &current,
+                        &globals,
+                    );
                 }
             }
         }
@@ -778,6 +821,53 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         });
     }
     window.add_controller(esc);
+    // The strip's language only means something with the strip on, so its row
+    // follows this dialog's own switch: off hides it here as it does on the
+    // experimental page.
+    if let (Some(strip), Some(picker), Some(card)) = (
+        choices
+            .iter()
+            .find(|row| row.key == "suggest_words")
+            .and_then(|row| row.switch.clone()),
+        choices
+            .iter()
+            .find(|row| row.key == "suggest_language")
+            .and_then(|row| row.choice.clone()),
+        language_card.borrow().clone(),
+    ) {
+        // The dropdown sits inside the row's suffix box, so the row is an
+        // ancestor rather than the parent.
+        if let Some(row) = picker
+            .ancestor(adw::ActionRow::static_type())
+            .and_downcast::<adw::ActionRow>()
+        {
+            // Removing the row is what hides it here: a preferences group
+            // rebuilds its list around its children, and a row flipped
+            // invisible in place never comes back.
+            let sync = |on: bool| {
+                if on {
+                    if row.parent().is_none() {
+                        card.add(&row);
+                    }
+                } else if row.parent().is_some() {
+                    card.remove(&row);
+                }
+            };
+            sync(strip.is_active());
+            let row_for = row.clone();
+            let card_for = card.clone();
+            strip.connect_active_notify(move |switch| {
+                let on = switch.is_active();
+                if on {
+                    if row_for.parent().is_none() {
+                        card_for.add(&row_for);
+                    }
+                } else if row_for.parent().is_some() {
+                    card_for.remove(&row_for);
+                }
+            });
+        }
+    }
     (window, rows, choices, resets)
 }
 
@@ -860,5 +950,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The window draws the address-bar fix as three answers; this row drew it
+    /// as a switch, so an app could not ask for the `·` marker at all.
+    #[test]
+    fn the_address_bar_row_keeps_the_windows_three_answers() {
+        let row = GROUPS
+            .iter()
+            .flat_map(|group| group.rows)
+            .find(|spec| {
+                matches!(spec, Row::PickPair { keys, .. }
+                    if *keys == ("dodge_inline_autocomplete", "autocomplete_fix"))
+            })
+            .expect("the address-bar row");
+        let Row::PickPair { pairs, .. } = row else {
+            unreachable!("found as a pair row")
+        };
+        assert_eq!(pairs.len(), 3, "off, rewrite, marker");
+        let mut t = crate::app_tuning::Tuning::default();
+        assert!(t.set_choice("dodge_inline_autocomplete", Some("true")));
+        assert!(t.set_choice("autocomplete_fix", Some("marker")));
+        assert!(t.choice_is("dodge_inline_autocomplete", "true"));
+        let mut c = crate::config::Config::default();
+        t.apply_to(&mut c);
+        assert_eq!(c.autocomplete_fix, crate::config::AutocompleteFix::Marker);
+        assert!(c.dodge_inline_autocomplete);
     }
 }

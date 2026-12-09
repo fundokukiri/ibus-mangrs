@@ -35,6 +35,7 @@ mod log_decode;
 mod log_tail;
 mod machine;
 mod pages;
+mod pick;
 mod text;
 mod update_check;
 mod update_install;
@@ -183,6 +184,15 @@ pub(crate) const CHARSETS: &[(&str, &str)] = &[
 ];
 /// `bracket`: off, not at word start, everywhere.
 pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"];
+/// The address-bar fix as one three-way row: off, then the two fix styles.
+pub(crate) const DODGE_CHOICES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Xoá thẳng", "Rewrite while typing"),
+    ("Chèn dấu ·", "Type a · first"),
+];
+/// The (dodge, fix) config spellings behind each entry of `DODGE_CHOICES`.
+pub(crate) const DODGE_VALUES: &[(&str, &str)] =
+    &[("false", "raw"), ("true", "raw"), ("true", "marker")];
 pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Trừ đầu từ", "Not at word start"),
@@ -267,6 +277,45 @@ pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Cuối từ, về cuối", "Word end, line end"),
     ("Trong từ, về cuối", "Inside, line end"),
 ];
+/// One heading of a picker list: the entries that belong together, under a
+/// title and a rule — the shape both the panel menu's add list and the
+/// shortcut picker draw.
+pub(crate) struct PickSection {
+    pub title: String,
+    pub items: Vec<(String, String)>,
+}
+
+/// Which languages the suggestion strip may offer, in the order the combo
+/// shows them (`suggest_language` config value order: both, vi, en).
+pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[
+    ("Cả tiếng Anh và tiếng Việt", "English and Vietnamese"),
+    ("Chỉ tiếng Việt", "Vietnamese only"),
+    ("Chỉ tiếng Anh", "English only"),
+];
+/// The config value behind each entry of `SUGGEST_LANGUAGE_CHOICES`.
+pub(crate) const SUGGEST_LANGUAGE_VALUES: &[&str] = &["both", "vi", "en"];
+/// The combo index for a stored choice; an unknown value reads as the
+/// shipped both-languages list.
+pub(crate) fn suggest_language_index(language: crate::config::SuggestLanguageConfig) -> u32 {
+    let value = match language {
+        crate::config::SuggestLanguageConfig::Both => "both",
+        crate::config::SuggestLanguageConfig::Vietnamese => "vi",
+        crate::config::SuggestLanguageConfig::English => "en",
+    };
+    SUGGEST_LANGUAGE_VALUES
+        .iter()
+        .position(|known| *known == value)
+        .unwrap_or(0) as u32
+}
+/// The choice a combo index stores.
+pub(crate) fn suggest_language_at(index: u32) -> crate::config::SuggestLanguageConfig {
+    match SUGGEST_LANGUAGE_VALUES.get(index as usize) {
+        Some(&"vi") => crate::config::SuggestLanguageConfig::Vietnamese,
+        Some(&"en") => crate::config::SuggestLanguageConfig::English,
+        _ => crate::config::SuggestLanguageConfig::Both,
+    }
+}
+
 /// The two config values behind each entry of `RETONE_CHOICES`.
 pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
     ("off", "word_end"),
@@ -322,6 +371,20 @@ pub(crate) fn mode_label(mode: ModeConfig) -> &'static str {
 }
 
 /// The labels of an ordered mode list, for a combo/dropdown model.
+/// Whether `model` already lists exactly `labels`, which is the case on every
+/// reload that does not touch the visible-mode setting.
+fn holds_labels(model: Option<StringList>, labels: &[&str]) -> bool {
+    let Some(list) = model else {
+        return false;
+    };
+    list.n_items() as usize == labels.len()
+        && (0..list.n_items()).all(|at| {
+            list.item(at)
+                .and_downcast::<gtk4::StringObject>()
+                .is_some_and(|text| text.string().as_str() == labels[at as usize])
+        })
+}
+
 pub(crate) fn mode_labels(choices: &[ModeConfig]) -> Vec<&'static str> {
     choices.iter().map(|m| mode_label(*m)).collect()
 }
@@ -459,6 +522,9 @@ struct Ui {
     /// default-displayed and restored with them; needs the prediction
     /// model file to do anything.
     suggest_words: adw::SwitchRow,
+    /// Which languages that strip may offer, under the switch and hidden while
+    /// it is off: the two answer one question.
+    suggest_language: adw::ComboRow,
     forward_repeat: adw::SwitchRow,
     dodge_fix: adw::ComboRow,
     preferred_backend: adw::ComboRow,
@@ -763,10 +829,22 @@ impl Ui {
         let labels = mode_labels(&choices);
         let selected = selected.unwrap_or_else(|| mode_at(&choices, self.mode.selected()));
         let add_selected = mode_at(&choices, self.rule_add_mode_pick.selected());
-        self.mode.set_model(Some(&StringList::new(&labels)));
+        // Leave the model alone when the row already lists these labels:
+        // reinstalling a model under a realised row crashes inside GTK 4.24's
+        // list view (an item it no longer owns gets unparented), and the
+        // live-reload path runs this on every external config edit with the
+        // same list.
+        if !holds_labels(self.mode.model().and_downcast::<StringList>(), &labels) {
+            self.mode.set_model(Some(&StringList::new(&labels)));
+        }
         self.mode.set_selected(mode_index(&choices, selected));
-        self.rule_add_mode_pick
-            .set_model(Some(&StringList::new(&labels)));
+        if !holds_labels(
+            self.rule_add_mode_pick.model().and_downcast::<StringList>(),
+            &labels,
+        ) {
+            self.rule_add_mode_pick
+                .set_model(Some(&StringList::new(&labels)));
+        }
         self.rule_add_mode_pick
             .set_selected(mode_index(&choices, add_selected));
     }
@@ -854,6 +932,8 @@ impl Ui {
         self.retone_choice
             .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(config.suggest_words);
+        self.suggest_language
+            .set_selected(suggest_language_index(config.suggest_language));
         self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
             config.dodge_inline_autocomplete,
@@ -1051,6 +1131,7 @@ impl Ui {
             crate::config::RetoneScope::WordEnd
         };
         config.suggest_words = self.suggest_words.is_active();
+        config.suggest_language = suggest_language_at(self.suggest_language.selected());
         config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
         config.dodge_inline_autocomplete = dodge;
@@ -1134,12 +1215,13 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 6] = [
+        let rows: [&gtk4::Widget; 7] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.retone_choice.upcast_ref(),
             self.suggest_words.upcast_ref(),
+            self.suggest_language.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
@@ -1164,6 +1246,8 @@ impl Ui {
         self.retone_choice
             .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
         self.suggest_words.set_active(d.suggest_words);
+        self.suggest_language
+            .set_selected(suggest_language_index(d.suggest_language));
         self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);

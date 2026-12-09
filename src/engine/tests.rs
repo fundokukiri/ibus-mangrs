@@ -1242,10 +1242,11 @@ fn inline_suggestion_passthrough_is_gated() {
     // The experimental switch keeps Vietnamese typing alive in a browser
     // address bar. Chrome reports its inline completion as a selection that
     // starts at the caret the engine left behind (`anchor=1 cursor=11` behind
-    // `opencode.ai`), and an injected Backspace would delete that selection
-    // instead of the typed character, which is how `o` + `r` became `oỏ`.
-    // The rewrite therefore takes the protocol delete, which reaches our own
-    // character and keeps the mark.
+    // `opencode.ai`). A completion is a selection, so *any* delete aimed at the
+    // caret removes that selection, not our character — the protocol delete
+    // does too (`del mode=protocol n=1` then `st text … text="dđ"`, log 09/12
+    // 08:31). The marker strategy is the one that works: `·` drops the
+    // completion first and the deletes then land on real text.
     for mode in [Mode::ForwardBackspace, Mode::Flow] {
         let mut e = engine(
             mode,
@@ -1260,17 +1261,22 @@ fn inline_suggestion_passthrough_is_gated() {
         e.set_surrounding("o".into(), 1);
         e.process_char('o');
         e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        // The default style ("Xoá thẳng") types nothing and presses two keys:
+        // the first takes Chrome's completion selection, the second our own
+        // character (log 09/12 09:52).
         let actions = e.process_char('r');
         assert!(
-            actions.iter().any(|a| matches!(a, Action::DeleteBefore(1))),
-            "{mode:?}: the rewrite must delete through the protocol: {actions:?}"
-        );
-        assert!(
-            !actions.iter().any(|a| matches!(
+            actions.iter().any(|a| matches!(
                 a,
-                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+                Action::ForwardBackspaces(2) | Action::InjectBackspaces(2)
             )),
-            "{mode:?}: no Backspace may reach the selection: {actions:?}"
+            "{mode:?}: one delete for the selection, one for our character: {actions:?}"
+        );
+        // The protocol delete stays out of it: a newer Chrome applies it to its
+        // own completion selection instead of our characters.
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{mode:?}: no protocol delete while the completion stands: {actions:?}"
         );
         // The word keeps its mark, and a terminator ends the evidence so the
         // next word picks its own transport again.
@@ -1308,8 +1314,10 @@ fn inline_suggestion_passthrough_is_gated() {
     // The address-bar fix is a shipped setting: the experimental gate no
     // longer turns it off (its row left that tab, and a closed gate used to
     // lock the picker on "Tắt").
+    // Flow would delete through the protocol; the fix moves it to keys, so the
+    // transport is what proves the fix ran with the gate closed.
     let mut e = engine(
-        Mode::ForwardBackspace,
+        Mode::Flow,
         Config {
             dodge_inline_autocomplete: true,
             ..Config::default()
@@ -1322,7 +1330,10 @@ fn inline_suggestion_passthrough_is_gated() {
     e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
     let actions = e.process_char('r');
     assert!(
-        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        actions.iter().any(|a| matches!(
+            a,
+            Action::ForwardBackspaces(2) | Action::InjectBackspaces(2)
+        )),
         "the fix runs with the gate closed: {actions:?}"
     );
 }
@@ -2312,9 +2323,13 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
     // Chrome drop the suggestion together with one of our letters. "Xoá thẳng"
     // keeps the protocol delete (no marker, so the selection still stands), and
     // with the switch off nothing here runs at all.
+    // Both styles press keys while a completion stands: the selection owns the
+    // caret, and the protocol delete removes the selection (the owner's `dđóc`
+    // and this mode's `oỏ`). "Xoá thẳng" differs only where no completion is
+    // armed, which the switch-off case below covers.
     for (fix, keys) in [
         (crate::config::AutocompleteFix::Marker, true),
-        (crate::config::AutocompleteFix::Raw, false),
+        (crate::config::AutocompleteFix::Raw, true),
     ] {
         let mut e = engine(
             Mode::Flow,
@@ -2347,12 +2362,28 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
         let protocol = actions.iter().any(|a| matches!(a, Action::DeleteBefore(_)));
         assert_eq!(
             forward, keys,
-            "{fix:?}: real keys for the marker style: {actions:?}"
+            "{fix:?}: both styles press keys with the completion standing: {actions:?}"
         );
-        assert_eq!(
-            protocol, !keys,
-            "{fix:?}: never both transports: {actions:?}"
+        assert!(
+            !protocol,
+            "{fix:?}: the protocol delete would take the selection: {actions:?}"
         );
+        // One Backspace takes the completion selection, so the raw style needs
+        // exactly one more than its own character; the marker style deletes the
+        // `·` it just typed instead.
+        let count = actions
+            .iter()
+            .find_map(|a| match a {
+                Action::ForwardBackspaces(n) | Action::InjectBackspaces(n) => Some(*n),
+                _ => None,
+            })
+            .unwrap_or(0);
+        let expected = if fix == crate::config::AutocompleteFix::Raw {
+            2
+        } else {
+            1
+        };
+        assert_eq!(count, expected, "{fix:?}: {actions:?}");
         assert!(
             replay(&actions).contains('ỏ'),
             "{fix:?}: the mark must still land: {actions:?}"
@@ -2379,6 +2410,274 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
         !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
         "switch off: the address-bar branch is not reached: {actions:?}"
     );
+}
+
+/// With the address-bar fix switched off nothing about the old behaviour may
+/// change: the completion report is not armed and the transport stays whatever
+/// the mode gives.
+/// The completion selection is deleted once. A second rewrite in the same word
+/// has no completion left, so it must not spend a delete on it — the log showed
+/// `đóc` arriving as `óc` when the extra survived the first rewrite.
+#[test]
+fn the_extra_delete_is_spent_once() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_surrounding("o".into(), 1);
+    e.process_char('o');
+    e.set_surrounding("opencode.ai".into(), 1);
+    e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+    assert!(
+        e.completion_selection_stands(),
+        "the report shows Chrome's completion selection"
+    );
+    e.process_char('r');
+    assert!(
+        !e.completion_selection_stands(),
+        "the selection is deleted once; a second word must not pay for it again"
+    );
+}
+
+/// Flow paints the word through the per-key batch, so it never reached the
+/// one-shot delete: Chrome's completion survived and `đóc` came out `dđóc` in
+/// both styles. The batch now spends a delete on the selection too.
+/// "Xóa từng ký tự" treats a raw word as plain text: the key deletes one
+/// character and nothing rewrites it. Without this, popping a key out of
+/// `push` recomposed `pus` as `pú` and the delete looked like a tone edit.
+#[test]
+fn flow_whole_char_backspace_deletes_the_raw_character() {
+    let mut e = tone_engine(
+        MethodConfig::Telex,
+        Mode::Flow,
+        BackspaceToneConfig::WholeChar,
+    );
+    e.set_uinput_available(true);
+    type_str(&mut e, "push");
+    flush_per_key(&mut e);
+    assert_eq!(e.tail, "push");
+    println!(
+        "before bs: tail={:?} fix={:?} raw={:?}",
+        e.tail,
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone()),
+        e.wrapper.raw()
+    );
+    let actions = e.backspace().expect("backspace");
+    println!(
+        "after bs: tail={:?} fix={:?} actions={actions:?}",
+        e.tail,
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone())
+    );
+    assert_eq!(e.tail, "pus", "{actions:?}");
+    assert_eq!(actions, vec![Action::Forward], "{actions:?}");
+    assert!(
+        e.deferred_fix.is_none(),
+        "no correction may follow the delete: {:?}",
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone())
+    );
+    flush_per_key(&mut e);
+    assert!(
+        e.deferred_fix.is_none(),
+        "and nothing lands past the release"
+    );
+}
+
+#[test]
+fn flow_pays_for_the_completion_selection_once() {
+    for fix in [
+        crate::config::AutocompleteFix::Raw,
+        crate::config::AutocompleteFix::Marker,
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        // The per-key display is what routes Flow through the batch (the
+        // owner's log: `buf park` … `del mode=protocol n=1`).
+        e.set_uinput_available(true);
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        flush_per_key(&mut e);
+        e.set_surrounding("opencode.ai".into(), 1);
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        let actions = e.process_char('r');
+        // Both styles press two keys: the selection takes one, our letter the
+        // other. The `·` style types its dot on top of that, so its count stays
+        // the same and the server adds the dot's own key.
+        let paid = actions.iter().any(|a| match a {
+            Action::InjectMarkerBackspaces(n) => {
+                fix == crate::config::AutocompleteFix::Marker && *n == 2
+            }
+            Action::InjectBackspaces(n) => fix == crate::config::AutocompleteFix::Raw && *n == 2,
+            _ => false,
+        });
+        assert!(
+            paid,
+            "{fix:?}: the selection costs one key and the dot its own: {actions:?}"
+        );
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{fix:?}: the protocol delete would eat our own letter: {actions:?}"
+        );
+    }
+}
+
+/// A caret-only report with text after it is ordinary mid-line editing, not a
+/// completion. Reading it as one spent an extra delete on a normal word
+/// (`ngoai` → `ngại` in ForwardBackspace, `push` → `pusú` in a search box).
+#[test]
+fn text_after_the_caret_is_not_a_completion() {
+    let mut e = engine(
+        Mode::ForwardBackspace,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    // A search box reports the whole line: our word, then someone else's text.
+    e.set_surrounding("ngoai ket qua".into(), 5);
+    assert!(
+        !e.completion_selection_stands(),
+        "the caret with text after it says nothing about a completion"
+    );
+}
+
+/// The user's own Backspace is never a rewrite: a standing completion must not
+/// spend a character of our text on it. Chrome's search box showed `push` +
+/// Backspace arriving as `pusú`.
+#[test]
+fn the_users_backspace_never_pays_for_the_completion() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_uinput_available(true);
+    type_str(&mut e, "push");
+    e.set_surrounding("push".into(), 4);
+    e.set_surrounding_with_anchor("push and more".into(), 4, 13);
+    assert!(
+        e.completion_selection_stands(),
+        "the report does show a completion"
+    );
+    let actions = e.backspace().expect("backspace");
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) if *n > 1
+        )),
+        "one key, one character: {actions:?}"
+    );
+    assert!(!e.completion_selection_stands(), "and the flag is spent");
+}
+
+#[test]
+fn the_completion_report_does_nothing_with_the_fix_off() {
+    for mode in [Mode::Flow, Mode::ForwardBackspace, Mode::Surrounding] {
+        let mut e = engine(
+            mode,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: false,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        assert!(!e.suggestions, "{mode:?}: the fix is off, nothing arms");
+        assert!(
+            !e.completion_selection_stands(),
+            "{mode:?}: and no selection is claimed"
+        );
+        let actions = e.process_char('r');
+        assert!(
+            !actions
+                .iter()
+                .any(|a| matches!(a, Action::InjectBackspaces(_))),
+            "{mode:?}: no extra injected delete: {actions:?}"
+        );
+    }
+}
+
+/// Chrome swapped which end of its omnibox selection the report calls the
+/// cursor: it used to be `anchor=1 cursor=11` (caret first in `anchor`), today
+/// the log shows `st anchor=selection anchor=15 cur=1` for a typed `d` behind
+/// `docs.google.com`. Reading only the anchor left the address-bar fix dead,
+/// and the omnibox stacked `dđ` again.
+#[test]
+fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
+    // Both styles press keys while a completion stands: the selection owns the
+    // caret, and the protocol delete removes the selection (the owner's `dđóc`
+    // and this mode's `oỏ`). "Xoá thẳng" differs only where no completion is
+    // armed, which the switch-off case below covers.
+    for (fix, keys) in [
+        (crate::config::AutocompleteFix::Marker, true),
+        (crate::config::AutocompleteFix::Raw, true),
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_surrounding("d".into(), 1);
+        e.process_char('d');
+        e.set_surrounding("docs.google.com".into(), 1);
+        // cursor = behind our own word, anchor = the end of the completion
+        e.set_surrounding_with_anchor("docs.google.com".into(), 1, 15);
+        let actions = e.process_char('d');
+
+        let forward = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+            )
+        });
+        assert_eq!(
+            forward, keys,
+            "{fix:?}: both styles press keys while a completion stands: {actions:?}"
+        );
+        assert!(
+            replay(&actions).contains('đ'),
+            "{fix:?}: the mark still lands: {actions:?}"
+        );
+    }
 }
 
 #[test]
@@ -7341,6 +7640,40 @@ fn suggest_digit_still_ends_the_word_and_hides() {
 // --- prediction tier (state A) ---
 
 #[test]
+fn the_strip_offers_only_the_language_it_is_pinned_to() {
+    // A window pinned to one language never sees the other band: the same
+    // prefix `h` finds English words and the Vietnamese band side by side by
+    // default, and one of them at a time once the choice is narrowed.
+    use crate::config::SuggestLanguageConfig;
+    let of = |language| {
+        let mut e = predict_engine(Method::Telex, Mode::Preedit);
+        e.suggest_language = language;
+        let keys = suggest_keys(&mut e, "h");
+        candidates_of(keys.last().unwrap())
+            .expect("the strip opens on h")
+            .clone()
+    };
+    let both = of(SuggestLanguageConfig::Both);
+    assert!(both.iter().any(|word| word == "học"), "{both:?}");
+    assert!(both.iter().any(|word| word == "hello"), "{both:?}");
+    let english = of(SuggestLanguageConfig::English);
+    assert!(english.iter().any(|word| word == "hello"), "{english:?}");
+    assert!(
+        !english.iter().any(|word| word == "học"),
+        "Vietnamese words survive an English-only strip: {english:?}"
+    );
+    let vietnamese = of(SuggestLanguageConfig::Vietnamese);
+    assert!(
+        vietnamese.iter().any(|word| word == "học"),
+        "{vietnamese:?}"
+    );
+    assert!(
+        !vietnamese.iter().any(|word| word == "hello"),
+        "English words survive a Vietnamese-only strip: {vietnamese:?}"
+    );
+}
+
+#[test]
 fn page_one_is_the_most_common_words() {
     // Page 1 fills by how common each candidate is, single words and
     // compounds ranked together: for `h` the compound `học sinh` beats the
@@ -8750,10 +9083,11 @@ fn retone_works_in_the_forward_backspace_mode() {
     );
 }
 #[test]
-fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
-    // `push` minus one key is `pus`, which bamboo recomposes to `pú` — what
-    // Preedit, Surrounding and ForwardBackspace show. Flow lets the user's own
-    // Backspace delete the `h` and lands the recomposition behind it.
+fn a_flow_backspace_deletes_one_character_of_raw_text() {
+    // "Xóa từng ký tự" (the default model) deletes the character the key
+    // removes and nothing else: `push` is on screen as its raw keys, so the
+    // `h` goes and no correction follows. The other models still recompose
+    // (`pus` reads as `pú`); this one leaves plain text alone.
     let mut e = per_key_engine(Mode::Flow);
     let _ = type_str(&mut e, "push");
     let _ = flush_per_key(&mut e);
@@ -8762,8 +9096,8 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
     assert_eq!(e.tail, "pus");
     assert_eq!(
         e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
-        Some("pú"),
-        "the recomposition must land after the key's release"
+        None,
+        "raw text is deleted, not recomposed"
     );
     // The tone key under the caret is taken back, so this one does rewrite.
     let mut e = per_key_engine_taking_the_key_back(Mode::Flow);
@@ -8964,9 +9298,8 @@ fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
 
 #[test]
 fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
-    // A plain delete whose recomposition changes an earlier letter (`push`
-    // minus `h` is `pú`) stays on the per-key route this round: it must still
-    // land `pú` and ask for no more characters than the screen holds.
+    // A plain delete of raw text stays on the per-key route this round: it
+    // must leave `pus` and ask for no more characters than the screen holds.
     let mut e = engine(
         Mode::Flow,
         Config {
@@ -8992,7 +9325,7 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
             .all(|a| !matches!(a, Action::DeleteBefore(n) if *n > 4)),
         "no out-of-range delete: {actions:?}"
     );
-    assert_eq!(e.tail, "pú");
+    assert_eq!(e.tail, "pus");
     // Switch off: the key is forwarded and the correction is deferred.
     let mut e = engine(
         Mode::Flow,

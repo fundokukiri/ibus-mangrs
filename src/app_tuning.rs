@@ -34,6 +34,11 @@ pub struct Tuning {
     pub echo_stale_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_commit_ms: Option<u64>,
+    // --- the on/off switch beside some of those timings ---
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub echo_stale_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_commit_enabled: Option<bool>,
     // --- switches: typing behaviour for this app only ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modern_tone_style: Option<bool>,
@@ -78,6 +83,8 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggest_words: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggest_language: Option<crate::config::SuggestLanguageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow_atomic_rewrite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_committed: Option<crate::config::RetoneMode>,
@@ -99,6 +106,13 @@ pub struct Tuning {
     pub backspace_tone_follow_style: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nav_key_while_preedit: Option<String>,
+    /// The address-bar fix's style beside `dodge_inline_autocomplete`: the
+    /// pair is one three-way row in the window, so an app has to be able to
+    /// pin the same three answers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocomplete_fix: Option<crate::config::AutocompleteFix>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub w2u: Option<crate::config::W2uConfig>,
 }
 
 impl Tuning {
@@ -136,7 +150,12 @@ impl Tuning {
             preedit_for_xim,
             suggest_words,
             flow_atomic_rewrite,
+            echo_stale_enabled,
+            idle_commit_enabled,
         );
+        if let Some(v) = self.suggest_language {
+            c.suggest_language = v;
+        }
         if let Some(v) = self.retone_committed {
             c.retone_committed = v;
         }
@@ -160,6 +179,12 @@ impl Tuning {
         }
         if let Some(v) = &self.nav_key_while_preedit {
             c.nav_key_while_preedit = v.clone();
+        }
+        if let Some(v) = self.autocomplete_fix {
+            c.autocomplete_fix = v;
+        }
+        if let Some(v) = self.w2u {
+            c.w2u = v;
         }
     }
 
@@ -189,6 +214,8 @@ impl Tuning {
             "preedit_for_xim" => &mut self.preedit_for_xim,
             "suggest_words" => &mut self.suggest_words,
             "flow_atomic_rewrite" => &mut self.flow_atomic_rewrite,
+            "echo_stale_enabled" => &mut self.echo_stale_enabled,
+            "idle_commit_enabled" => &mut self.idle_commit_enabled,
             _ => return false,
         };
         *slot = value;
@@ -217,10 +244,18 @@ impl Tuning {
                 Some(have) => value.parse::<bool>().is_ok_and(|want| have == want),
                 None => false,
             },
+            "suggest_language" => is!(self.suggest_language),
             "retone_committed" => is!(self.retone_committed),
             "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
-            _ => false,
+            "autocomplete_fix" => is!(self.autocomplete_fix),
+            "w2u" => is!(self.w2u),
+            // A pair row carries a plain switch beside its choice (the
+            // address-bar row writes `dodge_inline_autocomplete` this way).
+            other => match self.bool_of(other) {
+                Some(have) => value.parse::<bool>().is_ok_and(|want| have == want),
+                None => false,
+            },
         }
     }
 
@@ -249,10 +284,15 @@ impl Tuning {
             forward_repeat_delete: Some(c.forward_repeat_delete),
             preedit_for_xim: Some(c.preedit_for_xim),
             suggest_words: Some(c.suggest_words),
+            suggest_language: Some(c.suggest_language),
             flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
+            echo_stale_enabled: Some(c.echo_stale_enabled),
+            idle_commit_enabled: Some(c.idle_commit_enabled),
             retone_committed: Some(c.retone_committed),
             retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
+            autocomplete_fix: Some(c.autocomplete_fix),
+            w2u: Some(c.w2u),
             method: Some(c.method),
             charset: Some(c.charset),
             bracket: Some(c.bracket),
@@ -297,6 +337,8 @@ impl Tuning {
             suggest_words,
             flow_atomic_rewrite,
             backspace_tone_follow_style,
+            echo_stale_enabled,
+            idle_commit_enabled,
         )
     }
 
@@ -309,9 +351,12 @@ impl Tuning {
             "bracket" => self.bracket.is_some(),
             "backspace_tone" => self.backspace_tone.is_some(),
             "backspace_tone_follow_style" => self.backspace_tone_follow_style.is_some(),
+            "suggest_language" => self.suggest_language.is_some(),
             "retone_committed" => self.retone_committed.is_some(),
             "retone_scope" => self.retone_scope.is_some(),
             "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
+            "autocomplete_fix" => self.autocomplete_fix.is_some(),
+            "w2u" => self.w2u.is_some(),
             other => self.bool_of(other).is_some() || self.get(other).is_some(),
         }
     }
@@ -327,12 +372,16 @@ impl Tuning {
             "backspace_tone_follow_style" => {
                 self.backspace_tone_follow_style = value.and_then(|v| v.parse::<bool>().ok());
             }
+            "suggest_language" => self.suggest_language = value.and_then(from_value),
             "retone_committed" => self.retone_committed = value.and_then(from_value),
             "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }
-            _ => return false,
+            "autocomplete_fix" => self.autocomplete_fix = value.and_then(from_value),
+            "w2u" => self.w2u = value.and_then(from_value),
+            // Same fallback as `choice_is`: a switch inside a pair row.
+            other => return self.set_bool(other, value.and_then(|v| v.parse::<bool>().ok())),
         }
         true
     }
@@ -431,6 +480,10 @@ mod tests {
             "retone_committed",
             "retone_scope",
             "nav_key_while_preedit",
+            "autocomplete_fix",
+            "w2u",
+            "echo_stale_enabled",
+            "idle_commit_enabled",
             "modern_tone_style",
             "free_tone_marking",
             "auto_correct",
@@ -444,6 +497,7 @@ mod tests {
             "forward_repeat_delete",
             "preedit_for_xim",
             "suggest_words",
+            "suggest_language",
             "flow_atomic_rewrite",
         ] {
             assert!(
@@ -465,6 +519,32 @@ mod tests {
         assert!(t.carries("em_dash"));
         t.set_choice("backspace_tone_follow_style", Some("false"));
         assert!(t.carries("backspace_tone_follow_style"));
+        t.set_choice("suggest_language", Some("en"));
+        assert!(t.carries("suggest_language"));
+        assert!(t.choice_is("suggest_language", "en"));
+    }
+
+    /// One app can keep its strip English-only while every other window
+    /// follows the shared answer.
+    #[test]
+    fn an_app_can_pin_the_suggestion_language() {
+        let mut block = Tuning::default();
+        assert!(block.set_choice("suggest_language", Some("en")));
+        let mut c = crate::config::Config {
+            suggest_language: crate::config::SuggestLanguageConfig::Vietnamese,
+            ..crate::config::Config::default()
+        };
+        block.apply_to(&mut c);
+        assert_eq!(
+            c.suggest_language,
+            crate::config::SuggestLanguageConfig::English
+        );
+        // A block that says nothing leaves the shared answer alone.
+        Tuning::default().apply_to(&mut c);
+        assert_eq!(
+            c.suggest_language,
+            crate::config::SuggestLanguageConfig::English
+        );
     }
 
     #[test]

@@ -141,6 +141,10 @@ pub enum Action {
     Forward,
     /// The key was consumed; do nothing further.
     Consumed,
+    /// The `·` style's completion delete: type the marker, then press Backspace
+    /// `n` times through /dev/uinput. Only the browser-completion path emits it,
+    /// so an ordinary rewrite never types a dot.
+    InjectMarkerBackspaces(u32),
     /// Press Backspace `n` times through /dev/uinput, paced — the uinput
     /// modes' word-end rewrite. Emitted only when injection is possible
     /// (mode resolution guarantees it); the server falls back to the
@@ -506,6 +510,13 @@ pub struct Engine {
     /// inline autocomplete). Its rewrite delete is dropped and repairs crash
     /// mutter, so show the following words as preedit — no delete needed.
     suggestions: bool,
+    /// The last report was a selection starting where our text ends and running
+    /// to the end of the line: the browser's own completion. One Backspace then
+    /// spends itself on it, so the raw style needs one more than its own
+    /// characters. Every caret-only report clears it — text after the caret is
+    /// ordinary mid-line editing, and reading it as a completion ate letters
+    /// (`ngoai` → `ngại`, `push` → `pusú`).
+    completion_selection: bool,
     /// Cached `client_rule_mode` result keyed on the name pair that produced
     /// it. Resolution lowercases the pattern and the target and the key path
     /// asks for the mode more than once per keystroke; the cache turns that
@@ -563,6 +574,9 @@ pub struct Engine {
     /// one strip switch: the model's compounds, single words and next-word
     /// lists all serve under it.
     suggest_words: bool,
+    /// Which languages the strip may offer (`suggest_language`), mirrored like
+    /// the switch above; `both` is the shipped behaviour.
+    suggest_language: crate::config::SuggestLanguageConfig,
     /// The `dodge_inline_autocomplete` switch: a shipped setting, not one of
     /// the experimental features.
     dodge_inline_autocomplete: bool,
@@ -775,6 +789,7 @@ impl Engine {
             emojis: UserEmoji::load(),
             emoji_mtime: None,
             suggestions: false,
+            completion_selection: false,
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
@@ -819,6 +834,7 @@ impl Engine {
             last_committed_word: None,
             prev_committed_word: None,
             suggest_words: false,
+            suggest_language: crate::config::SuggestLanguageConfig::Both,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             learn_dir: std::path::PathBuf::new(),
@@ -932,6 +948,13 @@ impl Engine {
         // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
         // closed means the strip stays off, whatever the saved switch says.
         self.suggest_words = experimental && config.suggest_words;
+        // The language picker rides the same gate: a closed gate keeps the
+        // shipped both-languages list.
+        self.suggest_language = if experimental {
+            config.suggest_language
+        } else {
+            crate::config::SuggestLanguageConfig::Both
+        };
         self.retone = if experimental {
             config.retone_committed
         } else {
@@ -1484,6 +1507,7 @@ impl Engine {
         self.delete_dropped = false;
         self.report_tracks_tail = false;
         self.suggestions = false;
+        self.completion_selection = false;
         self.awaiting_delete_proof = None;
     }
 
@@ -1771,6 +1795,11 @@ impl Engine {
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
         self.suggest_words = gated("suggest_words", effective.suggest_words);
+        self.suggest_language = if experimental {
+            effective.suggest_language
+        } else {
+            crate::config::SuggestLanguageConfig::Both
+        };
         self.retone = effective.retone_committed;
         if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
             self.retone = crate::config::RetoneMode::Off;
@@ -1859,13 +1888,23 @@ impl Engine {
     /// delete reaching our characters. Browsers only — an app that reports its
     /// buffer would see the marker in the next report.
     pub fn marker_delete(&self) -> bool {
+        // Only the marker style types the `·`, and only while the browser's own
+        // completion is on screen — the reference's rule (ArecaIME replaces the
+        // selection with the dot). Typing it for every rewrite put a dot before
+        // each delete, which showed up as a blinking dot that erased nothing
+        // (owner's log 09/12 11:2x: `del marker=dot` on a plain `pu` → `pú`).
         self.dodge_inline_autocomplete
             && self.autocomplete_fix == AutocompleteFix::Marker
-            && self.client_cannot_delete_surrounding()
+            && self.completion_selection_stands()
     }
 
     fn autocomplete_selection(&self) -> bool {
         self.dodge_inline_autocomplete && self.suggestions && self.protocol_delete_ok()
+    }
+
+    /// Whether the last report was the browser's own completion selection.
+    pub(super) fn completion_selection_stands(&self) -> bool {
+        self.dodge_inline_autocomplete && self.suggestions && self.completion_selection
     }
 
     /// A browser-family client whose report never described the word we
@@ -2174,6 +2213,11 @@ impl Engine {
     /// Backspace over the composition. Returns `None` when there is nothing
     /// composed, so the application handles the key itself.
     pub fn backspace(&mut self) -> Option<Vec<Action>> {
+        // The user is deleting, not rewriting: the completion selection's extra
+        // key belongs to our own rewrite and must never ride this key. Chrome's
+        // search box showed why — `push` + Backspace came out `pusú`, because
+        // the standing suggestion made the delete spend a character of our own.
+        self.completion_selection = false;
         // A press while the key is already down is the auto-repeat of a held
         // Backspace: the one case a relayed client's pass-through drops.
         let repeating = self.backspace_down;
@@ -2615,8 +2659,20 @@ impl Engine {
     /// never drift apart: the pick indexes into the list the strip emitted.
     fn state_a_candidates(&self, word: &str) -> Vec<String> {
         let cap = crate::suggest::MAX_CANDIDATES;
-        let (singles, compounds) = self.vn_material(word);
-        let en = self.en_candidates(word);
+        // A strip pinned to one language never asks the other band: an
+        // English-only editor keeps its slots for English instead of the
+        // Vietnamese syllables of a half-typed word.
+        let wants = |language| self.suggest_language == language;
+        let (singles, compounds) = if wants(crate::config::SuggestLanguageConfig::English) {
+            (Vec::new(), Vec::new())
+        } else {
+            self.vn_material(word)
+        };
+        let en = if wants(crate::config::SuggestLanguageConfig::Vietnamese) {
+            Vec::new()
+        } else {
+            self.en_candidates(word)
+        };
         // A prefix the model knows nothing about is a mistyped word: the
         // embedded syllable table's distance-1 neighbours ("sinhh" finds
         // "sinh") fill the slots the model left empty. The table scan is the
@@ -2626,6 +2682,7 @@ impl Engine {
         let corrections: Vec<(String, u32)> = if singles.is_empty()
             && compounds.is_empty()
             && en.is_empty()
+            && !wants(crate::config::SuggestLanguageConfig::English)
             && word.chars().count() >= 3
         {
             crate::suggest::SuggestTable::embedded()

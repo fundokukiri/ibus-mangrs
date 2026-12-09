@@ -57,15 +57,15 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
 
     // Header: add (popover of the addable items) and reset (confirmed — it
     // throws the whole design away). Flat buttons against the title.
-    let add_btn = gtk4::MenuButton::new();
+    let add_btn = gtk4::Button::new();
     add_btn.set_icon_name("list-add-symbolic");
     add_btn.set_label(&t("panel.add_button", "Thêm mục"));
-    add_btn.set_always_show_arrow(true);
     add_btn.add_css_class("flat");
     add_btn.set_tooltip_text(Some(&t("panel.add_tooltip", "Thêm mục vào cuối menu")));
-    let add_popover = gtk4::Popover::new();
-    add_popover.set_child(Some(&ui.menu_add_list(&MenuScope::Root, &add_popover)));
-    add_btn.set_popover(Some(&add_popover));
+    {
+        let ui = ui.clone();
+        add_btn.connect_clicked(move |btn| ui.menu_add_dialog(&MenuScope::Root, btn));
+    }
     let reset_btn = gtk4::Button::from_icon_name("view-refresh-symbolic");
     reset_btn.add_css_class("flat");
     reset_btn.set_tooltip_text(Some(&t(
