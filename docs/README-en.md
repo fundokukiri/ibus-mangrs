@@ -54,10 +54,15 @@ The fastest path, no Rust needed: the script downloads the prebuilt package of t
 without a package fall back to building from source; add `--source` to force a build, `--demo` to walk
 through the steps without touching the machine.
 
+With `curl`:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
+```
 
-# no curl on the machine:
+Without `curl`:
+
+```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
@@ -88,9 +93,21 @@ Every release ships x86_64 packages:
 | `ibus-mangrs-<version>-1.x86_64.rpm` | Fedora 41+ |
 | `ibus-mangrs-v<version>-x86_64-linux.tar.gz` | Anything else, installed with `scripts/install.sh` |
 
+Ubuntu / Debian:
+
 ```sh
-sudo apt install ./ibus-mangrs_1.3.6_amd64.deb      # Ubuntu / Debian
-sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm    # Fedora
+sudo apt install ./ibus-mangrs_1.3.6_amd64.deb
+```
+
+Fedora:
+
+```sh
+sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm
+```
+
+Then, either way:
+
+```sh
 ibus restart
 ```
 
@@ -107,25 +124,41 @@ download the model from the settings window — see [After installing](#after-in
 
 ### From source
 
+Install the dependencies for your distribution:
+
+**Arch / Manjaro / EndeavourOS**
+
 ```sh
-# Arch / Manjaro / EndeavourOS
 sudo pacman -S --needed gcc pkgconf ibus dbus gtk4 libadwaita desktop-file-utils
+```
 
-# Debian / Ubuntu / Mint / Pop!_OS
-sudo apt install gcc libc6-dev pkg-config ibus libdbus-1-dev libgtk-4-dev \
-    libadwaita-1-dev desktop-file-utils
+**Debian / Ubuntu / Mint / Pop!_OS**
 
-# Fedora / RHEL / CentOS
-sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel \
-    libadwaita-devel desktop-file-utils
+```sh
+sudo apt install gcc libc6-dev pkg-config ibus libdbus-1-dev libgtk-4-dev libadwaita-1-dev desktop-file-utils
+```
 
-# openSUSE
-sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel \
-    libadwaita-devel desktop-file-utils
+**Fedora / RHEL / CentOS**
 
-# Rust (any distribution)
+```sh
+sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-devel desktop-file-utils
+```
+
+**openSUSE**
+
+```sh
+sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
+```
+
+**Rust** (any distribution)
+
+```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
 
+Then build and install:
+
+```sh
 git clone --recurse-submodules https://github.com/fundokukiri/ibus-mangrs.git
 cd ibus-mangrs
 cargo build --release --features gui
@@ -187,11 +220,14 @@ Load the module, reload the rules, and log in once more (the ACL is only granted
 session):
 
 ```sh
-sudo modprobe uinput    # many distributions do not load it, and without it there is no /dev/uinput
+sudo modprobe uinput
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=/dev/uinput
-echo uinput | sudo tee /etc/modules-load.d/uinput.conf   # load it on every boot
-getfacl -p /dev/uinput            # must list user:<you>:rw-
+echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+getfacl -p /dev/uinput
 ```
+
+Many distributions do not load the `uinput` module, and without it there is no `/dev/uinput`; the
+last line must list `user:<you>:rw-`.
 
 If an older build told you to join the `input` group, leave it (`sudo gpasswd -d $USER input`, then
 log in again): that group can read every keyboard on the machine. If
@@ -208,13 +244,13 @@ files, so the old one stays in force. Details: [SECURITY-en.md](SECURITY-en.md).
 
 ## Configuration files
 
-```
-~/.config/ibus-mangrs/config.toml     # every setting; an edit applies within about a second
-~/.config/ibus-mangrs/macros.toml     # macros, one key=expansion per line, $TIME / $DATE supported
-~/.config/ibus-mangrs/emoji.toml      # custom emoji, name = "character"
-~/.cache/ibus-mangrs/debug.log        # debug log (with Debug mode on), wiped at 25 MB
-~/.cache/ibus-mangrs/updater.toml     # when the last update check ran
-```
+| File | Content |
+|---|---|
+| `~/.config/ibus-mangrs/config.toml` | Every setting; an edit applies within about a second |
+| `~/.config/ibus-mangrs/macros.toml` | Macros, one `key=expansion` per line, `$TIME` / `$DATE` supported |
+| `~/.config/ibus-mangrs/emoji.toml` | Custom emoji, `name = "character"` |
+| `~/.cache/ibus-mangrs/debug.log` | Debug log (with *Debug mode* on), wiped at 25 MB |
+| `~/.cache/ibus-mangrs/updater.toml` | When the last update check ran |
 
 ## Troubleshooting
 

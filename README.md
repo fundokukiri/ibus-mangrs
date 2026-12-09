@@ -52,10 +52,15 @@ Cách nhanh nhất, không cần Rust: script lấy **gói đã biên dịch** c
 `.rpm`, hoặc tarball cho Arch), kiểm SHA-256 rồi cài. Distro không có gói thì script tự chuyển sang
 biên dịch từ mã nguồn; thêm `--source` để ép biên dịch, `--demo` để chạy thử mà không đụng vào máy.
 
+Có `curl`:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
+```
 
-# máy không có curl:
+Máy không có `curl`:
+
+```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
@@ -85,9 +90,21 @@ Mỗi bản phát hành có gói biên dịch sẵn cho x86_64:
 | `ibus-mangrs-<bản>-1.x86_64.rpm` | Fedora 41 trở lên |
 | `ibus-mangrs-v<bản>-x86_64-linux.tar.gz` | Distro khác, cài bằng `scripts/install.sh` |
 
+Ubuntu / Debian:
+
 ```sh
-sudo apt install ./ibus-mangrs_1.3.6_amd64.deb      # Ubuntu / Debian
-sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm    # Fedora
+sudo apt install ./ibus-mangrs_1.3.6_amd64.deb
+```
+
+Fedora:
+
+```sh
+sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm
+```
+
+Sau đó, ở cả hai trường hợp:
+
+```sh
 ibus restart
 ```
 
@@ -103,25 +120,41 @@ trong cửa sổ cài đặt — xem [Sau khi cài](#sau-khi-cài).
 
 ### Từ mã nguồn
 
+Cài gói phụ thuộc theo distro:
+
+**Arch / Manjaro / EndeavourOS**
+
 ```sh
-# Arch / Manjaro / EndeavourOS
 sudo pacman -S --needed gcc pkgconf ibus dbus gtk4 libadwaita desktop-file-utils
+```
 
-# Debian / Ubuntu / Mint / Pop!_OS
-sudo apt install gcc libc6-dev pkg-config ibus libdbus-1-dev libgtk-4-dev \
-    libadwaita-1-dev desktop-file-utils
+**Debian / Ubuntu / Mint / Pop!_OS**
 
-# Fedora / RHEL / CentOS
-sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel \
-    libadwaita-devel desktop-file-utils
+```sh
+sudo apt install gcc libc6-dev pkg-config ibus libdbus-1-dev libgtk-4-dev libadwaita-1-dev desktop-file-utils
+```
 
-# openSUSE
-sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel \
-    libadwaita-devel desktop-file-utils
+**Fedora / RHEL / CentOS**
 
-# Rust (mọi distro)
+```sh
+sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-devel desktop-file-utils
+```
+
+**openSUSE**
+
+```sh
+sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
+```
+
+**Rust** (mọi distro)
+
+```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
 
+Rồi build và cài:
+
+```sh
 git clone --recurse-submodules https://github.com/fundokukiri/ibus-mangrs.git
 cd ibus-mangrs
 cargo build --release --features gui
@@ -179,11 +212,14 @@ KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uacces
 Nạp module, nạp lại rule, rồi đăng nhập lại một lần (ACL chỉ được cấp khi phiên đang hoạt động):
 
 ```sh
-sudo modprobe uinput    # nhiều distro không tự nạp, thiếu nó thì chưa có /dev/uinput
+sudo modprobe uinput
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=/dev/uinput
-echo uinput | sudo tee /etc/modules-load.d/uinput.conf   # tự nạp mỗi lần khởi động
-getfacl -p /dev/uinput            # phải có user:<bạn>:rw-
+echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+getfacl -p /dev/uinput
 ```
+
+Nhiều distro không tự nạp module `uinput`, và thiếu nó thì chưa có `/dev/uinput`; dòng cuối phải
+hiện `user:<bạn>:rw-`.
 
 Nếu bản cũ bảo bạn vào nhóm `input`, hãy ra khỏi nhóm đó (`sudo gpasswd -d $USER input`, rồi đăng
 nhập lại): nhóm này đọc được mọi bàn phím của máy. Nếu còn `/etc/udev/rules.d/80-uinput.rules` từ
@@ -199,13 +235,13 @@ bản cũ, xoá đi — udev đọc cả hai tệp nên bản cũ vẫn còn hi�
 
 ## Tệp cấu hình
 
-```
-~/.config/ibus-mangrs/config.toml     # toàn bộ cài đặt; sửa xong áp dụng sau khoảng 1 giây
-~/.config/ibus-mangrs/macros.toml     # gõ tắt, mỗi dòng key=nội dung, có $TIME / $DATE
-~/.config/ibus-mangrs/emoji.toml      # emoji riêng, dạng tên = "ký tự"
-~/.cache/ibus-mangrs/debug.log        # nhật ký gỡ lỗi (khi bật Chế độ gỡ lỗi), xoá trắng ở 25 MB
-~/.cache/ibus-mangrs/updater.toml     # mốc lần cuối kiểm tra bản mới
-```
+| Tệp | Nội dung |
+|---|---|
+| `~/.config/ibus-mangrs/config.toml` | Toàn bộ cài đặt; sửa xong áp dụng sau khoảng 1 giây |
+| `~/.config/ibus-mangrs/macros.toml` | Gõ tắt, mỗi dòng `key=nội dung`, có `$TIME` / `$DATE` |
+| `~/.config/ibus-mangrs/emoji.toml` | Emoji riêng, dạng `tên = "ký tự"` |
+| `~/.cache/ibus-mangrs/debug.log` | Nhật ký gỡ lỗi (khi bật *Chế độ gỡ lỗi*), xoá trắng ở 25 MB |
+| `~/.cache/ibus-mangrs/updater.toml` | Mốc lần cuối kiểm tra bản mới |
 
 ## Xử lý sự cố
 
