@@ -1875,9 +1875,14 @@ impl Engine {
     /// delete reaching our characters. Browsers only — an app that reports its
     /// buffer would see the marker in the next report.
     pub fn marker_delete(&self) -> bool {
+        // A standing completion is the reason the marker exists: the browser
+        // holds its guess as a selection, and *any* delete aimed at the caret
+        // removes that selection instead of our characters (log 09/12 08:31,
+        // `del mode=protocol n=1` then `st text … text="dđ"`). So the marker
+        // strategy runs whenever a completion is armed, whatever style is
+        // configured — "Xoá thẳng" only differs where none is.
         self.dodge_inline_autocomplete
-            && self.autocomplete_fix == AutocompleteFix::Marker
-            && self.client_cannot_delete_surrounding()
+            && (self.autocomplete_fix == AutocompleteFix::Marker || self.suggestions)
     }
 
     fn autocomplete_selection(&self) -> bool {

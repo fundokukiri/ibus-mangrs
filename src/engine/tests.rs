@@ -1242,10 +1242,11 @@ fn inline_suggestion_passthrough_is_gated() {
     // The experimental switch keeps Vietnamese typing alive in a browser
     // address bar. Chrome reports its inline completion as a selection that
     // starts at the caret the engine left behind (`anchor=1 cursor=11` behind
-    // `opencode.ai`), and an injected Backspace would delete that selection
-    // instead of the typed character, which is how `o` + `r` became `oỏ`.
-    // The rewrite therefore takes the protocol delete, which reaches our own
-    // character and keeps the mark.
+    // `opencode.ai`). A completion is a selection, so *any* delete aimed at the
+    // caret removes that selection, not our character — the protocol delete
+    // does too (`del mode=protocol n=1` then `st text … text="dđ"`, log 09/12
+    // 08:31). The marker strategy is the one that works: `·` drops the
+    // completion first and the deletes then land on real text.
     for mode in [Mode::ForwardBackspace, Mode::Flow] {
         let mut e = engine(
             mode,
@@ -1262,15 +1263,15 @@ fn inline_suggestion_passthrough_is_gated() {
         e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
         let actions = e.process_char('r');
         assert!(
-            actions.iter().any(|a| matches!(a, Action::DeleteBefore(1))),
-            "{mode:?}: the rewrite must delete through the protocol: {actions:?}"
+            actions.iter().any(|a| matches!(
+                a,
+                Action::ForwardBackspaces(1) | Action::InjectBackspaces(1)
+            )),
+            "{mode:?}: the marker style presses keys, the completion owns the caret: {actions:?}"
         );
         assert!(
-            !actions.iter().any(|a| matches!(
-                a,
-                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
-            )),
-            "{mode:?}: no Backspace may reach the selection: {actions:?}"
+            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{mode:?}: a protocol delete would take the selection: {actions:?}"
         );
         // The word keeps its mark, and a terminator ends the evidence so the
         // next word picks its own transport again.
@@ -1308,8 +1309,10 @@ fn inline_suggestion_passthrough_is_gated() {
     // The address-bar fix is a shipped setting: the experimental gate no
     // longer turns it off (its row left that tab, and a closed gate used to
     // lock the picker on "Tắt").
+    // Flow would delete through the protocol; the fix moves it to keys, so the
+    // transport is what proves the fix ran with the gate closed.
     let mut e = engine(
-        Mode::ForwardBackspace,
+        Mode::Flow,
         Config {
             dodge_inline_autocomplete: true,
             ..Config::default()
@@ -1322,8 +1325,15 @@ fn inline_suggestion_passthrough_is_gated() {
     e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
     let actions = e.process_char('r');
     assert!(
-        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        actions.iter().any(|a| matches!(
+            a,
+            Action::ForwardBackspaces(1) | Action::InjectBackspaces(1)
+        )),
         "the fix runs with the gate closed: {actions:?}"
+    );
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "and the completion keeps the protocol delete away: {actions:?}"
     );
 }
 
@@ -2312,9 +2322,13 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
     // Chrome drop the suggestion together with one of our letters. "Xoá thẳng"
     // keeps the protocol delete (no marker, so the selection still stands), and
     // with the switch off nothing here runs at all.
+    // Both styles press keys while a completion stands: the selection owns the
+    // caret, and the protocol delete removes the selection (the owner's `dđóc`
+    // and this mode's `oỏ`). "Xoá thẳng" differs only where no completion is
+    // armed, which the switch-off case below covers.
     for (fix, keys) in [
         (crate::config::AutocompleteFix::Marker, true),
-        (crate::config::AutocompleteFix::Raw, false),
+        (crate::config::AutocompleteFix::Raw, true),
     ] {
         let mut e = engine(
             Mode::Flow,
@@ -2388,9 +2402,13 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
 /// and the omnibox stacked `dđ` again.
 #[test]
 fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
+    // Both styles press keys while a completion stands: the selection owns the
+    // caret, and the protocol delete removes the selection (the owner's `dđóc`
+    // and this mode's `oỏ`). "Xoá thẳng" differs only where no completion is
+    // armed, which the switch-off case below covers.
     for (fix, keys) in [
         (crate::config::AutocompleteFix::Marker, true),
-        (crate::config::AutocompleteFix::Raw, false),
+        (crate::config::AutocompleteFix::Raw, true),
     ] {
         let mut e = engine(
             Mode::Flow,
