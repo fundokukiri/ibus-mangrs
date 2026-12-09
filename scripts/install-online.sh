@@ -16,6 +16,18 @@
 
 set -eu
 
+# IBus has to be restarted as the logged-in user: run as root (pkexec/sudo) there
+# is no session bus for that account, and `ibus-daemon -r --replace` then starts a
+# second daemon that never answers — which read as the installer hanging.
+restart_ibus() {
+    if [ "$(id -u)" = 0 ] || [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+        echo ">> restart IBus from your desktop session: ibus restart"
+        return 0
+    fi
+    timeout 5 ibus restart >/dev/null 2>&1 || true
+}
+
+
 # Non-empty keeps the build-only packages after a successful install
 # (default: they are removed again — only what THIS run installed).
 KEEP_BUILD_DEPS=${KEEP_BUILD_DEPS:-}
@@ -340,7 +352,7 @@ else
         if [ -n "$DEMO" ]; then
             sleep 0.5
         else
-            ibus-daemon -r --replace 2>/dev/null || ibus restart 2>/dev/null || true
+            restart_ibus
         fi
         ok
         finish_message
@@ -531,7 +543,7 @@ step "Restarting IBus"
 if [ -n "$DEMO" ]; then
     sleep 0.5
 else
-    ibus-daemon -r --replace 2>/dev/null || ibus restart 2>/dev/null || true
+    restart_ibus
 fi
 ok
 finish_message

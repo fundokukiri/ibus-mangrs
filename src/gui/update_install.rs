@@ -162,11 +162,17 @@ fn sha256_of(path: &Path) -> Option<String> {
     text.split_whitespace().next().map(str::to_ascii_lowercase)
 }
 
+/// Where the package waits: `/tmp`, because it is only a copy of what is about
+/// to be installed in `/usr` and nothing should outlive the run. A private
+/// directory, since `/tmp` is readable by every account on the machine.
 fn workspace() -> Option<PathBuf> {
-    let dir = crate::user_dirs::cache_dir()?
-        .join("ibus-mangrs")
-        .join("update");
+    let dir = std::env::temp_dir().join(format!("mangrs-update-{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
     Some(dir)
 }
 
@@ -229,6 +235,8 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
     let version = release.version.clone();
     let url = release.url.clone();
     let (tx, rx) = std::sync::mpsc::channel::<Step>();
+    let work_for_poll = work.clone();
+    let version_for_poll = version.clone();
     std::thread::spawn(move || {
         let result = prepare(format, &version, &work, &stopped);
         let _ = tx.send(match result {
@@ -245,7 +253,11 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
             Ok(Step::Done(path)) => {
                 dialog_for_poll.close();
                 match hand_off(Path::new(&path)) {
-                    Ok(message) => toast(&window_for_poll, &message),
+                    Ok(_) => {
+                        // Installed: the copy under /tmp has done its job.
+                        let _ = std::fs::remove_dir_all(&work_for_poll);
+                        installed(&window_for_poll, &version_for_poll);
+                    }
                     Err(why) => failed(&window_for_poll, &why, &url),
                 }
                 gtk4::glib::ControlFlow::Break
@@ -387,29 +399,49 @@ fn hand_off(path: &Path) -> Result<String, String> {
     .to_string())
 }
 
-fn toast(window: &adw::ApplicationWindow, message: &str) {
-    // The window shell owns the toast overlay; a window without one still gets
-    // the sentence through the popup below.
-    let Some(overlay) = window.child().and_then(|child| find_overlay(&child)) else {
-        return;
-    };
-    let toast = adw::Toast::new(message);
-    toast.set_timeout(8);
-    overlay.add_toast(toast);
+/// Installed, and the engine still runs the previous binary: IBus holds it in
+/// memory, so the panel keeps answering on the old version until it respawns.
+/// The dialog says so and offers the restart, which is the user's own command
+/// (`ibus restart` needs no root) followed by a fresh settings window.
+fn installed(window: &adw::ApplicationWindow, version: &str) {
+    let dialog = adw::AlertDialog::new(
+        Some(&format!(
+            "{} {version}",
+            t("update.installed_title", "Đã cài xong bản")
+        )),
+        Some(&t(
+            "update.installed_body",
+            "Khởi động lại MăngRS để bản mới có hiệu lực: IBus sẽ chạy engine mới và cửa sổ cài đặt mở lại.",
+        )),
+    );
+    dialog.add_response("later", &t("update.later", "Để sau"));
+    dialog.add_response("restart", &t("update.restart", "Khởi động lại MăngRS"));
+    dialog.set_response_appearance("restart", adw::ResponseAppearance::Suggested);
+    dialog.set_close_response("later");
+    let window_for = window.clone();
+    dialog.connect_response(None, move |_, response| {
+        if response == "restart" {
+            restart_mangrs(&window_for);
+        }
+    });
+    dialog.present(Some(window));
 }
 
-fn find_overlay(widget: &gtk4::Widget) -> Option<adw::ToastOverlay> {
-    if let Some(overlay) = widget.downcast_ref::<adw::ToastOverlay>() {
-        return Some(overlay.clone());
-    }
-    let mut child = widget.first_child();
-    while let Some(current) = child {
-        if let Some(found) = find_overlay(&current) {
-            return Some(found);
+/// `ibus restart` first, then a new settings window: the running one exits with
+/// the old binary, so relaunching after the quit would race the single-instance
+/// lock. The delay lets this process disappear first.
+fn restart_mangrs(window: &adw::ApplicationWindow) {
+    let _ = std::process::Command::new("ibus").arg("restart").spawn();
+    let exe = std::env::current_exe().ok();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        if let Some(exe) = exe {
+            let _ = std::process::Command::new(exe).arg("-gui").spawn();
         }
-        child = current.next_sibling();
+    });
+    if let Some(app) = window.application() {
+        app.quit();
     }
-    None
 }
 
 /// The one way out of a failed update: the page that lists every file.

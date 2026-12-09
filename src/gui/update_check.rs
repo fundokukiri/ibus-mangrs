@@ -13,7 +13,7 @@ use std::path::Path;
 pub(crate) const SITE_URL: &str = "https://mangrs.fundoku.io.vn/version.json";
 /// How long an answer stays good: a window opened twenty times in a day asks
 /// the network once.
-const FRESH_SECS: u64 = 24 * 60 * 60;
+const FRESH_SECS: u64 = 60 * 60;
 const TIMEOUT_SECS: &str = "5";
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -476,11 +476,11 @@ mod tests {
     }
 
     #[test]
-    fn a_day_makes_the_answer_stale() {
-        let hour = 60 * 60;
+    fn an_hour_makes_the_answer_stale() {
+        let minute = 60;
         assert!(due(None, 1_000_000), "no answer yet means ask");
-        assert!(!due(Some(1_000_000), 1_000_000 + 23 * hour));
-        assert!(due(Some(1_000_000), 1_000_000 + 24 * hour));
+        assert!(!due(Some(1_000_000), 1_000_000 + 59 * minute));
+        assert!(due(Some(1_000_000), 1_000_000 + 60 * minute));
         // A clock that jumped backwards must not pin the answer forever.
         assert!(due(Some(2_000_000), 1_000_000));
     }
