@@ -2522,6 +2522,41 @@ fn text_after_the_caret_is_not_a_completion() {
     );
 }
 
+/// The user's own Backspace is never a rewrite: a standing completion must not
+/// spend a character of our text on it. Chrome's search box showed `push` +
+/// Backspace arriving as `pusú`.
+#[test]
+fn the_users_backspace_never_pays_for_the_completion() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_uinput_available(true);
+    type_str(&mut e, "push");
+    e.set_surrounding("push".into(), 4);
+    e.set_surrounding_with_anchor("push and more".into(), 4, 13);
+    assert!(
+        e.completion_selection_stands(),
+        "the report does show a completion"
+    );
+    let actions = e.backspace().expect("backspace");
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) if *n > 1
+        )),
+        "one key, one character: {actions:?}"
+    );
+    assert!(!e.completion_selection_stands(), "and the flag is spent");
+}
+
 #[test]
 fn the_completion_report_does_nothing_with_the_fix_off() {
     for mode in [Mode::Flow, Mode::ForwardBackspace, Mode::Surrounding] {

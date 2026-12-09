@@ -1211,6 +1211,11 @@ impl Engine {
         let region_len = self.tail.chars().count();
         if self.backspace_tone == BackspaceToneConfig::ToneFirst
             && self.wrapper.has_composition()
+            // A word that is not Vietnamese is on screen as its raw keys
+            // (`push`): popping the last key and recomposing turns the delete
+            // into a tone edit (`pus` reads as `pú`), so one Backspace painted
+            // `pusú`. Plain text is deleted one character at a time instead.
+            && self.wrapper.is_valid()
             && !(self.url_word || self.emoji_word)
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its

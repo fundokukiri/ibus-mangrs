@@ -2213,6 +2213,11 @@ impl Engine {
     /// Backspace over the composition. Returns `None` when there is nothing
     /// composed, so the application handles the key itself.
     pub fn backspace(&mut self) -> Option<Vec<Action>> {
+        // The user is deleting, not rewriting: the completion selection's extra
+        // key belongs to our own rewrite and must never ride this key. Chrome's
+        // search box showed why — `push` + Backspace came out `pusú`, because
+        // the standing suggestion made the delete spend a character of our own.
+        self.completion_selection = false;
         // A press while the key is already down is the auto-repeat of a held
         // Backspace: the one case a relayed client's pass-through drops.
         let repeating = self.backspace_down;
