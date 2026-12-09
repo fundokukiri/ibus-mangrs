@@ -203,6 +203,10 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   carries its own _Tải về_ button, shown only while no model is installed. The model lives in
   `~/.config/ibus-mangrs/model/`, needs no root, may keep several versions, and the engine uses the
   highest version number.
+- **Suggestion language** sits right under the _Gợi ý từ khi gõ_ switch (and hides while it is off):
+  _English and Vietnamese_ (default), _Vietnamese only_, _English only_. Pinned to one language, the
+  strip draws on that one alone — the point of it in an English editor. The per-app dialog carries the
+  same row, so one application can be English-only while everything else stays on both.
 - **Update check**: the _Giới thiệu_ row in the sidebar shows a round cyan badge when a release is
   out; clicking it opens a _Đã có bản x.y.z_ dialog with _Huỷ_ and _Cập nhật ngay_. The _Chung_ tab
   adds a _Kiểm tra phiên bản mới_ row with a _Kiểm tra ngay_ button, which checks immediately instead

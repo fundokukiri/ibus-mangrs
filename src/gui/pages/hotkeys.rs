@@ -198,6 +198,23 @@ fn default_row(
     row
 }
 
+/// The trial switches a custom shortcut does not take: each of these two is a
+/// wait with its own row in the per-app window, so a shortcut for it would name
+/// a setting the app cannot tune. The IBus menu still offers both.
+pub(crate) const NOT_ASSIGNABLE: &[&str] = &["echo_stale_enabled", "idle_commit_enabled"];
+
+/// Every trial switch the shortcut picker can hand out, in registry order.
+/// Tests only: the picker itself filters by `NOT_ASSIGNABLE` where it builds
+/// each row, so a plain build does not carry a second list.
+#[cfg(test)]
+pub(crate) fn assignable_trials() -> Vec<&'static str> {
+    crate::config::EXPERIMENTAL_HOTKEY_ACTIONS
+        .iter()
+        .copied()
+        .filter(|action| !NOT_ASSIGNABLE.contains(action))
+        .collect()
+}
+
 /// The trial actions the picker lists but cannot hand out right now: the gate
 /// is shut, or the switch itself is off. They stay in the list, marked, the
 /// way the per-app window lists a trial row greyed out instead of dropping it.
@@ -207,8 +224,6 @@ pub(crate) fn locked_actions(ui: &Ui) -> Vec<&'static str> {
         ("suggest_words", ui.suggest_words.is_active()),
         ("keep_repeats_raw", ui.keep_repeats_raw.is_active()),
         ("macro_expand_valid_words", ui.macro_valid_words.is_active()),
-        ("echo_stale_enabled", ui.echo_stale_switch.is_active()),
-        ("idle_commit_enabled", ui.idle_commit_switch.is_active()),
         ("flow_atomic_rewrite", ui.flow_atomic_rewrite.is_active()),
     ];
     switches
@@ -228,7 +243,7 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
         .map(|((action, content), fallback)| (*action, t(content, fallback)))
         .collect();
     let locked = locked_actions(ui);
-    let experimental: [(&'static str, &str, &str, bool); 6] = [
+    let experimental: [(&'static str, &str, &str, bool); 4] = [
         (
             "suggest_words",
             "rows.suggest_words.title",
@@ -248,51 +263,101 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
             ui.macro_valid_words.is_active(),
         ),
         (
-            "echo_stale_enabled",
-            "rows.echo_stale.title",
-            "Chờ phím ảo quay về (ms)",
-            ui.echo_stale_switch.is_active(),
-        ),
-        (
-            "idle_commit_enabled",
-            "rows.idle_commit.title",
-            "Tự chốt từ khi ngừng gõ (ms)",
-            ui.idle_commit_switch.is_active(),
-        ),
-        (
             "flow_atomic_rewrite",
             "rows.flow_atomic_rewrite.title",
             "Flow vẽ lại một lần",
             ui.flow_atomic_rewrite.is_active(),
         ),
     ];
-    out.extend(experimental.iter().map(|(action, content, fallback, _)| {
-        let label = t(content, fallback);
-        if locked.contains(action) {
-            let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
-            (*action, format!("{label} · {mark}"))
-        } else {
-            (*action, label)
-        }
-    }));
+    // A shut gate hides the trial functions outright: the picker lists what
+    // can be handed out, and a marked row still asks the reader to decode it.
+    if ui.experimental_features.is_active() {
+        out.extend(experimental.iter().map(|(action, content, fallback, _)| {
+            let label = t(content, fallback);
+            if locked.contains(action) {
+                let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
+                (*action, format!("{label} · {mark}"))
+            } else {
+                (*action, label)
+            }
+        }));
+    }
     out
 }
 
-/// The add dialog: a function picker plus the shared capture behavior.
-/// Committing adds `(spec, action)` to the design vector and saves.
-fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
+/// The functions the picker offers, grouped the way the window groups them.
+pub(crate) fn action_sections(ui: &Ui) -> Vec<crate::gui::PickSection> {
+    const GROUPS: &[(&str, &str, &[&str])] = &[
+        (
+            "misc.pick_modes",
+            "Chế độ & bảng mã",
+            &["mode", "charset", "method"],
+        ),
+        (
+            "misc.pick_features",
+            "Bật/tắt tính năng",
+            &[
+                "auto_capitalize",
+                "abbreviations",
+                "auto_correct",
+                "bypass_url",
+                "double_space",
+                "em_dash",
+                "free_tone",
+                "modern_tone",
+                "hide_underline",
+                "macro",
+            ],
+        ),
+        (
+            "misc.pick_pages",
+            "Mở trang",
+            &["emoji", "macro_editor", "settings"],
+        ),
+        ("misc.pick_trials", "Thử nghiệm", &[]),
+    ];
     let choices = action_choices(ui);
-    let refs: Vec<&str> = choices.iter().map(|(_, label)| label.as_str()).collect();
-    // Copied out for the conflict check, which runs while `choices` still
-    // belongs to the commit handler below.
-    let actions: Vec<&'static str> = choices.iter().map(|(action, _)| *action).collect();
-    // The shared combo builder — the dialog picker must pick on click like
-    // every other combo popup.
-    let pick = combo_row(&t("groups.hotkeys.custom.function", "Chức năng"), "", &refs);
-    let list = gtk4::ListBox::new();
-    list.add_css_class("boxed-list");
-    list.set_selection_mode(gtk4::SelectionMode::None);
-    list.append(&pick);
+    let mut sections: Vec<crate::gui::PickSection> = Vec::new();
+    for (title, fallback, actions) in GROUPS {
+        let mut items = Vec::new();
+        for (action, label) in &choices {
+            let mine = if actions.is_empty() {
+                crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.contains(action)
+                    && !NOT_ASSIGNABLE.contains(action)
+            } else {
+                actions.contains(action)
+            };
+            if mine {
+                items.push(((*action).to_string(), label.clone()));
+            }
+        }
+        if !items.is_empty() {
+            sections.push(crate::gui::PickSection {
+                title: t(title, fallback),
+                items,
+            });
+        }
+    }
+    sections
+}
+
+/// The add dialog: a searchable function picker plus the shared capture
+/// behavior. Committing adds `(spec, action)` to the design vector and saves.
+/// The searchable list of functions: the widget, the cell holding the chosen
+/// index, and the action key behind each row in order.
+pub(crate) fn function_picker(ui: &Ui) -> (gtk4::Widget, Rc<std::cell::Cell<usize>>, Vec<String>) {
+    // The picker's own activation does nothing here: the shortcut is committed
+    // by the key combo that follows, not by the row press.
+    let picker = crate::gui::pick::build(
+        &action_sections(ui),
+        &crate::gui::pick::search_hint(),
+        |_| {},
+    );
+    (picker.root, picker.chosen, picker.ids)
+}
+
+fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
+    let (list, chosen, actions) = function_picker(ui);
     open_capture_dialog(
         parent,
         &t("groups.hotkeys.custom.add_row", "Thêm phím tắt riêng"),
@@ -301,15 +366,19 @@ fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
             "Chọn chức năng rồi nhấn tổ hợp phím. Esc để hủy.",
         ),
         Some(list.upcast_ref()),
-        Some(pick.upcast_ref()),
+        None,
         {
             let ui = ui.clone();
-            let pick = pick.clone();
+            let actions = actions.clone();
+            let chosen = chosen.clone();
             move |spec| {
                 // A trial action arrives marked and is refused here, so the row
                 // never claims a shortcut the engine would ignore.
-                if let Some(action) = actions.get(pick.selected() as usize) {
-                    if locked_actions(&ui).contains(action) {
+                if let Some(action) = actions.get(chosen.get()) {
+                    if locked_actions(&ui)
+                        .iter()
+                        .any(|known| *known == action.as_str())
+                    {
                         return Some(t(
                             "misc.needs_trial_short",
                             "Cần bật Thử nghiệm để dùng chức năng này",
@@ -321,14 +390,15 @@ fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
         },
         {
             let ui = ui.clone();
-            let pick = pick.clone();
+            let actions = actions.clone();
+            let chosen = chosen.clone();
             move |result| {
                 let Some(spec) = result else {
                     return;
                 };
-                let action = choices
-                    .get(pick.selected() as usize)
-                    .map(|(key, _)| (*key).to_string())
+                let action = actions
+                    .get(chosen.get())
+                    .cloned()
                     .unwrap_or_else(|| "mode".to_string());
                 ui.custom.borrow_mut().push((spec, action));
                 ui.fill_custom();

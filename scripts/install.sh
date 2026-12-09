@@ -30,46 +30,6 @@ install_if_changed() {
     return 0
 }
 
-# Prediction model: per user, in the config dir the engine reads, so nothing
-# search-wide is installed and no account shares another's copy. Under sudo the
-# model belongs to the user who ran sudo, not to root.
-model_dir="$here/data/model/model"
-model_name=mangrs-ngram-v1.1.bin
-model_url=https://github.com/fundokukiri/ibus-mangrs-model
-model_user=${SUDO_USER:-$(id -un)}
-model_home=$(getent passwd "$model_user" 2>/dev/null | cut -d: -f6)
-model_dst="${model_home:-$HOME}/.config/ibus-mangrs/model/$model_name"
-model_src="$model_dir/$model_name"
-model_parts=
-cleanup=
-trap 'rm -rf $cleanup' EXIT INT TERM
-if [ ! -f "$model_src" ]; then
-    model_src=
-    model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
-fi
-
-# The model lives in its own repository, so a source zip (no .git) or a clone
-# without --recurse-submodules arrives without it. Everything is fetched into a
-# temp dir: under sudo, writing into the checkout would leave root-owned files
-# that break the owner's next build.
-if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
-    fetch=$(mktemp -d)
-    cleanup="$cleanup $fetch"
-    if [ -d "$here/.git" ]; then
-        git -C "$here" submodule update --init --depth 1 data/model >/dev/null 2>&1 || true
-        model_parts=$(ls "$model_dir/$model_name".part* 2>/dev/null || true)
-    fi
-    if [ -z "$model_parts" ] && command -v curl >/dev/null 2>&1; then
-        echo "fetching the prediction model"
-        if curl -fsSL -o "$fetch/m.tar.gz" "$model_url/archive/refs/heads/main.tar.gz" 2>/dev/null &&
-            tar -xzf "$fetch/m.tar.gz" -C "$fetch" 2>/dev/null; then
-            cp "$fetch"/ibus-mangrs-model-main/model/*.part* "$fetch"/ 2>/dev/null || true
-        fi
-        model_parts=$(ls "$fetch/$model_name".part* 2>/dev/null || true)
-        [ -n "$model_parts" ] && model_dir="$fetch"
-    fi
-fi
-
 # The component XML and the icon were named ibus-mangrs before round 19/20; a
 # leftover under the old name registers the engine twice, and it has to go
 # before the cache is rebuilt or the stale entry survives.
@@ -109,38 +69,10 @@ if [ "$desktop_changed" = 1 ]; then
     update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 fi
 
-# The model ships as 1 MiB parts and is joined here: the parts sort correctly by
-# name, and a temp copy keeps the checkout free of root-owned files.
-if [ -z "$model_src" ] && [ -z "$model_parts" ]; then
-    echo "no prediction model in data/model/; the strip will offer emoji only"
-else
-    model_bytes=0
-    for part in $model_parts "$model_src"; do
-        [ -n "$part" ] && model_bytes=$((model_bytes + $(stat -c%s "$part")))
-    done
-    if [ "$(stat -c%s "$model_dst" 2>/dev/null || echo -1)" = "$model_bytes" ]; then
-        echo "prediction model already installed: $model_dst"
-    else
-        model_file="$model_src"
-        if [ -z "$model_file" ]; then
-            model_tmp=$(mktemp -d)
-            cleanup="$cleanup $model_tmp"
-            # Zero-padded part names sort numerically, so the glob is the order.
-            cat "$model_dir/$model_name".part* > "$model_tmp/$model_name"
-            model_file="$model_tmp/$model_name"
-        fi
-        model_home_dir=$(dirname "$model_dst")
-        install -d -m755 "$model_home_dir"
-        install -m644 "$model_file" "$model_dst"
-        # Under sudo the whole folder belongs to the account that types: a
-        # root-owned model/ in a user's config shows a padlock and stops the
-        # settings window from ever replacing the file.
-        if [ "$(id -u)" = 0 ]; then
-            chown -R "$model_user" "$model_home_dir"
-        fi
-        echo "prediction model installed: $model_dst"
-    fi
-fi
+# The prediction model is not installed here: the settings window downloads it on
+# demand into the user's config dir, so a system install never writes into an
+# account's files.
+echo "the prediction model is downloaded in the settings window (mangrs --settings)"
 
 # /dev/uinput access for the real-key injector. The active session's user gets
 # the device through logind's uaccess ACL (data/rules/70-uinput.rules), which ends
@@ -209,7 +141,6 @@ fi
 echo "installed:"
 echo "  $LIBDIR/ibus-engine-mangrs"
 echo "  $COMPONENT_DIR/mangrs.xml"
-[ -f "$model_dst" ] && echo "  $model_dst"
 echo "  $PREFIX/share/icons/hicolor/512x512/apps/mangrs.png"
 echo "  $PREFIX/share/applications/org.freedesktop.IBus.mangrs.desktop"
 echo
@@ -218,3 +149,4 @@ echo "  1. ibus restart"
 echo "  2. Settings -> Keyboard -> Input Sources -> + -> Vietnamese -> MăngRS"
 echo "     (or: gsettings set org.gnome.desktop.input-sources sources \"[...]\")"
 echo "  3. Super+Space to switch; the gear next to the engine opens the GUI"
+echo "  4. The settings window downloads the prediction model on demand"

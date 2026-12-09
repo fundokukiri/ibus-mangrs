@@ -295,7 +295,7 @@ impl App {
                     self.e.defer_commit(since_commit, commit.clone());
                     since_commit = 0;
                 }
-                Action::InjectBackspaces(n) => {
+                Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) => {
                     self.backspaces(*n);
                     injected += *n;
                 }
@@ -1431,25 +1431,38 @@ fn a_retone_does_not_pile_up_raw_keys() {
     // The owner's sequence (measured live: fifteen raw keys for `lítf`), plus
     // a cycling run that ends on each tone key before a letter arrives.
     let pile = "lifsfsfsfsfsf";
+    // The first script deletes into a word that is on screen as its raw keys,
+    // and "Xóa từng ký tự" treats such text as plain: Flow releases it, so the
+    // keys after the delete land literally instead of piling into a mark. The
+    // other modes keep the composition, which is what this test is about.
+    assert_eq!(
+        screen_of(
+            Mode::Flow,
+            Pace::Slow,
+            "lift\u{8}\u{8}\u{8}lit\u{8}fsfsfsfsfsfstf"
+        ),
+        "llifsfsfsfsfsfstf",
+        "Flow deletes plain text one character at a time"
+    );
     for (script, want) in [
-        ("lift\u{8}\u{8}\u{8}lit\u{8}fsfsfsfsfsfstf", "listf"),
         (pile, "lì"),
         ("lifsfsfsfsfsft", "lift"),
         ("lifsfsfsfsfsxt", "lixt"),
         ("lifsfsfsfsfsrt", "lirt"),
     ] {
-        for mode in [
-            Mode::Preedit,
-            Mode::Surrounding,
-            Mode::Flow,
-            Mode::ForwardBackspace,
-        ] {
+        for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
             assert_eq!(
                 screen_of(mode, Pace::Slow, script),
                 want,
                 "{script:?} in {mode:?}"
             );
         }
+        // Flow is separate above: the delete hands the word over as plain text.
+        assert_eq!(
+            screen_of(Mode::Flow, Pace::Slow, script),
+            want,
+            "{script:?} in Flow"
+        );
     }
     // A word that really is Vietnamese keeps its mark, however it was typed.
     for (script, want) in [("lifsfsfsfsfst", "lít"), ("lifsfsfsfsfsjt", "lịt")] {

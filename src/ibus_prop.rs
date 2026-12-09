@@ -530,14 +530,15 @@ mod experimental_toggle_tests {
             assert_eq!(retone_menu_key(mode, scope), *key, "{key} round-trips");
         }
         assert!(retone_from_menu_key("nonsense").is_none());
-        let group = |config: &Config, group: &str| {
+        let rendered = |config: &Config, group: &str| {
             let nodes = vec![MenuNode::Radios {
                 group: group.to_string(),
                 children: Vec::new(),
             }];
-            let props = build_menu(config, &nodes, 0);
-            props.into_iter().next().expect("the group renders")
+            build_menu(config, &nodes, 0).into_iter().next()
         };
+        let group =
+            |config: &Config, group: &str| rendered(config, group).expect("the group renders");
         let on = Config {
             experimental_features: true,
             retone_committed: RetoneMode::Mark,
@@ -563,8 +564,8 @@ mod experimental_toggle_tests {
             ..on.clone()
         };
         assert!(
-            !group(&off, "retone").sensitive,
-            "gate shut: listed, not clickable"
+            rendered(&off, "retone").is_none(),
+            "gate shut: the group is gone, not greyed"
         );
         let backend = group(&on, "backend");
         assert!(backend.sensitive);
@@ -577,11 +578,10 @@ mod experimental_toggle_tests {
         );
     }
 
-    /// A trial switch placed in the popup is insensitive while the gate is
-    /// shut and clickable once it opens: listed, never actionable while it
-    /// cannot apply.
+    /// A trial switch placed in the popup disappears while the gate is shut
+    /// and comes back once it opens: a row nobody can click earns no space.
     #[test]
-    fn a_trial_toggle_is_greyed_while_the_gate_is_shut() {
+    fn a_trial_toggle_is_hidden_while_the_gate_is_shut() {
         let place = |gate: bool| {
             let config = Config {
                 experimental_features: gate,
@@ -594,15 +594,10 @@ mod experimental_toggle_tests {
                 .find(|p| p.key == "quick")
                 .or_else(|| props.get(6))
                 .expect("the quick menu prop");
-            quick
-                .sub
-                .iter()
-                .find(|p| p.key == "suggest_words")
-                .expect("the trial switch is listed")
-                .sensitive
+            quick.sub.iter().any(|p| p.key == "suggest_words")
         };
-        assert!(!place(false), "gate shut: listed but not clickable");
-        assert!(place(true), "gate open: clickable again");
+        assert!(!place(false), "gate shut: the switch is not in the menu");
+        assert!(place(true), "gate open: back on the menu");
     }
 }
 
@@ -675,8 +670,11 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                             (t.get)(config),
                         );
                         p.tooltip = if en { t.tooltip.1 } else { t.tooltip.0 }.into();
+                        // A trial switch placed in the popup while the gate is
+                        // shut is dropped, not greyed: a row that cannot be
+                        // clicked is a row the menu should not spend on.
                         if is_trial(t.key) && !config.experimental_features {
-                            p = p.insensitive();
+                            return None;
                         }
                         p
                     }
@@ -780,13 +778,14 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                     if items.is_empty() {
                         return None;
                     }
-                    let mut p = Prop::menu(group_key, label, items);
+                    // The two trial groups disappear with the trial switches
+                    // while the gate is shut.
                     if (group_key == KEY_RETONE || group_key == KEY_BACKEND)
                         && !config.experimental_features
                     {
-                        p = p.insensitive();
+                        return None;
                     }
-                    p
+                    Prop::menu(group_key, label, items)
                 }
                 MenuNode::Action { key } => match key.as_str() {
                     "macro_editor" => Prop::normal(
