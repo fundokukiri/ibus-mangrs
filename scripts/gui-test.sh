@@ -24,13 +24,10 @@ done
 [ -n "$dpy" ] || { echo "no free broadway display in :5-:9" >&2; exit 1; }
 trap 'kill "$pid" 2>/dev/null' EXIT
 
-# Eight threads, pinned to the first eight cores: the suite is a superset of
-# plain `cargo test` (it adds the 99 gui tests), and it runs the same 43 s at 8,
-# 16 or 1 thread — more would only take cores the owner is using.
+# Plain cargo, every core: the suite is a superset of plain `cargo test` (it
+# adds the 99 gui tests) and takes the same 43 s at 1, 8 or 16 threads. Nothing
+# here needs a job cap — see the machine gotchas in AGENTS.md, which also hold
+# the capped `-j 2` / `taskset` fallback for the day the machine lags again.
 cd "$here"
-case " $* " in
-*" -- "*) set -- "$@" ;;
-*) set -- "$@" -- --test-threads=8 ;;
-esac
 GDK_BACKEND=broadway BROADWAY_DISPLAY=$dpy \
-    nice -n 19 taskset -c 0-7 env -u RUSTC_WRAPPER cargo test -j 8 --features gui "$@"
+    nice -n 19 env -u RUSTC_WRAPPER cargo test --features gui "$@"
