@@ -5,8 +5,8 @@ cách trao đổi ở đây để việc bàn kỹ thuật không bị kéo sang
 
 ## Cách trao đổi
 
-- **Nói về hành vi, không nói về người.** "Gõ `toool` trong Firefox ra `toool` chứ không ra `tôol`"
-  là báo cáo dùng được; "code này viết ẩu" thì không.
+- **Nói về hành vi, không nói về người.** Mô tả cái sai và hoàn cảnh nó xảy ra; đừng nhận xét về
+  người viết.
 - **Coi người hỏi là người dùng thật.** Ai báo lỗi cũng đang gặp chuyện thật trong công việc của họ.
 - **Chấp nhận "không".** Đề xuất có thể bị từ chối vì không hợp phạm vi; lý do sẽ được nói rõ, và
   điều đó không phải đánh giá về bạn.
