@@ -1,0 +1,72 @@
+# The gate. Runs in the public mirror only, on every push to master and every
+# pull request there; `release.yml` calls the same definition through
+# `workflow_call`, so there is one gate and no copy of it.
+#
+# This file deliberately sits outside `.github/workflows/`: GitHub reads no
+# workflow there, so the private repo never records a run. The sync workflow
+# copies it into `.github/workflows/test.yml` on the filtered tree right before
+# pushing, and the `github.repository` guard keeps a hand-copied file from
+# running anywhere but the public repo.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # The suite assumes no session bus, and must never reach one.
+  DBUS_SESSION_BUS_ADDRESS: unix:path=/tmp/ibus-mangrs-test-no-bus
+
+jobs:
+  gate:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # rustup ships on the runner; installing the toolchain directly keeps the
+      # workflow free of third-party actions.
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc -V
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config xvfb
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test
+
+      # Same suite, on a throwaway display: the scenarios call present(), so
+      # they cannot run on the runner's bare environment.
+      - name: GUI test
+        run: xvfb-run -a env MANGRS_GUI_TESTS=1 cargo test --features gui -- --test-threads=1
