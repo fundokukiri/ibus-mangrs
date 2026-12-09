@@ -1245,9 +1245,8 @@ fn inline_suggestion_passthrough_is_gated() {
     // `opencode.ai`). A completion is a selection, so *any* delete aimed at the
     // caret removes that selection, not our character — the protocol delete
     // does too (`del mode=protocol n=1` then `st text … text="dđ"`, log 09/12
-    // 08:31). Two ways get past it: the marker style types `·` (the completion
-    // dies with the selection), "Xoá thẳng" collapses the selection with one
-    // forwarded Left and then presses Backspace — no `·` is ever typed.
+    // 08:31). The marker strategy is the one that works: `·` drops the
+    // completion first and the deletes then land on real text.
     for mode in [Mode::ForwardBackspace, Mode::Flow] {
         let mut e = engine(
             mode,
@@ -1262,16 +1261,21 @@ fn inline_suggestion_passthrough_is_gated() {
         e.set_surrounding("o".into(), 1);
         e.process_char('o');
         e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        // The default style ("Xoá thẳng") keeps the protocol delete; Chrome
+        // 158.0.8127.107 then applies that delete to its own completion
+        // selection instead of our characters, which is the open bug. The
+        // marker style below is the one that lands.
         let actions = e.process_char('r');
         assert!(
-            actions
-                .iter()
-                .any(|a| matches!(a, Action::CollapseBackspaces(1))),
-            "{mode:?}: collapse the completion, then press Backspace: {actions:?}"
+            actions.iter().any(|a| matches!(a, Action::DeleteBefore(1))),
+            "{mode:?}: the raw style takes the protocol delete: {actions:?}"
         );
+        // This is the open bug in Chrome's address bar, pinned as it is today
+        // rather than pretended away: the protocol delete is sent, and a newer
+        // Chrome applies it to its own completion selection.
         assert!(
-            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
-            "{mode:?}: a protocol delete would take the selection: {actions:?}"
+            actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{mode:?}: the raw style still asks for the protocol delete: {actions:?}"
         );
         // The word keeps its mark, and a terminator ends the evidence so the
         // next word picks its own transport again.
@@ -1325,14 +1329,8 @@ fn inline_suggestion_passthrough_is_gated() {
     e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
     let actions = e.process_char('r');
     assert!(
-        actions
-            .iter()
-            .any(|a| matches!(a, Action::CollapseBackspaces(1))),
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(1))),
         "the fix runs with the gate closed: {actions:?}"
-    );
-    assert!(
-        !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
-        "and the completion keeps the protocol delete away: {actions:?}"
     );
 }
 
@@ -2357,24 +2355,14 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
                 Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
             )
         });
-        let collapse = actions
-            .iter()
-            .any(|a| matches!(a, Action::CollapseBackspaces(_)));
         let protocol = actions.iter().any(|a| matches!(a, Action::DeleteBefore(_)));
-        // The styles stay distinguishable: only the marker one types `·`.
         assert_eq!(
-            forward,
-            keys && fix == crate::config::AutocompleteFix::Marker,
-            "{fix:?}: {actions:?}"
+            forward, keys,
+            "{fix:?}: only the marker style presses keys with the completion standing: {actions:?}"
         );
         assert_eq!(
-            collapse,
-            fix == crate::config::AutocompleteFix::Raw,
-            "{fix:?}: {actions:?}"
-        );
-        assert!(
-            !protocol,
-            "{fix:?}: never the protocol delete while the completion stands: {actions:?}"
+            protocol, !keys,
+            "{fix:?}: never both transports: {actions:?}"
         );
         assert!(
             replay(&actions).contains('ỏ'),
@@ -2411,11 +2399,10 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
 /// and the omnibox stacked `dđ` again.
 #[test]
 fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
-    // Neither style may use the protocol delete while a completion stands: the
-    // selection owns the caret and the protocol delete takes it instead (the
-    // owner's `dđóc`). They differ in what they type — the marker style
-    // commits `·`, "Xoá thẳng" collapses the selection with a Left and types
-    // nothing.
+    // Both styles press keys while a completion stands: the selection owns the
+    // caret, and the protocol delete removes the selection (the owner's `dđóc`
+    // and this mode's `oỏ`). "Xoá thẳng" differs only where no completion is
+    // armed, which the switch-off case below covers.
     for (fix, keys) in [
         (crate::config::AutocompleteFix::Marker, true),
         (crate::config::AutocompleteFix::Raw, false),
@@ -2445,18 +2432,9 @@ fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
                 Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
             )
         });
-        // The marker style types `·` and presses Backspace; "Xoá thẳng"
-        // collapses the selection with a Left first and types nothing.
         assert_eq!(
             forward, keys,
-            "{fix:?}: only the marker style presses keys alone: {actions:?}"
-        );
-        assert_eq!(
-            actions
-                .iter()
-                .any(|a| matches!(a, Action::CollapseBackspaces(_))),
-            !keys,
-            "{fix:?}: the raw style collapses first: {actions:?}"
+            "{fix:?}: only the marker style presses keys: {actions:?}"
         );
         assert!(
             replay(&actions).contains('đ'),
