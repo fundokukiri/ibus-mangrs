@@ -81,17 +81,58 @@ pub(crate) static PATH_OVERRIDE: Mutex<Option<PathBuf>> = Mutex::new(None);
 #[cfg(test)]
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
+/// The thread that holds `test_guard`, or 0. The log state belongs to the whole
+/// process, so a test that turned logging on with its own file would also
+/// collect lines from every other test the runner happens to execute at the
+/// same moment — the assertion then counted foreign lines (a CI run saw a
+/// `st …` line this test never causes). While one thread holds the guard, only
+/// that thread's lines are written.
+#[cfg(test)]
+static GUARD_THREAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(test)]
+static NEXT_TEST_TID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A per-thread id for the guard above; thread ids are not stable integers.
+#[cfg(test)]
+fn test_thread_id() -> u64 {
+    use std::cell::Cell;
+    thread_local! {
+        static ID: Cell<u64> = const { Cell::new(0) };
+    }
+    ID.with(|id| {
+        if id.get() == 0 {
+            id.set(NEXT_TEST_TID.fetch_add(1, Ordering::Relaxed) + 1);
+        }
+        id.get()
+    })
+}
+
+/// Holds the mutex and marks this thread as the log's owner until it drops.
+#[cfg(test)]
+pub(crate) struct TestGuard(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
+
+#[cfg(test)]
+impl Drop for TestGuard {
+    fn drop(&mut self) {
+        GUARD_THREAD.store(0, Ordering::Relaxed);
+    }
+}
+
 /// Hold this while flipping `ENABLED`/`PATH_OVERRIDE` in a test: the
 /// debug_log unit tests use the same lock, so the globals never race.
 #[cfg(test)]
-pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
-    TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner())
+pub(crate) fn test_guard() -> TestGuard {
+    let held = TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    GUARD_THREAD.store(test_thread_id(), Ordering::Relaxed);
+    TestGuard(held)
 }
 
 /// Restore the process-wide log state after a test that asserted log
 /// lines, so later tests in the same binary start clean.
 #[cfg(test)]
 pub(crate) fn test_reset() {
+    GUARD_THREAD.store(0, Ordering::Relaxed);
     *LOG_FILE.lock().unwrap_or_else(|p| p.into_inner()) = None;
     *PATH_OVERRIDE.lock().unwrap_or_else(|p| p.into_inner()) = None;
     *LAST.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -164,6 +205,15 @@ pub fn keys_enabled() -> bool {
 pub fn log(msg: &str) {
     if !ENABLED.load(Ordering::Relaxed) {
         return;
+    }
+    // A guarded test owns the log while it runs; another test's engine must not
+    // write into the file it is about to count.
+    #[cfg(test)]
+    {
+        let owner = GUARD_THREAD.load(Ordering::Relaxed);
+        if owner != 0 && owner != test_thread_id() {
+            return;
+        }
     }
     let mut handle = LOG_FILE
         .lock()
@@ -422,6 +472,36 @@ mod tests {
         ENABLED.store(false, Ordering::Relaxed);
         let _ = std::fs::remove_file(&first);
         let _ = std::fs::remove_file(&second);
+    }
+
+    #[test]
+    fn a_guarded_test_does_not_collect_another_threads_lines() {
+        // The race that made CI red once: this test owns the log file and counts
+        // its lines, while a neighbouring test's engine logs at the same moment.
+        // The foreign line sits between the two identical ones, so the repeat
+        // collapsing cannot hide it.
+        let _guard = test_guard();
+        let dir = TempLogDir::new("guard-thread");
+        let path = dir.dir().join("debug.log");
+        *PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
+        set_enabled(true);
+        log("del mode=forward why=no_backend");
+        std::thread::spawn(|| {
+            log("st cur=64 len=64 comp=1");
+            log("del mode=forward why=no_backend");
+        })
+        .join()
+        .expect("the foreign thread ran");
+        log("del mode=forward why=no_backend");
+        test_reset();
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(
+            text.lines()
+                .filter(|l| l.contains("del mode=forward why=no_backend"))
+                .count(),
+            1,
+            "only this test's line: {text}"
+        );
     }
 
     #[test]
