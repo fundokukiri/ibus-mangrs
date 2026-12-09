@@ -24,6 +24,13 @@ done
 [ -n "$dpy" ] || { echo "no free broadway display in :5-:9" >&2; exit 1; }
 trap 'kill "$pid" 2>/dev/null' EXIT
 
+# Eight threads, pinned to the first eight cores: the suite is a superset of
+# plain `cargo test` (it adds the 99 gui tests), and it runs the same 43 s at 8,
+# 16 or 1 thread — more would only take cores the owner is using.
 cd "$here"
+case " $* " in
+*" -- "*) set -- "$@" ;;
+*) set -- "$@" -- --test-threads=8 ;;
+esac
 GDK_BACKEND=broadway BROADWAY_DISPLAY=$dpy \
-    nice -n 19 env -u RUSTC_WRAPPER cargo test -j 8 --features gui "$@"
+    nice -n 19 taskset -c 0-7 env -u RUSTC_WRAPPER cargo test -j 8 --features gui "$@"
