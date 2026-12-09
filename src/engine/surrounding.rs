@@ -44,6 +44,13 @@ impl Engine {
                 && text.starts_with(self.tail.as_str())
             {
                 self.suggestions = true;
+                // This report *is* the proof that a delete reaches our own
+                // characters: the selection starts where our word ends, so
+                // the text before that caret is ours. Without it a browser is
+                // "key only" (`key_delete_only`), the protocol delete is
+                // refused, and the delete rides a forwarded Backspace over the
+                // completion instead — `đóc` came out as `dđóc`.
+                self.report_tracks_tail = true;
                 // Caret-aligned and truthful about everything before the
                 // caret: the clamp and the delete-proof rule both read it,
                 // and the protocol delete needs a report to be allowed. Our
