@@ -2,6 +2,14 @@
 
 File này nói gửi cái gì ở đâu, chạy gì trước khi gửi, và những gì sẽ được hỏi lại khi review.
 
+## Nhánh
+
+Việc phát triển nằm trên **`dev`**; `master` chỉ nhận bản đã xong và là thứ dùng để phát hành. Gửi
+pull request vào **`dev`**, và rebase lên `dev` mới nhất trước khi gửi.
+
+Các bước: fork repository, tạo nhánh từ `dev` (`fix/ten-loi` hay `feat/ten-tinh-nang`), sửa và commit,
+rồi mở pull request vào `dev`. Nhánh không cần sạch tuyệt đối — người duyệt có thể yêu cầu squash.
+
 ## Gửi ở đâu
 
 | Bạn có | Đi tới |
@@ -69,10 +77,13 @@ hình đang dùng. Ghi kết quả gate vào mô tả PR.
 
 ## Nội dung một pull request
 
+Mẫu có sẵn khi bạn mở PR; các mục đáng chú ý:
+
 - Một việc cho một PR, mô tả dưới 800 ký tự, vấn đề trước cách sửa sau; số liệu nào cũng nói đo bằng
   cách nào.
-- Nói rõ **cái gì chưa được kiểm**: ứng dụng nào, desktop nào, X11 hay Wayland. Đổi giao diện thì kèm
-  ảnh chụp cửa sổ.
+- Chọn **loại thay đổi** và ghi `Fixes #…` nếu PR gắn với một issue.
+- Nói rõ **cái gì chưa được kiểm**: ứng dụng nào, desktop nào, X11 hay Wayland. Đổi giao diện thì dán
+  ảnh trước và sau.
 - Dùng AI để viết thì thêm dòng cuối `Assisted-by: AI`. Không thêm trailer lạ hay chữ ký tự động.
 
 ## Giấy phép

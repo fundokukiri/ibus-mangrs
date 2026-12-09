@@ -1,29 +1,38 @@
 <!--
   Viết ngắn: dưới 800 ký tự. Vấn đề trước, cách sửa sau. Số liệu nào cũng nói đo bằng cách nào.
-  Giữ nguyên các mục dưới đây, xoá dòng không dùng.
+  Giữ các mục dưới đây, xoá dòng không dùng.
 -->
 
-## Vấn đề
+## Mô tả
 
-<!-- Người dùng thấy gì sai? Ví dụ: gõ "toool" trong Firefox ra "toool" thay vì "tôol". -->
+<!-- Người dùng thấy gì sai, và bạn sửa bằng cách nào. Refactor kèm theo thì tách PR khác. -->
 
-## Cách sửa
+## Loại thay đổi
 
-<!-- Một đoạn: đổi cái gì và vì sao đúng. Refactor kèm theo thì tách PR khác. -->
+- [ ] Sửa lỗi
+- [ ] Tính năng mới
+- [ ] Hiệu năng
+- [ ] Tài liệu
+- [ ] CI, build hoặc đóng gói
+
+## Liên kết issue
+
+<!-- Fixes #123, hoặc để trống nếu không có. -->
+
+## Ảnh trước / sau
+
+<!-- Chỉ khi đổi giao diện: dán ảnh chụp cửa sổ trước và sau. -->
 
 ## Đã kiểm
 
 - [ ] Gate xanh: `./scripts/gui-test.sh`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`
-- [ ] Bug fix có test đỏ trước khi sửa (đã thử đảo lại bản sửa để thấy test đỏ)
-- [ ] Đổi giao diện: kèm ảnh chụp cửa sổ sau khi thay đổi
+- [ ] Sửa lỗi thì có test đỏ trước khi sửa (đã thử đảo lại bản sửa để thấy test đỏ)
+- [ ] Chỉ một việc trong PR này, không lẫn refactor hay format ngoài phạm vi
+- [ ] Đã rebase lên `dev` mới nhất
 
 ## Chưa kiểm
 
 <!-- Bắt buộc điền, kể cả "không có". Ví dụ: chưa thử trên X11; chưa thử trong Chrome; chưa thử bàn phím Telex. -->
-
-## Ghi chú
-
-<!-- Tuỳ chọn: ảnh hưởng tới cấu hình, migration, hay hành vi nào của người dùng đang dùng. -->
 
 <!-- Nếu bạn dùng AI để viết phần nào, giữ dòng dưới: -->
 Assisted-by: AI
