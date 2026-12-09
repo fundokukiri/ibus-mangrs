@@ -141,6 +141,10 @@ pub enum Action {
     Forward,
     /// The key was consumed; do nothing further.
     Consumed,
+    /// The `·` style's completion delete: type the marker, then press Backspace
+    /// `n` times through /dev/uinput. Only the browser-completion path emits it,
+    /// so an ordinary rewrite never types a dot.
+    InjectMarkerBackspaces(u32),
     /// Press Backspace `n` times through /dev/uinput, paced — the uinput
     /// modes' word-end rewrite. Emitted only when injection is possible
     /// (mode resolution guarantees it); the server falls back to the
@@ -1884,11 +1888,14 @@ impl Engine {
     /// delete reaching our characters. Browsers only — an app that reports its
     /// buffer would see the marker in the next report.
     pub fn marker_delete(&self) -> bool {
-        // Only the marker style types the `·`: the two options are the user's
-        // choice and must stay distinguishable on screen.
+        // Only the marker style types the `·`, and only while the browser's own
+        // completion is on screen — the reference's rule (ArecaIME replaces the
+        // selection with the dot). Typing it for every rewrite put a dot before
+        // each delete, which showed up as a blinking dot that erased nothing
+        // (owner's log 09/12 11:2x: `del marker=dot` on a plain `pu` → `pú`).
         self.dodge_inline_autocomplete
             && self.autocomplete_fix == AutocompleteFix::Marker
-            && self.client_cannot_delete_surrounding()
+            && self.completion_selection_stands()
     }
 
     fn autocomplete_selection(&self) -> bool {

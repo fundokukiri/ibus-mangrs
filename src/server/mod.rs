@@ -2039,17 +2039,23 @@ fn emit_with(
                 );
             }
             // uinput modes' word-end rewrite: real Backspaces, paced.
-            Action::InjectBackspaces(n) => {
-                // The `·` style pays for its marker here too: the dot replaces
-                // the browser's completion selection and then one key removes
-                // it, so the count and the transport match the forward path.
-                let extra = if engine.marker_delete() {
-                    send_marker(t, engine.marker_wait_ms());
-                    1
+            // The `·` style's completion delete: the dot replaces the browser's
+            // selection and one injected key removes it. Kept apart from
+            // `InjectBackspaces` on purpose — that one is every ordinary uinput
+            // rewrite, and typing the marker there left a blinking dot in the
+            // preedit without deleting anything (owner, 09/12 12:0x).
+            Action::InjectMarkerBackspaces(n) => {
+                send_marker(t, engine.marker_wait_ms());
+                if (t.backspaces)(*n, bs_gap) {
+                    debug_log::log(&format!("del mode=flow marker=dot n={n} op=inject"));
+                    injected_since_commit += *n;
+                    injected_total += *n;
                 } else {
-                    0
-                };
-                if (t.backspaces)(*n + extra, bs_gap) {
+                    debug_log::log("del ok=0 mode=flow marker=dot why=inject_failed");
+                }
+            }
+            Action::InjectBackspaces(n) => {
+                if (t.backspaces)(*n, bs_gap) {
                     debug_log::log(&format!("del mode=flow n={n} op=inject"));
                     injected_since_commit += *n;
                     injected_total += *n;

@@ -1008,7 +1008,11 @@ impl Engine {
                 // our own characters. Flow used to skip this branch entirely and
                 // kept Chrome's suggestion, so `đóc` came out `dđóc` in both
                 // styles (owner, 09/12 10:5x).
-                actions.push(Action::InjectBackspaces(d as u32 + 1));
+                if self.marker_delete() {
+                    actions.push(Action::InjectMarkerBackspaces(d as u32 + 1));
+                } else {
+                    actions.push(Action::InjectBackspaces(d as u32 + 1));
+                }
             } else if self.autocomplete_selection() {
                 actions.push(Action::DeleteBefore(d as u32));
             } else {

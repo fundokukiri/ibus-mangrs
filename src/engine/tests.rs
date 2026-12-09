@@ -2477,11 +2477,19 @@ fn flow_pays_for_the_completion_selection_once() {
         e.set_surrounding("opencode.ai".into(), 1);
         e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
         let actions = e.process_char('r');
+        // Both styles press two keys: the selection takes one, our letter the
+        // other. The `·` style types its dot on top of that, so its count stays
+        // the same and the server adds the dot's own key.
+        let paid = actions.iter().any(|a| match a {
+            Action::InjectMarkerBackspaces(n) => {
+                fix == crate::config::AutocompleteFix::Marker && *n == 2
+            }
+            Action::InjectBackspaces(n) => fix == crate::config::AutocompleteFix::Raw && *n == 2,
+            _ => false,
+        });
         assert!(
-            actions
-                .iter()
-                .any(|a| matches!(a, Action::InjectBackspaces(2))),
-            "{fix:?}: the selection takes one delete, our letter the other: {actions:?}"
+            paid,
+            "{fix:?}: the selection costs one key and the dot its own: {actions:?}"
         );
         assert!(
             !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),

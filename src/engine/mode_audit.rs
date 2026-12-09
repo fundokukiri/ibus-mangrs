@@ -295,7 +295,7 @@ impl App {
                     self.e.defer_commit(since_commit, commit.clone());
                     since_commit = 0;
                 }
-                Action::InjectBackspaces(n) => {
+                Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) => {
                     self.backspaces(*n);
                     injected += *n;
                 }
