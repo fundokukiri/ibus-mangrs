@@ -296,6 +296,78 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
     ui.fire_save();
 }
 
+/// One switch row: the window's shape (title, subtitle, a "Modify" badge and
+/// the switch), writing the per-app override and clearing it again when the
+/// answer matches the shared one. Used by the switch groups and by the two
+/// timings that carry an on/off switch in the window.
+#[allow(clippy::too_many_arguments)]
+fn bool_row(
+    card: &adw::PreferencesGroup,
+    choices: &mut Vec<ChoiceRow>,
+    resets: &mut Resets,
+    ui: &Rc<Ui>,
+    pattern: &str,
+    key: &'static str,
+    text: &str,
+    title: &str,
+    current: &crate::app_tuning::Tuning,
+    globals: &crate::app_tuning::Tuning,
+) {
+    let row = adw::ActionRow::new();
+    row.set_title(&t(&format!("rows.{text}.title"), title));
+    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
+    if !row_subtitle.is_empty() {
+        row.set_subtitle(&row_subtitle);
+    }
+    let set = current.bool_of(key);
+    let global = globals.bool_of(key).unwrap_or(false);
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
+    badge.add_css_class("accent");
+    badge.add_css_class("caption");
+    badge.set_visible(set.is_some());
+    let switch = gtk4::Switch::new();
+    switch.set_valign(gtk4::Align::Center);
+    switch.set_active(set.unwrap_or(global));
+    {
+        let ui = ui.clone();
+        let pattern = pattern.to_string();
+        let badge = badge.clone();
+        switch.connect_active_notify(move |sw| {
+            let on = sw.is_active();
+            let value = (on != global).then_some(on);
+            write(&ui, &pattern, |t| {
+                t.set_bool(key, value);
+            });
+            badge.set_visible(value.is_some());
+        });
+    }
+    {
+        let switch = switch.clone();
+        resets.push((
+            key,
+            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                switch.set_active(block.bool_of(key).unwrap_or(global))
+            }),
+        ));
+    }
+    row.add_suffix(&badge);
+    row.add_suffix(&switch);
+    card.add(&row);
+    choices.push(ChoiceRow {
+        key,
+        choice: None,
+        switch: Some(switch),
+    });
+}
+
+/// The on/off switch a timing row has in the window, by the timing's config
+/// key: (timing key, switch key, `rows.*` text key). Without it an app could
+/// say how long to wait but could not turn the wait off.
+const TIMING_SWITCHES: &[(&str, &str, &str)] = &[
+    ("echo_stale_ms", "echo_stale_enabled", "echo_stale"),
+    ("idle_commit_ms", "idle_commit_enabled", "idle_commit"),
+];
+
 /// Copy one app's block onto another rule's pattern; an empty source clears
 /// the target instead of writing an empty table.
 pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
@@ -554,52 +626,18 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     });
                 }
                 Row::Bool { key, text, title } => {
-                    let row = adw::ActionRow::new();
-                    row.set_title(&t(&format!("rows.{text}.title"), title));
-                    let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
-                    if !row_subtitle.is_empty() {
-                        row.set_subtitle(&row_subtitle);
-                    }
-                    let set = current.bool_of(key);
-                    let global = globals.bool_of(key).unwrap_or(false);
-                    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
-                    badge.add_css_class("accent");
-                    badge.add_css_class("caption");
-                    badge.set_visible(set.is_some());
-                    let switch = gtk4::Switch::new();
-                    switch.set_valign(gtk4::Align::Center);
-                    switch.set_active(set.unwrap_or(global));
-                    {
-                        let ui = ui.clone();
-                        let pattern = pattern.to_string();
-                        let key = *key;
-                        let badge = badge.clone();
-                        switch.connect_active_notify(move |sw| {
-                            let on = sw.is_active();
-                            let value = (on != global).then_some(on);
-                            write(&ui, &pattern, |t| {
-                                t.set_bool(key, value);
-                            });
-                            badge.set_visible(value.is_some());
-                        });
-                    }
-                    {
-                        let switch = switch.clone();
-                        resets.push((
-                            key,
-                            Rc::new(move |block: &crate::app_tuning::Tuning| {
-                                switch.set_active(block.bool_of(key).unwrap_or(global))
-                            }),
-                        ));
-                    }
-                    row.add_suffix(&badge);
-                    row.add_suffix(&switch);
-                    card.add(&row);
-                    choices.push(ChoiceRow {
-                        key,
-                        choice: None,
-                        switch: Some(switch),
-                    });
+                    bool_row(
+                        &card,
+                        &mut choices,
+                        &mut resets,
+                        ui,
+                        pattern,
+                        *key,
+                        text,
+                        title,
+                        &current,
+                        &globals,
+                    );
                 }
             }
         }
@@ -612,6 +650,24 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         .build();
     let mut rows = Vec::new();
     for meta in catalogue().iter().filter(|m| m.per_app) {
+        if let Some((_, switch_key, text)) = TIMING_SWITCHES
+            .iter()
+            .find(|(timing, _, _)| *timing == meta.config)
+        {
+            let title = t(&format!("{}.title", meta.key), meta.title);
+            bool_row(
+                &group,
+                &mut choices,
+                &mut resets,
+                ui,
+                pattern,
+                switch_key,
+                text,
+                &title,
+                &current,
+                &globals,
+            );
+        }
         let global = (meta.spin_of)(ui).value() as u64;
         let row = adw::ActionRow::new();
         row.set_title(&t(&format!("{}.title", meta.key), meta.title));
@@ -918,6 +974,33 @@ mod tests {
                         assert!(t.choice_is(key, value), "{key} does not read back");
                     }
                 }
+            }
+        }
+    }
+
+    /// Two timings carry an on/off switch in the window. The dialog drew only
+    /// their number, so an app could make the wait shorter but never off.
+    #[test]
+    fn the_switched_timings_can_be_turned_off_per_app() {
+        for (timing, switch_key, _) in TIMING_SWITCHES {
+            assert!(
+                catalogue()
+                    .iter()
+                    .any(|meta| meta.config == *timing && meta.per_app),
+                "{timing} has no per-app row to put a switch beside"
+            );
+            let mut t = crate::app_tuning::Tuning::default();
+            assert!(
+                t.set_bool(switch_key, Some(false)),
+                "{switch_key} is not a per-app switch"
+            );
+            assert_eq!(t.bool_of(switch_key), Some(false), "and it reads back");
+            let mut c = crate::config::Config::default();
+            t.apply_to(&mut c);
+            match *switch_key {
+                "echo_stale_enabled" => assert!(!c.echo_stale_enabled),
+                "idle_commit_enabled" => assert!(!c.idle_commit_enabled),
+                other => panic!("{other} has no engine field in this test"),
             }
         }
     }

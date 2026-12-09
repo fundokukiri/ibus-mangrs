@@ -34,6 +34,11 @@ pub struct Tuning {
     pub echo_stale_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_commit_ms: Option<u64>,
+    // --- the on/off switch beside some of those timings ---
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub echo_stale_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_commit_enabled: Option<bool>,
     // --- switches: typing behaviour for this app only ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modern_tone_style: Option<bool>,
@@ -145,6 +150,8 @@ impl Tuning {
             preedit_for_xim,
             suggest_words,
             flow_atomic_rewrite,
+            echo_stale_enabled,
+            idle_commit_enabled,
         );
         if let Some(v) = self.suggest_language {
             c.suggest_language = v;
@@ -207,6 +214,8 @@ impl Tuning {
             "preedit_for_xim" => &mut self.preedit_for_xim,
             "suggest_words" => &mut self.suggest_words,
             "flow_atomic_rewrite" => &mut self.flow_atomic_rewrite,
+            "echo_stale_enabled" => &mut self.echo_stale_enabled,
+            "idle_commit_enabled" => &mut self.idle_commit_enabled,
             _ => return false,
         };
         *slot = value;
@@ -277,6 +286,8 @@ impl Tuning {
             suggest_words: Some(c.suggest_words),
             suggest_language: Some(c.suggest_language),
             flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
+            echo_stale_enabled: Some(c.echo_stale_enabled),
+            idle_commit_enabled: Some(c.idle_commit_enabled),
             retone_committed: Some(c.retone_committed),
             retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
@@ -326,6 +337,8 @@ impl Tuning {
             suggest_words,
             flow_atomic_rewrite,
             backspace_tone_follow_style,
+            echo_stale_enabled,
+            idle_commit_enabled,
         )
     }
 
@@ -469,6 +482,8 @@ mod tests {
             "nav_key_while_preedit",
             "autocomplete_fix",
             "w2u",
+            "echo_stale_enabled",
+            "idle_commit_enabled",
             "modern_tone_style",
             "free_tone_marking",
             "auto_correct",

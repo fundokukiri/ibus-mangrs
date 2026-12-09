@@ -2381,6 +2381,53 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
     );
 }
 
+/// Chrome swapped which end of its omnibox selection the report calls the
+/// cursor: it used to be `anchor=1 cursor=11` (caret first in `anchor`), today
+/// the log shows `st anchor=selection anchor=15 cur=1` for a typed `d` behind
+/// `docs.google.com`. Reading only the anchor left the address-bar fix dead,
+/// and the omnibox stacked `dđ` again.
+#[test]
+fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
+    for (fix, keys) in [
+        (crate::config::AutocompleteFix::Marker, true),
+        (crate::config::AutocompleteFix::Raw, false),
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_surrounding("d".into(), 1);
+        e.process_char('d');
+        e.set_surrounding("docs.google.com".into(), 1);
+        // cursor = behind our own word, anchor = the end of the completion
+        e.set_surrounding_with_anchor("docs.google.com".into(), 1, 15);
+        let actions = e.process_char('d');
+
+        let forward = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::ForwardBackspaces(_) | Action::InjectBackspaces(_)
+            )
+        });
+        assert_eq!(
+            forward, keys,
+            "{fix:?}: the marker style presses keys, the raw style does not: {actions:?}"
+        );
+        assert!(
+            replay(&actions).contains('đ'),
+            "{fix:?}: the mark still lands: {actions:?}"
+        );
+    }
+}
+
 #[test]
 fn a_report_that_lost_the_head_of_the_word_is_adopted() {
     // Chrome's omnibox drops its inline completion together with the

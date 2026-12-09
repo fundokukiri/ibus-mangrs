@@ -142,6 +142,7 @@ fn gtk_widget_scenarios() {
     the_suggestion_language_row_follows_the_strip_switch();
     the_shortcut_picker_groups_every_function_once();
     the_function_picker_marks_a_selected_row();
+    the_dodge_row_saves_the_style_it_shows();
     the_general_tab_offers_an_update_check();
     close_test_windows();
     close_test_windows();
@@ -4738,4 +4739,30 @@ fn the_function_picker_marks_a_selected_row() {
         width.width() <= 400,
         "and no wider than the dialog: {width:?}"
     );
+}
+
+/// The address-bar row must write the style it shows. The owner reported that
+/// picking "Xoá thẳng" never reached config.toml.
+
+fn the_dodge_row_saves_the_style_it_shows() {
+    let ui = widgets();
+    let mut c = Config::default();
+    c.dodge_inline_autocomplete = true;
+    c.autocomplete_fix = crate::config::AutocompleteFix::Marker;
+    ui.refresh(&c, &crate::gui::Macros::load());
+    assert_eq!(ui.dodge_fix.selected(), 2, "the row shows the marker style");
+
+    ui.dodge_fix.set_selected(1);
+    ui.save_all().expect("save");
+    let saved = Config::load();
+    assert_eq!(
+        saved.autocomplete_fix,
+        crate::config::AutocompleteFix::Raw,
+        "picking Xoá thẳng must be what config.toml holds"
+    );
+    assert!(saved.dodge_inline_autocomplete, "and the fix stays on");
+
+    ui.dodge_fix.set_selected(0);
+    ui.save_all().expect("save");
+    assert!(!Config::load().dodge_inline_autocomplete, "off is off");
 }

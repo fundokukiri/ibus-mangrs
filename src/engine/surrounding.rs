@@ -30,17 +30,26 @@ impl Engine {
             // committed, so it stays ignored, but it arms the raw
             // passthrough: the next rewrite delete would land on that
             // selection instead of our characters.
+            // Chrome has reported the same selection both ways round: caret in
+            // `anchor` with the completion's end in `cursor` (`anchor=1
+            // cursor=11`), and today the other way (`anchor=15 cursor=1`).
+            // Reading only the anchor left the fix dead in the omnibox, which
+            // stacked `dđ` again (log 09/12 07:52, `anchor=selection ...`).
+            let tail_len = self.tail.chars().count();
+            let caret = usize::try_from(cursor).unwrap_or(usize::MAX);
+            let anchored = usize::try_from(anchor).unwrap_or(usize::MAX);
             if self.dodge_inline_autocomplete
                 && !self.tail.is_empty()
-                && anchor as usize == self.tail.chars().count()
+                && (caret == tail_len || anchored == tail_len)
                 && text.starts_with(self.tail.as_str())
             {
                 self.suggestions = true;
                 // Caret-aligned and truthful about everything before the
                 // caret: the clamp and the delete-proof rule both read it,
-                // and the protocol delete needs a report to be allowed.
+                // and the protocol delete needs a report to be allowed. Our
+                // own word ends at `tail_len`, whichever field carried it.
                 debug_log::log("st anchor=caret why=inline_completion del=protocol");
-                self.surrounding = Some((text, anchor));
+                self.surrounding = Some((text, tail_len as u32));
                 return Vec::new();
             }
             debug_log::log(&format!(
