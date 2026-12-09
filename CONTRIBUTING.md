@@ -8,16 +8,16 @@ Việc phát triển nằm trên **`dev`**; `master` chỉ nhận bản đã xon
 pull request vào **`dev`**, và rebase lên `dev` mới nhất trước khi gửi.
 
 Các bước: fork repository, tạo nhánh từ `dev` (`fix/ten-loi` hay `feat/ten-tinh-nang`), sửa và commit,
-rồi mở pull request vào `dev`. Nhánh không cần sạch tuyệt đối — người duyệt có thể yêu cầu squash.
+rồi mở pull request vào `dev`. Nhánh không cần sạch tuyệt đối, người duyệt có thể yêu cầu squash.
 
 ## Gửi ở đâu
 
 | Bạn có | Đi tới |
 |---|---|
-| Gõ sai dấu, mất chữ, lặp chữ, không chèn được chữ trong một ứng dụng | **Issue** — biểu mẫu [Báo lỗi gõ](https://github.com/fundokukiri/ibus-mangrs/issues/new/choose) |
-| Muốn thêm tính năng, hoặc muốn bàn một hướng làm | **[Discussions](https://github.com/fundokukiri/ibus-mangrs/discussions)** — mẫu `[Ý tưởng]` |
-| Câu hỏi cài đặt, cấu hình, cách gõ một từ | **Discussions** — mẫu `[Hỏi]` |
-| Lỗ hổng bảo mật | **Không mở issue** — xem [SECURITY.md](SECURITY.md) |
+| Gõ sai dấu, mất chữ, lặp chữ, không chèn được chữ trong một ứng dụng | **Issue**, biểu mẫu [Báo lỗi gõ](https://github.com/fundokukiri/ibus-mangrs/issues/new/choose) |
+| Muốn thêm tính năng, hoặc muốn bàn một hướng làm | **[Discussions](https://github.com/fundokukiri/ibus-mangrs/discussions)**, mẫu `[Ý tưởng]` |
+| Câu hỏi cài đặt, cấu hình, cách gõ một từ | **Discussions**, mẫu `[Hỏi]` |
+| Lỗ hổng bảo mật | **Không mở issue**, xem [SECURITY.md](SECURITY.md) |
 | Một đoạn code đã sửa xong | **Pull request** (xem dưới) |
 
 Báo lỗi gõ nên kèm báo cáo từ trang **Gỡ lỗi** (cách lấy ở [README.md](README.md)); thiếu log thì
@@ -43,8 +43,7 @@ Mở riêng cửa sổ cài đặt:
 ./target/release/ibus-engine-mangrs -gui
 ```
 
-Cài vào hệ thống cần root: `sudo ./scripts/install.sh`. Script này không tải model dự đoán — cửa sổ
-cài đặt tải khi bạn bật tính năng gợi ý.
+Cài vào hệ thống cần root: `sudo ./scripts/install.sh`. Script này không tải model dự đoán; cửa sổ cài đặt tải khi bạn bật tính năng gợi ý.
 
 Đã chạy thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
 trên X11 là thông tin mới, không phải hồi quy.

@@ -32,7 +32,7 @@ Việc liên quan tới một người cụ thể thì đừng báo công khai: 
 GitHub [@fundokukiri](https://github.com/fundokukiri). Ghi rõ chuyện gì, ở đâu (link), ai liên quan,
 và bạn muốn điều gì. Báo cáo được giữ kín trong phạm vi những người cần biết để xử lý.
 
-**Lỗ hổng bảo mật không thuộc file này** — xem [SECURITY.md](SECURITY.md).
+**Lỗ hổng bảo mật không thuộc file này**, xem [SECURITY.md](SECURITY.md).
 
 ## Phạm vi
 

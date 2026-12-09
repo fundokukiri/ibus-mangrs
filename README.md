@@ -31,33 +31,33 @@ gợi ý từ. Tính năng và cách dùng: **[FEATURES-vi.md](docs/FEATURES-vi.
 |---|---|---|
 | IBus | 1.5 | Phải là bộ quản lý nguồn nhập của hệ thống (GNOME mặc định đã vậy) |
 | GTK 4 / libadwaita | 4.10 / 1.5 | Chỉ cho cửa sổ cài đặt; Ubuntu 22.04 chưa đủ |
-| Kernel | có `uinput` | Để nhấn phím thật ở những chế độ cần chèn trực tiếp |
+| Kernel | có uinput | Để nhấn phím thật ở những chế độ cần chèn trực tiếp |
 
 Trình cài tự nhận diện distro và cài phần thiếu. **Đã chạy thật:** Arch Linux, IBus 1.5.35, GNOME,
-Wayland. **Chưa chạy trên X11 (Xorg)** — báo lỗi trên X11 là thông tin mới, không phải hồi quy.
+Wayland. **Chưa chạy trên X11 (Xorg)**. Báo lỗi trên X11 là thông tin mới, không phải hồi quy.
 
 ## Cài đặt
 
 ### Một dòng lệnh
 
-Lấy gói đã biên dịch của bản mới nhất, kiểm SHA-256 rồi cài — không cần Rust. Distro không có gói
+Lấy gói đã biên dịch của bản mới nhất, kiểm SHA-256 rồi cài, không cần Rust. Distro không có gói
 thì tự chuyển sang biên dịch (`--source` để ép biên dịch, `--demo` để chạy thử mà không đụng máy).
 
-Có `curl`:
+Có curl:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-Máy không có `curl`:
+Máy không có curl:
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-Cần `sudo`; script cấp quyền `/dev/uinput` bằng ACL của phiên (không thêm bạn vào nhóm nào) và gỡ
-các gói chỉ dùng để biên dịch. Chạy script từ mạng là chạy code của người khác — không yên tâm thì
-đọc trước.
+Cần sudo; script cấp quyền `/dev/uinput` bằng ACL của phiên (không thêm bạn vào nhóm nào) và gỡ
+các gói chỉ dùng để biên dịch. Chạy script từ mạng là chạy code của người khác, nên không yên tâm thì đọc
+trước.
 
 Gỡ:
 
@@ -96,7 +96,7 @@ ibus restart
 
 Gói khai báo phiên bản tối thiểu của glibc, GTK và libadwaita nên trên bản cũ hơn nó từ chối cài
 thay vì cài rồi không chạy. Gói đã lo đăng ký IBus, icon, mục ứng dụng và quyền `/dev/uinput`. Gói
-**không** kèm model gợi ý từ (96 MB) — xem [Sau khi cài](#sau-khi-cài).
+**không** kèm model gợi ý từ (96 MB), xem [Sau khi cài](#sau-khi-cài).
 
 ### Từ mã nguồn
 
@@ -137,9 +137,8 @@ ibus restart
 ```
 
 `install.sh` chép engine vào `/usr/lib/ibus-mangrs/`, đăng ký component, cài udev rule và gỡ bạn khỏi
-nhóm `input` nếu bản cũ đã thêm. Trên Arch, `makepkg -si` ngắn hơn. Gỡ bằng
-`sudo ./scripts/uninstall.sh` (giữ cấu hình). `data/model` là submodule trỏ sang repo model riêng —
-thiếu nó thì build vẫn chạy, chỉ mất gợi ý từ.
+nhóm input nếu bản cũ đã thêm. Trên Arch, `makepkg -si` ngắn hơn. Gỡ bằng
+`sudo ./scripts/uninstall.sh` (giữ cấu hình). `data/model` là submodule trỏ sang repo model riêng, thiếu nó thì build vẫn chạy, chỉ mất gợi ý từ.
 
 ## Sau khi cài
 
@@ -150,7 +149,7 @@ về** ở hàng *Model gợi ý từ* trong trang **Gỡ lỗi**. Không cần 
 
 **Cập nhật.** Cửa sổ tự kiểm tra mỗi giờ khi mở: chấm cyan ở hàng **Giới thiệu** là có bản mới, và
 tab **Chung** có nút **Kiểm tra ngay**. **Cập nhật ngay** tải đúng gói của máy, đối chiếu SHA-256 với
-`SHA256SUMS` rồi mới cài; xong thì hỏi có khởi động lại MăngRS (`ibus restart`) không.
+SHA256SUMS rồi mới cài; xong thì hỏi có khởi động lại MăngRS (ibus restart) không.
 
 **Quyền `/dev/uinput`.** Bộ gõ nhấn phím thật qua `/dev/uinput` cho những app không xoá chữ được qua
 IBus; thiếu quyền thì những app đó không gõ được dấu. Trình cài và gói đã lo phần này. Làm tay thì
@@ -170,11 +169,11 @@ getfacl -p /dev/uinput
 ```
 
 Dòng cuối phải hiện `user:<bạn>:rw-`, và phải đăng nhập lại một lần. Nếu bản cũ bảo bạn vào nhóm
-`input` thì ra khỏi nhóm đó — nhóm này đọc được mọi bàn phím của máy. Chi tiết: [SECURITY.md](SECURITY.md).
+input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím của máy. Chi tiết: [SECURITY.md](SECURITY.md).
 
 ## Bật bộ gõ
 
-1. `ibus restart` sau mỗi lần cài hoặc nâng cấp binary.
+1. ibus restart sau mỗi lần cài hoặc nâng cấp binary.
 2. **Settings → Keyboard → Input Sources → +** → *Vietnamese* → **MăngRS**, hoặc
    `ibus engine ibus-mangrs`.
 3. `Super+Space` đổi nguồn nhập (phím của GNOME); bánh răng cạnh tên bộ gõ mở cửa sổ cài đặt.
@@ -194,9 +193,9 @@ Dòng cuối phải hiện `user:<bạn>:rw-`, và phải đăng nhập lại m�
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Không thấy bộ gõ trong Input Sources | `ibus write-cache --system` rồi `ibus-daemon -drx`; kiểm tra `/usr/share/ibus/component/mangrs.xml` |
-| Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Engine đang chạy vẫn là code cũ: `ibus restart` |
+| Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Engine đang chạy vẫn là code cũ: ibus restart |
 | Không gõ được dấu trong vài ứng dụng (Sublime, app XWayland) | Thiếu quyền `/dev/uinput`; kiểm tra bằng `getfacl -p /dev/uinput` |
-| Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng đè chế độ chung — xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
+| Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng đè chế độ chung, xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
 | App XIM (JetBrains) hoặc app X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tinh chỉnh* |
 
 ## Gửi báo lỗi
@@ -206,7 +205,7 @@ Báo lỗi gõ cần kèm nhật ký; mô tả bằng lời thường không đ�
 1. Mở cửa sổ cài đặt → trang **Gỡ lỗi**. Chưa thấy thì bật một trong ba công tắc ghi nhật ký ở trang
    **Cài đặt nâng cao**.
 2. Gõ lại đúng chỗ lỗi vài lần, **giữ nguyên ứng dụng đó**, rồi mở cửa sổ cài đặt.
-3. Bấm **Sao chép báo cáo** ở tab **Nhật ký trực tiếp** — nội dung đã là Markdown, gồm kết quả **Kiểm
+3. Bấm **Sao chép báo cáo** ở tab **Nhật ký trực tiếp**. Nội dung đã là Markdown, gồm kết quả **Kiểm
    tra nhanh**, môi trường, những mục `config.toml` khác mặc định và 100 dòng nhật ký cuối.
 4. Dán vào biểu mẫu <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
@@ -221,29 +220,29 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 
 - Cách gửi báo lỗi, dựng thử và gate trước khi gửi PR: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Quy tắc trao đổi: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- Lỗ hổng bảo mật: [SECURITY.md](SECURITY.md) — đừng mở issue công khai.
+- Lỗ hổng bảo mật: [SECURITY.md](SECURITY.md), đừng mở issue công khai.
 
 ## Tài liệu
 
-- [FEATURES-vi.md](docs/FEATURES-vi.md) — toàn bộ tính năng, 5 chế độ hiển thị, hướng dẫn từng phần.
-- [README-en.md](docs/README-en.md) — English readme.
-- [SECURITY.md](SECURITY.md) — ranh giới tin cậy, rủi ro còn lại, cách tự kiểm tra và thu hồi quyền
+- [FEATURES-vi.md](docs/FEATURES-vi.md): toàn bộ tính năng, 5 chế độ hiển thị, hướng dẫn từng phần.
+- [README-en.md](docs/README-en.md): English readme.
+- [SECURITY.md](SECURITY.md): ranh giới tin cậy, rủi ro còn lại, cách tự kiểm tra và thu hồi quyền
   ([bản tiếng Anh](docs/SECURITY-en.md)).
-- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md) — cách engine ghép lại, dành cho người đọc code.
-- [Bản phát hành](https://github.com/fundokukiri/ibus-mangrs/releases) — thay đổi từng bản, gói cài
-  và `SHA256SUMS`.
-- Luật cho Chrome/Firefox trên GNOME Wayland cần extension kèm theo — xem `data/extension/README.md`.
+- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md): cách engine ghép lại, dành cho người đọc code.
+- [Bản phát hành](https://github.com/fundokukiri/ibus-mangrs/releases): thay đổi từng bản, gói cài
+  và SHA256SUMS.
+- Luật cho Chrome/Firefox trên GNOME Wayland cần extension kèm theo, xem data/extension/README.md.
 
 ## Ghi công
 
-- [**IBus Bamboo**](https://github.com/BambooEngine/ibus-bamboo) — Bản quyền (C) 2018 Luong Thanh Lam, [GPL-3.0](https://github.com/bambooengine/ibus-bamboo?tab=GPL-3.0-1-ov-file).
-- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core) — thuật toán gõ tiếng Việt, [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
-- [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core) — Bản quyền (C) 2018 Luong Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
-- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus) — Bản quyền (C) 2025 Võ Ngô Hoàng Thành, 2026 Nguyễn Hoàng Kỳ, [GPL-3.0](https://github.com/LotusInputMethod/fcitx5-lotus?tab=GPL-3.0-1-ov-file).
+- [**IBus Bamboo**](https://github.com/BambooEngine/ibus-bamboo): Bản quyền (C) 2018 Luong Thanh Lam, [GPL-3.0](https://github.com/bambooengine/ibus-bamboo?tab=GPL-3.0-1-ov-file).
+- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core): thuật toán gõ tiếng Việt, [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
+- [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core): Bản quyền (C) 2018 Luong Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
+- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus): Bản quyền (C) 2025 Võ Ngô Hoàng Thành, 2026 Nguyễn Hoàng Kỳ, [GPL-3.0](https://github.com/LotusInputMethod/fcitx5-lotus?tab=GPL-3.0-1-ov-file).
 
 ## Giấy phép
 
-[LICENSE](LICENSE) — GNU General Public License v3.0.
+[LICENSE](LICENSE), GNU General Public License v3.0.
 
 ```
 MăngRS is free software: you can redistribute it and/or modify it under the terms

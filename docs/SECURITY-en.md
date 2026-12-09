@@ -8,7 +8,7 @@ do, and where the trust boundary lies.
 
 | Question | Answer |
 |---|---|
-| Where do I report a vulnerability | [Private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new), never a public issue — details [below](#reporting-a-vulnerability) |
+| Where do I report a vulnerability | [Private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new), never a public issue; details [below](#reporting-a-vulnerability) |
 | What does it run as | The logged-in account's privileges; no root, no setuid |
 | Does it talk to the network | The engine does not. The settings window makes three HTTPS requests, only when you use it |
 | Does it send what I type anywhere | No. The default log records no typed text |
@@ -20,19 +20,18 @@ The boundary is **the user account**. `ibus-daemon` starts the engine as the use
 root and is never setuid. It does not defend against code running as the same user, because that code
 already has channels no input engine can block: registering an IBus engine and switching to it
 (`RegisterComponent`, `SetGlobalEngine`), `XTEST`/`XRecord` on X11, `AT-SPI` on Wayland, or editing
-`~/.config/ibus-mangrs/*.toml` — which the engine reloads within about a second.
+`~/.config/ibus-mangrs/*.toml`, which the engine reloads within about a second.
 
 ## What the engine can do
 
 | Action | Mechanism | Limit |
 |---|---|---|
-| Inject key events | `/dev/uinput`, XTest (X11), the wlroots virtual-keyboard protocol, or libei — through `org.gnome.Mutter.RemoteDesktop` on GNOME, through `org.freedesktop.portal.RemoteDesktop` (`ConnectToEIS`) on portal-only compositors | One whitelist for every backend: **Backspace and Delete only**. Text never goes through key injection, and no backend call can type a character |
+| Inject key events | `/dev/uinput`, XTest (X11), the wlroots virtual-keyboard protocol, or libei, through `org.gnome.Mutter.RemoteDesktop` on GNOME, through `org.freedesktop.portal.RemoteDesktop` (`ConnectToEIS`) on portal-only compositors | One whitelist for every backend: **Backspace and Delete only**. Text never goes through key injection, and no backend call can type a character |
 | Put text into the document | IBus `CommitText` | The focused input context only |
 | Write files | `~/.config/ibus-mangrs/`, `~/.cache/ibus-mangrs/`, exports from the settings window | Never `/usr`, `/etc`, or another user's home |
 
 **libei on GNOME:** the EI backend is registered but never selected automatically on GNOME Wayland
-(mutter's API keeps the "screen is being shared" indicator lit and crashed the shell twice); the real
-path is the portal, which asks for permission the first time. `libei.so.1` is loaded at runtime;
+(mutter's API keeps the "screen is being shared" indicator lit and crashed the shell twice). The real path is the portal, which asks for permission the first time. `libei.so.1` is loaded at runtime;
 without it the engine still builds and runs, and only the libei backend stays inactive.
 
 **The settings window** is the only place that opens a network connection, for exactly three jobs,
@@ -42,7 +41,7 @@ and only when you use them:
 |---|---|---|
 | Downloading the prediction model | `GET` of 96 parts from `raw.githubusercontent.com/fundokukiri/ibus-mangrs-model` | The model file, checked to be exactly 99,999,854 bytes before it is written to `~/.config/ibus-mangrs/model/` |
 | Checking for a release | `GET https://mangrs.fundoku.io.vn/version.json`, at most once an hour while the window is open (and whenever you press **Kiểm tra ngay**) | A version number; nothing beyond the request is sent |
-| Installing a release | `GET` of the package plus the release's `SHA256SUMS` | The package, with its SHA-256 **verified before installing**; a mismatch deletes it |
+| Installing a release | `GET` of the package plus the release's SHA256SUMS | The package, with its SHA-256 **verified before installing**; a mismatch deletes it |
 
 No machine identifier, no telemetry, no typed text. The debug log (`debug_log = true`) is off by
 default and created with mode `0600`; only the richer level (`debug_log_text`) can hold what you typed.
@@ -52,16 +51,16 @@ default and created with mode `0600`; only the richer level (`debug_log_text`) c
 The udev rule `70-uinput.rules` tags the device `uaccess`, and `systemd-logind` grants an ACL to the
 user of the **active session**, revoking it when the session ends. No group is involved.
 
-Older builds added the user to the `input` group — that group can read every `/dev/input/event*`,
+Older builds added the user to the input group. That group can read every `/dev/input/event*`,
 which is a system-wide keylogger surviving the lock screen. The installer now removes that membership
 and deletes a leftover `80-uinput.rules` (udev reads every file in `rules.d`, so the old rule would keep
-the group access alive next to the new one). The `uinput` module is loaded at install time and on every
+the group access alive next to the new one). The uinput module is loaded at install time and on every
 boot through `/etc/modules-load.d/uinput.conf`; the uninstaller only removes that file when it still
-holds exactly `uinput`.
+holds exactly uinput.
 
 `/dev/uinput` is opened lazily and retried every two seconds while unavailable (logind may grant the
 ACL after the engine starts). Without it, Surrounding falls back to protocol deletes or forwarded
-Backspace keys — never a silent failure. On X11, XTest is tried first, so the ACL is not a
+Backspace keys, never a silent failure. On X11, XTest is tried first, so the ACL is not a
 requirement there.
 
 ## Remaining risks (accepted)
@@ -88,7 +87,7 @@ for f in /sys/class/input/event*/device/name; do
     n=$(cat "$f" 2>/dev/null)
     case "$n" in *mangrs*) cat "${f%name}capabilities/key";; esac
 done
-# expected: 800000000000 4000 — bits 14 and 111 only, i.e. Backspace and Delete
+# expected: 800000000000 4000, bits 14 and 111 only, i.e. Backspace and Delete
 ```
 
 ## Revoking access
@@ -101,7 +100,7 @@ ibus restart
 ```
 
 Preedit and Forward Backspace never touch the device; without it, Surrounding falls back to protocol
-deletes or forwarded Backspace keys and Flow falls back to Forward Backspace — typing still works.
+deletes or forwarded Backspace keys and Flow falls back to Forward Backspace, and typing still works.
 
 ## Reporting a vulnerability
 

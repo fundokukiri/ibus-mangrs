@@ -32,35 +32,33 @@ rules · word suggestions. Features and usage: **[FEATURES-en.md](FEATURES-en.md
 |---|---|---|
 | IBus | 1.5 | Must be the desktop's input-method framework (the GNOME default) |
 | GTK 4 / libadwaita | 4.10 / 1.5 | Only for the settings window; Ubuntu 22.04 is too old |
-| Kernel | `uinput` | To press real keys in the modes that insert directly |
+| Kernel | uinput | To press real keys in the modes that insert directly |
 
 The installer detects the distribution and installs whatever is missing. **Actually tested on:** Arch
-Linux, IBus 1.5.35, GNOME, Wayland. **Never run on X11 (Xorg)** — an X11 report is news, not a
-regression.
+Linux, IBus 1.5.35, GNOME, Wayland. **Never run on X11 (Xorg)**. An X11 report is news, not a regression.
 
 ## Install
 
 ### One line
 
-Downloads the prebuilt package of the latest release, verifies its SHA-256 and installs it — no Rust
-needed. Distributions without a package fall back to building from source (`--source` forces a build,
+Downloads the prebuilt package of the latest release, verifies its SHA-256 and installs it, with no Rust needed. Distributions without a package fall back to building from source (`--source` forces a build,
 `--demo` walks through the steps without touching the machine).
 
-With `curl`:
+With curl:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-Without `curl`:
+Without curl:
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-It needs `sudo`; the script grants `/dev/uinput` through the session's ACL (nobody joins a group) and
+It needs sudo; the script grants `/dev/uinput` through the session's ACL (nobody joins a group) and
 removes the packages it only needed for building. Piping a script from the network runs someone else's
-code — read it first if that matters to you.
+code, so read it first if that matters to you.
 
 Uninstall:
 
@@ -99,8 +97,7 @@ ibus restart
 
 The packages declare the minimum glibc, GTK and libadwaita versions, so an older system refuses the
 install instead of installing something that cannot run. IBus registration, icons, the desktop entry
-and the `/dev/uinput` permission are handled. They **do not** carry the 96 MB prediction model — see
-[After installing](#after-installing).
+and the `/dev/uinput` permission are handled. They **do not** carry the 96 MB prediction model; see [After installing](#after-installing).
 
 ### From source
 
@@ -141,9 +138,9 @@ ibus restart
 ```
 
 `install.sh` copies the engine to `/usr/lib/ibus-mangrs/`, registers the component, installs the udev
-rule and removes you from the `input` group if an older build added it. On Arch, `makepkg -si` is
+rule and removes you from the input group if an older build added it. On Arch, `makepkg -si` is
 shorter. Remove it with `sudo ./scripts/uninstall.sh` (configuration kept). `data/model` is a
-submodule pointing at the separate model repository — without it the build still works, only the word
+submodule pointing at the separate model repository, and without it the build still works, only the word
 suggestions are missing.
 
 ## After installing
@@ -156,8 +153,8 @@ several versions.
 
 **Updates.** The settings window checks every hour while open: a cyan dot on the **About** row means a
 newer release, and the **General** tab has **Check now**. **Update now** downloads the package that
-matches the machine, compares its SHA-256 with the release's `SHA256SUMS` and only then installs;
-afterwards it offers to restart MăngRS (`ibus restart`).
+matches the machine, compares its SHA-256 with the release's SHA256SUMS and only then installs;
+afterwards it offers to restart MăngRS (ibus restart).
 
 **`/dev/uinput` permission.** The input method presses real keys through `/dev/uinput` for
 applications that cannot delete text through IBus; without the permission those applications lose tone
@@ -178,12 +175,12 @@ getfacl -p /dev/uinput
 ```
 
 The last line must list `user:<you>:rw-`, and you have to log in once. If an older build told you to
-join the `input` group, leave it — that group can read every keyboard on the machine. Details:
+join the input group, leave it. That group can read every keyboard on the machine. Details:
 [SECURITY-en.md](SECURITY-en.md).
 
 ## Turn it on
 
-1. `ibus restart` after installing or upgrading the binary.
+1. ibus restart after installing or upgrading the binary.
 2. **Settings → Keyboard → Input Sources → +** → *Vietnamese* → **MăngRS**, or
    `ibus engine ibus-mangrs`.
 3. `Super+Space` switches input sources (a GNOME shortcut); the gear next to the input method opens
@@ -204,9 +201,9 @@ join the `input` group, leave it — that group can read every keyboard on the m
 | Symptom | What to do |
 |---|---|
 | The input method is missing from Input Sources | `ibus write-cache --system`, then `ibus-daemon -drx`; check `/usr/share/ibus/component/mangrs.xml` |
-| Just installed or upgraded, behaviour unchanged | The running engine is still the old binary: `ibus restart` |
+| Just installed or upgraded, behaviour unchanged | The running engine is still the old binary: ibus restart |
 | No tone marks in some applications (Sublime, XWayland apps) | Missing `/dev/uinput` permission; check with `getfacl -p /dev/uinput` |
-| Changing the display mode does nothing | That application has its own rule overriding the global mode — see [FEATURES-en.md](FEATURES-en.md) |
+| Changing the display mode does nothing | That application has its own rule overriding the global mode, see [FEATURES-en.md](FEATURES-en.md) |
 | XIM applications (JetBrains) or awkward X11 clients | Try the two *X11/XIM compatibility* switches on the *Tuning* page |
 
 ## Reporting a bug
@@ -217,7 +214,7 @@ A typing bug needs the log; a written description is rarely enough to reproduce 
    switches on the **Advanced settings** page.
 2. Retype the failing text a few times, **keep that application in focus**, then open the settings
    window.
-3. Press **Copy report** on the **Live log** tab — the text is already Markdown: the **Quick check**
+3. Press **Copy report** on the **Live log** tab. The text is already Markdown: the **Quick check**
    results, the environment, the `config.toml` entries that differ from the defaults, and the last 100
    log lines.
 4. Paste it into the form at
@@ -234,28 +231,28 @@ Unsure whether it is a bug, or want to discuss a proposal first:
 
 - How to report, build and run the gate before sending a PR: [CONTRIBUTING.md](../CONTRIBUTING.md) (Vietnamese).
 - How people talk here: [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) (Vietnamese).
-- Security vulnerabilities: [SECURITY-en.md](SECURITY-en.md) — do not open a public issue.
+- Security vulnerabilities: [SECURITY-en.md](SECURITY-en.md), never a public issue.
 
 ## Documentation
 
-- [FEATURES-en.md](FEATURES-en.md) — every feature, the five display modes, usage per area.
-- [README.md](../README.md) — Vietnamese readme.
-- [SECURITY-en.md](SECURITY-en.md) — trust boundary, remaining risks, checking and revoking access.
-- [ARCHITECTURE-en.md](ARCHITECTURE-en.md) — how the engine is put together, for people reading code.
-- [Releases](https://github.com/fundokukiri/ibus-mangrs/releases) — what changed in each version, with
-  the packages and `SHA256SUMS`.
-- Chrome/Firefox rules on GNOME Wayland need the bundled extension — see `data/extension/README.md`.
+- [FEATURES-en.md](FEATURES-en.md): every feature, the five display modes, usage per area.
+- [README.md](../README.md): Vietnamese readme.
+- [SECURITY-en.md](SECURITY-en.md): trust boundary, remaining risks, checking and revoking access.
+- [ARCHITECTURE-en.md](ARCHITECTURE-en.md): how the engine is put together, for people reading code.
+- [Releases](https://github.com/fundokukiri/ibus-mangrs/releases): what changed in each version, with
+  the packages and SHA256SUMS.
+- Chrome/Firefox rules on GNOME Wayland need the bundled extension, see data/extension/README.md.
 
 ## Credits
 
-- [**IBus Bamboo**](https://github.com/BambooEngine/ibus-bamboo) — Copyright (C) 2018 Luong Thanh Lam, [GPL-3.0](https://github.com/bambooengine/ibus-bamboo?tab=GPL-3.0-1-ov-file).
-- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core) — the Vietnamese typing algorithm, [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
-- [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core) — Copyright (C) 2018 Luong Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
-- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus) — Copyright (C) 2025 Võ Ngô Hoàng Thành, 2026 Nguyễn Hoàng Kỳ, [GPL-3.0](https://github.com/LotusInputMethod/fcitx5-lotus?tab=GPL-3.0-1-ov-file).
+- [**IBus Bamboo**](https://github.com/BambooEngine/ibus-bamboo): Copyright (C) 2018 Luong Thanh Lam, [GPL-3.0](https://github.com/bambooengine/ibus-bamboo?tab=GPL-3.0-1-ov-file).
+- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core): the Vietnamese typing algorithm, [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
+- [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core): Copyright (C) 2018 Luong Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
+- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus): Copyright (C) 2025 Võ Ngô Hoàng Thành, 2026 Nguyễn Hoàng Kỳ, [GPL-3.0](https://github.com/LotusInputMethod/fcitx5-lotus?tab=GPL-3.0-1-ov-file).
 
 ## License
 
-[LICENSE](../LICENSE) — GNU General Public License v3.0.
+[LICENSE](../LICENSE), GNU General Public License v3.0.
 
 ```
 MăngRS is free software: you can redistribute it and/or modify it under the terms
