@@ -1338,6 +1338,9 @@ impl Engine {
             actions.push(Action::CommitNow(text));
         }
         let target = replace_tail(&self.tail, 1, "");
+        // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
+        // (`push`) alone: no recomposition, no correction queued for it.
+        let plain_text = self.wrapper.raw() == self.tail;
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
@@ -1367,9 +1370,21 @@ impl Engine {
         } else {
             // No prefix of the raw keys deletes to the screen's text, because
             // the recomposition changes an earlier character: `push` minus
-            // one letter recomposes `pus` to `pú`, which is what every other
-            // mode shows. One key pops (the unikey convention) and the
-            // correction lands past this key's release.
+            // one letter recomposes `pus` to `pú`. "Xóa từng ký tự" wants plain
+            // text deleted one character at a time there; the other models keep
+            // the correction.
+            if self.backspace_tone == BackspaceToneConfig::WholeChar && plain_text {
+                if !self.wrapper.retrack_from_screen(&target) {
+                    self.wrapper.reset();
+                    self.release_word_mode();
+                }
+                self.tail = target.clone();
+                self.idle_committed = None;
+                self.note_backspace_forwarded();
+                debug_log::log("del mode=per_key fix=plain why=not_matched");
+                actions.push(Action::Forward);
+                return actions;
+            }
             self.wrapper.replay_raw(&original);
             let old_len = self.tail.chars().count();
             let want = match self.wrapper.backspace() {

@@ -2450,6 +2450,46 @@ fn the_extra_delete_is_spent_once() {
 /// Flow paints the word through the per-key batch, so it never reached the
 /// one-shot delete: Chrome's completion survived and `đóc` came out `dđóc` in
 /// both styles. The batch now spends a delete on the selection too.
+/// "Xóa từng ký tự" treats a raw word as plain text: the key deletes one
+/// character and nothing rewrites it. Without this, popping a key out of
+/// `push` recomposed `pus` as `pú` and the delete looked like a tone edit.
+#[test]
+fn flow_whole_char_backspace_deletes_the_raw_character() {
+    let mut e = tone_engine(
+        MethodConfig::Telex,
+        Mode::Flow,
+        BackspaceToneConfig::WholeChar,
+    );
+    e.set_uinput_available(true);
+    type_str(&mut e, "push");
+    flush_per_key(&mut e);
+    assert_eq!(e.tail, "push");
+    println!(
+        "before bs: tail={:?} fix={:?} raw={:?}",
+        e.tail,
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone()),
+        e.wrapper.raw()
+    );
+    let actions = e.backspace().expect("backspace");
+    println!(
+        "after bs: tail={:?} fix={:?} actions={actions:?}",
+        e.tail,
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone())
+    );
+    assert_eq!(e.tail, "pus", "{actions:?}");
+    assert_eq!(actions, vec![Action::Forward], "{actions:?}");
+    assert!(
+        e.deferred_fix.is_none(),
+        "no correction may follow the delete: {:?}",
+        e.deferred_fix.as_ref().map(|(_, t)| t.clone())
+    );
+    flush_per_key(&mut e);
+    assert!(
+        e.deferred_fix.is_none(),
+        "and nothing lands past the release"
+    );
+}
+
 #[test]
 fn flow_pays_for_the_completion_selection_once() {
     for fix in [
@@ -9043,10 +9083,11 @@ fn retone_works_in_the_forward_backspace_mode() {
     );
 }
 #[test]
-fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
-    // `push` minus one key is `pus`, which bamboo recomposes to `pú` — what
-    // Preedit, Surrounding and ForwardBackspace show. Flow lets the user's own
-    // Backspace delete the `h` and lands the recomposition behind it.
+fn a_flow_backspace_deletes_one_character_of_raw_text() {
+    // "Xóa từng ký tự" (the default model) deletes the character the key
+    // removes and nothing else: `push` is on screen as its raw keys, so the
+    // `h` goes and no correction follows. The other models still recompose
+    // (`pus` reads as `pú`); this one leaves plain text alone.
     let mut e = per_key_engine(Mode::Flow);
     let _ = type_str(&mut e, "push");
     let _ = flush_per_key(&mut e);
@@ -9055,8 +9096,8 @@ fn a_flow_backspace_recomposes_the_word_like_the_other_modes() {
     assert_eq!(e.tail, "pus");
     assert_eq!(
         e.deferred_fix.as_ref().map(|(_, t)| t.as_str()),
-        Some("pú"),
-        "the recomposition must land after the key's release"
+        None,
+        "raw text is deleted, not recomposed"
     );
     // The tone key under the caret is taken back, so this one does rewrite.
     let mut e = per_key_engine_taking_the_key_back(Mode::Flow);
@@ -9257,9 +9298,8 @@ fn the_atomic_switch_restores_a_mark_without_waiting_for_the_key() {
 
 #[test]
 fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
-    // A plain delete whose recomposition changes an earlier letter (`push`
-    // minus `h` is `pú`) stays on the per-key route this round: it must still
-    // land `pú` and ask for no more characters than the screen holds.
+    // A plain delete of raw text stays on the per-key route this round: it
+    // must leave `pus` and ask for no more characters than the screen holds.
     let mut e = engine(
         Mode::Flow,
         Config {
@@ -9285,7 +9325,7 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
             .all(|a| !matches!(a, Action::DeleteBefore(n) if *n > 4)),
         "no out-of-range delete: {actions:?}"
     );
-    assert_eq!(e.tail, "pú");
+    assert_eq!(e.tail, "pus");
     // Switch off: the key is forwarded and the correction is deferred.
     let mut e = engine(
         Mode::Flow,
