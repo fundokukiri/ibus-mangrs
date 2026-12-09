@@ -150,6 +150,12 @@ pub enum Action {
     /// the experimental retone's "caret to end of line", which only the
     /// protocol can move (nothing else can set a caret position).
     ForwardRight(u32),
+    /// One forwarded Left, then `n` Backspaces: the Left collapses the
+    /// browser's inline-completion selection at our own caret without typing
+    /// anything, so the deletes land on our characters. "Xoá thẳng" needs
+    /// this because a protocol delete takes the selection instead (log 09/12
+    /// 08:31) and the user asked for no `·` marker.
+    CollapseBackspaces(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
@@ -506,6 +512,9 @@ pub struct Engine {
     /// inline autocomplete). Its rewrite delete is dropped and repairs crash
     /// mutter, so show the following words as preedit — no delete needed.
     suggestions: bool,
+    /// The armed completion arrived as a selection (`anchor != cursor`), so a
+    /// forwarded Left would collapse it instead of moving the caret.
+    completion_selection: bool,
     /// Cached `client_rule_mode` result keyed on the name pair that produced
     /// it. Resolution lowercases the pattern and the target and the key path
     /// asks for the mode more than once per keystroke; the cache turns that
@@ -778,6 +787,7 @@ impl Engine {
             emojis: UserEmoji::load(),
             emoji_mtime: None,
             suggestions: false,
+            completion_selection: false,
             rule_cache: None,
             app_tuning: Default::default(),
             rule_tuning: Tuning::default(),
@@ -1495,6 +1505,7 @@ impl Engine {
         self.delete_dropped = false;
         self.report_tracks_tail = false;
         self.suggestions = false;
+        self.completion_selection = false;
         self.awaiting_delete_proof = None;
     }
 
@@ -1875,14 +1886,19 @@ impl Engine {
     /// delete reaching our characters. Browsers only — an app that reports its
     /// buffer would see the marker in the next report.
     pub fn marker_delete(&self) -> bool {
-        // A standing completion is the reason the marker exists: the browser
-        // holds its guess as a selection, and *any* delete aimed at the caret
-        // removes that selection instead of our characters (log 09/12 08:31,
-        // `del mode=protocol n=1` then `st text … text="dđ"`). So the marker
-        // strategy runs whenever a completion is armed, whatever style is
-        // configured — "Xoá thẳng" only differs where none is.
+        // Only the marker style types the `·`: the two styles are the user's
+        // choice and must stay distinguishable on screen.
         self.dodge_inline_autocomplete
-            && (self.autocomplete_fix == AutocompleteFix::Marker || self.suggestions)
+            && self.autocomplete_fix == AutocompleteFix::Marker
+            && self.client_cannot_delete_surrounding()
+    }
+
+    /// Whether a browser completion stands as a *selection* right at our
+    /// caret — the only case a forwarded Left may be used to collapse it. The
+    /// preedit heuristic arms `suggestions` too, and a Left press there would
+    /// walk into our own word and delete the wrong character.
+    pub(super) fn completion_selection_stands(&self) -> bool {
+        self.dodge_inline_autocomplete && self.suggestions && self.completion_selection
     }
 
     fn autocomplete_selection(&self) -> bool {

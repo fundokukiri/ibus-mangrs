@@ -2095,6 +2095,15 @@ fn emit_with(
                     push_forward_keys(out, keymap::RIGHT, RIGHT_KEYCODE, 0);
                 }
             }
+            Action::CollapseBackspaces(n) => {
+                // Collapse first: a selection at the caret would swallow the
+                // Backspaces (Chrome's inline completion).
+                debug_log::log(&format!("del mode=forward collapse=left n={n}"));
+                push_forward_keys(out, keymap::LEFT, LEFT_KEYCODE, 0);
+                for _ in 0..*n {
+                    push_forward_keys(out, keymap::BACKSPACE, BACKSPACE_KEYCODE, 0);
+                }
+            }
             Action::ForwardBackspaces(n) => {
                 let extra = if engine.marker_delete() {
                     send_marker(t, engine.marker_wait_ms());
