@@ -2415,6 +2415,38 @@ fn the_marker_fix_presses_keys_instead_of_deleting_by_protocol() {
 /// With the address-bar fix switched off nothing about the old behaviour may
 /// change: the completion report is not armed and the transport stays whatever
 /// the mode gives.
+/// The completion selection is deleted once. A second rewrite in the same word
+/// has no completion left, so it must not spend a delete on it — the log showed
+/// `đóc` arriving as `óc` when the extra survived the first rewrite.
+#[test]
+fn the_extra_delete_is_spent_once() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_surrounding("o".into(), 1);
+    e.process_char('o');
+    e.set_surrounding("opencode.ai".into(), 1);
+    e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+    assert!(
+        e.completion_selection_stands(),
+        "the report shows Chrome's completion selection"
+    );
+    e.process_char('r');
+    assert!(
+        !e.completion_selection_stands(),
+        "the selection is deleted once; a second word must not pay for it again"
+    );
+}
+
 #[test]
 fn the_completion_report_does_nothing_with_the_fix_off() {
     for mode in [Mode::Flow, Mode::ForwardBackspace, Mode::Surrounding] {
