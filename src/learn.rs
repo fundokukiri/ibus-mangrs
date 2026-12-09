@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Pick-driven personalization: the two TSV files under the config dir that
 //! record which strip candidates the user picked, and the in-band bonus
 //! those counts buy at scoring time.

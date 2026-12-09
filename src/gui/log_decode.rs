@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Reading the debug log back. The engine writes `<epoch_ms> <tag> <k=v>…`, so
 //! a line says which part of the engine spoke and the viewer only has to read
 //! that tag; the fields are decoded here. Kept out of the page so it can be

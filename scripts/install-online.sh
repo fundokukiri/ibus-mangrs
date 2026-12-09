@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # One-line online installer. Installs the compiled package of the newest
 # release when the distro has one, and falls back to building from source when
 # it does not (or when --source asks for it).

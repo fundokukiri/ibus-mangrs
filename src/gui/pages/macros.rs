@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Gõ tắt": the switches, the live $TIME/$DATE preview and the macro
 //! table, which is the shared `key_value_editor` in its two-column mode.
 

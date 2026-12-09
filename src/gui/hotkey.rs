@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Hotkey capture and display: the combo recorder writes the string that
 //! `server::parse_hotkey` understands, the row suffix renders it as keycaps,
 //! and the capture dialog replaces the old pencil-button recorder.

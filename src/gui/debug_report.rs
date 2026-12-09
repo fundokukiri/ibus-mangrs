@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! What the page can say about this install, and the text it copies: one place
 //! so the rows on screen and the pasted report cannot drift apart. Every value
 //! here is read from outside the engine — its process, IBus, the file system —

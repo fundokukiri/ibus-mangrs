@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! How long a keystroke takes to reach the application, read back out of the
 //! engine's own log: a press line, then the first flush or insert line after
 //! it. Nothing here touches the engine — the numbers are only as good as the

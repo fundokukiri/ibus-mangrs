@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the five modes' non-protocol shapes: OFF, Forward
 //! Backspace (whose deletes travel as forwarded key events) and Flow on a
 //! backend client.

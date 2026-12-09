@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Panel-menu label helpers, the design-vector path utilities and the
 //! whole menu editor: row widgets, drag/reorder, add/remove/rename.
 

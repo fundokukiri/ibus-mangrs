@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Protocol-independent engine state machine.
 //!
 //! Translates IBus key events into a list of [`Action`]s. Nothing here knows

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the transform keys: w2u (w -> ư) and the bracket
 //! keys ([ ] -> ơ ư), in both nonstart and everywhere modes.
 

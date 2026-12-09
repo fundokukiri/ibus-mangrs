@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Emoji shortcodes and search keywords. Generated once by
 # tools/gen_emoji.py from the CLDR annotations (vi + en), then curated:
 # the non-emoji rows dropped and the flag rows appended from the CLDR

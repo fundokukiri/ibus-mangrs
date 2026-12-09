@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Per-application overrides, stored inside `config.toml` as
 //! `[app_tuning."<rule pattern>"]` with only the values that differ from the
 //! global ones. Resolution follows the rule list, so the app that wins the

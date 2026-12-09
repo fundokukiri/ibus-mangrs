@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! `widgets()`: every row of every page, built without a window so
 //! headless tests can drive `refresh`/`read` directly.
 

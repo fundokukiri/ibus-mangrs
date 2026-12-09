@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Vietnamese input engine for IBus, built on `bamboo-core`.
 //!
 //! Layering, from the outside in:

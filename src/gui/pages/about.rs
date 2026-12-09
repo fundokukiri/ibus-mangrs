@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Giới thiệu": the logo hero, the project links and a detail window.
 //! Both the hero and the window draw the embedded logo (the same logo.png
 //! install.sh ships into hicolor), so neither depends on an installed icon

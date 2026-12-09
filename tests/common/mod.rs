@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Shared harness for the local end-to-end functional tests.
 //!
 //! Drives the **real release binary** over a **private D-Bus session bus**

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The n-gram prediction model: a mmap'd binary file of counted statistics.
 //!
 //! Three tiers ride one file — a frequency dictionary (VOCAB + UNIGRAM),

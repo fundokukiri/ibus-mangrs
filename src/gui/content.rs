@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The window shell: the Adwaita navigation split view (sidebar + content),
 //! page accelerators, and the wiring between every control and the save
 //! funnel. The page contents themselves still live here and move to

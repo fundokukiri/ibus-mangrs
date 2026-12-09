@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The main key path: `process_char`, the Off path, the uinput
 //! (Flow) paths, and the word-end macro/auto-restore/rewrite machinery.
 

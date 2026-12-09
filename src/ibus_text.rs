@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Wire encoding for IBus serializable objects.
 //!
 //! IBus does not use plain strings for text: every `v` argument is a

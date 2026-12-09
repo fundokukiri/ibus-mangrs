@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! What can be learned about the running engine from outside it: which process
 //! is typing, which binary that process actually runs, and which engine IBus
 //! has selected. The settings window and the engine are separate processes, so

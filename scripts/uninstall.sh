@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Remove MăngRS from IBus. Config in ~/.config/ibus-mangrs is kept unless
 # PURGE_CONFIG=1. Runs online too:
 #   curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh

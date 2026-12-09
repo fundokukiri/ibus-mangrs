@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! A headless IBus client: the counterpart to `tests/typing-test`.
 //!
 //! The typing tool needs a real window and the owner's keyboard seat. This one

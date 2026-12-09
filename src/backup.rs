@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Backup/restore of settings as one JSON file: config, macros and the
 //! user's emoji table. Pure serialization here; `gui.rs` owns the file
 //! dialogs and the widget refresh, so round-trip and corrupt-input handling

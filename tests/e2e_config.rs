@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for configuration plumbing: file hot-reload, the panel
 //! property menu, the cycle hotkey, per-app rules and the debug log.
 

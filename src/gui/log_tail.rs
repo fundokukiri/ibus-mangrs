@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Reading the end of the debug log for the "Gỡ lỗi" page: a byte-capped tail
 //! (the log reaches megabytes and nothing behind it is worth the wait) and the
 //! short size label the row shows.

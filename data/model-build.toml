@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Pinned build configuration for the MăngRS prediction model.
 #
 # Every corpus row carries its full provenance (URL, version, license) and

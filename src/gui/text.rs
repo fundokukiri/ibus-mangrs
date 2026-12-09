@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Editable GUI content. The user-visible texts live in
 //! `data/contents/gui-content.toml` (Vietnamese, the install default) and
 //! `data/contents/gui-content.en.toml` (English), compiled in with `include_str!` —

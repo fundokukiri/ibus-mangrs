@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Free helper functions shared across the engine submodules.
 
 use std::time::SystemTime;

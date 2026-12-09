@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Cài đặt nâng cao": everything that is neither everyday typing nor a
 //! per-feature page — the app-grid icon, the focus extension installer
 //! (GNOME sessions only), the JSON backup and the restore-defaults action

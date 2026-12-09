@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Dấu & tự động": tone style, spelling recovery, automatic
 //! capitalization and the special-character shortcuts. The rows come from
 //! `build`; this page only groups them and decorates the experimental

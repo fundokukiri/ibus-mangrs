@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Test-only probe: what a Backspace really does to a composition under each
 //! "Backspace xóa dấu" mode, and what the Flow per-key screen model is
 //! before and after it. Research round for the Flow mark-editing design;

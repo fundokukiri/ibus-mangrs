@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Focused-app naming on X11 (xprop) and the seen-client log the GUI
 //! rules dropdown reads back.
 

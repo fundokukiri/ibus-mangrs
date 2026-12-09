@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Fake key injection through `/dev/uinput`.
 //!
 //! Clients that drop the IBus `DeleteSurroundingText` signal (Sublime Text,

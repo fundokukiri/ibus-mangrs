@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the Surrounding display mode: report-verified typing
 //! and the stale-report tolerance.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! X11 keysym -> `char` conversion.
 //!
 //! IBus hands the engine `(keyval, keycode, state)` where `keyval` is an X11

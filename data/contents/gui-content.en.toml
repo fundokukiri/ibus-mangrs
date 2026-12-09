@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # English GUI content for MăngRS: the mirror of gui-content.toml. Edit this
 # file and rebuild - no code changes needed. The key-parity test in
 # src/gui/text.rs forbids missing keys, so a key added to the Vietnamese

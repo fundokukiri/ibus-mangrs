@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! D-Bus server: owns the connection and the engine, dispatches incoming
 //! calls and emits signals back to IBus.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The panel property menu: registration, PropertyActivate handling and
 //! the settings/repository openers the menu actions spawn.
 

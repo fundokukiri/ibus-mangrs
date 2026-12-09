@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Optional append-only debug log for live diagnosis.
 //!
 //! Off by default; turned on by `debug_log = true` in `config.toml` (the GUI

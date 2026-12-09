@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The only module that talks to `bamboo-core` directly.
 //!
 //! Keeping the dependency here means an upstream API change is a one-file

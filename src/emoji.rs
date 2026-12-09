@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Emoji shortcodes, in two tables next to `config.toml` and `macros.toml`:
 //!
 //! * the embedded table (`data/contents/emoji.toml`, generated once by

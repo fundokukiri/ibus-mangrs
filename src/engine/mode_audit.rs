@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Real-input audit of the four display modes (test-only). The keystrokes a
 //! Vietnamese typist really produces go through every mode into a stand-in
 //! application, and the text on its screen is compared with what was typed

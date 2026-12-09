@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! X11 XTest backend: fake key events through the X server's XTEST extension.
 //!
 //! The key-event ops are a straight mapping over `xtest_fake_input` and are

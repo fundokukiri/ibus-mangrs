@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! `IBusProperty` encoding for the input-source menu that GNOME Shell and
 //! other panels show for the active engine.
 //!

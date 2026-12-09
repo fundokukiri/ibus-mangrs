@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! wlroots-style `virtual-keyboard` backend: key injection through the
 //! compositor itself.
 //!

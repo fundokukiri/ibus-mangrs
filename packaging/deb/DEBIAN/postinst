@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # System-wide setup the engine needs, the same steps scripts/install.sh takes.
 # Nothing here touches a user's home: a system package cannot.
 set -e

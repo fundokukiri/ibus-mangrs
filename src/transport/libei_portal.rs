@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! `xdg-desktop-portal` acquisition of an EIS socket, for the compositors that
 //! have no `org.gnome.Mutter.RemoteDesktop` and implement only the portal. The
 //! mutter-direct path in `libei.rs` stays the first attempt — it needs no user

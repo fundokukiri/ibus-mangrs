@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for macro expansion: visibility in the preedit, key-case
 //! capitalization and the $TIME/$DATE placeholders.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end safety invariants: a mutter-relayed context must never receive
 //! a protocol delete and must never trigger key injection.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Kernel device backend, subject to the mutter-relay ban at the emission layer.
 
 use super::{BackendOps, Kind};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Macro table, stored in `macros.toml` next to `config.toml`: `key =
 //! "expansion"` pairs. `$TIME` and `$DATE` inside an expansion are replaced
 //! with the formatted current time/date.

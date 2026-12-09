@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the per-keystroke typing features: the real-URL
 //! bypass, auto-capitalization, the em-dash and the double-space period.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Thử nghiệm": every feature behind the experimental master gate on
 //! one tab. The gate switch itself leads this tab: off locks every row and
 //! displays the shipped defaults (config.toml keeps the user's values, the

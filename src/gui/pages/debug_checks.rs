@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The "Kiểm tra nhanh" group of the debug page: five rows that answer "can
 //! this machine report a bug at all" — is the engine up, does the extension
 //! answer, which session is this, did the backend the user chose actually

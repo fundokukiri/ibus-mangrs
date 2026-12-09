@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Run the engine with no `/dev/uinput`, so a test can never press a real key on
 # the desktop.
 #

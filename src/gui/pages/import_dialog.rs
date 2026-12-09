@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! "Lấy bộ cài từ app khác": the per-app window's import action. The rules
 //! table grows past the screen once it fills up, so this is its own window
 //! with a search box (only when the list is long enough to need one), a

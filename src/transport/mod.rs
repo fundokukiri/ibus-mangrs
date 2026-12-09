@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Injection backends: pressing real keys outside the IM channel.
 //!
 //! Every backend implements [`BackendOps`], whose method set is a hard

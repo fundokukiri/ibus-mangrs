@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Hotkey parsing and matching, the shortcut registry with its actions in
 //! the key path (toggle Vietnamese, cycle mode), and the config mtime
 //! reload gate.

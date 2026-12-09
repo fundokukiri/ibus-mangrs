@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 use super::*;
 #[test]
 fn debug_digit_after_char() {

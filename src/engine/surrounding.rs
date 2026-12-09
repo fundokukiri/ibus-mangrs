@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Surrounding-text bookkeeping: ingest client reports, then verify and
 //! repair the believed `tail` against them.
 

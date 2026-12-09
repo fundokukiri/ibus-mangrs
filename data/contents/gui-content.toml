@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # GUI content for MăngRS: every user-visible text the settings window shows.
 # Edit this file and rebuild - no code changes needed. A missing or mistyped
 # key falls back to the default baked into the code, so a typo can never

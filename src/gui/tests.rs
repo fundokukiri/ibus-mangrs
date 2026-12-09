@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 use super::*;
 
 /// True on GTK's virtual broadway display, where a presented window goes

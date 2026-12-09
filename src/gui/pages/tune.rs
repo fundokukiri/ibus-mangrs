@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Tinh chỉnh": the knobs that change how typing feels — the two
 //! caret edits, the uinput pacing (Flow only) and the X11/XIM workarounds.
 //! The rows themselves come from `build`; this page groups them and keeps

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The name an App Rule is written with.
 //!
 //! A window class cannot spell every app: `onlyoffice-desktopeditors` is

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Local end-to-end functional tests for the MăngRS engine.
 #
 # Runs the real release binary on a private D-Bus session bus (dbus-run-session)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Per-app settings: the rules tab's ⋮ menu (and the picker's tune row) opens
 //! this — the typing switches this app needs different, then the "Nhịp gõ"
 //! timings. Each row opts into an override: off means the global value, so a

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The grouped, searchable choice list both pickers draw: the shortcut page
 //! chooses one function from it, the panel menu's add list adds one item from
 //! it. A menu's shape — a tick on the chosen row — because both replace a

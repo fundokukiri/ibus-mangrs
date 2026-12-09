@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Raw libei FFI surface: the crate's only C declarations, loaded at RUNTIME.
 //!
 //! `libei.so.1` is required at RUNTIME only when the Libei backend is

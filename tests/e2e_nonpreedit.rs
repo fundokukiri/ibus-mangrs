@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the NonPreedit display mode: per-key commits,
 //! protocol-deleted rewrites and the protocol backspace.
 

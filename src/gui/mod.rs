@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! GTK4 + libadwaita settings window, opened from the popup ("Cấu hình") or
 //! with `-gui`.
 //!

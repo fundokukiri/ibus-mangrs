@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! One file per settings page. Every builder composes adw preference
 //! groups into an `adw::PreferencesPage`, which handles scrolling and the
 //! centered column natively.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Phím tắt": the four built-in shortcuts as activatable rows, the
 //! user's own shortcuts above an add row, and the mode-cycle order as an
 //! expander. Capture happens in the shared dialog (`gui/hotkey.rs`); the

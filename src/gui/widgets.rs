@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Small widget builders shared by the pages, plus save/import feedback
 //! (alert dialog, focused-app chip).
 

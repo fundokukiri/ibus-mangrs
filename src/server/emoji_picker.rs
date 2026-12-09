@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The emoji picker, an IBus lookup table at the caret — the same
 //! ibus-bamboo-style flow as the app-rule picker (`picker.rs`), which is
 //! what replaced the short-lived GTK window (its clipboard copy failed

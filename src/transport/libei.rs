@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! libei backend: key injection through an EIS socket — mutter's
 //! RemoteDesktop on GNOME, the xdg-desktop-portal on the compositors that only
 //! implement the portal (see `libei_portal`).

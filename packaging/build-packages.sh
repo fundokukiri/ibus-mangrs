@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Build the distribution packages from an already-built release binary.
 #
 #   packaging/build-packages.sh deb 1.3.4 dist          # Ubuntu 24.04+, Debian 13+

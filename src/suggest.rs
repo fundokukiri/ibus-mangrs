@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Dictionary suggestion strip support.
 //!
 //! The strip suggests whole words while the user types: [`SuggestTable`] is

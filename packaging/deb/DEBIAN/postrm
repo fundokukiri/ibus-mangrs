@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # The component file is gone, so the cached registry must be rebuilt or the
 # daemon keeps offering an engine that no longer exists.
 set -e

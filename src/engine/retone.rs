@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Experimental (`retone_committed`): a tone key typed at the end of a word
 //! that is already committed repairs that word's mark instead of starting a
 //! new word. The caret has to be moved there first — an arrow key or a click —

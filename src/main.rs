@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Entry point for the IBus engine daemon.
 //!
 //! Started by ibus-daemon via the component XML, or by hand for debugging.

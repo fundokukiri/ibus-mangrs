@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Adaptive wait (experimental): when an injected key's echo comes back late,
 //! every parked commit waits a little longer, so a busy machine or a slow app
 //! stops losing characters. It only ever adds to the value the user set, is

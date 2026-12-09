@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 // MăngRS Focus — names the focused window over D-Bus.
 //
 // GNOME reports Wayland-native applications to IBus engines only as an

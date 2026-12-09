@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Installing a newer release from the window.
 //!
 //! The badge and the general tab only say a release exists; this module is what

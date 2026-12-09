@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 use bamboo_core::{Engine as B, InputMethod, Mode as M};
 #[test]
 fn probe_digit_bamboo() {

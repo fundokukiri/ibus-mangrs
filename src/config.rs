@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! TOML configuration, shared between the engine and the GTK4 settings app.
 //!
 //! Location: `$XDG_CONFIG_HOME/ibus-mangrs/config.toml`, falling back to

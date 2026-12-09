@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The right-hand column of the debug page: the typing test, then the facts as
 //! three blocks — a grid of tiles for the system, the insertion path as two
 //! pills, and the two files with a copy button each. Every value can be

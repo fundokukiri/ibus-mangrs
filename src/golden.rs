@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Golden behaviour tests (TODO.MD Giai đoạn 0): a table of keystroke
 //! sequences and the exact text the engine must leave in the application.
 //! Baseline: 912 cases — 300 rows x 3 case variants + 12 MsLayout rows;

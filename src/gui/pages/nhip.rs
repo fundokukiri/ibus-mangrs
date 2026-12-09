@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The "Nhịp gõ" table: every value the typing modes read, one row per
 //! value, each with its shipped default and its own reset. The timings
 //! were scattered over two merged rows before; a user tuning Flow against

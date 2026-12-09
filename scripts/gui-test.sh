@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Run the GTK test suite on a throwaway virtual display, so the windows the
 # scenarios present never flash over the desktop someone is working on.
 # Extra arguments go to cargo: `./scripts/gui-test.sh --lib gtk_widget_scenarios`.

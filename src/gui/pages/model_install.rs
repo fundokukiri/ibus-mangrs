@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Downloading the prediction model from the settings window.
 //!
 //! The engine reads the model from the user's config directory only

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! What this machine is: distribution, kernel, desktop and the IBus daemon's
 //! version. The debug page lists them and the copied report carries them, so an
 //! issue arrives with the environment it happened in instead of a round trip

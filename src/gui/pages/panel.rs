@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Menu panel": the user's own design of the panel popup — folders
 //! (one level deep), toggles, radio groups, actions and separators, freely
 //! ordered. The design vector is the source of truth; the boxed list is

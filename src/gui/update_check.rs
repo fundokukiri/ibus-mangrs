@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Is there a newer release than the build in this window?
 //!
 //! The website (`mangrs-site/version.json`, deployed by Cloudflare Pages) is the

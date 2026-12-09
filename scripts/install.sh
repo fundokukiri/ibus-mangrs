@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Install MăngRS into IBus. Needs root: `sudo ./scripts/install.sh`.
 # Idempotent: re-run after a rebuild to upgrade.
 set -eu

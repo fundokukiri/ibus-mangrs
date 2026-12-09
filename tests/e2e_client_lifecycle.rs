@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for the client lifecycle: Reset, FocusOut and Disable —
 //! the preedit-carrying-commit contract in all its forms.
 

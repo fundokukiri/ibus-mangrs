@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The App rules editor: rows rebuilt from the design vector, reorder and
 //! delete plumbing (⋮ menu and drag-and-drop), the empty state, and the
 //! live rule-match preview driven by the engine's own matching functions.

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Run the headless client against a private ibus-daemon: nothing touches the
 # owner's session bus, config or keyboard. Usage:
 #   ./run.sh --text "hieenj " --speed 60 --lag 30

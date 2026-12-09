@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Gõ tự động: đọc các chuỗi phím từ file (hoặc `--text`) rồi bấm phím thay bạn
 //! vào **app đang focus**, với tốc độ chọn được.
 //!

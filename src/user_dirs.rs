@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The directories MăngRS keeps the owner's own files in.
 //!
 //! Code that writes one of them resolves the path here, never through `dirs::`

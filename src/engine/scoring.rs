@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The state-B next-word ranking: the evaluator's stupid-backoff contract,
 //! ported as a pure function over tier rows so the measured numbers
 //! (DEVLOG, task 5) transfer to the engine unchanged.

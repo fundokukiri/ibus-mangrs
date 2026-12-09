@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Gõ text.txt vào app đang focus. Chỉ cần chọn tốc độ.
 #
 #   ./run.sh            60ms mỗi phím (mặc định)

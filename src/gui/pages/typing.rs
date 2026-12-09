@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Chung": typing on/off, input style and the preedit underline —
 //! the things users touch every day. The keyboard shortcuts live on their
 //! own "Phím tắt" page (see hotkeys.rs). The rows come from `build`; this

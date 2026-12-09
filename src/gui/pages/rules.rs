@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Luật": the per-app rule editor — a merged add-rule form whose
 //! name pill mirrors the focused app (placeholder hint, copy/apply pair,
 //! seen-apps chevron), the priority-ordered rule list (drag handle, ⋮

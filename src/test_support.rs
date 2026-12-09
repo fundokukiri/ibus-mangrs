@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Test-only filesystem helpers.
 //!
 //! A temp directory that outlives its test is a leak the owner can see: the

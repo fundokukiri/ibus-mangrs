@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Emoji": the switch, the picker shortcut and the user's own shortcode
 //! table. The table is the shared `key_value_editor`, so it carries the same
 //! two views, count and file button as the other two tables.

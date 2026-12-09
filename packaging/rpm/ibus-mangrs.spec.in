@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Fundoku
 # Built by packaging/build-packages.sh, which stages the tree and passes
 # --define stage_dir=... before rpmbuild runs.
 %global debug_package %{nil}

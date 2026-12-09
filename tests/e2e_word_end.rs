@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! End-to-end cases for word-end behavior: abbreviations, auto-restore, the
 //! dictionary gate, digits and underscore as terminators.
 

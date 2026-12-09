@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! Page "Gỡ lỗi": one screen of tools that only exist while debug mode is on.
 //! One centred column of preference groups, the shape every other tab has: the
 //! status card, the log it writes, the box that makes it write, then the facts

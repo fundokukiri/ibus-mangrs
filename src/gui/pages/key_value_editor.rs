@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
 //! The one editor shared by the three tables — Từ điển, Bảng emoji riêng and
 //! Nội dung gõ tắt.
 //!
