@@ -1013,9 +1013,12 @@ impl Engine {
                 } else {
                     actions.push(Action::InjectBackspaces(d as u32 + 1));
                 }
-            } else if self.autocomplete_selection() {
-                actions.push(Action::DeleteBefore(d as u32));
             } else {
+                // Never the protocol delete here: this route exists because the
+                // client is one whose protocol deletes cannot be trusted, and a
+                // dropped one turns the rewrite into an append — Chrome's search
+                // box showed `pus` + `ú` = `pusú` from a `DeleteBefore(2)` that
+                // never landed (log 09/12 12:08).
                 actions.push(Action::InjectBackspaces(d as u32));
             }
         }
