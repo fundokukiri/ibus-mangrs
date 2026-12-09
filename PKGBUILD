@@ -2,7 +2,7 @@
 # Build: makepkg -si
 
 pkgname=ibus-mangrs
-pkgver=1.3.5
+pkgver=1.3.6
 pkgrel=1
 pkgdesc="Vietnamese input engine for IBus, built on bamboo-core (Rust)"
 arch=("x86_64")
