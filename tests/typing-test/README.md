@@ -1,11 +1,10 @@
 # typing-test — gõ tự động để test mode
 
-Tool làm đúng một việc: đọc các chuỗi phím từ file text rồi **bấm phím thay bạn**
-vào app đang focus, với tốc độ bạn chọn.
+Tool làm đúng một việc: đọc các chuỗi phím từ file text rồi **bấm phím thay bạn** vào app đang
+focus, với tốc độ bạn chọn.
 
-Nó **không** đổi mode, **không** sửa `config.toml`, **không** đọc lại chữ. Mode
-bạn tự chọn trong cửa sổ cài đặt MăngRS (hoặc menu IBus); chữ đã gõ chỉ được
-ghi thêm, không bị xoá.
+Nó **không** đổi mode, **không** sửa config.toml, **không** đọc lại chữ. Mode bạn tự chọn trong cửa
+sổ cài đặt MăngRS (hoặc menu IBus); chữ đã gõ chỉ được ghi thêm, không bị xoá.
 
 ## Cách dùng nhanh nhất
 
@@ -16,11 +15,11 @@ cd tests/typing-test
 ./run.sh 120,60,20   # gõ lại ở 3 tốc độ
 ```
 
-Chỉ cần vậy. Binary `typing-test` (473 KB) đã có sẵn trong thư mục; nếu xoá thì
-`./run.sh` tự build lại. Thư mục `target/` không cần giữ.
+Chỉ cần vậy. Binary typing-test (473 KB) đã có sẵn trong thư mục; nếu xoá thì ./run.sh tự build lại.
+Thư mục target/ không cần giữ.
 
-Chọn mode trong cửa sổ cài đặt MăngRS trước, rồi bấm Enter ở đây và click sang
-app muốn test: tool đếm ngược 5 giây rồi gõ.
+Chọn mode trong cửa sổ cài đặt MăngRS trước, rồi bấm Enter ở đây và click sang app muốn test: tool
+đếm ngược 5 giây rồi gõ.
 
 ## Chạy trực tiếp binary
 
@@ -75,9 +74,8 @@ Gõ xong, tool Ctrl+A → Ctrl+C, đọc clipboard rồi làm hai phép so:
 **1. Các mức tốc độ phải ra giống nhau** (mốc chậm nhất là chuẩn):
 
 ```
-so sánh: mốc 120ms là chuẩn
-  60ms: ĐÚNG (giống hệt mốc 120ms)
-  20ms: SAI — lệch ở ký tự 87, 120/121 ký tự giống
+so sánh: mốc 120ms là chuẩn 60ms: ĐÚNG (giống hệt mốc 120ms) 20ms: SAI — lệch ở ký tự 87, 120/121 ký
+tự giống
     chuẩn: cacs cauj cods khoong dduwowngf phoos ngoif
     app:   cacs cauj cods khong dduwowngf phoos ngoif
 kết luận: SAI (1 chỗ)
@@ -93,8 +91,8 @@ kết luận: SAI (1 chỗ)
 Chưa có file chuẩn thì tạo bằng một lần chạy chậm (nó ghi chữ app nhận được):
 
 ```sh
-./run.sh 200 --save-expect text.expect.txt   # 200ms/phím, chậm nên chắc chắn đúng
-./run.sh 60,20 --expect text.expect.txt      # so các mức nhanh với chuẩn đó
+./run.sh 200 --save-expect text.expect.txt   # 200ms/phím, chậm nên chắc chắn đúng ./run.sh 60,20
+--expect text.expect.txt # so các mức nhanh với chuẩn đó
 ```
 
 ## So chi tiết phím gốc
@@ -103,8 +101,7 @@ Gõ xong, tool bấm **Ctrl+A → Ctrl+C**, đọc clipboard (`wl-paste`, hoặc
 rồi so chữ app nhận được với **đúng chuỗi nó định gõ**:
 
 ```
-so với chuỗi gốc: 232/255 ký tự giống
-  lệch đầu tiên ở ký tự 87
+so với chuỗi gốc: 232/255 ký tự giống lệch đầu tiên ở ký tự 87
     gốc: chaof caaujj tieengsj vieetj naafy caauj pussh coer
     app: chào cậu tiếng việt này cậu push core
     độ dài: gốc 255 ký tự, app 241 ký tự
@@ -122,11 +119,8 @@ Bước này chạy **sau khi gõ xong** nên Ctrl+A không xoá gì. Muốn b�
 Tool in mỗi chuỗi trước khi gõ:
 
 ```
-1 chuỗi, 255 phím, 1 mức tốc độ; gõ vào app đang focus, không đổi mode
-tốc độ đã đặt: 60ms/phím
-gõ sau 5 4 3 2 1 -> chuyển sang app của bạn
-  [[120]]  60ms chuỗi1 xin chaof
-  60ms chuỗi2 tieengs vieetj
+1 chuỗi, 255 phím, 1 mức tốc độ; gõ vào app đang focus, không đổi mode tốc độ đã đặt: 60ms/phím gõ
+sau 5 4 3 2 1 -> chuyển sang app của bạn [[120]] 60ms chuỗi1 xin chaof 60ms chuỗi2 tieengs vieetj
 ```
 
 Bạn nhìn chữ trong app và tự so: chuỗi nào ra sai (mất chữ, thừa chữ, dấu sai

@@ -1,7 +1,6 @@
 <!--
-  Viết ngắn: dưới 800 ký tự. Vấn đề trước, cách sửa sau. Số liệu nào cũng nói đo bằng cách nào.
-  Giữ các mục dưới đây, xoá dòng không dùng.
--->
+  Viết ngắn: dưới 800 ký tự. Vấn đề trước, cách sửa sau. Số liệu nào cũng nói đo bằng cách nào. Giữ
+  các mục dưới đây, xoá dòng không dùng. -->
 
 ## Mô tả
 
@@ -25,10 +24,10 @@
 
 ## Đã kiểm
 
-- [ ] Gate xanh: `./scripts/gui-test.sh`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`
+- [ ] Gate xanh: ./scripts/gui-test.sh, cargo clippy --all-targets -- -D warnings, cargo fmt --check
 - [ ] Sửa lỗi thì có test đỏ trước khi sửa (đã thử đảo lại bản sửa để thấy test đỏ)
 - [ ] Chỉ một việc trong PR này, không lẫn refactor hay format ngoài phạm vi
-- [ ] Đã rebase lên `dev` mới nhất
+- [ ] Đã rebase lên dev mới nhất
 
 ## Chưa kiểm
 

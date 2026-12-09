@@ -2,9 +2,10 @@
 
 [Tiếng Việt](ARCHITECTURE-vi.md) | **English**
 
-This describes how the engine is put together, so anyone reading or changing the code knows which file
-to open. User-visible behaviour lives in [FEATURES-en.md](FEATURES-en.md), the trust boundary in
-[SECURITY-en.md](SECURITY-en.md), and how to send a change in [CONTRIBUTING.md](../CONTRIBUTING.md).
+This describes how the engine is put together, so anyone reading or changing the code knows which
+file to open. User-visible behaviour lives in [FEATURES-en.md](FEATURES-en.md), the trust boundary
+in [SECURITY-en.md](SECURITY-en.md), and how to send a change in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## What an IBus engine is
 
@@ -24,8 +25,8 @@ server/            D-Bus and the IBus protocol
        └─ bamboo_wrapper.rs    the only touch point for bamboo-core, returns Outcome
 ```
 
-The server layer is the only one that knows IBus: it takes key events, reads and writes preedit, sends
-DeleteSurroundingText, injects keys, learns the focused application's name, and reloads the
+The server layer is the only one that knows IBus: it takes key events, reads and writes preedit,
+sends DeleteSurroundingText, injects keys, learns the focused application's name, and reloads the
 configuration when the file changes.
 
 The engine layer decides what a key becomes. It never calls D-Bus, never opens a user file and never
@@ -101,16 +102,16 @@ src/
 **The engine does not know D-Bus.** Anything protocol-shaped lives in the server layer, the engine
 only emits Action. In return, tests need neither a daemon nor a graphical session.
 
-**No panics on the key path.** A panic in the engine breaks typing for the whole desktop, not just one
-application, so unwrap and expect are banned outside tests.
+**No panics on the key path.** A panic in the engine breaks typing for the whole desktop, not just
+one application, so unwrap and expect are banned outside tests.
 
 **Configuration is hot.** config.toml is re-read within about a second through three paths: the key
 path, an idle poll, and a focus change. All three share one gate, so one edit cannot load twice.
 
-**The log has three tiers.** The default tier records decisions only, such as caret, length and delete
-style, and never typed text. The other two exist for someone who deliberately turns them on while
-debugging. Every line starts with a short tag (st, ins, del, buf, key, ctx, cfg, ext), failures carry
-ok=0, and consecutive identical lines collapse into rep=N.
+**The log has three tiers.** The default tier records decisions only, such as caret, length and
+delete style, and never typed text. The other two exist for someone who deliberately turns them on
+while debugging. Every line starts with a short tag (st, ins, del, buf, key, ctx, cfg, ext),
+failures carry ok=0, and consecutive identical lines collapse into rep=N.
 
 ## Read next
 

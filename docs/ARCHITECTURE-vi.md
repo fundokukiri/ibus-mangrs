@@ -49,8 +49,8 @@ sự kiện D-Bus
     DeleteSurroundingText, InjectBackspaces, RewriteByBackspace, CommitNow, ForwardBackspaces
 ```
 
-Chế độ hiệu lực được chọn một lần cho mỗi từ rồi giữ tới hết từ, nên đổi cửa sổ giữa chừng không
-làm từ đang gõ đổi cách xử lý.
+Chế độ hiệu lực được chọn một lần cho mỗi từ rồi giữ tới hết từ, nên đổi cửa sổ giữa chừng không làm
+từ đang gõ đổi cách xử lý.
 
 ## Năm chế độ, năm hợp đồng
 
@@ -98,8 +98,8 @@ src/
 
 ## Bốn quy ước định hình code
 
-**Bộ gõ không biết D-Bus.** Mọi thứ cần giao thức nằm ở tầng server, tầng engine chỉ phát Action. Đổi
-lại, test không cần daemon và không cần phiên đồ hoạ.
+**Bộ gõ không biết D-Bus.** Mọi thứ cần giao thức nằm ở tầng server, tầng engine chỉ phát Action.
+Đổi lại, test không cần daemon và không cần phiên đồ hoạ.
 
 **Không panic trên đường gõ.** Một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền chứ không chỉ
 một ứng dụng, nên unwrap và expect bị cấm ngoài test.
@@ -109,8 +109,8 @@ khi rảnh, và lúc đổi cửa sổ. Cả ba đi qua một cửa duy nhất, 
 
 **Nhật ký có ba mức.** Mức mặc định chỉ ghi quyết định như con trỏ, độ dài, kiểu xoá, và không bao
 giờ ghi chữ đã gõ. Hai mức còn lại dành cho người tự nguyện bật khi gỡ lỗi. Mỗi dòng mở đầu bằng một
-tag ngắn (st, ins, del, buf, key, ctx, cfg, ext), dòng lỗi mang ok=0, dòng lặp liền nhau được gộp kèm
-rep=N.
+tag ngắn (st, ins, del, buf, key, ctx, cfg, ext), dòng lỗi mang ok=0, dòng lặp liền nhau được gộp
+kèm rep=N.
 
 ## Đọc tiếp
 
