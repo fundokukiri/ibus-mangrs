@@ -1,0 +1,62 @@
+# Mẫu thảo luận hạng mục "Ideas": một đề xuất tính năng, thảo luận trước khi mở issue.
+# Ghép vào hạng mục bằng tay khi tạo thảo luận; GitHub hiện mọi mẫu ở mọi hạng mục.
+title: "[Ý tưởng] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã góp ý. Phần quan trọng nhất là **tình huống thật** bạn gặp: đang gõ gì, trong
+        ứng dụng nào, và điều gì khiến bạn thấy khó chịu. Đề xuất càng cụ thể càng dễ bàn.
+
+        Thảo luận ở đây là để trao đổi trước; khi thống nhất được hướng làm thì mở issue để theo dõi.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Bạn đang gặp khó ở đâu
+      description: Kể tình huống thật, càng ngắn càng tốt. Ví dụ "gõ tên file bằng tiếng Anh trong Nautilus, cứ bị chèn dấu".
+      placeholder: Em hay đổi tên file bằng tiếng Anh trong Nautilus, gõ xong thì chữ bị thêm dấu.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Bạn muốn nó chạy thế nào
+      description: Mô tả kết quả mong muốn, không cần nói cách làm bên trong.
+      placeholder: Gõ trong ô đổi tên file thì giữ nguyên chữ tiếng Anh, không thêm dấu.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Liên quan tới phần nào
+      multiple: true
+      options:
+        - Cách gõ / đặt dấu
+        - Sửa lỗi tự động khi gõ
+        - Chế độ hiển thị (Preedit, Surrounding, Flow, ForwardBackspace, OFF)
+        - Cửa sổ cài đặt
+        - Menu panel / phím tắt
+        - Cài đặt và cập nhật
+        - Tài liệu
+        - Khác
+
+  - type: input
+    id: environment
+    attributes:
+      label: Môi trường của bạn
+      description: Bản MăngRS, bản GNOME/IBus, và cách chạy (Wayland hay X11) nếu bạn biết.
+      placeholder: MăngRS 1.3.6, GNOME 47, Wayland
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tôi đã tìm trong các thảo luận và issue đang mở, chưa thấy đề xuất này.
+          required: true
+        - label: Đề xuất này nói về hành vi người dùng thấy, không chỉ về code.
+          required: false

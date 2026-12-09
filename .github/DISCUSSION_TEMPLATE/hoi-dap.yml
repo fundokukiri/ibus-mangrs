@@ -1,0 +1,31 @@
+# Mẫu thảo luận hạng mục "Q&A": câu hỏi dùng hằng ngày, cài đặt, hoặc cách gõ một từ.
+title: "[Hỏi] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hỏi thoải mái — không cần đúng thuật ngữ. Nếu là lỗi gõ (mất chữ, sai dấu, lặp chữ) thì
+        dùng biểu mẫu **Báo lỗi gõ** ở trang Issues để có sẵn phần môi trường và nhật ký.
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Bạn muốn hỏi gì
+      description: Nói rõ bạn đang làm gì và điều gì xảy ra, kèm ví dụ gõ nếu có.
+      placeholder: Gõ "hoà" trong Firefox thì ra "hòa", muốn giữ "hoà" thì làm thế nào?
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: Bạn đã thử gì
+      description: Càng rõ càng nhanh, nhưng bỏ trống cũng không sao.
+
+  - type: input
+    id: environment
+    attributes:
+      label: Môi trường của bạn
+      description: Bản MăngRS, bản GNOME/IBus, ứng dụng đang dùng.
+      placeholder: MăngRS 1.3.6, GNOME 47, Firefox 133
