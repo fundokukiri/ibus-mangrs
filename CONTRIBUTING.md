@@ -1,7 +1,6 @@
 # Góp ý và gửi code
 
-Cảm ơn bạn đã bỏ thời gian. File này nói ngắn gọn: gửi cái gì ở đâu, chạy gì trước khi gửi, và
-những gì sẽ được hỏi lại khi review.
+File này nói gửi cái gì ở đâu, chạy gì trước khi gửi, và những gì sẽ được hỏi lại khi review.
 
 ## Gửi ở đâu
 
@@ -13,8 +12,8 @@ những gì sẽ được hỏi lại khi review.
 | Lỗ hổng bảo mật | **Không mở issue** — xem [SECURITY.md](SECURITY.md) |
 | Một đoạn code đã sửa xong | **Pull request** (xem dưới) |
 
-Báo lỗi gõ mà không có báo cáo từ trang **Gỡ lỗi** thường phải hỏi lại một vòng: bật công tắc ghi
-log, gõ lại đúng chỗ lỗi vài lần, rồi bấm **Sao chép báo cáo**. Báo cáo mặc định đã ẩn chữ bạn gõ.
+Báo lỗi gõ nên kèm báo cáo từ trang **Gỡ lỗi** (cách lấy ở [README.md](README.md)); thiếu log thì
+phải hỏi lại một vòng mới tái hiện được.
 
 ## Dựng và chạy thử
 
@@ -22,64 +21,64 @@ Yêu cầu: Rust stable, GTK4 và libadwaita (bản phát triển), `libdbus-1`.
 
 ```sh
 sudo pacman -S --needed base-devel rust gtk4 libadwaita dbus
-cargo build --release --features gui          # engine + cửa sổ cài đặt
-./target/release/ibus-engine-mangrs -gui      # mở riêng cửa sổ cài đặt
 ```
 
-Cài vào hệ thống (cần root) thì dùng `sudo ./scripts/install.sh`; script này **không** tải model dự
-đoán — cửa sổ cài đặt tải khi bạn bật tính năng gợi ý.
+Build:
 
-Môi trường đã được chạy thật: **GNOME trên Wayland**. Đường X11 có trong code nhưng chưa từng được
-chạy; nếu bạn báo lỗi trên X11, đó là thông tin mới, không phải hồi quy.
+```sh
+cargo build --release --features gui
+```
+
+Mở riêng cửa sổ cài đặt:
+
+```sh
+./target/release/ibus-engine-mangrs -gui
+```
+
+Cài vào hệ thống cần root: `sudo ./scripts/install.sh`. Script này không tải model dự đoán — cửa sổ
+cài đặt tải khi bạn bật tính năng gợi ý.
+
+Đã chạy thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
+trên X11 là thông tin mới, không phải hồi quy.
 
 ## Trước khi gửi pull request
 
-Chạy **gate** — đây là điều kiện để một PR được xem:
+Gate là điều kiện để một PR được xem:
 
 ```sh
-./scripts/gui-test.sh                      # toàn bộ test, trên display ảo tự tạo
+./scripts/gui-test.sh
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-`./scripts/gui-test.sh` mở cửa sổ GTK thật, nên nó dùng một display ảo (broadway) chứ không vẽ lên
-màn hình đang dùng. Kết quả gate ghi vào phần mô tả PR.
+`./scripts/gui-test.sh` mở cửa sổ GTK thật, nên nó dùng display ảo (broadway) chứ không vẽ lên màn
+hình đang dùng. Ghi kết quả gate vào mô tả PR.
 
 ## Nguyên tắc code
 
-- **Bug fix phải có test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói rõ trong PR
-  rằng bạn đã thử đảo lại bản sửa để thấy test đỏ.
-- **Một thay đổi logic cho một commit.** Commit theo Conventional Commits, dòng đầu không quá 72 ký
-  tự, nội dung nói người dùng thấy gì thay đổi và tại sao.
+- **Bug fix phải có test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói trong PR rằng
+  bạn đã thử đảo lại bản sửa để thấy test đỏ.
+- **Một thay đổi logic cho một commit.** Conventional Commits, dòng đầu không quá 72 ký tự, nội dung
+  nói người dùng thấy gì thay đổi và tại sao.
 - **Code và comment bằng tiếng Anh**; tài liệu người dùng bằng tiếng Việt (bản `-en` khi có cặp).
-- **Không panic trong đường gõ phím.** Một panic ở engine làm hỏng việc gõ của cả desktop, không chỉ
-  của một ứng dụng.
-- **Engine không được biết tới D-Bus.** Phần `engine` phải test được mà không cần daemon; chỉ `server`
-  chạm tới IBus.
+- **Không panic trong đường gõ phím**: một panic ở engine làm hỏng việc gõ của cả desktop.
+- **Engine không biết tới D-Bus**: phần `engine` phải test được mà không cần daemon; chỉ `server` chạm IBus.
 - **Không log chữ người dùng gõ** trong nhật ký mặc định.
-- **Thêm một tuỳ chọn mới là thứ cần bàn trước**, không phải mặc định được nhận: mỗi công tắc là một
-  tổ hợp hành vi phải kiểm.
-- **Giữ thay đổi nhỏ.** Sửa đúng chỗ hỏng, đừng refactor kèm theo; thay đổi không liên quan nên nằm ở
-  PR khác.
+- **Thêm tuỳ chọn mới là việc cần bàn trước**: mỗi công tắc là một tổ hợp hành vi phải kiểm.
+- **Giữ thay đổi nhỏ**: sửa đúng chỗ hỏng, đừng refactor kèm theo.
 
 ## Nội dung một pull request
 
-- Một việc cho một PR. Mô tả ngắn (dưới 800 ký tự), **vấn đề trước, cách sửa sau**, số liệu nào cũng
-  phải nói nó được đo bằng cách nào.
-- Nói rõ **cái gì chưa được kiểm**: ứng dụng nào, desktop nào, X11 hay Wayland.
-- Đổi giao diện thì kèm ảnh chụp cửa sổ sau khi thay đổi.
-- Nếu bạn dùng AI để viết, thêm dòng cuối `Assisted-by: AI`.
-- Không thêm trailer lạ, không thêm chữ ký tự động vào commit.
+- Một việc cho một PR, mô tả dưới 800 ký tự, vấn đề trước cách sửa sau; số liệu nào cũng nói đo bằng
+  cách nào.
+- Nói rõ **cái gì chưa được kiểm**: ứng dụng nào, desktop nào, X11 hay Wayland. Đổi giao diện thì kèm
+  ảnh chụp cửa sổ.
+- Dùng AI để viết thì thêm dòng cuối `Assisted-by: AI`. Không thêm trailer lạ hay chữ ký tự động.
 
 ## Giấy phép
 
 Dự án phát hành theo **GNU GPL-3.0** ([LICENSE](LICENSE)). Gửi pull request nghĩa là bạn đồng ý phần
 mình đóng góp được phát hành theo cùng giấy phép này, và bạn có quyền gửi nó.
 
-Code của bộ gõ khác chỉ dùng để **tham khảo hành vi** — nhiều bộ gõ trong số đó dùng giấy phép khác
-(GPL-3, MIT…), nên chép code từ chúng là việc phải hỏi trước.
-
-## Kiên nhẫn
-
-Dự án làm trong thời gian rảnh. PR nhỏ, rõ, có test thường được xem nhanh hơn; PR lớn có thể phải
-chờ lâu, và có thể bị đề nghị tách nhỏ.
+Code của bộ gõ khác chỉ dùng để **tham khảo hành vi**; nhiều bộ gõ dùng giấy phép khác, nên chép code
+từ chúng là việc phải hỏi trước.
