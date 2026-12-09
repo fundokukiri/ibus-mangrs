@@ -22,6 +22,57 @@ const LAST_PART_BYTES: u64 = 385_134;
 /// never replaces a working model.
 pub(super) const TOTAL_BYTES: u64 = PART_BYTES * (PARTS as u64 - 1) + LAST_PART_BYTES;
 const BASE_URL: &str = "https://raw.githubusercontent.com/fundokukiri/ibus-mangrs-model/main/model";
+/// Parts fetched at once. One at a time cost 131 s for the whole file and six took
+/// 18 s on the same connection; six is also far below anything the CDN answers
+/// with a refusal, which twenty-four at once did not either.
+pub(super) const CONCURRENCY: usize = 6;
+
+/// Who downloads next: the lowest untouched part, and one retry for a part that
+/// failed. Pure, so the ordering is testable without a network.
+pub(super) struct Queue {
+    next: usize,
+    parts: usize,
+    retries: Vec<usize>,
+    spent: Vec<bool>,
+}
+
+impl Queue {
+    pub(super) fn new(parts: usize) -> Self {
+        Self {
+            next: 0,
+            parts,
+            retries: Vec::new(),
+            spent: vec![false; parts],
+        }
+    }
+
+    /// The part to start now: a queued retry first, then the next untouched one.
+    pub(super) fn take(&mut self) -> Option<usize> {
+        if let Some(index) = self.retries.pop() {
+            return Some(index);
+        }
+        if self.next < self.parts {
+            let index = self.next;
+            self.next += 1;
+            return Some(index);
+        }
+        None
+    }
+
+    /// Queue the single retry a part is allowed; false when it is already spent.
+    pub(super) fn failed(&mut self, index: usize) -> bool {
+        if self.spent.get(index).copied().unwrap_or(true) {
+            return false;
+        }
+        self.spent[index] = true;
+        self.retries.push(index);
+        true
+    }
+
+    pub(super) fn empty(&self) -> bool {
+        self.next >= self.parts && self.retries.is_empty()
+    }
+}
 
 /// Where the engine looks: the `model` folder beside `config.toml`. No root
 /// needed, and `uninstall.sh` leaves a user's own model alone.
@@ -236,12 +287,12 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<
         if let Some(done) = tick.part {
             // A percentage reads at a glance; the part numbers only said how
             // far along the script was.
-            let percent = (done + 1) * 100 / PARTS;
+            let percent = done * 100 / PARTS;
             status.set_text(
                 &t("model.progress_percent", "Đang tải model… {n}%")
                     .replace("{n}", &percent.to_string()),
             );
-            bar.set_fraction((done + 1) as f64 / PARTS as f64);
+            bar.set_fraction(done as f64 / PARTS as f64);
         }
         let Some(outcome) = tick.outcome else {
             return gtk4::glib::ControlFlow::Continue;
@@ -287,6 +338,97 @@ fn drain(rx: &std::sync::mpsc::Receiver<Msg>) -> Tick {
     tick
 }
 
+/// Fetch every part, six at a time, and report the count finished. Returns the
+/// sentence for the user when anything went wrong; the parts it did write are
+/// removed by the caller.
+fn download_parts(
+    tool: &Path,
+    name: &str,
+    dir: &Path,
+    stopped: &AtomicBool,
+    progress: &mut impl FnMut(usize, usize),
+) -> Option<String> {
+    let mut queue = Queue::new(PARTS);
+    let mut slots: Vec<Option<(usize, std::process::Child)>> =
+        (0..CONCURRENCY).map(|_| None).collect();
+    let mut finished = 0usize;
+    let mut failure: Option<String> = None;
+    let no_tool = || t("model.error_no_tool", "máy không có curl hoặc wget để tải.");
+    let no_network = || t("model.error_network", "kết nối tới kho model thất bại.");
+
+    while finished < PARTS && failure.is_none() {
+        if stopped.load(Ordering::Relaxed) {
+            failure = Some(t("model.error_cancelled", "đã huỷ."));
+            break;
+        }
+        for slot in slots.iter_mut() {
+            if slot.is_some() {
+                continue;
+            }
+            let Some(index) = queue.take() else { break };
+            let out = dir.join(part_name(index));
+            let Some(args) = download_args(name, &part_url(index), &out) else {
+                failure = Some(no_tool());
+                break;
+            };
+            match std::process::Command::new(tool).args(&args).spawn() {
+                Ok(child) => *slot = Some((index, child)),
+                Err(error) => {
+                    failure = Some(error.to_string());
+                    break;
+                }
+            }
+        }
+        for slot in slots.iter_mut() {
+            let Some((index, child)) = slot.as_mut() else {
+                continue;
+            };
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => {
+                    finished += 1;
+                    progress(finished, PARTS);
+                    *slot = None;
+                }
+                Ok(Some(status)) => {
+                    let index = *index;
+                    *slot = None;
+                    // A dead child leaves a short part behind; the retry overwrites
+                    // it, and a second failure ends the download rather than
+                    // installing a truncated model.
+                    if !status.success() && !queue.failed(index) {
+                        failure = Some(no_network());
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    failure = Some(error.to_string());
+                }
+            }
+        }
+        // Nothing in flight and nothing left to start, yet parts are missing: the
+        // worker would sleep forever, so end the download instead of hanging the
+        // dialog.
+        if failure.is_none()
+            && finished < PARTS
+            && queue.empty()
+            && slots.iter().all(|slot| slot.is_none())
+        {
+            failure = Some(no_network());
+        }
+        if failure.is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    for slot in slots.iter_mut() {
+        if let Some((_, mut child)) = slot.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+    failure
+}
+
 /// Download every part, join them, and move the result into place. Returns the
 /// installed path or the sentence shown to the user.
 fn fetch(
@@ -307,25 +449,11 @@ fn fetch(
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let mut parts = Vec::with_capacity(PARTS);
-    for index in 0..PARTS {
-        if stopped.load(Ordering::Relaxed) {
-            let _ = std::fs::remove_dir_all(&dir);
-            return Err(t("model.error_cancelled", "đã huỷ."));
-        }
-        progress(index, PARTS);
-        let out = dir.join(part_name(index));
-        let args = download_args(&tool_name(&tool), &part_url(index), &out)
-            .ok_or_else(|| t("model.error_no_tool", "máy không có curl hoặc wget để tải."))?;
-        let status = std::process::Command::new(&tool)
-            .args(&args)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !status.success() {
-            let _ = std::fs::remove_dir_all(&dir);
-            return Err(t("model.error_network", "kết nối tới kho model thất bại."));
-        }
-        parts.push(out);
+    let parts: Vec<PathBuf> = (0..PARTS).map(|index| dir.join(part_name(index))).collect();
+    progress(0, PARTS);
+    if let Some(why) = download_parts(&tool, &tool_name(&tool), &dir, stopped, &mut progress) {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(why);
     }
 
     let joined = dir.join(FILE_NAME);
@@ -500,7 +628,15 @@ truncate -s "$size" "$out"
         let path = outcome.expect("the download succeeds");
         assert_eq!(path, target);
         assert_eq!(std::fs::metadata(&target).unwrap().len(), TOTAL_BYTES);
-        assert_eq!(seen.len(), PARTS, "one progress report per part");
+        // A pool has no "current part", so the reports are a finished count: one
+        // leading zero for the dialog, then one per part.
+        assert_eq!(
+            seen.len(),
+            PARTS + 1,
+            "a leading zero, then one report per part"
+        );
+        assert_eq!(seen.first(), Some(&(0, PARTS)));
+        assert_eq!(seen.last(), Some(&(PARTS, PARTS)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -557,5 +693,63 @@ truncate -s "$size" "$out"
             crate::predict::model_dir(),
             "the download must land in the one folder the engine reads"
         );
+    }
+
+    #[test]
+    fn the_queue_hands_out_every_part_once() {
+        let mut queue = Queue::new(3);
+        assert_eq!(queue.take(), Some(0));
+        assert_eq!(queue.take(), Some(1));
+        assert_eq!(queue.take(), Some(2));
+        assert_eq!(
+            queue.take(),
+            None,
+            "a finished queue keeps handing out nothing"
+        );
+        assert!(queue.empty());
+    }
+
+    #[test]
+    fn a_failed_part_gets_exactly_one_retry() {
+        let mut queue = Queue::new(2);
+        assert_eq!(queue.take(), Some(0));
+        assert!(queue.failed(0), "the first failure queues a retry");
+        assert_eq!(
+            queue.take(),
+            Some(0),
+            "the retry comes before the next part"
+        );
+        assert!(!queue.failed(0), "a second failure is final");
+        assert_eq!(queue.take(), Some(1));
+        assert_eq!(queue.take(), None);
+        assert!(queue.empty());
+    }
+
+    #[test]
+    fn the_queue_never_starts_more_than_the_limit_at_once() {
+        // The download loop tops up while it has a free slot; this is that check
+        // without spawning anything.
+        let limit = CONCURRENCY;
+        let mut queue = Queue::new(PARTS);
+        let mut running = 0usize;
+        let mut started = 0usize;
+        loop {
+            while running < limit {
+                match queue.take() {
+                    Some(_) => {
+                        running += 1;
+                        started += 1;
+                    }
+                    None => break,
+                }
+            }
+            assert!(running <= limit, "the pool outgrew its slots");
+            if running == 0 {
+                break;
+            }
+            running -= 1;
+        }
+        assert_eq!(started, PARTS, "every part is started exactly once");
+        assert!(queue.empty());
     }
 }

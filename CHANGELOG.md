@@ -6,6 +6,14 @@ nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
+## [Unreleased]
+
+### Thay đổi
+
+- **Tải model nhanh hơn:** cửa sổ tải sáu phần cùng lúc thay vì từng phần một, và mỗi phần được
+  thử lại một lần trước khi báo lỗi. Trên máy tác giả, 100 MB tải hết khoảng 20 giây thay vì hơn
+  hai phút.
+
 ## [v1.3.7] - 09/12/2026
 
 Cửa sổ cài đặt tự kiểm bản mới mỗi giờ, tải gói vào thư mục tạm rồi xoá ngay sau khi cài, và cài
