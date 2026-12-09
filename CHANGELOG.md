@@ -1,0 +1,185 @@
+# Changelog
+
+Những thay đổi người dùng cảm nhận được khi gõ và trong cửa sổ cài đặt, mới nhất ở trên. Tệp này là
+nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát hành trên GitHub; bản tiếng Anh
+đầy đủ hơn dành cho người đọc code nằm ở docs/internal/CHANGELOG.md trong repo private.
+
+Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
+
+## [v1.3.6] - 09/12/2026
+
+Hai cửa sổ từng lệch nhau giờ dùng chung một danh sách: hộp thoại thêm mục của menu panel và hộp
+thoại thêm phím tắt có cùng ô tìm kiếm, chia nhóm và dấu tích ở mục đang chọn; tùy chỉnh riêng của
+từng app hiện đủ hàng như cửa sổ chính. Gõ trong ô địa chỉ Chrome không còn lặp chữ, Backspace kiểu
+_Xóa từng ký tự_ xoá đúng một ký tự, và cài đặt không còn phải tải model bằng tay.
+
+### Thêm
+
+- **Hai hộp thoại cùng một danh sách:** thêm mục cho menu panel và thêm phím tắt riêng dùng chung ô
+  tìm kiếm, các mục chia nhóm và dấu tích ở mục đang chọn.
+- **Tùy chỉnh từng app đủ hàng:** có cả ba lựa chọn của _Sửa lỗi gõ trong ô địa chỉ_, hàng _W thành
+  ư_, hàng _Ngôn ngữ gợi ý_; nhóm _Nhịp gõ_ mỗi mốc chỉ còn một hàng có ô số và công tắc riêng của
+  app.
+
+### Thay đổi
+
+- **Model và bộ cài:** install.sh không tải model nữa, model tải trong cửa sổ cài đặt nên bộ cài hệ
+  thống không ghi gì vào thư mục người dùng.
+
+### Sửa lỗi
+
+- **Ô địa chỉ Chrome hết lặp chữ:** bản Chrome mới coi gợi ý của nó là vùng bôi đen nên lệnh xoá ăn
+  vào đó, sinh ra dđóc thay vì đóc. Cả _Xoá thẳng_ lẫn _Chèn dấu ·_ giờ ra đúng chữ và không đụng
+  tới vùng bôi đen của người dùng.
+- **Xóa từng ký tự đúng nghĩa:** Backspace xoá đúng một ký tự trên màn hình, không hoàn dấu, không
+  trả phím; gõ push rồi Backspace ra pus (trước là pú).
+
+## [v1.3.5] - 08/12/2026
+
+Model gợi ý từ chuyển từ thứ phải cài tay sang thứ cửa sổ tự tải: bật _Gợi ý từ khi gõ_ mà chưa có
+model thì cửa sổ hỏi và tải giúp, trang **Gỡ lỗi** có nút tải riêng. Model nằm trong thư mục người
+dùng nên không cần root, và cửa sổ có thêm nút kiểm tra cập nhật.
+
+### Thêm
+
+- **Model ngay trong cửa sổ:** bật _Gợi ý từ khi gõ_ là cửa sổ hỏi và tải model (~100 MB) giúp, có
+  thanh tiến trình và nút huỷ; hàng _Model gợi ý từ_ ở trang **Gỡ lỗi** có nút tải riêng.
+- **Không cần root cho model:** model chuyển sang ~/.config/ibus-mangrs/model/, tên tệp có số phiên
+  bản; bộ gõ không đọc /usr/share nữa và tự chọn bản cao nhất khi có nhiều bản.
+- **Kiểm tra cập nhật:** biểu tượng tròn ở hàng **Giới thiệu** hiện khi có bản mới, và tab **Chung**
+  có nút _Kiểm tra ngay_. Bấm là tải đúng gói của máy, kiểm SHA-256 rồi cài (Arch: qua install.sh).
+
+### Thay đổi
+
+- **Cài nhanh hơn:** install-online.sh lấy gói đã biên dịch trước, chỉ build khi distro không có gói
+  hoặc khi thêm --source.
+
+### Sửa lỗi
+
+- Hộp thoại tải model không còn treo ở 1/96; huỷ tải thì công tắc gợi ý tắt lại; hai cột trang
+  **Thông tin hệ thống** thẳng mép trên; nhóm _Cách chèn_ gộp thành một hàng _Backend_.
+
+## [v1.3.4] - 07/12/2026
+
+Trang **Gỡ lỗi** được dựng lại theo chuẩn GNOME và cửa sổ cài đặt thu hẹp được, trong khi các bản
+phát hành có thêm gói .deb và .rpm cài sẵn. Trang này cũng chỉ đúng tiến trình engine đang gõ thay vì
+đọc nhầm bản chạy dở.
+
+### Thêm
+
+- **Kiểm tra nhanh** trong tab thông tin: năm hàng chấm màu cho biết engine có chạy (kèm PID),
+  extension có trả lời, phiên là wayland hay X11, cách chèn đã chọn có dựng được không, và có bản mới
+  hơn bản đang chạy không. Báo cáo sao chép mở đầu bằng chính các kết quả đó dạng [OK] / [CẦN CHÚ Ý].
+- **Hàng extension một nút:** _Cài đặt_ / _Cập nhật_ / _Bật_ / _Đăng xuất_, và không nút nào khi
+  extension đang chạy; hai nút _Tắt_ và _Gỡ_ bị bỏ vì tắt extension là luật theo app ngừng nhận tên
+  app.
+- **Gói cài sẵn:** mỗi bản có thêm .deb (Ubuntu 24.04 trở lên) và .rpm (Fedora 41 trở lên) bên cạnh
+  tệp tar.gz, cùng một binary và cùng đăng ký với IBus.
+
+### Thay đổi
+
+- **Cửa sổ cài đặt thu hẹp được:** trước đây cửa sổ đứng ở 885px nên kéo nhỏ là các hàng bị cắt
+  ngang; nay hạ xuống còn khoảng 440px, hàng trong trang co theo cửa sổ thay vì trượt ra ngoài mép.
+- **Trang Gỡ lỗi dựng lại:** một cột giữa cửa sổ chia hai tab _Nhật ký trực tiếp_ và _Thông tin hệ
+  thống_; khung log cao cố định và luôn bám dòng mới nhất; thanh log gộp thành một hàng; nút _Khởi
+  động lại IBus_ thành một icon trên thẻ trạng thái; nút ẩn nội dung gõ thành icon con mắt cạnh _Sao
+  chép báo cáo_.
+- **Thông tin hệ thống gọn hơn:** hai cột bằng nhau tự gập về một cột khi cửa sổ hẹp hơn 720sp, giá
+  trị hiện monospace căn phải, hàng _Tệp_ mở được thư mục chứa.
+- **Tab Giới thiệu:** phiên bản nằm dưới logo, _Tác giả_ và _Trang chủ_ chuyển vào hộp _Giới thiệu
+  chi tiết_, _Giấy phép_ và _Báo cáo lỗi_ thành liên kết, _Ghi công_ liệt kê bốn dự án cùng tác giả.
+
+### Sửa lỗi
+
+- Trang **Gỡ lỗi** chỉ đúng engine đang gõ (trước đây có lúc lấy nhầm tiến trình cũ nên PID sai và
+  báo "Có bản mới" dù vừa cài xong) và tự đọc lại thông tin mỗi vài giây thay vì chỉ khi có dòng log
+  mới.
+- Hai hàng tiêu đề nhóm trong cửa sổ tùy chỉnh của app không còn trống trên Ubuntu 24.04 và Fedora
+  41, nơi chữ **Dấu & Chính tả** bị hiểu là markup.
+
+## [v1.3.3] - 07/12/2026
+
+_Xóa dấu bằng Backspace_ gộp thành một hàng sáu lựa chọn thay cho hai dropdown, cửa sổ tùy chỉnh
+riêng của từng app mang đủ mọi mục app được phép đổi, và model gợi ý từ tách sang repo riêng nên mã
+nguồn tải về nhẹ đi rất nhiều.
+
+### Thay đổi
+
+- **Xóa dấu bằng Backspace** gộp thành **một** hàng sáu lựa chọn (_Gỡ dấu trước_, _Lùi từng phím_,
+  _Xóa từng ký tự_, _Xóa & nhả phím_, _Xóa & hoàn dấu_, _Xóa đầy đủ_), mỗi lựa chọn có ví dụ ngay
+  dưới hàng. Cài đặt đã lưu giữ nguyên hành vi.
+- **Tùy chỉnh riêng cho từng app** có đủ mọi mục app được phép đổi: kiểu dấu mới, dấu tự do, trả phím
+  gốc, ẩn gạch chân, gạch chân cho app XIM, sửa ô địa chỉ, xoá phím lặp, và nhóm _Gõ tắt_. Mục nào
+  khác cài đặt chung thì hiện chữ **Modify**, và hàng chưa đặt riêng hiện đúng giá trị đang dùng.
+- **Cài đặt gọn hơn:** model gợi ý từ tách sang repo riêng nên mã nguồn tải về chỉ còn khoảng 1,6 MB
+  thay vì gần 96 MB; install.sh tự tải model, gói Arch lấy model như source thứ hai. Bỏ ô lọc trong
+  bảng _Nhịp gõ_.
+
+### Sửa lỗi
+
+- **Gõ tiếng Anh:** từ hiện đúng phím ngay khi vừa gõ xong (life không còn thành lìe), bấm phím dấu
+  qua lại không để lại chuỗi vô nghĩa, và gõ tiếp sau khi xoá cả từ bằng Backspace không còn dính
+  dấu (left không còn thành lèt).
+- **Flow, Surrounding, Forward Backspace:** URL gõ một hơi bị đảo chữ, từ mất phần vừa gõ lại, rơi
+  chữ cái đầu sau một lần bị nuốt phím xoá, và từ đang gõ biến mất khi hai phím xuống quá nhanh.
+
+## [v1.3.2] - 05/12/2026
+
+Các công tắc thử nghiệm quanh việc giữ phím gộp thành một luật: giữ phím thì ra chữ thô thay vì ghép
+dấu, và phím dấu bấm ngay sau lúc giữ thuộc về dấu. _Sửa dấu từ đã gõ_ hoạt động sau Backspace, giữ
+con trỏ đúng chỗ và chỉ bỏ dấu khi phím yêu cầu; Backspace sau phím dấu lấy lại phím đó; gõ không
+còn xuống cấp thành chữ thô cho tới lần ibus restart.
+
+### Thêm
+
+- **Giữ phím** (công tắc thử nghiệm _Giữ phím lặp như bàn phím thường_): phím giữ stream chữ thô thay
+  vì ghép dấu (o, o ra ô, phím o thứ ba bắt đầu giữ thành ooo), nhấn space không còn viết lại chữ
+  đang giữ, mỗi Backspace xoá đúng một chữ; giữ phím phân biệt với bấm hai lần bằng lúc nhả phím.
+- **Bảng Emoji và Gõ tắt** thành bảng hai cột (KHOÁ / NỘI DUNG) sửa được tại chỗ: bấm vào dòng là hai
+  ô hiện ra đúng trên chữ cũ, Enter lưu, Esc trả lại; nút _Thêm_ có chữ thay cho dấu + trơ.
+
+### Thay đổi
+
+- **Sửa dấu từ đã gõ:** gộp thành một hàng chọn 5 mức (_Tắt_, _Cuối từ, giữ chỗ_, _Trong từ, giữ
+  chỗ_, _Cuối từ, về cuối_, _Trong từ, về cuối_); bấm lại đúng phím dấu không mất dấu nữa; hoạt động
+  cả sau Backspace.
+- **Bỏ hai công tắc chưa bao giờ có tác dụng:** _Giữ từ khi gõ thêm phím_ (chỉ đổi chữ lúc đang gõ mà
+  lại làm hỏng từ tiếng Anh: version ra véion, sort ra sỏt) và _Từ điển của tôi_ (dùng _Gõ tắt_ thay
+  thế).
+- **Cài đặt:** tệp cài đặt bỏ tiền tố ibus- (component là mangrs.xml, icon mangrs.png) nên engine
+  không bị đăng ký hai lần sau khi nâng cấp; model gợi ý từ cài một lần cho cả máy ở
+  /usr/share/ibus-mangrs/model/ và uninstall.sh dọn luôn.
+
+### Sửa lỗi
+
+- **Backspace sau phím dấu** lấy lại phím đó thay vì xoá chữ bạn cần: u e s (úe) rồi Backspace ra ue,
+  không còn ú.
+- **Flow:** hết lặp chữ khi app hiện chậm (Xinn chào cácác bạn, tôii, yêuu), hết mất chữ khi đổi dấu
+  (hieenj ra hện hay hiêên), cùng một từ ra cùng kết quả dù gõ nhanh hay chậm (cauj không còn lúc cạu
+  lúc cậu), và đổi dấu không nháy trong Chrome không còn ăn chữ rồi lặp.
+- **Gõ không còn xuống cấp tới lúc ibus restart:** sau khi đổi cài đặt, từng có lúc mọi từ ra chữ thô
+  (tungf, chaof); engine chỉ kết luận app nuốt lệnh xoá khi thấy cùng một báo cáo hai lần liền.
+
+## [v1.3.1] - 02/12/2026
+
+_Sửa dấu từ đã gõ_ vào thẳng trang **Thử nghiệm**: đặt con trỏ trong hoặc sau một từ đã có trên màn
+hình rồi bấm phím dấu để sửa dấu tại chỗ, bấm lại để bỏ dấu, và có lựa chọn đưa con trỏ về cuối dòng
+sau đó. Hai công tắc khôi phục gộp thành một, và mỗi app giữ được bản sao riêng của cả bảng _Tùy
+chỉnh gõ_.
+
+### Thêm
+
+- **Sửa dấu từ đã gõ** (hàng thử nghiệm): sửa dấu của từ đã gõ ngay tại chỗ, không phải xoá rồi gõ
+  lại.
+- **Mỗi app một bảng Tùy chỉnh gõ:** luật của app mang được bản sao riêng của cả bảng.
+
+### Thay đổi
+
+- **Hai công tắc khôi phục gộp thành một:** _Khôi phục từ không phải tiếng Việt_.
+- **Một trình sửa chung:** _Gõ tắt_, _Bảng emoji riêng_ và _Từ điển của tôi_ dùng chung một trình sửa.
+- **Xóa dấu bằng Backspace** có thêm lựa chọn thứ tư, _Xóa cả chữ, hoàn dấu_.
+
+### Sửa lỗi
+
+- **Flow:** Backspace hoàn lại dấu vừa bỏ và gõ lại từ giống các chế độ khác.
+- **Ô địa chỉ trình duyệt:** phần sửa lỗi gõ trong ô địa chỉ bật sẵn.
