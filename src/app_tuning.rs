@@ -101,6 +101,13 @@ pub struct Tuning {
     pub backspace_tone_follow_style: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nav_key_while_preedit: Option<String>,
+    /// The address-bar fix's style beside `dodge_inline_autocomplete`: the
+    /// pair is one three-way row in the window, so an app has to be able to
+    /// pin the same three answers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocomplete_fix: Option<crate::config::AutocompleteFix>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub w2u: Option<crate::config::W2uConfig>,
 }
 
 impl Tuning {
@@ -166,6 +173,12 @@ impl Tuning {
         if let Some(v) = &self.nav_key_while_preedit {
             c.nav_key_while_preedit = v.clone();
         }
+        if let Some(v) = self.autocomplete_fix {
+            c.autocomplete_fix = v;
+        }
+        if let Some(v) = self.w2u {
+            c.w2u = v;
+        }
     }
 
     /// A switch by its config key — the name the GUI catalogue carries, so the
@@ -226,7 +239,14 @@ impl Tuning {
             "retone_committed" => is!(self.retone_committed),
             "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
-            _ => false,
+            "autocomplete_fix" => is!(self.autocomplete_fix),
+            "w2u" => is!(self.w2u),
+            // A pair row carries a plain switch beside its choice (the
+            // address-bar row writes `dodge_inline_autocomplete` this way).
+            other => match self.bool_of(other) {
+                Some(have) => value.parse::<bool>().is_ok_and(|want| have == want),
+                None => false,
+            },
         }
     }
 
@@ -260,6 +280,8 @@ impl Tuning {
             retone_committed: Some(c.retone_committed),
             retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
+            autocomplete_fix: Some(c.autocomplete_fix),
+            w2u: Some(c.w2u),
             method: Some(c.method),
             charset: Some(c.charset),
             bracket: Some(c.bracket),
@@ -320,6 +342,8 @@ impl Tuning {
             "retone_committed" => self.retone_committed.is_some(),
             "retone_scope" => self.retone_scope.is_some(),
             "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
+            "autocomplete_fix" => self.autocomplete_fix.is_some(),
+            "w2u" => self.w2u.is_some(),
             other => self.bool_of(other).is_some() || self.get(other).is_some(),
         }
     }
@@ -341,7 +365,10 @@ impl Tuning {
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }
-            _ => return false,
+            "autocomplete_fix" => self.autocomplete_fix = value.and_then(from_value),
+            "w2u" => self.w2u = value.and_then(from_value),
+            // Same fallback as `choice_is`: a switch inside a pair row.
+            other => return self.set_bool(other, value.and_then(|v| v.parse::<bool>().ok())),
         }
         true
     }
@@ -440,6 +467,8 @@ mod tests {
             "retone_committed",
             "retone_scope",
             "nav_key_while_preedit",
+            "autocomplete_fix",
+            "w2u",
             "modern_tone_style",
             "free_tone_marking",
             "auto_correct",
