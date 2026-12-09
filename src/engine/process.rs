@@ -432,6 +432,11 @@ impl Engine {
             // op=inject` left `d` on screen, the suggestion gone), so one more
             // removes our own characters.
             if self.completion_selection_stands() {
+                // One shot: the selection is deleted here, and the next rewrite
+                // has no completion left to spend a delete on — a second word
+                // kept the extra and lost its own first letter (`đóc` came out
+                // as `óc`, log 09/12 10:25).
+                self.completion_selection = false;
                 return Action::ForwardBackspaces(n + 1);
             }
             return self.tracked_delete(n, insert_len);
