@@ -254,6 +254,18 @@ Unsure whether it is a bug, or want to discuss a proposal first:
 
 ## License
 
-MăngRS is released under the **GNU General Public License v3.0**; the full terms, in English, are in
-[LICENSE](../LICENSE). In short (the licence text is what counts): you may use, modify and share it as
-long as anything you release stays open source under the same licence, and it comes with no warranty.
+MăngRS is released under the **GNU General Public License v3.0**. The full text is in
+[LICENSE](../LICENSE); the standard GPL notice below is kept verbatim:
+
+```
+MăngRS is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version.
+
+MăngRS is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+MăngRS. If not, see <https://www.gnu.org/licenses/>.
+```
