@@ -506,9 +506,12 @@ pub struct Engine {
     /// inline autocomplete). Its rewrite delete is dropped and repairs crash
     /// mutter, so show the following words as preedit — no delete needed.
     suggestions: bool,
-    /// The armed completion arrived as the user's own text followed by a
-    /// selection to the end of the line: one Backspace then takes that
-    /// selection, so the raw style needs one more than its own characters.
+    /// The last report was a selection starting where our text ends and running
+    /// to the end of the line: the browser's own completion. One Backspace then
+    /// spends itself on it, so the raw style needs one more than its own
+    /// characters. Every caret-only report clears it — text after the caret is
+    /// ordinary mid-line editing, and reading it as a completion ate letters
+    /// (`ngoai` → `ngại`, `push` → `pusú`).
     completion_selection: bool,
     /// Cached `client_rule_mode` result keyed on the name pair that produced
     /// it. Resolution lowercases the pattern and the target and the key path
@@ -1892,10 +1895,7 @@ impl Engine {
         self.dodge_inline_autocomplete && self.suggestions && self.protocol_delete_ok()
     }
 
-    /// The armed completion is Chrome's own suggestion: a selection that starts
-    /// where our text ends and runs to the end of the line. One Backspace then
-    /// removes that selection, so the raw style needs one more than its own
-    /// characters — see `delete_action`.
+    /// Whether the last report was the browser's own completion selection.
     pub(super) fn completion_selection_stands(&self) -> bool {
         self.dodge_inline_autocomplete && self.suggestions && self.completion_selection
     }

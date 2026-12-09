@@ -2447,6 +2447,73 @@ fn the_extra_delete_is_spent_once() {
     );
 }
 
+/// Flow paints the word through the per-key batch, so it never reached the
+/// one-shot delete: Chrome's completion survived and `đóc` came out `dđóc` in
+/// both styles. The batch now spends a delete on the selection too.
+#[test]
+fn flow_pays_for_the_completion_selection_once() {
+    for fix in [
+        crate::config::AutocompleteFix::Raw,
+        crate::config::AutocompleteFix::Marker,
+    ] {
+        let mut e = engine(
+            Mode::Flow,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        // The per-key display is what routes Flow through the batch (the
+        // owner's log: `buf park` … `del mode=protocol n=1`).
+        e.set_uinput_available(true);
+        e.set_surrounding("o".into(), 1);
+        e.process_char('o');
+        flush_per_key(&mut e);
+        e.set_surrounding("opencode.ai".into(), 1);
+        e.set_surrounding_with_anchor("opencode.ai".into(), 11, 1);
+        let actions = e.process_char('r');
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::InjectBackspaces(2))),
+            "{fix:?}: the selection takes one delete, our letter the other: {actions:?}"
+        );
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{fix:?}: the protocol delete would eat our own letter: {actions:?}"
+        );
+    }
+}
+
+/// A caret-only report with text after it is ordinary mid-line editing, not a
+/// completion. Reading it as one spent an extra delete on a normal word
+/// (`ngoai` → `ngại` in ForwardBackspace, `push` → `pusú` in a search box).
+#[test]
+fn text_after_the_caret_is_not_a_completion() {
+    let mut e = engine(
+        Mode::ForwardBackspace,
+        Config {
+            experimental_features: true,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: crate::config::AutocompleteFix::Raw,
+            ..Config::default()
+        },
+    );
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_client(Some("gnome-shell".into()));
+    // A search box reports the whole line: our word, then someone else's text.
+    e.set_surrounding("ngoai ket qua".into(), 5);
+    assert!(
+        !e.completion_selection_stands(),
+        "the caret with text after it says nothing about a completion"
+    );
+}
+
 #[test]
 fn the_completion_report_does_nothing_with_the_fix_off() {
     for mode in [Mode::Flow, Mode::ForwardBackspace, Mode::Surrounding] {

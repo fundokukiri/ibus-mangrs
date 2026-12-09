@@ -22,6 +22,9 @@ impl Engine {
         cursor: u32,
         anchor: u32,
     ) -> Vec<Action> {
+        // Only a selection report describes a completion; a caret with text
+        // after it is ordinary mid-line editing.
+        self.completion_selection = false;
         if anchor != cursor {
             // Experimental: a browser's inline completion arrives as a
             // selection that starts exactly at the caret we left behind
