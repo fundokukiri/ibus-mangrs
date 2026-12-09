@@ -241,6 +241,7 @@ Unsure whether it is a bug, or want to discuss a proposal first:
 - [FEATURES-en.md](FEATURES-en.md) — every feature, the five display modes, usage per area.
 - [README.md](../README.md) — Vietnamese readme.
 - [SECURITY-en.md](SECURITY-en.md) — trust boundary, remaining risks, checking and revoking access.
+- [ARCHITECTURE-en.md](ARCHITECTURE-en.md) — how the engine is put together, for people reading code.
 - [Releases](https://github.com/fundokukiri/ibus-mangrs/releases) — what changed in each version, with
   the packages and `SHA256SUMS`.
 - Chrome/Firefox rules on GNOME Wayland need the bundled extension — see `data/extension/README.md`.

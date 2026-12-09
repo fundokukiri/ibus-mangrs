@@ -229,6 +229,7 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 - [README-en.md](docs/README-en.md) — English readme.
 - [SECURITY.md](SECURITY.md) — ranh giới tin cậy, rủi ro còn lại, cách tự kiểm tra và thu hồi quyền
   ([bản tiếng Anh](docs/SECURITY-en.md)).
+- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md) — cách engine ghép lại, dành cho người đọc code.
 - [Bản phát hành](https://github.com/fundokukiri/ibus-mangrs/releases) — thay đổi từng bản, gói cài
   và `SHA256SUMS`.
 - Luật cho Chrome/Firefox trên GNOME Wayland cần extension kèm theo — xem `data/extension/README.md`.

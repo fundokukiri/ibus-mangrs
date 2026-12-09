@@ -62,6 +62,8 @@ cargo fmt --check
 `./scripts/gui-test.sh` mở cửa sổ GTK thật, nên nó dùng display ảo (broadway) chứ không vẽ lên màn
 hình đang dùng. Ghi kết quả gate vào mô tả PR.
 
+Cấu trúc code: [docs/ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md).
+
 ## Nguyên tắc code
 
 - **Bug fix phải có test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói trong PR rằng
