@@ -1,34 +1,34 @@
-<!-- version: 1.3.5 -->
+<!-- version: 1.3.6 -->
 
 ## Thêm mới
 
-- Bật **Gợi ý từ khi gõ** khi máy chưa có model dự đoán thì cửa sổ cài đặt hỏi và tải giúp, có thanh
-  tiến trình và nút **Huỷ**. Trang **Gỡ lỗi** có thêm hàng "Model gợi ý từ" với nút tải riêng, nên
-  lỡ bấm "Để sau" vẫn tải lại được.
-- Cửa sổ cài đặt báo khi có bản mới: hàng **Giới thiệu** ở thanh bên hiện một biểu tượng tròn màu cyan,
-  bấm vào mở hộp thoại **Huỷ** / **Cập nhật ngay**. Tab **Chung** có thêm hàng **Kiểm tra phiên bản
-  mới** với nút **Kiểm tra ngay**.
-- **Cập nhật ngay** tải đúng gói của máy (`.deb`, `.rpm`, hoặc tarball trên Arch), đối chiếu SHA-256
-  với danh sách kiểm tra của bản phát hành rồi mới cài — không cần mở trình duyệt.
+- Hộp thoại **Thêm mục** của menu panel (và **Thêm** trong hộp thoại thêm phím tắt) có **ô tìm kiếm**,
+  danh sách chia nhóm và **dấu tích** ở mục đang chọn — hai nơi dùng chung một danh sách nên không
+  còn lệch nhau.
+- Tùy chỉnh riêng của từng app có đủ ba lựa chọn của hàng **Sửa lỗi gõ trong ô địa chỉ** (Tắt / Xoá
+  thẳng / Chèn dấu ·) và hàng **W thành ư** (Tắt / Trừ đầu từ / Mọi vị trí).
+- Hàng **Ngôn ngữ gợi ý** ngay dưới công tắc _Gợi ý từ khi gõ_: _Cả tiếng Anh và tiếng Việt_, _Chỉ
+  tiếng Việt_, _Chỉ tiếng Anh_; đặt riêng được cho từng app.
 
 ## Thay đổi
 
-- Model dự đoán đổi tên thành `mangrs-ngram-v1.1.bin` và chỉ nằm trong
-  `~/.config/ibus-mangrs/model/` — bộ gõ không còn đọc `/usr/share/ibus-mangrs/model/` nữa, nên từ
-  giờ không bước nào cần root. Máy đã cài bản cũ cần tải model một lần.
-- Thư mục `model/` giữ được nhiều phiên bản: bộ gõ dùng bản có số phiên bản cao nhất (`v1.10` thắng
-  `v1.9`) và không tự xoá bản cũ.
-- `scripts/install.sh` đặt model vào thư mục đó của người chạy sudo; gói Arch chỉ cài bộ gõ, và
-  `uninstall.sh` giữ nguyên model lẫn cấu hình của bạn.
-- `scripts/install-online.sh` cài gói đã biên dịch của bản mới nhất trước (nhanh, không cần Rust),
-  chỉ build từ mã nguồn khi distro không có gói hoặc khi thêm `--source`.
-- Trang **Thông tin hệ thống** gọn hơn: "Backend" và "Backend thực tế" gộp thành một hàng, các nhóm
-  bỏ tiêu đề để hai cột thẳng mép trên.
+- Tắt **Bật thử nghiệm** thì các mục thử nghiệm **biến mất** khỏi hộp thoại tùy chỉnh của app, khỏi
+  danh sách chức năng khi thêm phím tắt, khỏi bảng chọn mục của menu panel và khỏi chính menu panel.
+- Bấm **Kiểm tra ngay** khi không có bản mới mở hộp thoại **Không có cập nhật phiên bản mới** (trước
+  đó kết quả không hiện ở đâu cả).
+- Cài bằng `scripts/install.sh` không tải model dự đoán nữa; model được tải trong cửa sổ cài đặt, nên
+  bộ cài hệ thống không ghi gì vào thư mục người dùng.
+- **Phím tắt riêng** không còn hai chức năng "Chờ phím ảo quay về" và "Tự chốt từ khi ngừng gõ" (đã
+  có hàng riêng trong tùy chỉnh từng app); menu trên khay vẫn giữ nguyên.
+- Tên các mục trong menu panel lấy đúng tên đang hiện trong cửa sổ cài đặt.
 
 ## Sửa lỗi
 
-- Hộp thoại tải model không còn treo ở 1/96.
-- Huỷ tải model (hoặc chọn "Để sau") thì công tắc **Gợi ý từ khi gõ** tắt lại thay vì bật mà không có
-  model.
-- `install.sh` không còn để thư mục `~/.config/ibus-mangrs/model` thuộc về root (trước đó hiện ổ khoá
-  và chặn việc cập nhật model sau này).
+- Gõ trong **ô địa chỉ** Chrome trên Wayland bị lặp chữ (`dđóc` thay vì `đóc`, `dđ` thay vì `đ`): bản
+  Chrome mới coi gợi ý của nó là vùng bôi đen nên lệnh xoá ăn vào đó. Cả **Xoá thẳng** và **Chèn dấu
+  ·** giờ ra đúng chữ, và không đụng tới vùng bôi đen của người dùng.
+- Chọn "Xóa từng ký tự" ở **Xóa dấu bằng backspace**: Backspace xoá đúng một ký tự trên màn hình,
+  không hoàn dấu, không trả lại phím — gõ `push` rồi Backspace ra `pus` (trước là `pú`).
+- **Tùy chỉnh từng app → Nhịp gõ**: "Chờ phím ảo quay về" và "Tự chốt từ khi ngừng gõ" hiện hai hàng
+  trùng tên; giờ mỗi mốc chỉ còn một hàng có ô số và công tắc riêng của app.
+- Bấm **Tạm dừng ghi log** hoặc nút con mắt làm cửa sổ cài đặt sập khi đang mở.

@@ -3744,12 +3744,11 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     ui.refresh(&gate_only, &macros);
     assert_eq!(
         pages::hotkeys::action_choices(&ui).len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
-            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len() + pages::hotkeys::assignable_trials().len()
     );
     assert_eq!(
         pages::hotkeys::locked_actions(&ui).len(),
-        crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len()
+        pages::hotkeys::assignable_trials().len()
     );
 
     // Two switches on: exactly those two lose the mark and become assignable.
@@ -3759,12 +3758,7 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
     ui.refresh(&two, &macros);
     assert_eq!(
         pages::hotkeys::locked_actions(&ui),
-        vec![
-            "macro_expand_valid_words",
-            "echo_stale_enabled",
-            "idle_commit_enabled",
-            "flow_atomic_rewrite"
-        ]
+        vec!["macro_expand_valid_words", "flow_atomic_rewrite"]
     );
     let listed = pages::hotkeys::action_choices(&ui);
     let label = |action: &str| {
@@ -3775,7 +3769,7 @@ fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones() {
             .expect("the action is listed")
     };
     assert!(!label("suggest_words").contains("cần bật Thử nghiệm"));
-    assert!(label("echo_stale_enabled").contains("cần bật Thử nghiệm"));
+    assert!(label("flow_atomic_rewrite").contains("cần bật Thử nghiệm"));
 }
 
 /// The new trial switch: the gate locks it, and with the gate on its value
@@ -4653,8 +4647,7 @@ fn the_shortcut_picker_groups_every_function_once() {
     assert_eq!(unique.len(), seen.len(), "a function is offered twice");
     assert_eq!(
         unique.len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
-            + crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.len(),
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len() + pages::hotkeys::assignable_trials().len(),
         "a function went missing from the sections: {seen:?}"
     );
 }

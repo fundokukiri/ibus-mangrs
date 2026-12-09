@@ -198,6 +198,23 @@ fn default_row(
     row
 }
 
+/// The trial switches a custom shortcut does not take: each of these two is a
+/// wait with its own row in the per-app window, so a shortcut for it would name
+/// a setting the app cannot tune. The IBus menu still offers both.
+pub(crate) const NOT_ASSIGNABLE: &[&str] = &["echo_stale_enabled", "idle_commit_enabled"];
+
+/// Every trial switch the shortcut picker can hand out, in registry order.
+/// Tests only: the picker itself filters by `NOT_ASSIGNABLE` where it builds
+/// each row, so a plain build does not carry a second list.
+#[cfg(test)]
+pub(crate) fn assignable_trials() -> Vec<&'static str> {
+    crate::config::EXPERIMENTAL_HOTKEY_ACTIONS
+        .iter()
+        .copied()
+        .filter(|action| !NOT_ASSIGNABLE.contains(action))
+        .collect()
+}
+
 /// The trial actions the picker lists but cannot hand out right now: the gate
 /// is shut, or the switch itself is off. They stay in the list, marked, the
 /// way the per-app window lists a trial row greyed out instead of dropping it.
@@ -207,8 +224,6 @@ pub(crate) fn locked_actions(ui: &Ui) -> Vec<&'static str> {
         ("suggest_words", ui.suggest_words.is_active()),
         ("keep_repeats_raw", ui.keep_repeats_raw.is_active()),
         ("macro_expand_valid_words", ui.macro_valid_words.is_active()),
-        ("echo_stale_enabled", ui.echo_stale_switch.is_active()),
-        ("idle_commit_enabled", ui.idle_commit_switch.is_active()),
         ("flow_atomic_rewrite", ui.flow_atomic_rewrite.is_active()),
     ];
     switches
@@ -228,7 +243,7 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
         .map(|((action, content), fallback)| (*action, t(content, fallback)))
         .collect();
     let locked = locked_actions(ui);
-    let experimental: [(&'static str, &str, &str, bool); 6] = [
+    let experimental: [(&'static str, &str, &str, bool); 4] = [
         (
             "suggest_words",
             "rows.suggest_words.title",
@@ -246,18 +261,6 @@ pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
             "rows.macro_valid_words.title",
             "Gõ tắt thắng từ tiếng Việt",
             ui.macro_valid_words.is_active(),
-        ),
-        (
-            "echo_stale_enabled",
-            "rows.echo_stale.title",
-            "Chờ phím ảo quay về (ms)",
-            ui.echo_stale_switch.is_active(),
-        ),
-        (
-            "idle_commit_enabled",
-            "rows.idle_commit.title",
-            "Tự chốt từ khi ngừng gõ (ms)",
-            ui.idle_commit_switch.is_active(),
         ),
         (
             "flow_atomic_rewrite",
@@ -320,6 +323,7 @@ pub(crate) fn action_sections(ui: &Ui) -> Vec<crate::gui::PickSection> {
         for (action, label) in &choices {
             let mine = if actions.is_empty() {
                 crate::config::EXPERIMENTAL_HOTKEY_ACTIONS.contains(action)
+                    && !NOT_ASSIGNABLE.contains(action)
             } else {
                 actions.contains(action)
             };
