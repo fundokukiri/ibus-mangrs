@@ -51,7 +51,6 @@ impl Engine {
                 // refused, and the delete rides a forwarded Backspace over the
                 // completion instead — `đóc` came out as `dđóc`.
                 self.report_tracks_tail = true;
-                self.completion_selection = true;
                 // Caret-aligned and truthful about everything before the
                 // caret: the clamp and the delete-proof rule both read it,
                 // and the protocol delete needs a report to be allowed. Our

@@ -73,7 +73,6 @@ impl Engine {
             && crate::bamboo_wrapper::is_word_terminator(c)
         {
             self.suggestions = false;
-            self.completion_selection = false;
         }
 
         let mode = self.key_mode();
@@ -426,12 +425,6 @@ impl Engine {
             // and with the switch off this whole branch is skipped.
             if self.marker_delete() {
                 return Action::ForwardBackspaces(n);
-            }
-            // "Xoá thẳng" never types the marker; a Left press collapses the
-            // completion's selection at our own caret and the Backspaces then
-            // remove our characters.
-            if self.completion_selection_stands() {
-                return Action::CollapseBackspaces(n);
             }
             return self.tracked_delete(n, insert_len);
         }

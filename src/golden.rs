@@ -599,7 +599,7 @@ impl FakeClient {
                 // ForwardBackspace mode: Backspace key events handled by the
                 // client's own IM context — real deletions, never protocol
                 // ones, so the drop_delete fault does not apply.
-                Action::ForwardBackspaces(n) | Action::CollapseBackspaces(n) => {
+                Action::ForwardBackspaces(n) => {
                     let start = self.caret.saturating_sub(*n as usize);
                     self.buf.drain(start..self.caret);
                     self.caret = start;
@@ -830,9 +830,7 @@ mod sweep {
             let forwarded = actions.contains(&Action::Forward);
             for a in &actions {
                 match a {
-                    Action::DeleteBefore(n)
-                    | Action::ForwardBackspaces(n)
-                    | Action::CollapseBackspaces(n) => {
+                    Action::DeleteBefore(n) | Action::ForwardBackspaces(n) => {
                         committed.truncate(committed.len().saturating_sub(*n as usize));
                     }
                     Action::DeleteSurrounding { offset, n } => {
