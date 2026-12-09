@@ -299,7 +299,9 @@ impl App {
                     self.backspaces(*n);
                     injected += *n;
                 }
-                Action::ForwardBackspaces(n) => self.backspaces(*n),
+                // A collapse Left moves nothing in a buffer model, so only the
+                // Backspaces matter here.
+                Action::ForwardBackspaces(n) | Action::CollapseBackspaces(n) => self.backspaces(*n),
                 Action::ForwardRight(n) => {
                     self.cursor = (self.cursor + *n as usize).min(self.buf.len())
                 }
