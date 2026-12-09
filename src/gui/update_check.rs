@@ -78,13 +78,13 @@ fn cache_path() -> Option<PathBuf> {
     Some(
         crate::user_dirs::cache_dir()?
             .join("ibus-mangrs")
-            .join("update-check.json"),
+            .join("updater.toml"),
     )
 }
 
 fn read_cache() -> Option<Cache> {
     let text = std::fs::read_to_string(cache_path()?).ok()?;
-    serde_json::from_str(&text).ok()
+    toml::from_str(&text).ok()
 }
 
 fn write_cache(cache: &Cache) {
@@ -92,7 +92,7 @@ fn write_cache(cache: &Cache) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(text) = serde_json::to_string(cache) {
+    if let Ok(text) = toml::to_string(cache) {
         let _ = std::fs::write(path, text);
     }
 }
@@ -507,6 +507,19 @@ mod tests {
                 "the link behind the button: {release:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_check_stamp_survives_a_toml_round_trip() {
+        let cache = Cache {
+            checked: 1_700_000_000,
+            latest: "1.3.6".to_string(),
+            url: "https://mangrs.fundoku.io.vn/".to_string(),
+        };
+        let text = toml::to_string(&cache).expect("the stamp is plain data");
+        let back: Cache = toml::from_str(&text).expect("and it reads back");
+        assert_eq!(back.checked, cache.checked);
+        assert_eq!(back.latest, cache.latest);
     }
 
     #[test]

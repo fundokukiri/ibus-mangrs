@@ -43,9 +43,9 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static TEXT_ENABLED: AtomicBool = AtomicBool::new(false);
 static KEYS_ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Rotate `debug.log` to `debug.log.old` once the live file crosses this:
-/// the disk stays bounded (~2x cap) instead of growing per session.
-const ROTATE_SIZE: u64 = 5 * 1024 * 1024;
+/// Start the log over once the live file crosses this: no rotated copy is
+/// kept, so the disk holds one bounded file instead of two per session.
+const MAX_LOG_SIZE: u64 = 25 * 1024 * 1024;
 /// The opened log file, kept for the process lifetime: opening (plus
 /// create_dir_all) per line put several syscalls of overhead on every
 /// keystroke — exactly when latency was being diagnosed.
@@ -220,19 +220,13 @@ pub fn log(msg: &str) {
         .unwrap_or_default();
     let line = format!("{ms} {msg}\n");
     body.push_str(&line);
-    if file.1 + body.len() as u64 > ROTATE_SIZE {
-        // Move the full log aside (the rename overwrites a stale .old) and
-        // start fresh; a failed reopen keeps writing to the renamed inode,
-        // which is fine for diagnosis.
-        if let Some(path) = log_path() {
-            let _ = std::fs::rename(&path, path.with_extension("log.old"));
-        }
-        // A count from the rotated file means nothing in the new one.
+    if file.1 + body.len() as u64 > MAX_LOG_SIZE {
+        // Empty the file in place and keep the handle: no `.old` copy to grow
+        // the disk, and no reopen to lose the log to a race.
+        let _ = file.0.set_len(0);
+        file.1 = 0;
+        // A count from the wiped file means nothing in the new one.
         *LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-        match open_log_file() {
-            Some(pair) => *file = pair,
-            None => file.1 = 0,
-        }
     }
     let at = file.1;
     let _ = write_at(&mut file.0, at, body.as_bytes());
@@ -431,58 +425,46 @@ mod tests {
     }
 
     #[test]
-    fn oversized_log_rotates_to_old() {
+    fn an_oversized_log_starts_over() {
         let _guard = test_guard();
         let dir = TempLogDir::new("debug-log-4");
         let path = dir.dir().join("debug.log");
         let old = dir.dir().join("debug.log.old");
-        let _ = std::fs::remove_file(&old);
         *PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
-        // Phase 1 — a pre-existing oversized log (the owner's real 7.4MB
-        // case) rotates on its first new write: the counter seeds from the
-        // file's metadata length at open, and the oversized content moves
-        // to .old whole.
-        std::fs::write(&path, vec![b'x'; (ROTATE_SIZE + 1024) as usize]).unwrap();
+        // Phase 1 — a pre-existing oversized log (left by an older build) is
+        // wiped on its first new write: the counter seeds from the file's
+        // metadata length at open.
+        std::fs::write(&path, vec![b'x'; (MAX_LOG_SIZE + 1024) as usize]).unwrap();
         set_enabled(true);
         log("first line after open");
+        assert!(!old.exists(), "no rotated copy is kept any more");
+        let live = std::fs::read_to_string(&path).unwrap_or_default();
         assert!(
-            old.exists(),
-            "the seeded oversized file must rotate on its first write"
-        );
-        let moved = std::fs::read_to_string(&old).unwrap_or_default();
-        assert!(
-            moved.len() as u64 > ROTATE_SIZE,
-            "the oversized content moved aside"
+            live.len() < 1024,
+            "the oversized content is gone: {} bytes",
+            live.len()
         );
         assert!(
-            std::fs::read_to_string(&path)
-                .unwrap_or_default()
-                .contains("first line after open"),
+            live.contains("first line after open"),
             "the crossing line starts the fresh file"
         );
-        // Phase 2 — a long session crosses the cap mid-file: everything
-        // written before the crossing lands in .old, the live file starts
-        // fresh, and the fresh file stays under the cap.
+        // Phase 2 — a long session crosses the cap mid-file: everything before
+        // the crossing is dropped and the file stays bounded.
         let big = "x".repeat(1024 * 1024);
-        for i in 0..6 {
+        for i in 0..27 {
             // Distinct lines: an identical one would collapse into `rep=`.
             log(&format!("{i} {big}"));
         }
-        let moved2 = std::fs::read_to_string(&old).unwrap_or_default();
-        assert!(
-            moved2.contains("first line after open"),
-            "the pre-crossing lines moved into .old"
-        );
         let live = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         assert!(
-            live < ROTATE_SIZE,
-            "the live file starts fresh again: {live}"
+            live < MAX_LOG_SIZE,
+            "the log starts over at the cap: {live}"
         );
+        assert!(!old.exists(), "nothing was moved aside");
         // Reset the globals: other tests share this process.
         *LOG_FILE.lock().unwrap() = None;
         *PATH_OVERRIDE.lock().unwrap() = None;
         ENABLED.store(false, Ordering::Relaxed);
-        let _ = std::fs::remove_file(&old);
     }
 
     #[test]

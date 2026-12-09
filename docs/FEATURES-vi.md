@@ -185,7 +185,7 @@ phải phím tắt của MăngRS.
 - **_Sao chép báo cáo_** tạo Markdown để dán thẳng vào biểu mẫu báo lỗi trên GitHub: kết quả _Kiểm
   tra nhanh_, các hàng môi trường (chỉ hàng đáng xem), những mục `config.toml` khác mặc định và 100
   dòng nhật ký cuối. Nút hình con mắt cạnh đó thay chữ bạn gõ bằng `***` khi đang gạch chéo.
-- Tệp nhật ký nằm ở `~/.cache/ibus-mangrs/debug.log` và tự chuyển sang `debug.log.old` khi quá 5 MB.
+- Tệp nhật ký nằm ở `~/.cache/ibus-mangrs/debug.log`, và tự xoá trắng để ghi lại từ đầu khi quá 25 MB (không giữ tệp cũ).
 
 ## Model gợi ý từ và cập nhật
 

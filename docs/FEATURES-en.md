@@ -193,7 +193,7 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   nhanh_ findings, the environment rows (only the ones worth a look), the `config.toml` entries that
   differ from the default and the last 100 log lines. The eye beside it replaces the text you typed
   with `***` while it is crossed.
-- The log file lives at `~/.cache/ibus-mangrs/debug.log` and moves to `debug.log.old` past 5 MB.
+- The log file lives at `~/.cache/ibus-mangrs/debug.log` and is wiped to start over past 25 MB (no older copy is kept).
 
 ## Prediction model and updates
 

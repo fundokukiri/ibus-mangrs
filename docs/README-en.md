@@ -182,7 +182,7 @@ A typing bug needs the log — nobody can reconstruct it from a description. Qui
    from the default and the last 100 log lines.
 4. Paste it into the bug report form at <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
-When 100 lines are not enough, attach `~/.cache/ibus-mangrs/debug.log` (and `debug.log.old` if it
+When 100 lines are not enough, attach `~/.cache/ibus-mangrs/debug.log` (it
 exists), plus `journalctl --user -b | grep -i mangrs`.
 
 Not sure it is a bug, or want to discuss a proposal before opening an issue:

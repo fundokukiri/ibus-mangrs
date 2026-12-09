@@ -195,8 +195,8 @@ Có lỗi khi gõ thì gửi kèm log — người sửa không đoán được 
    những mục `config.toml` khác mặc định và 100 dòng nhật ký cuối.
 4. Dán vào biểu mẫu báo lỗi <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
 
-Nếu cần gửi nhiều hơn 100 dòng, đính kèm cả tệp `~/.cache/ibus-mangrs/debug.log` (và
-`debug.log.old` nếu có), thêm `journalctl --user -b | grep -i mangrs`.
+Nếu cần gửi nhiều hơn 100 dòng, đính kèm cả tệp `~/.cache/ibus-mangrs/debug.log`, thêm
+`journalctl --user -b | grep -i mangrs`.
 
 Chưa chắc là lỗi, hoặc muốn bàn một đề xuất trước khi mở issue:
 <https://github.com/fundokukiri/ibus-mangrs/discussions>.
