@@ -242,18 +242,6 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 
 ## Giấy phép
 
-MăngRS phát hành theo **GNU General Public License v3.0** — toàn văn ở [LICENSE](LICENSE). Văn bản
-pháp lý giữ nguyên tiếng Anh:
-
-```
-MăngRS is free software: you can redistribute it and/or modify it under the terms
-of the GNU General Public License as published by the Free Software Foundation,
-either version 3 of the License, or (at your option) any later version.
-
-MăngRS is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License along with
-MăngRS. If not, see <https://www.gnu.org/licenses/>.
-```
+MăngRS phát hành theo **GNU General Public License v3.0**; toàn văn điều khoản, bằng tiếng Anh, ở
+[LICENSE](LICENSE). Nói gọn (không thay thế văn bản gốc): bạn được dùng, sửa và chia sẻ phần mềm,
+miễn là bản bạn phát hành cũng mở mã nguồn theo cùng giấy phép này; phần mềm không kèm bảo đảm nào.
