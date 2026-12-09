@@ -1,0 +1,140 @@
+# Publishing. A `v*` tag is the only thing that starts this workflow, and it
+# runs the gate first by calling the CI workflow itself rather than repeating
+# its steps here.
+#
+# Like test.yml, this file sits outside `.github/workflows/` so the private repo
+# never records a run; the sync copies it into `.github/workflows/release.yml`.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    uses: ./.github/workflows/test.yml
+
+  release:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    needs: gate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config
+
+      # A tag that disagrees with Cargo.toml ships a binary whose -V lies about
+      # itself; the four bump places are checked in the private repo instead.
+      - name: The tag matches the version
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "tag $want, Cargo.toml $have"
+          [ "$want" = "$have" ]
+
+      - name: Build
+        run: cargo build --release --features gui
+
+      # One binary, packaged twice: dpkg-deb on the runner, rpmbuild in a Fedora
+      # container (the runner has no rpmbuild). The script picks the container
+      # engine itself.
+      - name: Distribution packages
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          packaging/build-packages.sh deb "$version" dist
+          packaging/build-packages.sh rpm "$version" dist
+
+      # Debian 12 keeps glibc 2.36 and libadwaita 1.2, so it gets its own build
+      # from a bookworm container, without the GTK settings window.
+      - name: Debian 12 package
+        run: packaging/build-packages.sh deb-engine "${GITHUB_REF_NAME#v}" dist
+
+      # The prediction model is not attached: install.sh fetches it from its own
+      # repository, which keeps the assets a couple of megabytes instead of 96.
+      - name: Package
+        run: |
+          name="ibus-mangrs-${GITHUB_REF_NAME}-x86_64-linux"
+          mkdir -p "$name"
+          # install.sh looks for the binary at target/release/: keep the tarball
+          # in that shape so `./scripts/install.sh` works straight from it, which
+          # is what the settings window's own updater runs on Arch.
+          install -Dm755 target/release/ibus-engine-mangrs "$name/target/release/ibus-engine-mangrs"
+          cp -r data docs scripts packaging PKGBUILD README.md LICENSE "$name/"
+          rm -rf "$name/data/model"
+          mkdir -p dist
+          tar -czf "dist/$name.tar.gz" "$name"
+          ls -l dist
+
+      # The window verifies every download against this list before installing
+      # anything, so a release without it cannot update itself — that is the
+      # point, not an oversight.
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.deb *.rpm *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      # A bump that forgets to rewrite the notes would publish the previous
+      # version's list under this tag; the marker on the first line catches it.
+      - name: The release notes are written for this tag
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=$(sed -n '1s/.*version: *\([0-9.]*\).*/\1/p' .github/release-notes.md)
+          echo "tag $want, notes $have"
+          if [ "$want" != "$have" ]; then
+            echo "::error::.github/release-notes.md still says $have"
+            exit 1
+          fi
+
+      # The website is where the app looks for a newer release, so a tag the
+      # site does not advertise would tell every installed copy that the release
+      # it runs is still the newest. The live file is read rather than the one in
+      # this checkout: the site source is private and never lands in this repo,
+      # while the deployed JSON is exactly what an installed app sees. Cloudflare
+      # needs a minute after the push, so the check waits for it.
+      - name: The site advertises this tag
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=""
+          for attempt in 1 2 3 4 5 6; do
+            have=$(curl -fsS -m 10 https://mangrs.fundoku.io.vn/version.json \
+              | sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' || true)
+            echo "attempt $attempt: tag $want, site ${have:-unknown}"
+            [ "$want" = "$have" ] && break
+            sleep 15
+          done
+          if [ "$want" != "$have" ]; then
+            echo "::error::the site still advertises ${have:-nothing}"
+            exit 1
+          fi
+
+      # Title and body come from the repository, not from this file: the body is
+      # `.github/release-notes.md`, edited once per release with the changes a
+      # user can see. The version marker never reaches the page.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed '/^<!-- version:/d' .github/release-notes.md > notes.md
+          gh release create "v${GITHUB_REF_NAME#v}" dist/* \
+            --title "Release ${GITHUB_REF_NAME}" \
+            --notes-file notes.md
