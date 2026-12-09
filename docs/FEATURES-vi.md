@@ -1,8 +1,17 @@
 # Tính năng và hướng dẫn sử dụng — MăngRS
 
-Cài đặt và xử lý sự cố: [README.md](../README.md). Bản tiếng Anh: [FEATURES-en.md](FEATURES-en.md).
+Cài đặt, xử lý sự cố và gửi báo lỗi: [README.md](../README.md). Bản tiếng Anh:
+[FEATURES-en.md](FEATURES-en.md). Mỗi mục dưới đây chỉ nói về hành vi người dùng thấy, kèm ví dụ gõ.
 
-## Các chế độ gõ
+## Mục lục
+
+- [Gõ](#gõ): [chế độ gõ](#các-chế-độ-gõ) · [kiểu gõ và bảng mã](#kiểu-gõ-và-bảng-mã) · [tuỳ chọn gõ](#tùy-chọn-gõ) · [Backspace và xoá dấu](#backspace-và-xoá-dấu) · [sửa dấu từ đã gõ](#sửa-dấu-từ-đã-gõ-thử-nghiệm) · [chữ hiện từng phím](#chữ-hiện-từng-phím-ở-flow)
+- [Tuỳ biến](#tuỳ-biến): [gõ tắt và từ điển](#gõ-tắt-và-từ-điển) · [emoji](#emoji) · [luật theo app](#luật-theo-app) · [phím tắt](#phím-tắt) · [menu panel và cửa sổ cài đặt](#menu-trên-panel-và-cửa-sổ-cài-đặt)
+- [Nâng cao](#nâng-cao): [gỡ lỗi](#gỡ-lỗi) · [model gợi ý từ và cập nhật](#model-gợi-ý-từ-và-cập-nhật)
+
+## Gõ
+
+### Các chế độ gõ
 
 Năm chế độ, mỗi chế độ một hợp đồng riêng (giá trị config trong ngoặc; mặc định nhà máy đầu
 tiên):
@@ -31,7 +40,7 @@ xoay vòng. File cấu hình cũ còn khoá `visible_modes` vẫn nạp bình th
   → `forwardbackspace`, `defaulttyping` → `off`, `auto` → `preedit`. File cũ vẫn nạp, không có
   gì bị ghi đè ngầm.
 
-## Kiểu gõ và bảng mã
+### Kiểu gõ và bảng mã
 
 **9 kiểu gõ sẵn** — Telex (`tieengs` → `tiếng`), Telex 2, Telex W (`asz` → `a`), Telex + VNI,
 Telex + VNI + VIQR, VNI (`tie6ng1`), VNI bàn phím Pháp, VIQR và bố cục Microsoft
@@ -41,7 +50,7 @@ Telex + VNI + VIQR, VNI (`tie6ng1`), VNI bàn phím Pháp, VIQR và bố cục M
 Vietware X, Vietware Full, NFD. Chỉ văn bản gửi vào app được encode; bảng mã legacy đổi cả số
 lượng ký tự nên cả từ được viết lại với số lần xoá đúng.
 
-## Tùy chọn gõ
+### Tùy chọn gõ
 
 - Dấu kiểu mới `hòa` hay kiểu cũ `hoà` (*Kiểu gõ dấu hiện đại*).
 - Gõ dấu tự do (`hoangf` → `hoàng`) — dấu đặt sai vị trí vẫn nhận.
@@ -53,7 +62,7 @@ lượng ký tự nên cả từ được viết lại với số lần xoá đ�
 - `w` → `ư`, `[` `]` → `ơ` `ư`, `--` → `—`, tự viết hoa sau `. ! ?` và Enter, hai dấu cách
   thành dấu chấm.
 
-## Backspace và xoá dấu
+### Backspace và xoá dấu
 
 Dropdown *Xóa dấu bằng Backspace* (trang *Dấu & tự động*) quyết định Backspace xử lý từ đang
 có dấu thế nào. Từ v1.3.3 đây là **một** hàng với sáu lựa chọn: câu hỏi "phím dấu gõ cuối thì
@@ -74,7 +83,7 @@ trạng, **kể cả dấu**, để sửa tiếp; Backspace tiếp theo mới b�
 gõ sai phía trước từ đã xong không còn làm mất chữ của từ đó (`chịu t` + 2 Backspace giữ
 nguyên `chịu`).
 
-## Sửa dấu từ đã gõ (thử nghiệm)
+### Sửa dấu từ đã gõ (thử nghiệm)
 
 Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã chốt — bằng phím mũi tên,
 bấm chuột, hoặc **Backspace lùi về sau từ đó** (`Xin chao các bạn nhé` + Backspace về `Xin chao|`)
@@ -86,19 +95,21 @@ giống hệt lúc đang gõ trong từ: gõ lại đúng dấu đang có thì *
 thêm chữ thì dùng phím xoá dấu — `z` với Telex, `0` với VNI/VIQR (`chào` + `z` → `chao`). Chỉ đổi
 dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh con trỏ.
 
-## Chữ hiện từng phím ở Flow
+### Chữ hiện từng phím ở Flow
 
 Luôn bật (không còn công tắc): gõ `ee` thấy ngay `ê` thay vì đợi hết từ; độ trễ chỉnh được ở
 hàng _Hiện dấu từng bước_ (mặc định 20 ms). Click chuột hay đổi cửa sổ không mất chữ đang gõ
 dở — preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa tắt như `ddc` → `đc`.
 
-## Gõ tắt và từ điển
+## Tuỳ biến
+
+### Gõ tắt và từ điển
 
 - **Gõ tắt** (`macros.toml`): mỗi dòng `key=nội dung`, hỗ trợ `$TIME` / `$DATE` và viết hoa
   thông minh. Từ khoá trùng từ tiếng Việt thật chỉ nở khi bật *Gõ tắt nở cả trên từ hợp lệ*
   (trang *Thử nghiệm*).
 
-## Emoji
+### Emoji
 
 - Gõ `:tên:` ra emoji (bật trong trang *Emoji*, mặc định tắt) — 1.940 emoji tìm được bằng cả
   tiếng Việt lẫn tiếng Anh; chỉ dấu `:` kết thúc mới quyết định, nên chữ gõ sau `:` không mất dấu.
@@ -106,7 +117,7 @@ dở — preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa
   số để chọn, Enter đưa ký tự vào văn bản.
 - Bộ riêng của bạn dạng `tên = "ký tự"` trong `~/.config/ibus-mangrs/emoji.toml`.
 
-## Luật theo app
+### Luật theo app
 
 Một luật ép một chế độ gõ cho một ứng dụng và đè lên chế độ chung; luật nào khớp trước ăn
 trước nên xếp luật cụ thể lên trên luật chung. Tên app khớp theo chuỗi con không phân biệt
@@ -137,7 +148,7 @@ Chrome và Firefox trên GNOME Wayland chỉ hiện với IBus như một relay 
 cho chúng phải cài kèm GNOME Shell extension (`../data/extension/README.md`) rồi
 đăng xuất đăng nhập lại.
 
-## Phím tắt
+### Phím tắt
 
 Cả bốn khe phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo app,
 bảng emoji) mặc định chưa gán phím — đặt trên trang *Phím tắt*. Ngoài ra **13 chức năng** gán
@@ -145,7 +156,7 @@ phím được: đổi kiểu gõ, xoay bảng mã, mở cài đặt ở trang c
 (`--`, hai dấu cách, tự viết hoa...). `Super+Space` là phím đổi nguồn nhập của GNOME, không
 phải phím tắt của MăngRS.
 
-## Menu trên panel và cửa sổ cài đặt
+### Menu trên panel và cửa sổ cài đặt
 
 - **Menu trên panel sửa được** (trang *Menu panel*): thư mục (một cấp), chức năng, ba nhóm
   chọn (Bảng mã / Kiểu gõ / Chế độ gõ), đường phân cách, sắp xếp, đổi tên, đặt lại về menu
@@ -154,7 +165,9 @@ phải phím tắt của MăngRS.
   khác_ đổi ngôn ngữ): sửa gì cũng áp dụng sau khoảng 1 giây, không cần restart IBus, và toàn
   bộ thiết lập sao lưu ra một tệp JSON duy nhất.
 
-## Gỡ lỗi
+## Nâng cao
+
+### Gỡ lỗi
 
 - **Trang _Gỡ lỗi_** (hiện ra khi bật một trong ba công tắc ở _Cài đặt nâng cao_) là **một cột** giữa
   cửa sổ, chia hai tab: _Nhật ký trực tiếp_ và _Thông tin hệ thống_. Thẻ trên cùng cho biết engine có
@@ -187,7 +200,7 @@ phải phím tắt của MăngRS.
   dòng nhật ký cuối. Nút hình con mắt cạnh đó thay chữ bạn gõ bằng `***` khi đang gạch chéo.
 - Tệp nhật ký nằm ở `~/.cache/ibus-mangrs/debug.log`, và tự xoá trắng để ghi lại từ đầu khi quá 25 MB (không giữ tệp cũ).
 
-## Model gợi ý từ và cập nhật
+### Model gợi ý từ và cập nhật
 
 - **Model gợi ý từ** (~100 MB) tải ngay trong cửa sổ: bật _Gợi ý từ khi gõ_ khi chưa có model thì
   cửa sổ hỏi rồi tải, có thanh tiến trình và nút _Huỷ_ (huỷ hoặc chọn _Để sau_ thì công tắc tắt lại).

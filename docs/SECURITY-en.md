@@ -36,7 +36,7 @@ only when you use them:
 | Task | Sent | Received |
 | --- | --- | --- |
 | Downloading the prediction model | a `GET` for 96 parts from `raw.githubusercontent.com/fundokukiri/ibus-mangrs-model` | the model, accepted only at exactly 99,999,854 bytes before it is written to `~/.config/ibus-mangrs/model/` |
-| Checking for a release | `GET https://mangrs.fundoku.io.vn/version.json`, at most once a day (and when you press **Kiểm tra ngay**) | a version number; nothing beyond the request is sent |
+| Checking for a release | `GET https://mangrs.fundoku.io.vn/version.json`, at most once an hour while the window is open (and whenever you press **Kiểm tra ngay**) | a version number; nothing beyond the request is sent |
 | Installing a release (when you press **Cập nhật ngay**) | a `GET` for the package and its `SHA256SUMS` from that release | the package, **verified with SHA-256 before anything is run**; a mismatch is deleted |
 
 Every request is HTTPS to GitHub or the project's own site; no machine identifier, no telemetry, no

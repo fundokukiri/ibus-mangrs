@@ -2,9 +2,17 @@
 
 **Tiếng Việt** | [English](docs/SECURITY-en.md)
 
-MăngRS là một input engine: nó thấy mọi phím gõ vào ứng dụng và có thể đưa chữ cùng sự kiện
-phím vào cửa sổ đang focus. File này nói rõ nó làm gì với vị trí đó, nó từ chối làm gì, và
-ranh giới tin cậy nằm ở đâu.
+MăngRS là một input engine: nó thấy mọi phím gõ vào ứng dụng và có thể đưa chữ cùng sự kiện phím
+vào cửa sổ đang focus. File này nói rõ nó làm gì với vị trí đó, nó từ chối làm gì, và ranh giới tin
+cậy nằm ở đâu.
+
+| Câu hỏi | Trả lời ngắn |
+|---|---|
+| Báo lỗ hổng ở đâu | [Private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new), **không** mở issue công khai — chi tiết ở [cuối file](#báo-cáo-lỗ-hổng) |
+| Engine chạy quyền gì | Quyền của tài khoản đang đăng nhập, không root, không setuid |
+| Engine có kết nối mạng không | Không. Chỉ cửa sổ cài đặt, và chỉ ba việc ở [bảng dưới](#engine-làm-được-gì) |
+| Có gửi nội dung tôi gõ đi đâu không | Không. Nhật ký mặc định không ghi nội dung gõ |
+| Engine bơm được phím gì | Chỉ Backspace và Delete; chữ luôn đi qua IBus |
 
 ## Ranh giới tin cậy
 
@@ -35,7 +43,7 @@ Engine không mở kết nối mạng nào. **Cửa sổ cài đặt** thì có,
 | Việc | Gửi đi | Nhận về |
 | --- | --- | --- |
 | Tải model gợi ý từ | `GET` 96 phần từ `raw.githubusercontent.com/fundokukiri/ibus-mangrs-model` | file model, kiểm đúng 99.999.854 byte rồi mới ghi vào `~/.config/ibus-mangrs/model/` |
-| Kiểm tra cập nhật | `GET https://mangrs.fundoku.io.vn/version.json`, tối đa một lần mỗi ngày (và khi bạn bấm **Kiểm tra ngay**) | số phiên bản; không gửi gì ngoài yêu cầu |
+| Kiểm tra cập nhật | `GET https://mangrs.fundoku.io.vn/version.json`, tối đa một lần mỗi giờ khi cửa sổ đang mở (và mỗi lần bạn bấm **Kiểm tra ngay**) | số phiên bản; không gửi gì ngoài yêu cầu |
 | Cài bản mới (khi bạn bấm **Cập nhật ngay**) | `GET` gói cài + `SHA256SUMS` của đúng bản phát hành | gói cài, **đối chiếu SHA-256 trước khi cài**; lệch là xoá, không chạy |
 
 Mọi yêu cầu đều là HTTPS tới GitHub hoặc trang chủ của dự án; không có mã định danh máy, không

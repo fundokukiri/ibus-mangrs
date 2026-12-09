@@ -1,8 +1,20 @@
 # Features and usage — MăngRS
 
-Installation and troubleshooting: [README-en.md](README-en.md). Tiếng Việt: [FEATURES-vi.md](FEATURES-vi.md).
+Installation, troubleshooting and bug reports: [README-en.md](README-en.md). Tiếng Việt:
+[FEATURES-vi.md](FEATURES-vi.md). Each section below describes what a user sees, with examples.
 
-## Display modes
+## Contents
+
+- [Typing](#typing): [display modes](#display-modes) · [input methods and charsets](#input-methods-and-charsets) ·
+  [typing options](#typing-options) · [backspace and tone removal](#backspace-and-tone-removal) ·
+  [fixing the mark of a typed word](#fix-the-mark-of-a-typed-word-trial) · [marks per key in Flow](#per-key-marks-in-flow)
+- [Customisation](#customisation): [macros](#macros) · [emoji](#emoji) · [app rules](#app-rules-per-app-display-mode) ·
+  [shortcuts](#shortcuts) · [panel menu and settings window](#panel-menu-and-settings-window)
+- [Advanced](#advanced): [troubleshooting](#troubleshooting) · [prediction model and updates](#prediction-model-and-updates)
+
+## Typing
+
+### Display modes
 
 Five modes, one contract each (config value in parentheses; the factory default first):
 
@@ -31,7 +43,7 @@ key is ignored.
   and the old `forwardkeyevent` spelling → `forwardbackspace`, `defaulttyping` → `off`,
   `auto` → `preedit`. Old files keep loading; nothing is rewritten behind the user's back.
 
-## Input methods and charsets
+### Input methods and charsets
 
 **9 input methods** — Telex (`tieengs` → `tiếng`), Telex 2, Telex W (`asz` → `a`),
 Telex + VNI, Telex + VNI + VIQR, VNI (`tie6ng1`), VNI (French keyboard), VIQR and the
@@ -41,7 +53,7 @@ Microsoft layout (`ti3ng8` → `tiếng`).
 Vietware X, Vietware Full, NFD. Only text sent to the app is encoded; legacy encodings change
 the character count, so the whole word is rewritten with a correct delete count.
 
-## Typing options
+### Typing options
 
 - Modern tone placement (`hòa`) or traditional (`hoà`).
 - Free tone marking (`hoangf` → `hoàng`) — a mark placed on the "wrong" key still applies.
@@ -54,7 +66,7 @@ the character count, so the whole word is rewritten with a correct delete count.
 - `w` → `ư`, `[` `]` → `ơ` `ư`, `--` → `—`, auto-capitalize after `. ! ?` and Enter,
   double space → period.
 
-## Backspace and tone removal
+### Backspace and tone removal
 
 The _Xóa dấu bằng Backspace_ dropdown (_Dấu & tự động_) decides how Backspace treats a
 tone-marked word. Since v1.3.3 it is **one** row with six choices: the question "what about a
@@ -75,7 +87,7 @@ unchanged, **tone included**, for further editing; the next Backspace drops the 
 dropdown. Erasing a mistyped word in front of a finished one no longer eats the finished
 word's characters (`chịu t` + two Backspaces keeps `chịu`).
 
-## Fix the mark of a typed word (trial)
+### Fix the mark of a typed word (trial)
 
 Turn it on in the *Trials* page. Put the caret in or right after a finished word — with an arrow
 key, a click, or **Backspace back to behind that word** (`Xin chao các bạn nhé`, Backspace to
@@ -89,20 +101,22 @@ without a letter with the remove-mark key — `z` for Telex, `0` for VNI/VIQR (`
 `chao`). Only the mark changes, never the letters, and only when the app reports the text around the
 caret.
 
-## Per-key marks in Flow
+### Per-key marks in Flow
 
 Always on (the switch is gone): `ee` shows `ê` the moment it lands instead of holding raw keys
 until the word ends; the pacing field sits on the Tuning tab (default 20 ms). A click or a
 focus change never loses the half-typed word — the preedit commits what it shows, including a
 shorthand fix like `ddc` → `đc`.
 
-## Macros
+## Customisation
+
+### Macros
 
 - **Macros** (`macros.toml`): one `key=expansion` per line, with `$TIME` / `$DATE` expansion
   and smart capitalization. A shorthand keyed like a real Vietnamese word only expands with
   _Gõ tắt nở cả trên từ hợp lệ_ (Experimental page).
 
-## Emoji
+### Emoji
 
 - Typing `:name:` rewrites to the emoji (enable on the _Emoji_ page, off by default) — 1,940
   built-in emoji searchable in Vietnamese and English; only the closing `:` decides, so words
@@ -111,7 +125,7 @@ shorthand fix like `ddc` → `đc`.
   digits pick, Enter commits the glyph.
 - Your own table: `name = "glyph"` pairs in `~/.config/ibus-mangrs/emoji.toml`.
 
-## App Rules (per-app display mode)
+### App Rules (per-app display mode)
 
 A rule forces one display mode for one application and overrides the global mode; the first
 match wins, so put specific rules above general ones. Matching is a case-insensitive substring
@@ -142,7 +156,7 @@ Chrome and Firefox on GNOME Wayland are reported to IBus only as an anonymous re
 them by name needs the companion GNOME Shell extension
 (`data/extension/README.md`), then a logout/login.
 
-## Shortcuts
+### Shortcuts
 
 All four built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, emoji
 picker) ship unassigned — set them on the _Shortcuts_ page. Beyond them, **13 functions** are
@@ -150,7 +164,7 @@ assignable: input method switching, charset cycling, opening the settings window
 page, and the text switches (`--`, double space, auto-capitalize, ...). `Super+Space` is
 GNOME's input-source switcher, not a MăngRS shortcut.
 
-## Panel menu and settings window
+### Panel menu and settings window
 
 - **The panel menu is editable** (_Menu panel_ page): folders (one level), functions, the three
   radio groups (charset / method / display), separators, reordering, renaming and a reset to
@@ -159,7 +173,9 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   settings_ switches the language): every change hot-reloads within about a second without an
   IBus restart, and all settings back up into one JSON file.
 
-## Troubleshooting
+## Advanced
+
+### Troubleshooting
 
 - **The _Gỡ lỗi_ page** (it appears once one of the three switches under _Advanced settings_ is on)
   is one centred column split into two tabs: _Nhật ký trực tiếp_ and _Thông tin hệ thống_. The card
@@ -195,7 +211,7 @@ GNOME's input-source switcher, not a MăngRS shortcut.
   with `***` while it is crossed.
 - The log file lives at `~/.cache/ibus-mangrs/debug.log` and is wiped to start over past 25 MB (no older copy is kept).
 
-## Prediction model and updates
+### Prediction model and updates
 
 - **The prediction model** (~100 MB) downloads from the window itself: turning _Gợi ý từ khi gõ_ on
   with no model present asks first, then fetches it with a progress bar and a _Huỷ_ button (cancelling
