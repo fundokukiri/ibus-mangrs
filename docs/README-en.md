@@ -254,8 +254,7 @@ Unsure whether it is a bug, or want to discuss a proposal first:
 
 ## License
 
-MăngRS is released under the **GNU General Public License v3.0**. The full text is in
-[LICENSE](../LICENSE); the standard GPL notice below is kept verbatim:
+[LICENSE](../LICENSE) — GNU General Public License v3.0.
 
 ```
 MăngRS is free software: you can redistribute it and/or modify it under the terms
