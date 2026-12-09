@@ -2040,7 +2040,16 @@ fn emit_with(
             }
             // uinput modes' word-end rewrite: real Backspaces, paced.
             Action::InjectBackspaces(n) => {
-                if (t.backspaces)(*n, bs_gap) {
+                // The `·` style pays for its marker here too: the dot replaces
+                // the browser's completion selection and then one key removes
+                // it, so the count and the transport match the forward path.
+                let extra = if engine.marker_delete() {
+                    send_marker(t, engine.marker_wait_ms());
+                    1
+                } else {
+                    0
+                };
+                if (t.backspaces)(*n + extra, bs_gap) {
                     debug_log::log(&format!("del mode=flow n={n} op=inject"));
                     injected_since_commit += *n;
                     injected_total += *n;

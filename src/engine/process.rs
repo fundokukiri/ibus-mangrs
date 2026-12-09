@@ -73,7 +73,6 @@ impl Engine {
             && crate::bamboo_wrapper::is_word_terminator(c)
         {
             self.suggestions = false;
-            self.completion_selection = false;
         }
 
         let mode = self.key_mode();
@@ -432,10 +431,10 @@ impl Engine {
             // op=inject` left `d` on screen, the suggestion gone), so one more
             // removes our own characters.
             if self.completion_selection_stands() {
-                // One shot: the selection is deleted here, and the next rewrite
-                // has no completion left to spend a delete on — a second word
-                // kept the extra and lost its own first letter (`đóc` came out
-                // as `óc`, log 09/12 10:25).
+                self.completion_selection = false;
+                // One shot: the selection is deleted here, so a later rewrite
+                // in the same word has nothing left to pay for (`đóc` arrived
+                // as `óc` when the extra survived).
                 self.completion_selection = false;
                 return Action::ForwardBackspaces(n + 1);
             }
@@ -1003,7 +1002,14 @@ impl Engine {
             // This word rewrites through the per-key route: no later keystroke
             // may switch it to the protocol delete mid-word.
             self.atomic_word = Some(false);
-            if self.autocomplete_selection() {
+            if self.completion_selection_stands() {
+                // The per-key route faces the same completion selection as the
+                // one-shot one: the first Backspace takes it, the rest remove
+                // our own characters. Flow used to skip this branch entirely and
+                // kept Chrome's suggestion, so `đóc` came out `dđóc` in both
+                // styles (owner, 09/12 10:5x).
+                actions.push(Action::InjectBackspaces(d as u32 + 1));
+            } else if self.autocomplete_selection() {
                 actions.push(Action::DeleteBefore(d as u32));
             } else {
                 actions.push(Action::InjectBackspaces(d as u32));
