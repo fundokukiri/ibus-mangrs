@@ -1,0 +1,113 @@
+# The gate. Runs in the public mirror only, on every push to master and every
+# pull request there; `release.yml` calls the same definition through
+# `workflow_call`, so there is one gate and no copy of it.
+#
+# This file deliberately sits outside `.github/workflows/`: GitHub reads no
+# workflow there, so the private repo never records a run. The sync workflow
+# copies it into `.github/workflows/test.yml` on the filtered tree right before
+# pushing, and the `github.repository` guard keeps a hand-copied file from
+# running anywhere but the public repo.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Nothing here competes with the owner's desktop, so every job uses every
+  # core the runner has: no `-j`, no `--test-threads` (libtest defaults to the
+  # core count). Incremental is off because a runner restores a fresh cache
+  # each time — the extra artifacts only cost time and disk there.
+  CARGO_INCREMENTAL: 0
+  # The suite assumes no session bus, and must never reach one.
+  DBUS_SESSION_BUS_ADDRESS: unix:path=/tmp/ibus-mangrs-test-no-bus
+
+jobs:
+  # Format and lints were three steps queueing behind the system libraries and
+  # the full build. Split out, they run on their own runner at the same time as
+  # the suite and need no GTK: `clippy --all-targets` compiles the default
+  # feature set, which is the no-gui build.
+  lint:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+
+      # The split lint job still links dbus through a dependency's build
+      # script, which panics without the headers and failed the whole job with
+      # "failed to run custom build command for libdbus-sys". It needs no GTK.
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: lint-${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: lint-${{ runner.os }}-cargo-
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+  gate:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # rustup ships on the runner; installing the toolchain directly keeps the
+      # workflow free of third-party actions.
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc -V
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config xvfb
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      # One suite, every core the runner has: no `--test-threads` means libtest
+      # uses all of them (the owner pins 8 on his own machine only so the
+      # desktop stays usable; nothing here competes with him). With
+      # `--features gui` the binary holds every test plain `cargo test` has
+      # (933 entries against 834, no non-gui name missing), so the old second
+      # non-gui run only repeated a subset. The scenarios call present(), so
+      # the suite needs a display: xvfb on the runner.
+      - name: Test
+        run: xvfb-run -a env MANGRS_GUI_TESTS=1 cargo test --features gui
