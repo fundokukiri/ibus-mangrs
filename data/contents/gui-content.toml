@@ -998,6 +998,7 @@ bad_checksum = "Gói tải về không khớp mã kiểm tra — đã xoá, khô
 handed_to_installer = "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống."
 unpack_failed = "Không mở được gói tarball."
 install_failed = "Bộ cài không chạy xong — thử lại từ trang phát hành."
+no_installer = "Không có ứng dụng hay trình cài gói nào trên máy cho gói này."
 installed = "Đã cài bản mới. Khởi động lại IBus để dùng."
 failed_title = "Không cập nhật được"
 close = "Đóng"

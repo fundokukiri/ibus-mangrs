@@ -6,6 +6,17 @@ nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
+## [Unreleased]
+
+Cập nhật tự động không còn dừng chết trên máy thiếu trình cài gói.
+
+### Sửa lỗi
+
+- **Cập nhật ngay chạy được trên máy không có ứng dụng mở gói cài:** trên máy không đăng ký trình
+  cài cho gói .deb hoặc .rpm, bản trước dừng ở lỗi "No application is registered as handling this
+  file" sau khi tải xong. Giờ MăngRS thử mở trình cài của hệ thống trước, và khi máy không có,
+  tự cài gói qua pkexec bằng apt-get, dnf, zypper hoặc yum với lời nhắc mật khẩu như thường lệ.
+
 ## [v1.3.7] - 09/12/2026
 
 Cửa sổ cài đặt tự kiểm bản mới mỗi giờ, tải gói vào thư mục tạm rồi xoá ngay sau khi cài, và cài

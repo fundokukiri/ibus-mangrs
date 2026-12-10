@@ -138,6 +138,22 @@ fn downloader() -> Option<PathBuf> {
     })
 }
 
+/// The package manager the pkexec fallback drives, the first one on PATH:
+/// apt-get on the Debian family, dnf or zypper or yum on the RPM families.
+/// The PATH lookup is split out so a test can pass its own PATH.
+fn package_manager(tools: &[&str]) -> Option<PathBuf> {
+    package_manager_in(&std::env::var("PATH").unwrap_or_default(), tools)
+}
+
+fn package_manager_in(path_env: &str, tools: &[&str]) -> Option<PathBuf> {
+    tools.iter().find_map(|tool| {
+        path_env
+            .split(':')
+            .map(|dir| Path::new(dir).join(tool))
+            .find(|path| path.is_file())
+    })
+}
+
 fn fetch(tool: &Path, url: &str, out: &Path) -> bool {
     let mut command = std::process::Command::new(tool);
     if tool
@@ -348,12 +364,49 @@ fn prepare(
 fn hand_off(path: &Path) -> Result<String, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if name.ends_with(".deb") || name.ends_with(".rpm") {
+        // The desktop way first: a registered package installer keeps its
+        // familiar window. Machines without one (a minimal desktop, or a GIO
+        // cache with no .deb/.rpm handler) got a dead-end GIO error here, so
+        // the package manager runs under pkexec instead, the same privilege
+        // boundary the tarball path already uses.
         let uri = gtk4::gio::File::for_path(path).uri();
-        gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE)
+        if gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE)
+            .is_ok()
+        {
+            return Ok(t(
+                "update.handed_to_installer",
+                "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
+            )
+            .to_string());
+        }
+        let tools: &[&str] = if name.ends_with(".deb") {
+            &["apt-get"]
+        } else {
+            &["dnf", "zypper", "yum"]
+        };
+        let manager = package_manager(tools).ok_or_else(|| {
+            t(
+                "update.no_installer",
+                "Không có ứng dụng hay trình cài gói nào trên máy cho gói này.",
+            )
+        })?;
+        // install -y reads the same on apt-get, dnf, yum and zypper.
+        let status = std::process::Command::new("pkexec")
+            .arg(&manager)
+            .args(["install", "-y"])
+            .arg(path)
+            .status()
             .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(t(
+                "update.install_failed",
+                "Bộ cài không chạy xong — thử lại từ trang phát hành.",
+            )
+            .to_string());
+        }
         return Ok(t(
-            "update.handed_to_installer",
-            "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
+            "update.installed",
+            "Đã cài bản mới. Khởi động lại IBus để dùng.",
         )
         .to_string());
     }
@@ -565,5 +618,31 @@ mod tests {
         // A truncated digest is not a match: it would pass any file.
         let short = format!("abcd  ibus-mangrs_1.3.5_amd64.deb\n");
         assert_eq!(checksum_for(&short, "ibus-mangrs_1.3.5_amd64.deb"), None);
+    }
+
+    #[test]
+    fn the_fallback_drives_the_first_package_manager_it_finds() {
+        let bin = std::env::temp_dir().join(format!("mangrs-test-pm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("dnf"), "").unwrap();
+        std::fs::write(bin.join("apt-get"), "").unwrap();
+        let path_env = bin.display().to_string();
+        assert_eq!(
+            package_manager_in(&path_env, &["apt-get"]),
+            Some(bin.join("apt-get")),
+            "the Debian family drives apt-get"
+        );
+        assert_eq!(
+            package_manager_in(&path_env, &["dnf", "zypper", "yum"]),
+            Some(bin.join("dnf")),
+            "the first tool on PATH wins"
+        );
+        assert_eq!(
+            package_manager_in(&path_env, &["zypper"]),
+            None,
+            "a missing manager is no manager"
+        );
+        let _ = std::fs::remove_dir_all(&bin);
     }
 }

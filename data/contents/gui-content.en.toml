@@ -995,6 +995,7 @@ bad_checksum = "The download does not match its checksum — deleted, nothing in
 handed_to_installer = "The package is open — confirm it in the system installer."
 unpack_failed = "The tarball could not be unpacked."
 install_failed = "The installer did not finish — try again from the release page."
+no_installer = "No desktop installer and no package manager for this package."
 installed = "The new version is installed. Restart IBus to use it."
 failed_title = "The update did not run"
 close = "Close"
