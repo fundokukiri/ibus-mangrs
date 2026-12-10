@@ -552,21 +552,29 @@ fn installed(window: &adw::ApplicationWindow, version: &str) {
     dialog.present(Some(window));
 }
 
-/// `ibus restart` first, then a new settings window: the running one exits with
-/// the old binary, so relaunching after the quit would race the single-instance
-/// lock. The delay lets this process disappear first.
+/// `ibus restart` first, then a new settings window: the running one exits
+/// with the old binary, and the relaunch must outlive this process — a
+/// thread would die with main() the moment the GTK loop quits — so a shell
+/// waits for this PID to disappear and then execs the window.
 fn restart_mangrs(window: &adw::ApplicationWindow) {
     let _ = std::process::Command::new("ibus").arg("restart").spawn();
-    let exe = std::env::current_exe().ok();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(1200));
-        if let Some(exe) = exe {
-            let _ = std::process::Command::new(exe).arg("-gui").spawn();
-        }
-    });
+    if let Some(exe) = std::env::current_exe().ok() {
+        let _ = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(relaunch_script(std::process::id(), &exe))
+            .spawn();
+    }
     if let Some(app) = window.application() {
         app.quit();
     }
+}
+
+/// The shell command that reopens the window once this process is gone.
+fn relaunch_script(pid: u32, exe: &Path) -> String {
+    format!(
+        "while kill -0 {pid} 2>/dev/null; do sleep 0.1; done; exec '{}' -gui",
+        exe.display()
+    )
 }
 
 /// The one way out of a failed update: the page that lists every file.
@@ -729,5 +737,15 @@ mod tests {
         );
         assert_eq!(percent_in("no meter here"), None);
         assert_eq!(percent_in("%"), None);
+    }
+
+    #[test]
+    fn the_relaunch_waits_for_this_process_to_disappear() {
+        let script = relaunch_script(1234, Path::new("/usr/bin/ibus-engine-mangrs"));
+        assert_eq!(
+            script,
+            "while kill -0 1234 2>/dev/null; do sleep 0.1; done; exec '/usr/bin/ibus-engine-mangrs' -gui",
+            "the wait is on this pid and the window is exec'd, not kept as a child"
+        );
     }
 }
