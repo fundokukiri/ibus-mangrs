@@ -2985,11 +2985,11 @@ impl Engine {
         }]
     }
 
-    /// The state-B next-word list for the pair `(prev, last)` — the fused
-    /// stupid-backoff ranking of [`scoring::fused_state_b`]: the pair's
-    /// trigram rows lead (or the last word's bigram rows when no pair is
-    /// known), the last word's bigram rows back off at 0.4, and the model's
-    /// unigram stream fills at 0.16. Surfaces only, capped. Empty when
+    /// The state-B next-word list for the pair `(prev, last)` — the
+    /// interpolated Kneser-Ney ranking of [`scoring::fused_state_b`]: the
+    /// pair's trigram rows lead (or the last word's bigram rows when no
+    /// pair is known), and the lower tiers join through each tier's gamma,
+    /// down to the model's unigram stream. Surfaces only, capped. Empty when
     /// there is no model, the last word is not a model token, or nothing
     /// follows it — the strip then goes quiet.
     fn state_b_candidates(&self, prev: Option<&str>, last: &str) -> Vec<String> {

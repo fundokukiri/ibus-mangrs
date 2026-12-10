@@ -11,7 +11,7 @@
 //!
 //! Replaced stupid backoff (0.4 and 0.16 multipliers) on measured grounds: on
 //! the shipped 100 MB model this interpolation lifted held-out two-word top-5
-//! from 37.09 to 37.70 percent (+0.87) and top-3 by +0.63, while one-word
+//! from 37.09 to 37.96 percent (+0.87) and top-3 by +0.63, while one-word
 //! context moved less than 0.1. The discounts are estimated once at model
 //! open from count-of-counts, never per keystroke.
 //!
@@ -52,8 +52,8 @@ fn discount(count: u32, disc: &[f64; 3]) -> f64 {
 ///
 /// `surface_cmp` breaks score ties by name. The lift closure turns the pick
 /// counts into a multiplicative bonus; it is deliberately not applied to
-/// candidates that only reach the list through backoff, whose score carries
-/// no context meaning.
+/// candidates that only reach the list through the unigram stream, whose
+/// score carries no context meaning.
 pub(crate) fn fused_state_b(
     ctx: Tier<'_>,
     backoff: Tier<'_>,
@@ -241,13 +241,56 @@ mod tests {
     #[test]
     fn a_context_word_beats_a_much_more_frequent_backoff_word() {
         // The failure this rewrite exists for: z is seen 1000 times after the
-        // last word, y only once after the pair. Under the old 0.4 tier
-        // multiplier z won and the strip suggested the wrong word.
+        // last word, y twice after the pair. Under the old 0.4 tier
+        // multiplier z won and the strip suggested the wrong word. The
+        // discounts are the fallback both shipped models run under (their
+        // n-gram sections carry no count-1 rows), and count 2 is where the
+        // context word starts winning: the next test pins the other side.
+        let ctx_rows = [(Y, 2)];
+        let backoff_rows = [(Z, 1000)];
+        let out = fused_state_b(
+            tier(&ctx_rows, 2.0, crate::predict::DISCOUNT_FALLBACK),
+            tier(&backoff_rows, 1000.0, crate::predict::DISCOUNT_FALLBACK),
+            uni(&[], 1.0),
+            cmp,
+            |_| 1.0,
+            5,
+        );
+        assert_eq!(out.first(), Some(&Y), "the context word leads");
+    }
+
+    #[test]
+    fn a_count_one_context_row_still_loses_to_a_frequent_backoff_word() {
+        // The boundary above: with D1 0.75 a count-1 context row keeps only
+        // a quarter of the mass and gamma 0.75 hands the frequent word
+        // nearly all of it. No shipped model can produce such a row; a
+        // model packed with trigram_min = 1 would.
         let ctx_rows = [(Y, 1)];
         let backoff_rows = [(Z, 1000)];
         let out = fused_state_b(
-            tier(&ctx_rows, 1.0, HALF),
-            tier(&backoff_rows, 1000.0, HALF),
+            tier(&ctx_rows, 1.0, crate::predict::DISCOUNT_FALLBACK),
+            tier(&backoff_rows, 1000.0, crate::predict::DISCOUNT_FALLBACK),
+            uni(&[], 1.0),
+            cmp,
+            |_| 1.0,
+            5,
+        );
+        assert_eq!(out.first(), Some(&Z), "the frequent backoff word wins");
+    }
+
+    #[test]
+    fn a_model_with_estimated_bigram_discounts_still_keeps_the_context_word() {
+        // The third model generation packs the bigram section with count-1
+        // rows, so the bigram order estimates its discounts from the file
+        // (D1/D2/D3+ = 0.698/1.209/1.023) instead of the fallback. The
+        // context tier stays on the trigram fallback, and a minimum-count
+        // trigram row keeps the top over the most frequent bigram word.
+        let v3_bigram: [f64; 3] = [0.698, 1.209, 1.023];
+        let ctx_rows = [(Y, 3)];
+        let backoff_rows = [(Z, 1000)];
+        let out = fused_state_b(
+            tier(&ctx_rows, 3.0, crate::predict::DISCOUNT_FALLBACK),
+            tier(&backoff_rows, 1000.0, v3_bigram),
             uni(&[], 1.0),
             cmp,
             |_| 1.0,
