@@ -10,6 +10,7 @@
 //! under `pkexec`. Nothing here executes an unverified byte.
 
 use super::*;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -154,21 +155,65 @@ fn package_manager_in(path_env: &str, tools: &[&str]) -> Option<PathBuf> {
     })
 }
 
-fn fetch(tool: &Path, url: &str, out: &Path) -> bool {
+/// The last percentage a downloader's meter line carries: curl's
+/// `#### 43.5%` and wget's `43% [==> ]` both end the number at `%`.
+fn percent_in(text: &str) -> Option<f64> {
+    let at = text.rfind('%')?;
+    let mut start = at;
+    while start > 0 {
+        let byte = text.as_bytes()[start - 1];
+        if byte.is_ascii_digit() || byte == b'.' {
+            start -= 1;
+        } else {
+            break;
+        }
+    }
+    text[start..at].parse().ok()
+}
+
+/// Download, reporting the meter's percentage when the tool draws one. The
+/// stderr pipe is read while the child runs: the meter keeps it busy, so the
+/// blocking read returns as the downloader writes, and the EOF after the
+/// child exits ends the loop before wait() reaps the status.
+fn fetch(tool: &Path, url: &str, out: &Path, progress: &dyn Fn(f64)) -> bool {
     let mut command = std::process::Command::new(tool);
     if tool
         .file_name()
         .is_some_and(|name| name.to_string_lossy() == "curl")
     {
-        command.args(["-fsSL", "--retry", "2", "-o"]);
+        // -s would silence the meter too; -# draws one the parser reads.
+        command.args(["-fSL", "--retry", "2", "-#", "-o"]);
     } else {
-        command.args(["-q", "-O"]);
+        command.args(["-O"]);
     }
     command
-        .arg(out)
-        .arg(url)
-        .status()
-        .is_ok_and(|status| status.success())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    let mut child = match command.arg(out).arg(url).spawn() {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+    let Some(mut meter) = child.stderr.take() else {
+        return child.wait().is_ok_and(|status| status.success());
+    };
+    let mut seen = 0.0;
+    let mut buf = [0u8; 512];
+    loop {
+        match meter.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                if let Some(p) = percent_in(&String::from_utf8_lossy(&buf[..n])) {
+                    if p > seen {
+                        seen = p;
+                        progress(p);
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    child.wait().is_ok_and(|status| status.success())
 }
 
 fn sha256_of(path: &Path) -> Option<String> {
@@ -195,6 +240,7 @@ fn workspace() -> Option<PathBuf> {
 }
 
 enum Step {
+    Progress(f64),
     Done(String),
     Failed(String),
 }
@@ -236,6 +282,8 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
     let status = gtk4::Label::new(Some(&t("update.installing_step", "Đang tải gói cài…")));
     status.set_xalign(0.0);
     content.append(&status);
+    let bar = gtk4::ProgressBar::new();
+    content.append(&bar);
     let cancel = gtk4::Button::with_label(&t("update.later", "Hủy"));
     content.append(&cancel);
     dialog.set_child(Some(&content));
@@ -256,7 +304,11 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
     let work_for_poll = work.clone();
     let version_for_poll = version.clone();
     std::thread::spawn(move || {
-        let result = prepare(format, &version, &work, &stopped);
+        let meter_tx = tx.clone();
+        let meter = move |p: f64| {
+            let _ = meter_tx.send(Step::Progress(p));
+        };
+        let result = prepare(format, &version, &work, &stopped, &meter);
         let _ = tx.send(match result {
             Ok(path) => Step::Done(path.display().to_string()),
             Err(why) => Step::Failed(why),
@@ -265,29 +317,45 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
 
     let window_for_poll = window.clone();
     let dialog_for_poll = dialog.clone();
+    let status_for_poll = status.clone();
+    let bar_for_poll = bar.clone();
     gtk4::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
-        match rx.try_recv() {
-            Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
-            Ok(Step::Done(path)) => {
-                dialog_for_poll.close();
-                match hand_off(Path::new(&path)) {
-                    Ok(_) => {
-                        // Installed: the copy under /tmp has done its job.
-                        let _ = std::fs::remove_dir_all(&work_for_poll);
-                        installed(&window_for_poll, &version_for_poll);
-                    }
-                    Err(why) => failed(&window_for_poll, &why, &url),
+        // Drain the queue so a chatty meter cannot lag the dialog behind
+        // the download; the terminal states end the poll.
+        loop {
+            match rx.try_recv() {
+                Ok(Step::Progress(p)) => {
+                    bar_for_poll.set_fraction(p / 100.0);
+                    status_for_poll.set_text(&format!(
+                        "{} {:.0}%",
+                        t("update.installing_step", "Đang tải gói cài…"),
+                        p
+                    ));
                 }
-                gtk4::glib::ControlFlow::Break
-            }
-            Ok(Step::Failed(why)) => {
-                dialog_for_poll.close();
-                failed(&window_for_poll, &why, &url);
-                gtk4::glib::ControlFlow::Break
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                dialog_for_poll.close();
-                gtk4::glib::ControlFlow::Break
+                Ok(Step::Done(path)) => {
+                    dialog_for_poll.close();
+                    match hand_off(Path::new(&path)) {
+                        Ok(_) => {
+                            // Installed: the copy under /tmp has done its job.
+                            let _ = std::fs::remove_dir_all(&work_for_poll);
+                            installed(&window_for_poll, &version_for_poll);
+                        }
+                        Err(why) => failed(&window_for_poll, &why, &url),
+                    }
+                    return gtk4::glib::ControlFlow::Break;
+                }
+                Ok(Step::Failed(why)) => {
+                    dialog_for_poll.close();
+                    failed(&window_for_poll, &why, &url);
+                    return gtk4::glib::ControlFlow::Break;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    return gtk4::glib::ControlFlow::Continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    dialog_for_poll.close();
+                    return gtk4::glib::ControlFlow::Break;
+                }
             }
         }
     });
@@ -305,6 +373,7 @@ fn prepare(
     version: &str,
     work: &Path,
     stopped: &AtomicBool,
+    progress: &dyn Fn(f64),
 ) -> Result<PathBuf, String> {
     let tool = downloader().ok_or_else(|| {
         t(
@@ -317,7 +386,8 @@ fn prepare(
     let _ = std::fs::remove_file(&package);
     let sums_path = work.join("SHA256SUMS");
     let sums_url = asset_url(version, "SHA256SUMS");
-    if !fetch(&tool, &sums_url, &sums_path) {
+    let noop = |_: f64| {};
+    if !fetch(&tool, &sums_url, &sums_path, &noop) {
         return Err(t(
             "update.no_checksums",
             "Bản phát hành này chưa có danh sách mã kiểm tra, nên không cài tự động.",
@@ -333,7 +403,7 @@ fn prepare(
             "Bản phát hành này không có gói cho máy của bạn.",
         )
     })?;
-    if !fetch(&tool, &asset_url(version, &name), &package) {
+    if !fetch(&tool, &asset_url(version, &name), &package, progress) {
         return Err(t(
             "update.download_failed",
             "Tải gói cài thất bại — kiểm tra mạng rồi thử lại.",
@@ -644,5 +714,20 @@ mod tests {
             "a missing manager is no manager"
         );
         let _ = std::fs::remove_dir_all(&bin);
+    }
+
+    #[test]
+    fn the_meter_parser_reads_both_downloaders() {
+        assert_eq!(
+            percent_in("######################################## 100.0%"),
+            Some(100.0)
+        );
+        assert_eq!(percent_in(" 3450K .......... 43% 1.2M 3s"), Some(43.0));
+        assert_eq!(
+            percent_in("curl: (22) The requested URL returned error: 404"),
+            None
+        );
+        assert_eq!(percent_in("no meter here"), None);
+        assert_eq!(percent_in("%"), None);
     }
 }

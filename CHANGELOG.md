@@ -8,7 +8,13 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
-Cập nhật tự động không còn dừng chết trên máy thiếu trình cài gói.
+Cập nhật tự động không còn dừng chết trên máy thiếu trình cài gói, và hộp thoại tải hiện tiến
+độ phần trăm.
+
+### Thay đổi
+
+- **Hộp thoại tải bản mới có thanh tiến trình:** phần trăm đọc từ meter của curl hoặc wget khi
+  đang tải, thay cho một dòng chữ tĩnh.
 
 ### Sửa lỗi
 
