@@ -3001,17 +3001,14 @@ impl Engine {
         };
         let bigram_rows: Vec<(u32, u32)> = model.bigram_iter(id2).collect();
         let bigram_total: u32 = bigram_rows.iter().map(|(_, c)| c).sum();
+        let disc_bigram = model.discounts(2);
+        let disc_trigram = model.discounts(3);
         // The pair's trigram rows take the context seat when they exist;
         // otherwise the bigram rows are the context tier and no backoff
         // tier exists (the evaluator's one-token shape).
         let pair = prev
             .and_then(|w| model.id_of(w))
             .map(|id1| model.trigram_iter(id1, id2).collect::<Vec<(u32, u32)>>());
-        let uni_factor = if pair.as_ref().is_some_and(|rows| !rows.is_empty()) {
-            scoring::BACKOFF2
-        } else {
-            scoring::BACKOFF
-        };
         let (ctx, backoff) = match &pair {
             Some(rows) if !rows.is_empty() => {
                 let total: u32 = rows.iter().map(|(_, c)| c).sum();
@@ -3019,12 +3016,12 @@ impl Engine {
                     scoring::Tier {
                         rows,
                         total: total as f64,
-                        factor: 1.0,
+                        disc: disc_trigram,
                     },
                     scoring::Tier {
                         rows: &bigram_rows,
                         total: bigram_total as f64,
-                        factor: scoring::BACKOFF,
+                        disc: disc_bigram,
                     },
                 )
             }
@@ -3032,12 +3029,12 @@ impl Engine {
                 scoring::Tier {
                     rows: &bigram_rows,
                     total: bigram_total as f64,
-                    factor: 1.0,
+                    disc: disc_bigram,
                 },
                 scoring::Tier {
                     rows: &[],
                     total: 1.0,
-                    factor: 0.0,
+                    disc: crate::predict::DISCOUNT_FALLBACK,
                 },
             ),
         };
@@ -3051,7 +3048,6 @@ impl Engine {
                 order: model.uni_order(),
                 count: |id| model.unigram(id),
                 total: model.uni_total() as f64,
-                factor: uni_factor,
             },
             |x, y| model.surface(x).cmp(model.surface(y)),
             lift,

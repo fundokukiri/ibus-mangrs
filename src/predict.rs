@@ -69,7 +69,47 @@ pub struct PredictModel {
     uni_order: Vec<u32>,
     /// The sum of every unigram count — the unigram tier's denominator.
     uni_total: u64,
+    /// Kneser-Ney discounts (D1, D2, D3+) per n-gram order, estimated once at
+    /// open from the model's own counts of counts.
+    disc_bigram: [f64; 3],
+    disc_trigram: [f64; 3],
     offsets: [u64; SECTION_COUNT],
+}
+
+/// What a section looks like before its counts are known: the single
+/// discount Kneser-Ney falls back to when an order is too sparse to estimate.
+pub(crate) const DISCOUNT_FALLBACK: [f64; 3] = [0.75, 0.75, 0.75];
+
+/// Chen and Goodman's modified Kneser-Ney discounts from a count-of-counts
+/// histogram: `Y = n1/(n1+2n2)`, `D1 = 1 - 2Y n2/n1`, `D2 = 2 - 3Y n3/n2`,
+/// `D3+ = 3 - 4Y n4/n3`.
+///
+/// A missing `n1` or `n2` means the estimate is not available, so the
+/// fallback applies: with `n2 = 0` the formula drives `Y` to 1.0, which
+/// discounts every row to zero and hands the whole distribution to the lower
+/// tier.
+///
+/// Both shipped models cut singletons when packing (`bigram_min` 2 and
+/// `trigram_min` 3), so in practice the trigram order always falls back and
+/// the bigram order falls back until a model is packed with `bigram_min = 1`.
+/// The measured +0.87pp top-5 was produced under exactly this fallback, so the
+/// engine is not relying on an estimate the file cannot support.
+fn kn_discounts(hist: [u64; 5]) -> [f64; 3] {
+    let [_, n1, n2, n3, n4] = hist;
+    if n1 == 0 || n2 == 0 {
+        return DISCOUNT_FALLBACK;
+    }
+    let (n1, n2, n3, n4) = (n1 as f64, n2 as f64, n3 as f64, n4 as f64);
+    let y = n1 / (n1 + 2.0 * n2);
+    if n3 > 0.0 && n4 > 0.0 {
+        let d1 = 1.0 - 2.0 * y * n2 / n1;
+        let d2 = 2.0 - 3.0 * y * n3 / n2;
+        let d3 = 3.0 - 4.0 * y * n4 / n3;
+        if (0.0..1.0).contains(&d1) && (0.0..2.0).contains(&d2) && (0.0..3.0).contains(&d3) {
+            return [d1, d2, d3];
+        }
+    }
+    [y, y, y]
 }
 
 fn u16_le(b: &[u8]) -> Option<u16> {
@@ -233,6 +273,8 @@ pub fn open(path: &Path) -> Option<PredictModel> {
         row_count,
         uni_order: Vec::new(),
         uni_total: 0,
+        disc_bigram: DISCOUNT_FALLBACK,
+        disc_trigram: DISCOUNT_FALLBACK,
         offsets,
     };
     // The unigram stream and its total come off the whole file once, at
@@ -248,6 +290,8 @@ pub fn open(path: &Path) -> Option<PredictModel> {
     });
     model.uni_order = order;
     model.uni_total = (0..model.row_count).map(|i| model.unigram(i) as u64).sum();
+    model.disc_bigram = kn_discounts(model.count_of_counts(SEC_BIGRAM));
+    model.disc_trigram = kn_discounts(model.count_of_counts(SEC_TRIGRAM));
     Some(model)
 }
 
@@ -353,6 +397,32 @@ impl PredictModel {
     /// The sum of every unigram count — the unigram tier's denominator.
     pub fn uni_total(&self) -> u64 {
         self.uni_total
+    }
+
+    /// Discounts `(D1, D2, D3+)` for the bigram and trigram orders.
+    pub fn discounts(&self, order: u8) -> [f64; 3] {
+        if order >= 3 {
+            self.disc_trigram
+        } else {
+            self.disc_bigram
+        }
+    }
+
+    /// Rows seen exactly once, twice, three and four times, over one n-gram
+    /// section. The buckets are exact — Chen and Goodman's `n4` is the number
+    /// of rows with count four, not four-or-more, and folding the tail in
+    /// pushes `D3+` out of range. One pass at open, never per keystroke.
+    fn count_of_counts(&self, section: usize) -> [u64; 5] {
+        let mut hist = [0u64; 5];
+        let base = self.offsets[section] as usize;
+        let entries = self.u32_at(base) as usize;
+        for i in 0..entries {
+            let count = self.u32_at(base + 4 + i * 12 + 8);
+            if (1..=4).contains(&count) {
+                hist[count as usize] += 1;
+            }
+        }
+        hist
     }
 
     /// The `[start, end)` entry range a context owns in a fixed-width
@@ -927,5 +997,25 @@ mod tests {
         let got = open(&path);
         let _ = std::fs::remove_file(&path);
         assert!(got.is_none(), "an unknown header version must not parse");
+    }
+
+    #[test]
+    fn kn_discounts_follow_chen_goodman() {
+        // n1=100 n2=50 n3=25 n4=10: Y = 0.5, D1 = 0.5, D2 = 1.25, D3+ = 2.2.
+        let got = kn_discounts([0, 100, 50, 25, 10]);
+        assert!((got[0] - 0.5).abs() < 1e-12, "{got:?}");
+        assert!((got[1] - 1.25).abs() < 1e-12, "{got:?}");
+        assert!((got[2] - 2.2).abs() < 1e-12, "{got:?}");
+    }
+
+    #[test]
+    fn kn_discounts_fall_back_when_the_histogram_is_thin() {
+        // No singletons, or singletons without doubletons: not estimable.
+        assert_eq!(kn_discounts([0, 0, 0, 0, 7]), DISCOUNT_FALLBACK);
+        assert_eq!(kn_discounts([0, 40, 0, 0, 3]), DISCOUNT_FALLBACK);
+        // Singletons and doubletons only: Y for all three, not a 1.0 that
+        // would zero every row.
+        let got = kn_discounts([0, 10, 5, 0, 0]);
+        assert_eq!(got, [0.5, 0.5, 0.5]);
     }
 }

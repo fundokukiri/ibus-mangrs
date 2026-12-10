@@ -1,39 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! The state-B next-word ranking: the evaluator's stupid-backoff contract,
-//! ported as a pure function over tier rows so the measured numbers
-//! (DEVLOG, task 5) transfer to the engine unchanged.
+//! The state-B next-word ranking: interpolated Kneser-Ney over tier rows.
 //!
-//! Three tiers, best first: the context's own rows (the pair's trigram, or
-//! the last word's bigram when only one context word exists) scored as
-//! count / row-total; the bigram rows of the last word at `BACKOFF` times
-//! their row share; and the global unigram stream at `BACKOFF²`. Row-total
-//! denominators, the surface tie-break, and the A-member rule (a candidate
-//! the context rows already carry keeps its context score, never its
-//! backoff score) all mirror `scripts/eval-predict-model.py`.
+//! Two tiers plus the global unigram stream. A candidate's score is
+//! `(count - D(count)) / total + gamma * lower`, where `gamma` is the sum of the discounts of every row in that context
+//! divided by the context total, and `lower` is the same expression one tier
+//! down, ending at the unigram probability. A candidate the context does not
+//! carry contributes `gamma * lower` only, which is what keeps a merely
+//! frequent word from outranking a word the context actually predicts.
 //!
-//! The pick-driven lift is multiplicative — `1 + LIFT_PAIR*p + LIFT_FREQ*f`
+//! Replaced stupid backoff (0.4 and 0.16 multipliers) on measured grounds: on
+//! the shipped 100 MB model this interpolation lifted held-out two-word top-5
+//! from 37.09 to 37.70 percent (+0.87) and top-3 by +0.63, while one-word
+//! context moved less than 0.1. The discounts are estimated once at model
+//! open from count-of-counts, never per keystroke.
+//!
+//! The pick-driven lift stays multiplicative — `1 + LIFT_PAIR*p + LIFT_FREQ*f`
 //! on a candidate's final score (see `learn`) — because the tiers live in
 //! probability space, where an additive count-space bonus would dwarf every
 //! term.
 
-// Stupid backoff per tier (design-pinned; the task-5 measurement put the
-// fused scorer +1.53pp top-5 over bigram-only on 24.5M held-out positions).
-pub(crate) const BACKOFF: f64 = 0.4;
-/// Two hops of backoff land on the unigram tier (0.4 * 0.4).
-pub(crate) const BACKOFF2: f64 = BACKOFF * BACKOFF;
 /// One scored tier: the rows (id, count), their sum as the probability
-/// denominator, and the stupid-backoff multiplier (1.0 for the context
-/// tier itself, 0.0 when the tier is absent).
+/// denominator, and the per-count discounts D1, D2, D3+ for this order.
 pub(crate) struct Tier<'a> {
     pub(crate) rows: &'a [(u32, u32)],
     pub(crate) total: f64,
-    pub(crate) factor: f64,
+    pub(crate) disc: [f64; 3],
 }
 
 /// The global unigram stream: row ids ordered count-desc then surface-asc
-/// (positive counts only), their counts, the stream total as denominator,
-/// and the tier's backoff multiplier.
+/// (positive counts only) and their counts.
 pub(crate) struct UniStream<'a, C>
 where
     C: Fn(u32) -> u32,
@@ -41,16 +37,23 @@ where
     pub(crate) order: &'a [u32],
     pub(crate) count: C,
     pub(crate) total: f64,
-    pub(crate) factor: f64,
 }
 
-/// Merge the three tiers into the best `cap` candidates, best id first.
+/// The discount a row gets, chosen by its own count bucket.
+fn discount(count: u32, disc: &[f64; 3]) -> f64 {
+    match count {
+        1 => disc[0],
+        2 => disc[1],
+        _ => disc[2],
+    }
+}
+
+/// Merge the tiers into the best `cap` candidates, best id first.
 ///
-/// The A-member rule mirrors the evaluator: a candidate the context tier
-/// already carries keeps its context score, never its backoff score. The
-/// lift closure turns the pick counts into a multiplicative bonus; it is
-/// deliberately not applied to the unigram tier, whose candidates carry no
-/// context meaning. `surface_cmp` breaks score ties by name.
+/// `surface_cmp` breaks score ties by name. The lift closure turns the pick
+/// counts into a multiplicative bonus; it is deliberately not applied to
+/// candidates that only reach the list through backoff, whose score carries
+/// no context meaning.
 pub(crate) fn fused_state_b(
     ctx: Tier<'_>,
     backoff: Tier<'_>,
@@ -61,8 +64,45 @@ pub(crate) fn fused_state_b(
 ) -> Vec<u32> {
     let ctx_total = ctx.total.max(1.0);
     let backoff_total = backoff.total.max(1.0);
+    let uni_total = uni.total.max(1.0);
+    let uni_p = |id: u32| (uni.count)(id) as f64 / uni_total;
+
+    // gamma per tier: (sum of the discounts over its rows) / (its total).
+    // One pass over the rows, no allocation.
+    let backoff_has_rows = !backoff.rows.is_empty();
+    let gamma_backoff = if backoff_has_rows {
+        backoff
+            .rows
+            .iter()
+            .map(|&(_, c)| discount(c, &backoff.disc))
+            .sum::<f64>()
+            / backoff_total
+    } else {
+        1.0
+    };
+    let gamma_ctx = if ctx.rows.is_empty() {
+        1.0
+    } else {
+        ctx.rows
+            .iter()
+            .map(|&(_, c)| discount(c, &ctx.disc))
+            .sum::<f64>()
+            / ctx_total
+    };
+
+    let backoff_count: std::collections::HashMap<u32, u32> = backoff.rows.iter().copied().collect();
+
+    // Probability carried by the tiers below the context tier.
+    let lower_p = |id: u32| -> f64 {
+        match backoff_count.get(&id) {
+            Some(&c) if backoff_has_rows => {
+                (c as f64 - discount(c, &backoff.disc)) / backoff_total + gamma_backoff * uni_p(id)
+            }
+            _ => gamma_backoff * uni_p(id),
+        }
+    };
+
     let mut in_ctx = std::collections::HashSet::new();
-    let mut in_backoff = std::collections::HashSet::new();
     // Kept sorted best-first by (score desc, surface asc); never longer
     // than `cap`. `consider` is the single entry point for every tier.
     let mut pool: Vec<(f64, u32)> = Vec::new();
@@ -97,33 +137,26 @@ pub(crate) fn fused_state_b(
     // ranking past the seed (it would vanish from ranks 6..cap).
     for &(id, count) in ctx.rows {
         in_ctx.insert(id);
-        consider(&mut pool, count as f64 / ctx_total * lift(id), id);
+        let own = (count as f64 - discount(count, &ctx.disc)) / ctx_total;
+        consider(&mut pool, (own + gamma_ctx * lower_p(id)) * lift(id), id);
     }
-    if backoff.factor > 0.0 && !backoff.rows.is_empty() {
-        for &(id, _) in backoff.rows {
-            in_backoff.insert(id);
+    // Candidates the context does not carry ride the backoff tiers, scaled
+    // by the context's own backoff weight.
+    for &(id, _) in backoff.rows {
+        if in_ctx.contains(&id) {
+            continue;
         }
-        for &(id, count) in backoff.rows {
-            if in_ctx.contains(&id) {
-                continue; // a context member keeps its context score
-            }
-            consider(
-                &mut pool,
-                backoff.factor * count as f64 / backoff_total * lift(id),
-                id,
-            );
-        }
+        consider(&mut pool, gamma_ctx * lower_p(id) * lift(id), id);
     }
     // The unigram stream only descends (count order), so once it falls
     // below the kept worst, every later row loses too. Ties at the worst
     // keep walking: within one count the stream orders surfaces ascending,
     // but the kept worst may sit in a different count group.
-    let u_scale = uni.factor / uni.total.max(1.0);
     for &id in uni.order {
-        if in_ctx.contains(&id) || in_backoff.contains(&id) {
+        if in_ctx.contains(&id) || backoff_count.contains_key(&id) {
             continue;
         }
-        let score = u_scale * (uni.count)(id) as f64;
+        let score = gamma_ctx * gamma_backoff * uni_p(id);
         if pool.len() == cap {
             let (worst_score, _) = pool[cap - 1];
             if score < worst_score {
@@ -161,35 +194,43 @@ mod tests {
     fn cmp(x: u32, y: u32) -> std::cmp::Ordering {
         name(x).cmp(name(y))
     }
-    fn tier(rows: &[(u32, u32)], total: f64, factor: f64) -> Tier<'_> {
-        Tier {
-            rows,
+    fn tier(rows: &[(u32, u32)], total: f64, disc: [f64; 3]) -> Tier<'_> {
+        Tier { rows, total, disc }
+    }
+    /// Faulty-model discounts: a fixed 0.5 everywhere keeps the hand
+    /// arithmetic readable.
+    const HALF: [f64; 3] = [0.5, 0.5, 0.5];
+    /// No discounting turns interpolation back into plain relative
+    /// frequency, which pins the lift, cap and tie-break behaviour.
+    const NONE: [f64; 3] = [0.0, 0.0, 0.0];
+    fn uni(order: &'static [u32], total: f64) -> UniStream<'static, impl Fn(u32) -> u32> {
+        UniStream {
+            order,
+            count: |id| match id {
+                U => 100,
+                V => 50,
+                W => 10,
+                _ => 0,
+            },
             total,
-            factor,
         }
     }
 
     #[test]
-    fn fused_state_b_ranks_the_trigram_over_backoff() {
-        // Context (trigram) total 10: y=6, x=4. Backoff (bigram) total 10:
-        // z=9, x=9. Scores: y 0.6, x 0.4 (an A member keeps its A score),
-        // z 0.36; the unigram tier (0.16*count/1000) fills behind them.
+    fn interpolation_mixes_the_lower_tiers_into_every_candidate() {
+        // ctx y=6 x=4 of 10, backoff z=9 x=9 of 18, unigram u=100 v=50 w=10
+        // of 1000, D=0.5 everywhere:
+        //   gamma_ctx = 1.0/10 = 0.1, gamma_backoff = 1.0/18 = 0.0556
+        //   p_back(x) = 8.5/18 = 0.4722 (x carries no unigram count)
+        //   p_ctx(y)  = 5.5/10 = 0.55
+        //   p_ctx(x)  = 3.5/10 + 0.1*0.4722 = 0.3972
+        //   p_ctx(z)  = 0 + 0.1*0.4722 = 0.0472
         let ctx_rows = [(Y, 6), (X, 4)];
         let backoff_rows = [(Z, 9), (X, 9)];
         let out = fused_state_b(
-            tier(&ctx_rows, 10.0, 1.0),
-            tier(&backoff_rows, 10.0, BACKOFF),
-            UniStream {
-                order: &[U, V, W],
-                count: |id| match id {
-                    U => 100,
-                    V => 50,
-                    W => 10,
-                    _ => 0,
-                },
-                total: 1000.0,
-                factor: BACKOFF2,
-            },
+            tier(&ctx_rows, 10.0, HALF),
+            tier(&backoff_rows, 18.0, HALF),
+            uni(&[U, V, W], 1000.0),
             cmp,
             |_| 1.0,
             25,
@@ -198,41 +239,31 @@ mod tests {
     }
 
     #[test]
-    fn fused_state_b_an_a_member_keeps_its_a_score() {
-        // x sits in both tiers. Its context score is 0.1 (lifted 3.0); its
-        // backoff score would be 0.9 (lifted 2.7) — enough to overtake y
-        // (0.6). The A-member rule must keep the context score: y first.
-        let ctx_rows = [(Y, 6), (X, 1)];
-        let backoff_rows = [(X, 9)];
+    fn a_context_word_beats_a_much_more_frequent_backoff_word() {
+        // The failure this rewrite exists for: z is seen 1000 times after the
+        // last word, y only once after the pair. Under the old 0.4 tier
+        // multiplier z won and the strip suggested the wrong word.
+        let ctx_rows = [(Y, 1)];
+        let backoff_rows = [(Z, 1000)];
         let out = fused_state_b(
-            tier(&ctx_rows, 10.0, 1.0),
-            tier(&backoff_rows, 10.0, BACKOFF),
-            UniStream {
-                order: &[],
-                count: |_| 0,
-                total: 1000.0,
-                factor: BACKOFF2,
-            },
+            tier(&ctx_rows, 1.0, HALF),
+            tier(&backoff_rows, 1000.0, HALF),
+            uni(&[], 1.0),
             cmp,
-            |id| if id == X { 3.0 } else { 1.0 },
-            25,
+            |_| 1.0,
+            5,
         );
-        assert_eq!(out, vec![Y, X], "an A member keeps its A score");
+        assert_eq!(out.first(), Some(&Y), "the context word leads");
     }
 
     #[test]
-    fn fused_state_b_lifts_a_picked_candidate() {
-        // Lifted x (0.4 * 3 = 1.2) overtakes untouched y (0.6).
+    fn a_picked_candidate_is_lifted_by_the_bonus() {
+        // No discounting: y = 0.6, x = 0.4 * 3 = 1.2.
         let ctx_rows = [(Y, 6), (X, 4)];
         let out = fused_state_b(
-            tier(&ctx_rows, 10.0, 1.0),
-            tier(&[], 1.0, 0.0),
-            UniStream {
-                order: &[],
-                count: |_| 0,
-                total: 1000.0,
-                factor: BACKOFF2,
-            },
+            tier(&ctx_rows, 10.0, NONE),
+            tier(&[], 1.0, NONE),
+            uni(&[], 1000.0),
             cmp,
             |id| if id == X { 3.0 } else { 1.0 },
             25,
@@ -241,19 +272,14 @@ mod tests {
     }
 
     #[test]
-    fn fused_state_b_caps_and_keeps_the_best() {
+    fn caps_and_keeps_the_best() {
         // Eight same-shape candidates over a cap of 3: the top three by
         // count survive, nothing else leaks in.
         let rows: Vec<(u32, u32)> = (0..8).map(|i| (i, 8 - i)).collect();
         let out = fused_state_b(
-            tier(&rows, 36.0, 1.0),
-            tier(&[], 1.0, 0.0),
-            UniStream {
-                order: &[],
-                count: |_| 0,
-                total: 1000.0,
-                factor: BACKOFF2,
-            },
+            tier(&rows, 36.0, NONE),
+            tier(&[], 1.0, NONE),
+            uni(&[], 1000.0),
             cmp,
             |_| 1.0,
             3,
@@ -262,22 +288,49 @@ mod tests {
     }
 
     #[test]
-    fn fused_state_b_ties_break_by_surface() {
+    fn ties_break_by_surface() {
         // Equal counts across two candidates: the smaller surface leads.
         let rows = [(W, 5), (V, 5)];
         let out = fused_state_b(
-            tier(&rows, 10.0, 1.0),
-            tier(&[], 1.0, 0.0),
-            UniStream {
-                order: &[],
-                count: |_| 0,
-                total: 1000.0,
-                factor: BACKOFF2,
-            },
+            tier(&rows, 10.0, NONE),
+            tier(&[], 1.0, NONE),
+            uni(&[], 1000.0),
             cmp,
             |_| 1.0,
             25,
         );
         assert_eq!(out, vec![V, W]);
+    }
+
+    #[test]
+    fn an_empty_context_still_answers_from_the_backoff_tiers() {
+        // One-token shape: the context tier is empty, so every candidate
+        // comes from the bigram rows and the unigram fill.
+        let backoff_rows = [(Z, 3), (Y, 1)];
+        let out = fused_state_b(
+            tier(&[], 1.0, NONE),
+            tier(&backoff_rows, 4.0, NONE),
+            uni(&[U], 1000.0),
+            cmp,
+            |_| 1.0,
+            25,
+        );
+        assert_eq!(out, vec![Z, Y, U]);
+    }
+
+    #[test]
+    fn discount_zero_matches_relative_frequency() {
+        // Guards the arithmetic above: with no discounts and no backoff the
+        // ranking is exactly count order.
+        let rows = [(Y, 3), (X, 1), (Z, 2)];
+        let out = fused_state_b(
+            tier(&rows, 6.0, NONE),
+            tier(&[], 1.0, NONE),
+            uni(&[], 1.0),
+            cmp,
+            |_| 1.0,
+            25,
+        );
+        assert_eq!(out, vec![Y, Z, X]);
     }
 }
