@@ -37,6 +37,8 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 - **Cập nhật qua trình cài của hệ thống không còn báo xong trước:** khi mở gói bằng trình
   cài hệ thống, MăngRS giữ gói lại cho tới khi trình cài đọc xong và nói rõ là mới chỉ mở
   gói; bấm Huỷ lúc đang tải bản mới cũng dừng tải ngay thay vì chờ tải xong.
+- **Lưu cài đặt không còn hoàn lại thay đổi từ phím tắt:** đổi một cài đặt trong cửa sổ
+  ngay sau khi phím tắt đổi cài đặt khác nay giữ cả hai thay đổi thay vì mất thay đổi kia.
 
 ## [v1.3.7] - 09/12/2026
 

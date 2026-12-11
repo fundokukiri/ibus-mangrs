@@ -795,6 +795,8 @@ pub(super) fn widgets() -> Rc<Ui> {
         saved_macros: RefCell::new(None),
         saved_emoji: RefCell::new(None),
         self_saved_mtime: Cell::new(None),
+        loaded_snapshot: RefCell::new(Config::default()),
+        loaded_stamp: Cell::new(None),
         sidebar_select: RefCell::new(None),
         debug_tab: RefCell::new(None),
         rule_pill,

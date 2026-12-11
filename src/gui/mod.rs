@@ -649,6 +649,12 @@ struct Ui {
     /// the live-reload poll skips it — reloading our own save would churn
     /// every row for nothing. External writers still reload.
     self_saved_mtime: Cell<Option<std::time::SystemTime>>,
+    /// The config the widgets were last refreshed from, plus the file
+    /// stamp it carried: `read()` compares against both so a save landing
+    /// before the 500 ms live-reload poll does not write stale widget
+    /// values over an external change.
+    loaded_snapshot: RefCell<Config>,
+    loaded_stamp: Cell<Option<std::time::SystemTime>>,
     /// Blocks the save funnel while `external_reload` pushes fresh file
     /// contents into the widgets: the programmatic updates fire the same
     /// change handlers a user edit does, and saving them would write the
@@ -930,6 +936,12 @@ impl Ui {
         // Same for the visible-mode list: read() always pins an explicit
         // list and the engine coerces a hidden current mode to the first
         // visible entry, so the copy being displayed must match both.
+        *self.loaded_snapshot.borrow_mut() = config.clone();
+        self.loaded_stamp.set(
+            Config::path()
+                .and_then(|p| std::fs::metadata(p).ok())
+                .and_then(|m| m.modified().ok()),
+        );
         *self.app_tuning.borrow_mut() = config.app_tuning.clone();
         *self.mode_choices.borrow_mut() = ModeConfig::ALL.to_vec();
         self.enabled.set_active(config.enabled);
@@ -1082,9 +1094,12 @@ impl Ui {
     }
 
     fn read(&self) -> Config {
-        // Start from the file so options this window does not show are not
-        // overwritten.
-        let mut config = Config::load();
+        // Start from the snapshot the widgets were refreshed from, not the
+        // file: the merge at the end of this fn takes the file's current
+        // values for every field the user did not move, which is what
+        // keeps an external change (engine hotkey) alive when this save
+        // beats the live-reload poll to it.
+        let mut config = self.loaded_snapshot.borrow().clone();
         // The gate is off: the experimental widgets display the shipped
         // defaults, and the user's saved values must survive any save — the
         // file's own values win over the widgets for those fields.
@@ -1246,6 +1261,41 @@ impl Ui {
             config.suggest_words = saved_experimental.suggest_words;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
+        // External change since the refresh? Fields whose widget still
+        // shows the snapshot value keep the file's current value; only
+        // fields the user actually moved win. An unchanged file returns
+        // the plain widget read above, which is what the refresh
+        // round-trip asserts on.
+        let fresh_stamp = Config::path()
+            .and_then(|p| std::fs::metadata(p).ok())
+            .and_then(|m| m.modified().ok());
+        if fresh_stamp != self.loaded_stamp.get() {
+            let fresh = Config::load();
+            let snapshot = self.loaded_snapshot.borrow().clone();
+            if let (Ok(snap), Ok(want), Ok(fresh_value)) = (
+                toml::Value::try_from(&snapshot),
+                toml::Value::try_from(&config),
+                toml::Value::try_from(&fresh),
+            ) {
+                if let (
+                    toml::Value::Table(snap_t),
+                    toml::Value::Table(want_t),
+                    toml::Value::Table(mut merged_t),
+                ) = (snap, want, fresh_value)
+                {
+                    for (key, value) in want_t {
+                        if snap_t.get(&key) != Some(&value) {
+                            merged_t.insert(key, value);
+                        }
+                    }
+                    let merged_config: Config = match toml::Value::Table(merged_t).try_into() {
+                        Ok(merged_config) => merged_config,
+                        Err(_) => return config,
+                    };
+                    return merged_config;
+                }
+            }
+        }
         config
     }
 
@@ -1365,6 +1415,9 @@ impl Ui {
                 .and_then(|p| std::fs::metadata(p).ok())
                 .and_then(|m| m.modified().ok()),
         );
+        // This save is the new baseline `read()` merges against.
+        *self.loaded_snapshot.borrow_mut() = config.clone();
+        self.loaded_stamp.set(self.self_saved_mtime.get());
 
         // Each list is compared with what was last written: a knob on the
         // typing page must not rewrite the macro table.

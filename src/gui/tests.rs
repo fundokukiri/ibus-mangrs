@@ -182,6 +182,7 @@ fn gtk_widget_scenarios() {
     save_round_skips_unchanged_files_and_stamps_self_writes();
     poll_reloads_skips_self_writes();
     close_test_windows();
+    save_before_poll_keeps_external_change();
     // Restore before the sandbox dir could be cleaned under a racing test.
     match original_config_dir {
         Some(dir) => std::env::set_var("XDG_CONFIG_HOME", dir),
@@ -2231,6 +2232,52 @@ fn external_reload_refreshes_without_saving() {
     ui.external_reload();
     assert_eq!(calls.get(), 1, "external_reload must not save");
     assert!(!ui.suppress_save.get(), "the flag must be cleared after");
+}
+
+/// A save that lands before the live-reload poll must not write stale
+/// widget values over an external change: fields the user moved win,
+/// fields they did not touch keep the file's newer values.
+fn save_before_poll_keeps_external_change() {
+    let path = Config::path().expect("config path");
+    let original = std::fs::read_to_string(&path).ok();
+    let ui = widgets();
+    let macros = Macros::load();
+    // Baseline: file and widgets agree on Preedit, hide_underline off.
+    let mut base = Config::default();
+    base.mode = ModeConfig::Preedit;
+    base.hide_underline = false;
+    base.save().expect("baseline save");
+    ui.suppress_save.set(true);
+    ui.refresh(&base, &macros);
+    ui.suppress_save.set(false);
+    // An external writer (the engine's hotkey) changes the mode.
+    let mut ext = Config::load();
+    ext.mode = ModeConfig::Flow;
+    ext.save().expect("external save");
+    assert_eq!(Config::load().mode, ModeConfig::Flow);
+    // The user flips an unrelated switch; the save funnel runs before the
+    // 500 ms poll would refresh the widgets.
+    let ui_for_save = Rc::clone(&ui);
+    *ui.save_cb.borrow_mut() = Some(Rc::new(move || {
+        ui_for_save.save_all().expect("save_all before poll");
+    }));
+    ui.hide_underline.set_active(true);
+    ui.fire_save();
+    let after = Config::load();
+    assert_eq!(
+        after.mode,
+        ModeConfig::Flow,
+        "the external change survives a save that beat the poll"
+    );
+    assert!(after.hide_underline, "the user's own move still lands");
+    match &original {
+        Some(text) => {
+            let _ = std::fs::write(&path, text);
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 /// The "Nhịp gõ" table edits every timing it lists, and each row goes back
