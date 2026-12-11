@@ -279,7 +279,7 @@ impl RecentEmoji {
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = std::fs::write(path, list.join("\n"));
+            let _ = crate::config::atomic_write(&path, list.join("\n").as_bytes());
         }
     }
 }
@@ -345,7 +345,7 @@ impl UserEmoji {
         if std::fs::read_to_string(&path).unwrap_or_default() == text {
             return Ok(());
         }
-        std::fs::write(path, text)
+        crate::config::atomic_write(&path, text.as_bytes())
     }
 }
 

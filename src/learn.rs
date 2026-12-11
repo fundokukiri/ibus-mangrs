@@ -12,8 +12,6 @@
 //! handler keeps that gate closed before anything reaches here.
 
 use std::collections::HashMap;
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -239,18 +237,7 @@ fn write_file(
             return Ok(loaded_mtime);
         }
     }
-    let tmp = path.with_extension("tmp");
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp)?;
-        file.write_all(bytes)?;
-    }
-    std::fs::rename(&tmp, path)?;
+    crate::config::atomic_write(path, bytes)?;
     let mtime = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     Ok(mtime)
 }

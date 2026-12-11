@@ -1310,7 +1310,7 @@ impl Config {
         if existing == text {
             return Ok(());
         }
-        std::fs::write(path, text)
+        atomic_write(&path, text.as_bytes())
     }
 
     /// Overwrite the file with this config verbatim — no merge. The
@@ -1327,7 +1327,7 @@ impl Config {
             std::fs::create_dir_all(parent)?;
         }
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
-        std::fs::write(path, text)
+        atomic_write(&path, text.as_bytes())
     }
 
     /// Translate to the subset of bamboo-core options this engine exposes.
@@ -1361,6 +1361,62 @@ impl Config {
     }
 }
 
+/// Write `bytes` to `path` atomically: a unique temp file in the same
+/// directory (mode 0600, created refusing to follow anything planted at
+/// its name) renamed over the target. Readers therefore see the old file
+/// or the whole new one, never a truncated middle: `fs::write` cuts to
+/// zero first, and a reader or a crash in that window used to leave an
+/// empty config behind for the next save to cement as defaults.
+pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let Some(parent) = path.parent() else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "path has no parent directory",
+        ));
+    };
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "tmp".to_string());
+    for _ in 0..16 {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default();
+        let tmp = parent.join(format!("{file_name}.tmp-{stamp}"));
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = match opts.open(&tmp) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        let written = file.write_all(bytes).and_then(|()| file.flush());
+        drop(file);
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "could not create a unique temp file",
+    ))
+}
+
 /// Where the engine leaves "open this app's timing window" for the settings
 /// window: the picker's tune row writes it, the window's poller consumes it.
 /// A file, not a CLI argument, because the settings window is single-instance
@@ -1380,7 +1436,7 @@ pub fn request_app_tuning(pattern: &str) -> std::io::Result<()> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    std::fs::write(path, format!("{stamp} {pattern}"))
+    atomic_write(&path, format!("{stamp} {pattern}").as_bytes())
 }
 
 /// Take a pending request, if it is fresh. An old one is dropped: a window
@@ -1908,6 +1964,27 @@ children = ["preedit", "flow"]
         let back: toml::Table = toml::from_str(&text).unwrap();
         assert_eq!(back["method"], toml::Value::String("vni".into()));
         assert_eq!(back["w2u_mode"], toml::Value::String("disabled".into()));
+    }
+
+    #[test]
+    fn atomic_write_replaces_in_full_and_leaves_no_temp() {
+        let dir = crate::test_support::TempDir::new("atomic-write");
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, b"old-content").unwrap();
+        atomic_write(&path, b"new-content").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new-content");
+        let names: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            vec!["config.toml".to_string()],
+            "no temp file is left behind: {names:?}"
+        );
+        let other = dir.path().join("fresh.toml");
+        atomic_write(&other, b"x").unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"x");
     }
 
     #[test]

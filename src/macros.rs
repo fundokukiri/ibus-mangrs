@@ -50,7 +50,7 @@ impl Macros {
         if std::fs::read_to_string(&path).unwrap_or_default() == text {
             return Ok(());
         }
-        std::fs::write(path, text)
+        crate::config::atomic_write(&path, text.as_bytes())
     }
 
     /// Expand `raw` if it is a macro key. With `capitalize` the key is matched
