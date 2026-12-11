@@ -1080,6 +1080,11 @@ impl Engine {
             self.per_key_park = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
+            // A new batch resets the evidence: the old batch's report state
+            // says nothing about this one.
+            self.park_reported = false;
+            self.park_lost = false;
+            self.park_echo_lost = false;
             // What the next delivery will write, and what it was counted
             // from: a rewrite whose base came from a report that predates our
             // last commit duplicates the word (the owner's `cácác`), and this

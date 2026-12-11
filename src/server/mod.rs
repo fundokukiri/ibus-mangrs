@@ -1712,6 +1712,10 @@ fn abort_deferred_focus_out(engine: &mut Engine, burst: &mut BurstWatch, buffer:
     // The echoes of the aborted batch will never come back — clear the
     // counters the same way the watchdog's expiry does.
     engine.take_stale_injection(Duration::ZERO);
+    // The parks drop without emitting: the stash holds the rewrite text. A
+    // batch whose echoes were just ruled lost goes too — its insert assumes
+    // deletes that never applied.
+    engine.discard_per_key_park();
     // Drop the parks without emitting: the stash holds the rewrite text.
     for _ in engine.flush_deferred() {}
     // The deferred reset itself: focus_out emits nothing on a focus change

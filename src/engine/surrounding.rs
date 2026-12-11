@@ -139,6 +139,17 @@ impl Engine {
         // The previous report (only the inline-suggestion check below still
         // needs it); the incoming text is cloned once for the store.
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
+        // Evidence for the parked per-key batch: a report newer than it that
+        // still holds its base (`in_flight_landed`) proves the deletes never
+        // applied there; any report at all is recorded either way.
+        if self.per_key_park.is_some() {
+            let prefix_end = text
+                .char_indices()
+                .nth(cursor)
+                .map_or(text.len(), |(byte, _)| byte);
+            self.park_reported = true;
+            self.park_lost = text[..prefix_end].ends_with(self.in_flight_landed.as_str());
+        }
         // The experimental retone rides this report: the pending key's landing
         // is settled against it before anything else runs.
         let settled = if self.retone.is_on() {

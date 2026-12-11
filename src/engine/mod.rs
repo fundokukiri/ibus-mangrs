@@ -317,6 +317,14 @@ pub struct Engine {
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
     per_key_park: Option<(Instant, String)>,
+    /// Evidence about the parked batch, read only while one is parked and
+    /// reset when the next batch parks (the base it is read against is
+    /// `in_flight_landed`): whether a report arrived since the batch went
+    /// out, whether one still showed that base (the deletes never applied
+    /// there), and whether the stale pass ruled the batch's echoes lost.
+    park_reported: bool,
+    park_lost: bool,
+    park_echo_lost: bool,
     /// The parked correction above came from a Backspace that took a tone key
     /// back, so a second press is one more character off that word (the
     /// undone-mark correction is not: there a repeat means deleting).
@@ -770,6 +778,9 @@ impl Engine {
             last_inject: None,
             timed_commits: Vec::new(),
             per_key_park: None,
+            park_reported: false,
+            park_lost: false,
+            park_echo_lost: false,
             fix_from_tone_key: false,
             park_spans_word: false,
             in_flight_batch: None,
@@ -1251,6 +1262,11 @@ impl Engine {
                         .or_default()
                         .begin();
                     stale = true;
+                    // The parked batch's deletes are part of this count:
+                    // their echoes were just ruled lost.
+                    if self.per_key_park.is_some() {
+                        self.park_echo_lost = true;
+                    }
                 }
             }
         }
@@ -1364,12 +1380,18 @@ impl Engine {
             ));
             text
         }));
-        if let Some((_, text)) = self.per_key_park.take() {
-            debug_log::log(&format!(
-                "buf commit=defer len={} how=per_key forced=1",
-                text.chars().count()
-            ));
-            all.push(text);
+        // A batch whose echoes were ruled lost must not be forced out:
+        // its insert assumes deletes that the evidence says never applied.
+        // The gate decides it — drop, or flush when no report channel
+        // contradicts.
+        if !(self.per_key_park.is_some() && self.park_echo_lost) {
+            if let Some((_, text)) = self.per_key_park.take() {
+                debug_log::log(&format!(
+                    "buf commit=defer len={} how=per_key forced=1",
+                    text.chars().count()
+                ));
+                all.push(text);
+            }
         }
         all
     }
@@ -1430,6 +1452,44 @@ impl Engine {
         due.into_iter().map(|(_, text)| text).collect()
     }
 
+    /// The parked batch's deletes were ruled lost and the evidence agrees:
+    /// a report since the batch still shows its base (the keys never
+    /// applied there), or no report came at all from a client that does
+    /// report — the GNOME Shell overview search, which swallowed the keys
+    /// whole and turned `chao` + `f` into `chaoào` (owner, 12/12). The
+    /// base the batch was counted from is `in_flight_landed`.
+    fn park_batch_lost(&self) -> bool {
+        self.park_echo_lost
+            && (self.park_lost
+                || (!self.park_reported
+                    && (self.surrounding.is_some() || self.caps & CAP_SURROUNDING_TEXT != 0)))
+    }
+
+    /// Drop the parked batch whose deletes never applied: the word stays
+    /// exactly as the user typed it (unmarked), the tail rolls back to the
+    /// screen the batch was counted from, and the next report resyncs.
+    fn drop_lost_park(&mut self) {
+        let (_, text) = self.per_key_park.take().unwrap();
+        debug_log::log(&format!(
+            "buf flush=per_key ok=0 why=deletes_lost len={}",
+            text.chars().count()
+        ));
+        self.tail = self.in_flight_landed.clone();
+        if let Some(c) = self.tail.chars().last() {
+            self.note_char(c);
+        }
+    }
+
+    /// Discard the parked batch without emitting anything: the caller owns
+    /// the text (the focus-bounce stash) or has decided the context is going
+    /// away. The evidence flags die with the batch.
+    pub fn discard_per_key_park(&mut self) {
+        self.per_key_park = None;
+        self.park_reported = false;
+        self.park_lost = false;
+        self.park_echo_lost = false;
+    }
+
     /// The per-key batch's parked commit, past its deadline. Emitted as
     /// `CommitNow`: the deferral counter counts this batch's own deletes,
     /// whose echoes have long been forwarded.
@@ -1437,6 +1497,21 @@ impl Engine {
         let now = Instant::now();
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
+                // The deadline is a timer, and the timer cannot know whether
+                // the batch's Backspaces reached the screen. Echoes still
+                // owed mean they may not have (X11: the commit overtook the
+                // keys and typed `chaà` for `chào`); the wait is bounded by
+                // the stale pass, which rules lost echoes lost.
+                if self.pending_injected > 0 {
+                    return None;
+                }
+                // The echoes were ruled lost and the evidence agrees the
+                // deletes never applied: the insert would land on the
+                // un-erased word. Drop the batch instead.
+                if self.park_batch_lost() {
+                    self.drop_lost_park();
+                    return None;
+                }
                 let (_, text) = self.per_key_park.take().unwrap();
                 debug_log::log_text(&format!("buf flush=per_key text={:?}", text));
                 self.in_flight_batch = Some((Instant::now(), text.clone()));

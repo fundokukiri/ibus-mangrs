@@ -4139,6 +4139,10 @@ fn per_key_commit_waits_past_its_own_injection() {
         !actions.iter().any(|a| matches!(a, Action::CommitNow(_))),
         "the commit left before its Backspaces were forwarded: {actions:?}"
     );
+    // The paced injection returned: the echoes come back and are forwarded.
+    for _ in 0..4 {
+        assert!(e.take_injected_echo(), "each injected Backspace echoes");
+    }
     // One delay past the last Backspace, the commit goes.
     let actions = flush_per_key(&mut e);
     assert_eq!(
@@ -10752,5 +10756,123 @@ fn retone_consumes_a_key_that_is_not_a_letter() {
         actions,
         vec![Action::DeleteBefore(4), Action::Commit("hoi".into())],
         "{actions:?}"
+    );
+}
+
+#[test]
+fn a_parked_insert_waits_for_its_deletes() {
+    // The GNOME Shell overview search never applied the batch's injected
+    // Backspaces, and the deadline flushed the insert anyway: `chao` + `f`
+    // came out `chaoào` (owner, 12/12). The insert may only leave once its
+    // own deletes are accounted for: echoes back, or the stale pass has
+    // ruled and the evidence says lost.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            flow_per_key_delay_ms: 0,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    for c in "chao".chars() {
+        e.process_char(c);
+        e.tick();
+    }
+    let actions = e.process_char('f');
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::InjectBackspaces(2))),
+        "the rewrite put two Backspaces on the wire: {actions:?}"
+    );
+    assert!(e.per_key_park.is_some(), "the insert is parked");
+    e.add_injected(2);
+    // The deadline is due (0 ms) and the deletes are still on the wire.
+    assert_eq!(
+        e.take_due_per_key_commit(),
+        None,
+        "the insert must not overtake its deletes"
+    );
+    // The echoes come back: the insert goes out, the healthy path unchanged.
+    assert!(e.take_injected_echo() && e.take_injected_echo());
+    assert_eq!(
+        e.take_due_per_key_commit(),
+        Some(Action::CommitNow("ào".into()))
+    );
+}
+
+#[test]
+fn a_lost_batch_drops_its_insert_and_keeps_the_typed_word() {
+    // Same shape, but the echoes never come back (the overview swallows the
+    // keys). The stale pass rules them lost, and the report still holding
+    // the typed word proves the deletes never applied: the park is dropped,
+    // the tail rolls back to what the user typed, and the word simply stays
+    // unmarked instead of turning into `chaoào`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            flow_per_key_delay_ms: 0,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    // A report before the batch makes the client one that reports, without
+    // giving the batch a report of its own.
+    e.set_surrounding("xin ".into(), 4);
+    for c in "chao".chars() {
+        e.process_char(c);
+        e.tick();
+    }
+    let actions = e.process_char('f');
+    assert!(e.per_key_park.is_some(), "{actions:?}");
+    e.add_injected(2);
+    e.per_key_park.as_mut().unwrap().0 = Instant::now() - Duration::from_millis(1);
+    // The echoes never come back; the stale pass fires inside the tick.
+    e.last_inject = Some(Instant::now() - Duration::from_millis(500));
+    let actions = e.tick();
+    assert!(
+        actions.iter().all(|a| !matches!(a, Action::CommitNow(_))),
+        "a lost batch must not deliver its insert: {actions:?}"
+    );
+    // No report ever came, and this client does report: the deletes went
+    // nowhere. The gate drops the park and rolls the tail back.
+    let actions = e.tick();
+    assert!(actions.is_empty(), "{actions:?}");
+    assert!(e.per_key_park.is_none(), "the lost batch is gone");
+    assert_eq!(e.tail, "chao", "the word stays as the user typed it");
+}
+
+#[test]
+fn a_client_without_reports_keeps_its_deadline_flush() {
+    // A terminal that routes injected keys but never reports: the stale pass
+    // rules the echoes lost, yet the keys did land. With no report channel
+    // there is no evidence of loss, so the insert still goes out — the
+    // pre-fix behaviour, kept for the clients the gate cannot read.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            flow_per_key_delay_ms: 0,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    for c in "chao".chars() {
+        e.process_char(c);
+        e.tick();
+    }
+    e.process_char('f');
+    e.add_injected(2);
+    e.per_key_park.as_mut().unwrap().0 = Instant::now() - Duration::from_millis(1);
+    e.last_inject = Some(Instant::now() - Duration::from_millis(500));
+    e.tick();
+    let actions = e.tick();
+    assert_eq!(
+        actions,
+        vec![Action::CommitNow("ào".into())],
+        "no report channel: the deadline flush stands"
     );
 }
