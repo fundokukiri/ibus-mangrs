@@ -3232,6 +3232,56 @@ fn idle_commit_commits_a_paused_preedit_word() {
 }
 
 #[test]
+fn idle_commit_reentry_replays_the_raw_keys() {
+    // The tick must store the raw keys for re-entry while the wrapper still
+    // holds them: reset() clears them, so a raw read after it saves an empty
+    // string and the re-entry deletes the committed word without ever
+    // putting it back into the composition (the word was lost).
+    let mut e = engine(
+        Mode::Preedit,
+        Config {
+            experimental_features: true,
+            idle_commit_enabled: true,
+            idle_commit_ms: 700,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    for c in "viet".chars() {
+        e.process_char(c);
+    }
+    e.last_key_at = Some(Instant::now() - Duration::from_secs(2));
+    let actions = e.tick();
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::Commit(t) if t == "viet")),
+        "the tick must commit the paused word: {actions:?}"
+    );
+    e.set_surrounding("viet".into(), 4);
+    let actions = e.process_char('n');
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(4))),
+        "the committed word must be erased back: {actions:?}"
+    );
+    // The word continues as if the pause never happened: the composition
+    // holds the raw keys again (viet plus the new n), so the preedit shows
+    // the whole word, not the fresh key alone.
+    assert_eq!(
+        e.wrapper.raw(),
+        "vietn",
+        "re-entry must replay the raw keys"
+    );
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::UpdatePreedit { text, .. } if text == "vietn")),
+        "the preedit must show the continued word: {actions:?}"
+    );
+}
+
+#[test]
 fn idle_commit_disabled_by_default_and_terminators_reset_reentry() {
     // Off (the default): the tick never commits.
     let mut e = engine(Mode::Preedit, Config::default());

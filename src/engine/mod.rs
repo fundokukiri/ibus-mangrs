@@ -3305,14 +3305,18 @@ impl Engine {
                 candidate,
             );
             finished.retain(|a| !matches!(a, Action::Forward));
-            self.wrapper.reset();
-            self.tail.clear();
-            self.repair_delete = None;
-            self.release_word_mode();
+            // The raw keys must be read before reset() clears them: the
+            // re-entry replays them, and a raw read after the reset saved an
+            // empty string, so the re-entry deleted the committed word and
+            // the word was lost.
             self.idle_committed = Some((
                 self.wrapper.raw().to_string(),
                 encode(self.charset, &pending),
             ));
+            self.wrapper.reset();
+            self.tail.clear();
+            self.repair_delete = None;
+            self.release_word_mode();
             debug_log::log(&format!("buf commit=idle len={}", pending.chars().count()));
             actions.extend(finished);
             // The in-flight word is gone: close the strip with the commit
