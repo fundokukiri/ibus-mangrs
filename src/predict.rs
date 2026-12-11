@@ -496,9 +496,7 @@ impl PredictModel {
     /// Whole 12-byte entries a fixed-width n-gram section can hold.
     fn section_entries(&self, section: usize) -> usize {
         let start = self.offsets[section] as usize;
-        self.section_end(section)
-            .saturating_sub(start + 4)
-            / 12
+        self.section_end(section).saturating_sub(start + 4) / 12
     }
 
     /// Adjacent-pair count of `(prev, next)`, 0 when absent.

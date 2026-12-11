@@ -408,13 +408,17 @@ mod tests {
         let two = mask_private("tail=\"ab\" text=\"cd\" extra=1");
         assert_eq!(two, "tail=\"**\" text=\"**\" extra=1");
         // The drift/park lines carry the same text under other field names.
-        let drift = mask_private(
-            "st verify=drift tail=\"bi-mat\" actual=\"mat-khau-123\"",
+        let drift = mask_private("st verify=drift tail=\"bi-mat\" actual=\"mat-khau-123\"");
+        assert_eq!(
+            drift,
+            "st verify=drift tail=\"******\" actual=\"************\""
         );
-        assert_eq!(drift, "st verify=drift tail=\"******\" actual=\"************\"");
         assert!(!drift.contains("mat-khau-123"), "{drift}");
         let park = mask_private("buf park base=\"xin chao\" insert=\"chao ban\" on_screen=1");
-        assert_eq!(park, "buf park base=\"********\" insert=\"********\" on_screen=1");
+        assert_eq!(
+            park,
+            "buf park base=\"********\" insert=\"********\" on_screen=1"
+        );
         assert!(!park.contains("xin chao"), "{park}");
     }
 
