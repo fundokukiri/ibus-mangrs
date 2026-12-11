@@ -227,8 +227,15 @@ impl Engine {
         // The word the key landed in, key included: inside a word the letters
         // after the caret belong to it as well.
         let (start, end) = run_bounds(&chars, at);
-        // Letters after the key mean it landed inside the word: the
-        // "word end only" scope leaves the text exactly as the user sees it
+        // The rewrite replaces the word plus the key, whatever character the
+        // key is. VNI spells its tone keys with digits and VIQR with
+        // punctuation — neither is alphabetic, so the run stopped short of
+        // the key: the delete left the digit on screen and the mismatched
+        // offset built a DeleteSurrounding outside every clamp, the shape
+        // mutter aborts on (the owner's GNOME session died on it).
+        let end = end.max(at + 1);
+        // Letters after the key mean it landed inside the word: the "word
+        // end only" scope leaves the text exactly as the user sees it
         // (their letter stays where the application put it) instead of
         // rewriting the whole word.
         if self.retone_scope == crate::config::RetoneScope::WordEnd && end > at + 1 {

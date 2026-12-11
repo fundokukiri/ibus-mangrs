@@ -10724,3 +10724,33 @@ fn a_strip_pick_survives_a_legacy_charset() {
         "the pick must rewrite, not fall through to the digit: {actions:?}"
     );
 }
+
+#[test]
+fn retone_consumes_a_key_that_is_not_a_letter() {
+    // VNI spells its tone keys with digits and VIQR with punctuation, and
+    // none of those is alphabetic, so the landing run stopped short of the
+    // key: the delete left the digit on screen and the commit landed after
+    // it (`hỏi` + `1` came out `1hói`). The rewrite replaces the word plus
+    // the key, whatever character the key is.
+    let mut e = retone_setup("hỏi", Mode::Preedit, true, false);
+    e.set_method(Method::Vni);
+    e.note_caret_click();
+    assert_eq!(e.process_char('1'), vec![Action::Forward]);
+    let actions = e.set_surrounding("hỏi1".into(), 4);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(4), Action::Commit("hói".into())],
+        "{actions:?}"
+    );
+    // The remove key is a digit here too (`0`), same shape.
+    let mut e = retone_setup("hỏi", Mode::Preedit, true, false);
+    e.set_method(Method::Vni);
+    e.note_caret_click();
+    assert_eq!(e.process_char('0'), vec![Action::Forward]);
+    let actions = e.set_surrounding("hỏi0".into(), 4);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(4), Action::Commit("hoi".into())],
+        "{actions:?}"
+    );
+}
