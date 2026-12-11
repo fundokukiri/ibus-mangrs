@@ -43,10 +43,6 @@ mod surrounding;
 #[cfg(test)]
 mod backspace_probe;
 #[cfg(test)]
-mod digit_debug;
-#[cfg(test)]
-mod digit_probe2;
-#[cfg(test)]
 mod keys_workload_probe;
 #[cfg(test)]
 mod mode_audit;
