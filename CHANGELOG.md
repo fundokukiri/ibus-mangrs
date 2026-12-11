@@ -31,6 +31,22 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
   và bỏ qua ngay, bộ gõ gõ tiếp bình thường thay vì đứng hình tới khi khởi động lại.
 - **Báo cáo lỗi che đủ chữ đã gõ:** nút sao chép báo cáo nay che cả những dòng nhật ký ghi
   chữ thật dưới các tên trường khác, không chỉ hai trường cũ.
+- **Không còn mất từ khi tạm dừng gõ rồi gõ tiếp:** dừng gõ giữa từ đủ lâu khiến từ được commit
+  âm thầm và chữ gõ tiếp viết đè lên ("viet", nghỉ, "n" cho ra "n" thay vì "vietn"). Giờ từ
+  được giữ lại nguyên vẹn như đã gõ.
+- **Sửa dấu trên từ viết hoa hoạt động lại:** từ gõ bằng Caps Lock trước đây bỏ qua mọi phím sửa
+  dấu một cách âm thầm, kể cả phím bỏ dấu ("CHÀO" + "z" vẫn giữ nguyên dấu), vì engine so phím
+  chữ thường với chữ hoa ứng dụng báo về. Giờ "CHÀO" + "s" ra "CHÁO" và "CHÀO" + "z" ra "CHAO".
+- **Bộ gõ VNI và VIQR sửa dấu từ đã commit mà không làm sập phiên:** phím dấu của hai bộ gõ này
+  là chữ số và dấu câu, phép xoá đi tính thiếu một ký tự và gửi lệnh xoá vượt phạm vi, mutter bỏ
+  cuộc và kéo cả phiên GNOME theo. Giờ "hỏi" + "1" ra "hói" thay vì "1hói" hoặc mất phiên.
+- **Chọn ứng viên trên dải gợi ý với bảng mã VIQR:** độ dài từ đã encode khác từ Unicode ("víe"
+  thành "vi'e"), phép kiểm hoá chống chữ cũ từ chối mọi từ có dấu và phím số rơi thẳng vào văn
+  bản. Giờ chọn ứng viên commit đúng từ.
+- **Không còn "chaoào" ở ứng dụng chậm áp dụng phím xoá:** chữ chèn của đường từng phím từng
+  vượt lên trước các phím xoá của chính nó (tìm kiếm GNOME Shell, trình đầu X11); giờ phép chèn
+  chờ bằng chứng các phím xoá đã vào màn hình, và khi phím xoá bị nuốt thì từ giữ nguyên dạng
+  đã gõ thay vì hỏng chữ.
 - **Tải model gợi ý từ an toàn hơn:** tệp tải về được đối chiếu mã kiểm tra trước khi ghi,
   và model cũ không bị thay thế nếu tải về hỏng; phần tải bị treo cũng tự dừng thay vì
   đứng mãi.
