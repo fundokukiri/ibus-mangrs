@@ -21,6 +21,11 @@ const LAST_PART_BYTES: u64 = 385_134;
 /// What the parts add up to. A truncated or missing part is caught here and
 /// never replaces a working model.
 pub(super) const TOTAL_BYTES: u64 = PART_BYTES * (PARTS as u64 - 1) + LAST_PART_BYTES;
+/// SHA-256 of the joined v1.1 file (all 96 parts in order). The size check
+/// alone lets same-size swapped or damaged parts through; this pins the
+/// exact bytes the parts must join to.
+pub(super) const MODEL_SHA256: &str =
+    "c1b5e099d4dc331bea3930a843f1aff29d70729270bb58997544a9cc0ba3df31";
 const BASE_URL: &str = "https://raw.githubusercontent.com/fundokukiri/ibus-mangrs-model/main/model";
 /// Parts fetched at once. One at a time cost 131 s for the whole file and six took
 /// 18 s on the same connection; six is also far below anything the CDN answers
@@ -114,12 +119,25 @@ pub(super) fn download_args(tool: &str, url: &str, out: &Path) -> Option<Vec<Str
             "-fsSL".to_string(),
             "--retry".to_string(),
             "3".to_string(),
+            // A part that stalls (server accepts, sends nothing) must fail
+            // into the one retry instead of hanging the dialog forever.
+            "--connect-timeout".to_string(),
+            "15".to_string(),
+            "--max-time".to_string(),
+            "600".to_string(),
+            "--speed-limit".to_string(),
+            "1024".to_string(),
+            "--speed-time".to_string(),
+            "30".to_string(),
             "-o".to_string(),
             out,
             url.to_string(),
         ]),
         "wget" => Some(vec![
             "-q".to_string(),
+            "--connect-timeout=15".to_string(),
+            "--read-timeout=30".to_string(),
+            "--tries=3".to_string(),
             "-O".to_string(),
             out,
             url.to_string(),
@@ -272,9 +290,15 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<
     let stopped_for_work = stopped.clone();
     let progress_tx = tx.clone();
     std::thread::spawn(move || {
-        let outcome = fetch(&stopped_for_work, &target, &path_env, |done, _total| {
-            let _ = progress_tx.send(Msg::Part(done));
-        });
+        let outcome = fetch(
+            &stopped_for_work,
+            &target,
+            &path_env,
+            MODEL_SHA256,
+            |done, _total| {
+                let _ = progress_tx.send(Msg::Part(done));
+            },
+        );
         let _ = tx.send(Msg::Done(outcome));
     });
 
@@ -435,6 +459,7 @@ fn fetch(
     stopped: &AtomicBool,
     target: &Path,
     path_env: &str,
+    expected_sha256: &str,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<PathBuf, String> {
     let tool = downloader(path_env)
@@ -465,6 +490,16 @@ fn fetch(
             "tệp tải về không đủ dung lượng, thử lại sau.",
         ));
     }
+    // Same-size damage (swapped or flipped parts) passes the size check
+    // above; the digest pins the exact bytes this version must join to. A
+    // mismatch never reaches the target, so a working model survives.
+    if crate::gui::sha256_of(&joined).as_deref() != Some(expected_sha256) {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(t(
+            "model.error_checksum",
+            "tệp tải về không khớp mã kiểm tra, thử lại sau.",
+        ));
+    }
 
     if let Some(dir) = target.parent() {
         // A folder an older install left owned by root lands here: say so
@@ -476,10 +511,20 @@ fn fetch(
             )
         })?;
     }
-    // A rename keeps a half-written file from ever being seen by the engine; the
-    // temp directory may sit on another filesystem, so fall back to a copy.
-    if std::fs::rename(&joined, target).is_err() {
-        std::fs::copy(&joined, &target).map_err(|e| e.to_string())?;
+    // Stage beside the target, then rename over it: the rename is atomic
+    // and leaves the old inode (which the engine may have mmap'ed)
+    // untouched. Copying straight onto the target would truncate that
+    // inode in place — the temp dir usually sits on another filesystem
+    // (tmpfs vs the config dir), so a direct rename from there almost
+    // always failed and fell back to exactly that copy.
+    let staging = target.with_file_name(format!("{FILE_NAME}.tmp"));
+    if let Err(e) = std::fs::copy(&joined, &staging) {
+        let _ = std::fs::remove_file(&staging);
+        return Err(e.to_string());
+    }
+    if let Err(e) = std::fs::rename(&staging, target) {
+        let _ = std::fs::remove_file(&staging);
+        return Err(e.to_string());
     }
     let _ = std::fs::remove_dir_all(&dir);
     Ok(target.to_path_buf())
@@ -553,6 +598,14 @@ mod tests {
                 "-fsSL".to_string(),
                 "--retry".to_string(),
                 "3".to_string(),
+                "--connect-timeout".to_string(),
+                "15".to_string(),
+                "--max-time".to_string(),
+                "600".to_string(),
+                "--speed-limit".to_string(),
+                "1024".to_string(),
+                "--speed-time".to_string(),
+                "30".to_string(),
                 "-o".to_string(),
                 "/t".to_string(),
                 "u".to_string(),
@@ -608,6 +661,16 @@ truncate -s "$size" "$out"
         dir.display().to_string()
     }
 
+    /// SHA-256 of the all-zero file the fake curl's parts join to, so the
+    /// success path can pass a real expected digest instead of the pin.
+    fn zeros_sha256(dir: &Path) -> String {
+        let path = dir.join("zeros.bin");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(TOTAL_BYTES).unwrap();
+        drop(file);
+        crate::gui::sha256_of(&path).expect("sha256sum reads the zero file")
+    }
+
     fn scratch(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("mangrs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -622,9 +685,16 @@ truncate -s "$size" "$out"
         let path_env = fake_curl(&dir);
         let target = dir.join("ibus-mangrs").join(FILE_NAME);
         let mut seen = Vec::new();
-        let outcome = fetch(&AtomicBool::new(false), &target, &path_env, |part, all| {
-            seen.push((part, all));
-        });
+        let zeros = zeros_sha256(&dir);
+        let outcome = fetch(
+            &AtomicBool::new(false),
+            &target,
+            &path_env,
+            &zeros,
+            |part, all| {
+                seen.push((part, all));
+            },
+        );
         let path = outcome.expect("the download succeeds");
         assert_eq!(path, target);
         assert_eq!(std::fs::metadata(&target).unwrap().len(), TOTAL_BYTES);
@@ -658,6 +728,7 @@ truncate -s "$size" "$out"
             &AtomicBool::new(false),
             &target,
             &dir.display().to_string(),
+            &"0".repeat(64),
             |_, _| {},
         );
         assert!(outcome.is_err());
@@ -669,12 +740,44 @@ truncate -s "$size" "$out"
     }
 
     #[test]
+    fn a_wrong_checksum_is_refused_and_the_old_model_survives() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = scratch("fetch-badhash");
+        let path_env = fake_curl(&dir);
+        let target = dir.join("ibus-mangrs").join(FILE_NAME);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(&target, b"old-model").unwrap();
+        // Complete sizes, wrong bytes: the digest must refuse the join and
+        // leave the working model exactly as it was.
+        let outcome = fetch(
+            &AtomicBool::new(false),
+            &target,
+            &path_env,
+            &"0".repeat(64),
+            |_, _| {},
+        );
+        assert!(outcome.is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"old-model");
+        assert!(
+            !target.with_file_name(format!("{FILE_NAME}.tmp")).exists(),
+            "no staging file is left behind"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn cancelling_stops_before_the_first_part() {
         let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
         let dir = scratch("fetch-cancel");
         let path_env = fake_curl(&dir);
         let target = dir.join("ibus-mangrs").join(FILE_NAME);
-        let outcome = fetch(&AtomicBool::new(true), &target, &path_env, |_, _| {});
+        let outcome = fetch(
+            &AtomicBool::new(true),
+            &target,
+            &path_env,
+            &"0".repeat(64),
+            |_, _| {},
+        );
         assert!(outcome.is_err());
         assert!(!target.exists());
         let _ = std::fs::remove_dir_all(&dir);

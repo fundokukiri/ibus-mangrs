@@ -58,6 +58,21 @@ mod tests;
 use self::build::*;
 use self::menu_editor::*;
 
+/// SHA-256 hex digest of a file via the system's `sha256sum`, shared by the
+/// update installer and the model download. `None` when the tool or the
+/// read fails; callers treat that as a failed verification.
+pub(crate) fn sha256_of(path: &std::path::Path) -> Option<String> {
+    let out = std::process::Command::new("sha256sum")
+        .arg(path)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    text.split_whitespace().next().map(str::to_ascii_lowercase)
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Before anything resolves a translated string: t() reads the process
     // language and gettext reads the environment, both from this call.

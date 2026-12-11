@@ -38,7 +38,7 @@ chạy bình thường, chỉ đường libei không kích hoạt.
 
 | Việc | Gửi đi | Nhận về |
 |---|---|---|
-| Tải model gợi ý từ | GET 96 phần từ raw.githubusercontent.com/fundokukiri/ibus-mangrs-model | Tệp model, kiểm đúng 99.999.854 byte rồi mới ghi vào ~/.config/ibus-mangrs/model/ |
+| Tải model gợi ý từ | GET 96 phần từ raw.githubusercontent.com/fundokukiri/ibus-mangrs-model | Tệp model, kiểm đúng 99.999.854 byte và SHA-256 rồi mới ghi vào ~/.config/ibus-mangrs/model/ |
 | Kiểm tra cập nhật | GET https://mangrs.fundoku.io.vn/version.json, tối đa một lần mỗi giờ khi cửa sổ mở (và mỗi lần bấm **Kiểm tra ngay**) | Số phiên bản; không gửi gì ngoài yêu cầu |
 | Cài bản mới | GET gói cài + SHA256SUMS của đúng bản phát hành | Gói cài, **đối chiếu SHA-256 trước khi cài**; lệch là xoá, không chạy |
 

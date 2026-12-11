@@ -40,7 +40,7 @@ and only when you use them:
 
 | Job | Sends | Receives |
 |---|---|---|
-| Downloading the prediction model | GET of 96 parts from raw.githubusercontent.com/fundokukiri/ibus-mangrs-model | The model file, checked to be exactly 99,999,854 bytes before it is written to ~/.config/ibus-mangrs/model/ |
+| Downloading the prediction model | GET of 96 parts from raw.githubusercontent.com/fundokukiri/ibus-mangrs-model | The model file, checked for exact size (99,999,854 bytes) and SHA-256 before it is written to ~/.config/ibus-mangrs/model/ |
 | Checking for a release | GET https://mangrs.fundoku.io.vn/version.json, at most once an hour while the window is open (and whenever you press **Kiểm tra ngay**) | A version number; nothing beyond the request is sent |
 | Installing a release | GET of the package plus the release's SHA256SUMS | The package, with its SHA-256 **verified before installing**; a mismatch deletes it |
 
