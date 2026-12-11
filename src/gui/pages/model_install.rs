@@ -97,12 +97,8 @@ pub(super) fn part_url(index: usize) -> String {
 /// one of them, and an HTTP client crate is not worth adding for fourteen files
 /// fetched once.
 pub(super) fn downloader(path_env: &str) -> Option<PathBuf> {
-    ["curl", "wget"].into_iter().find_map(|tool| {
-        path_env
-            .split(':')
-            .map(|dir| Path::new(dir).join(tool))
-            .find(|path| path.is_file())
-    })
+    super::super::tool_on_path_in(path_env, "curl")
+        .or_else(|| super::super::tool_on_path_in(path_env, "wget"))
 }
 
 /// The name the argument list is chosen by: the resolved path's last segment.
@@ -588,9 +584,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.display().to_string();
         assert_eq!(downloader(&path), None);
+        let make_executable = |name: &str| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o755))
+                    .unwrap();
+            }
+        };
         std::fs::write(dir.join("wget"), b"").unwrap();
+        make_executable("wget");
         assert_eq!(tool_name(&downloader(&path).unwrap()), "wget");
         std::fs::write(dir.join("curl"), b"").unwrap();
+        make_executable("curl");
         assert_eq!(tool_name(&downloader(&path).unwrap()), "curl");
         assert_eq!(
             download_args("curl", "u", Path::new("/t")),

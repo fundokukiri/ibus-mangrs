@@ -73,6 +73,39 @@ pub(crate) fn sha256_of(path: &std::path::Path) -> Option<String> {
     text.split_whitespace().next().map(str::to_ascii_lowercase)
 }
 
+/// The first executable named `name` on the given PATH, shared by every
+/// downloader/package-manager lookup in the window (they each grew their
+/// own copy). Empty PATH segments are skipped: they mean the current
+/// directory, and a tool picked up from there is not the system tool.
+pub(crate) fn tool_on_path_in(path_env: &str, name: &str) -> Option<PathBuf> {
+    path_env
+        .split(':')
+        .filter(|dir| !dir.is_empty())
+        .map(|dir| std::path::Path::new(dir).join(name))
+        .find(|path| is_executable_file(path))
+}
+
+/// `tool_on_path_in` over this process's PATH.
+pub(crate) fn tool_on_path(name: &str) -> Option<PathBuf> {
+    tool_on_path_in(&std::env::var("PATH").unwrap_or_default(), name)
+}
+
+fn is_executable_file(path: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        path.is_file()
+            && path
+                .metadata()
+                .map(|m| m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        path.is_file()
+    }
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Before anything resolves a translated string: t() reads the process
     // language and gettext reads the environment, both from this call.

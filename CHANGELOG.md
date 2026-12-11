@@ -32,6 +32,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 - **Tải model gợi ý từ an toàn hơn:** tệp tải về được đối chiếu mã kiểm tra trước khi ghi,
   và model cũ không bị thay thế nếu tải về hỏng; phần tải bị treo cũng tự dừng thay vì
   đứng mãi.
+- **Cập nhật qua trình cài của hệ thống không còn báo xong trước:** khi mở gói bằng trình
+  cài hệ thống, MăngRS giữ gói lại cho tới khi trình cài đọc xong và nói rõ là mới chỉ mở
+  gói; bấm Huỷ lúc đang tải bản mới cũng dừng tải ngay thay vì chờ tải xong.
 
 ## [v1.3.7] - 09/12/2026
 

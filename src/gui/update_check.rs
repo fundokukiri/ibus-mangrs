@@ -10,7 +10,6 @@
 
 use super::*;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 pub(crate) const SITE_URL: &str = "https://mangrs.fundoku.io.vn/version.json";
 /// How long an answer stays good: a window opened twenty times in a day asks
@@ -182,13 +181,7 @@ fn run(now: u64, force: bool) -> Answer {
 /// One small file, once a day: curl when it exists, wget otherwise — the same
 /// pair the model download already relies on, so no HTTP crate is needed.
 fn fetch(url: &str) -> Option<String> {
-    let path_env = std::env::var("PATH").unwrap_or_default();
-    let tool = ["curl", "wget"].into_iter().find_map(|name| {
-        path_env
-            .split(':')
-            .map(|dir| Path::new(dir).join(name))
-            .find(|path| path.is_file())
-    })?;
+    let tool = tool_on_path("curl").or_else(|| tool_on_path("wget"))?;
     let name = tool.file_name()?.to_string_lossy().to_string();
     // The `?t=` buster keeps a Cloudflare edge copy from hiding a fresh release.
     let url = format!("{url}?t={}", now());
@@ -497,7 +490,8 @@ mod tests {
         // The site source is private and never part of the public tree this
         // suite also runs in (CI caught exactly that), so the shipped file is
         // only inspected where it exists.
-        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("mangrs-site/version.json");
+        let site =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mangrs-site/version.json");
         if let Ok(text) = std::fs::read_to_string(&site) {
             let release: Release = serde_json::from_str(&text).expect("the site file parses");
             assert!(

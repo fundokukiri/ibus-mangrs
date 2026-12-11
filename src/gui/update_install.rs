@@ -130,13 +130,7 @@ pub(crate) fn checksum_for(sums: &str, name: &str) -> Option<String> {
 }
 
 fn downloader() -> Option<PathBuf> {
-    let path_env = std::env::var("PATH").unwrap_or_default();
-    ["curl", "wget"].into_iter().find_map(|tool| {
-        path_env
-            .split(':')
-            .map(|dir| Path::new(dir).join(tool))
-            .find(|path| path.is_file())
-    })
+    super::tool_on_path("curl").or_else(|| super::tool_on_path("wget"))
 }
 
 /// The package manager the pkexec fallback drives, the first one on PATH:
@@ -147,12 +141,9 @@ fn package_manager(tools: &[&str]) -> Option<PathBuf> {
 }
 
 fn package_manager_in(path_env: &str, tools: &[&str]) -> Option<PathBuf> {
-    tools.iter().find_map(|tool| {
-        path_env
-            .split(':')
-            .map(|dir| Path::new(dir).join(tool))
-            .find(|path| path.is_file())
-    })
+    tools
+        .iter()
+        .find_map(|tool| super::tool_on_path_in(path_env, tool))
 }
 
 /// The last percentage a downloader's meter line carries: curl's
@@ -175,16 +166,38 @@ fn percent_in(text: &str) -> Option<f64> {
 /// stderr pipe is read while the child runs: the meter keeps it busy, so the
 /// blocking read returns as the downloader writes, and the EOF after the
 /// child exits ends the loop before wait() reaps the status.
-fn fetch(tool: &Path, url: &str, out: &Path, progress: &dyn Fn(f64)) -> bool {
+fn fetch(tool: &Path, url: &str, out: &Path, stopped: &AtomicBool, progress: &dyn Fn(f64)) -> bool {
     let mut command = std::process::Command::new(tool);
     if tool
         .file_name()
         .is_some_and(|name| name.to_string_lossy() == "curl")
     {
         // -s would silence the meter too; -# draws one the parser reads.
-        command.args(["-fSL", "--retry", "2", "-#", "-o"]);
+        // Timeouts: a stalled server must fail, not hold the dialog (and
+        // the thread) forever; speed-limit catches the silent stall the
+        // same way the model download's part timeouts do.
+        command.args([
+            "-fSL",
+            "--retry",
+            "2",
+            "--connect-timeout",
+            "15",
+            "--max-time",
+            "600",
+            "--speed-limit",
+            "1024",
+            "--speed-time",
+            "30",
+            "-#",
+            "-o",
+        ]);
     } else {
-        command.args(["-O"]);
+        command.args([
+            "--tries=3",
+            "--connect-timeout=15",
+            "--read-timeout=30",
+            "-O",
+        ]);
     }
     command
         .stdin(std::process::Stdio::null())
@@ -197,6 +210,17 @@ fn fetch(tool: &Path, url: &str, out: &Path, progress: &dyn Fn(f64)) -> bool {
     let Some(mut meter) = child.stderr.take() else {
         return child.wait().is_ok_and(|status| status.success());
     };
+    // Poll the meter instead of blocking on it: a cancelled download must
+    // stop now, not when a stalled server next sends something (it never
+    // does). `try_wait` in the loop also ends the read when the child is
+    // gone but a pipe reader would still block on a grandchild's fd.
+    #[cfg(unix)]
+    {
+        use std::os::unix::io::AsRawFd;
+        let fd = meter.as_raw_fd();
+        // SAFETY: fd is the live pipe read end owned by `meter`.
+        unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) };
+    }
     let mut seen = 0.0;
     let mut buf = [0u8; 512];
     loop {
@@ -210,33 +234,54 @@ fn fetch(tool: &Path, url: &str, out: &Path, progress: &dyn Fn(f64)) -> bool {
                     }
                 }
             }
+            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if stopped.load(Ordering::Relaxed) {
+                    let _ = child.kill();
+                    break;
+                }
+                match child.try_wait() {
+                    Ok(Some(_)) => break,
+                    Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                    Err(_) => break,
+                }
+            }
             Err(_) => break,
         }
     }
     child.wait().is_ok_and(|status| status.success())
 }
 
-fn sha256_of(path: &Path) -> Option<String> {
-    let out = std::process::Command::new("sha256sum")
-        .arg(path)
-        .output()
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout).to_string();
-    text.split_whitespace().next().map(str::to_ascii_lowercase)
-}
-
 /// Where the package waits: `/tmp`, because it is only a copy of what is about
 /// to be installed in `/usr` and nothing should outlive the run. A private
 /// directory, since `/tmp` is readable by every account on the machine.
 fn workspace() -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("mangrs-update-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).ok()?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    // Unique per call and created mode 0700 in one step. The old pid-only
+    // name under the shared /tmp was adopted by `create_dir_all` even when
+    // another local account had pre-planted the directory (or a symlink
+    // into their own), and the chmod meant to privatize it failed silently
+    // on a foreign owner — leaving a verified package where its planter
+    // could swap it before pkexec read it. A name a stranger cannot guess
+    // plus a create that refuses to adopt anything closes both halves.
+    for _ in 0..16 {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default();
+        let dir =
+            std::env::temp_dir().join(format!("mangrs-update-{}-{stamp}", std::process::id()));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        match builder.create(&dir) {
+            Ok(()) => return Some(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return None,
+        }
     }
-    Some(dir)
+    None
 }
 
 enum Step {
@@ -259,7 +304,7 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
         .arg("--version")
         .output()
         .ok()
-        .and_then(|out| update_install_glibc(&String::from_utf8_lossy(&out.stdout)));
+        .and_then(|out| glibc_version(&String::from_utf8_lossy(&out.stdout)));
     let Some(format) = detect(&os_release, glibc) else {
         // Nothing we can install without guessing: the page is the honest answer.
         update_check::open_page(&release.url);
@@ -335,17 +380,27 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
                 Ok(Step::Done(path)) => {
                     dialog_for_poll.close();
                     match hand_off(Path::new(&path)) {
-                        Ok(_) => {
+                        Ok(HandOff::Installed) => {
                             // Installed: the copy under /tmp has done its job.
                             let _ = std::fs::remove_dir_all(&work_for_poll);
                             installed(&window_for_poll, &version_for_poll);
                         }
-                        Err(why) => failed(&window_for_poll, &why, &url),
+                        Ok(HandOff::HandedToInstaller) => {
+                            // The desktop installer owns the package now: keep
+                            // the copy where it can still read it, and say
+                            // what happened instead of claiming the install.
+                            handed_to_installer(&window_for_poll, &path);
+                        }
+                        Err(why) => {
+                            let _ = std::fs::remove_dir_all(&work_for_poll);
+                            failed(&window_for_poll, &why, &url);
+                        }
                     }
                     return gtk4::glib::ControlFlow::Break;
                 }
                 Ok(Step::Failed(why)) => {
                     dialog_for_poll.close();
+                    let _ = std::fs::remove_dir_all(&work_for_poll);
                     failed(&window_for_poll, &why, &url);
                     return gtk4::glib::ControlFlow::Break;
                 }
@@ -359,10 +414,6 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
             }
         }
     });
-}
-
-fn update_install_glibc(text: &str) -> Option<(u32, u32)> {
-    glibc_version(text)
 }
 
 /// Download the package and its checksum list, verify, and leave the file in
@@ -387,14 +438,15 @@ fn prepare(
     let sums_path = work.join("SHA256SUMS");
     let sums_url = asset_url(version, "SHA256SUMS");
     let noop = |_: f64| {};
-    if !fetch(&tool, &sums_url, &sums_path, &noop) {
+    let sums_ok = fetch(&tool, &sums_url, &sums_path, stopped, &noop);
+    if stopped.load(Ordering::Relaxed) {
+        return Err(t("update.later", "Hủy"));
+    }
+    if !sums_ok {
         return Err(t(
             "update.no_checksums",
             "Bản phát hành này chưa có danh sách mã kiểm tra, nên không cài tự động.",
         ));
-    }
-    if stopped.load(Ordering::Relaxed) {
-        return Err(t("update.later", "Hủy"));
     }
     let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
     let want = checksum_for(&sums, &name).ok_or_else(|| {
@@ -403,17 +455,24 @@ fn prepare(
             "Bản phát hành này không có gói cho máy của bạn.",
         )
     })?;
-    if !fetch(&tool, &asset_url(version, &name), &package, progress) {
+    let pkg_ok = fetch(
+        &tool,
+        &asset_url(version, &name),
+        &package,
+        stopped,
+        progress,
+    );
+    if stopped.load(Ordering::Relaxed) {
+        let _ = std::fs::remove_file(&package);
+        return Err(t("update.later", "Hủy"));
+    }
+    if !pkg_ok {
         return Err(t(
             "update.download_failed",
             "Tải gói cài thất bại — kiểm tra mạng rồi thử lại.",
         ));
     }
-    if stopped.load(Ordering::Relaxed) {
-        let _ = std::fs::remove_file(&package);
-        return Err(t("update.later", "Hủy"));
-    }
-    let got = sha256_of(&package).ok_or_else(|| {
+    let got = crate::gui::sha256_of(&package).ok_or_else(|| {
         t(
             "update.no_sha_tool",
             "Máy không có sha256sum để kiểm tra gói tải về.",
@@ -429,9 +488,18 @@ fn prepare(
     Ok(package)
 }
 
+/// How a verified package was disposed of. `Installed` ran to completion
+/// here (pkexec or the tarball script); `HandedToInstaller` only opened
+/// the desktop installer, which has not installed anything yet — the two
+/// must not share the after-install dialog or the temp cleanup.
+enum HandOff {
+    Installed,
+    HandedToInstaller,
+}
+
 /// Hand the verified file to whatever installs it here, and say what happens
 /// next. Two of the three paths end in a password prompt owned by the system.
-fn hand_off(path: &Path) -> Result<String, String> {
+fn hand_off(path: &Path) -> Result<HandOff, String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if name.ends_with(".deb") || name.ends_with(".rpm") {
         // The desktop way first: a registered package installer keeps its
@@ -443,11 +511,7 @@ fn hand_off(path: &Path) -> Result<String, String> {
         if gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE)
             .is_ok()
         {
-            return Ok(t(
-                "update.handed_to_installer",
-                "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
-            )
-            .to_string());
+            return Ok(HandOff::HandedToInstaller);
         }
         let tools: &[&str] = if name.ends_with(".deb") {
             &["apt-get"]
@@ -474,11 +538,7 @@ fn hand_off(path: &Path) -> Result<String, String> {
             )
             .to_string());
         }
-        return Ok(t(
-            "update.installed",
-            "Đã cài bản mới. Khởi động lại IBus để dùng.",
-        )
-        .to_string());
+        return Ok(HandOff::Installed);
     }
     // Arch and friends: the tarball carries a prebuilt engine and install.sh.
     let dir = path
@@ -517,11 +577,7 @@ fn hand_off(path: &Path) -> Result<String, String> {
         )
         .to_string());
     }
-    Ok(t(
-        "update.installed",
-        "Đã cài bản mới. Khởi động lại IBus để dùng.",
-    )
-    .to_string())
+    Ok(HandOff::Installed)
 }
 
 /// Installed, and the engine still runs the previous binary: IBus holds it in
@@ -549,6 +605,22 @@ fn installed(window: &adw::ApplicationWindow, version: &str) {
             restart_mangrs(&window_for);
         }
     });
+    dialog.present(Some(window));
+}
+
+/// The desktop installer has the package; nothing here installed anything
+/// yet. The copy stays in /tmp for the installer to read, and the dialog
+/// says where it is instead of the after-install restart offer.
+fn handed_to_installer(window: &adw::ApplicationWindow, path: &str) {
+    let dialog = adw::AlertDialog::new(
+        Some(&t(
+            "update.handed_to_installer",
+            "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
+        )),
+        Some(path),
+    );
+    dialog.add_response("close", &t("update.close", "Đóng"));
+    dialog.set_close_response("close");
     dialog.present(Some(window));
 }
 
@@ -705,6 +777,14 @@ mod tests {
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::write(bin.join("dnf"), "").unwrap();
         std::fs::write(bin.join("apt-get"), "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for tool in ["dnf", "apt-get"] {
+                std::fs::set_permissions(bin.join(tool), std::fs::Permissions::from_mode(0o755))
+                    .unwrap();
+            }
+        }
         let path_env = bin.display().to_string();
         assert_eq!(
             package_manager_in(&path_env, &["apt-get"]),
@@ -746,6 +826,98 @@ mod tests {
             script,
             "while kill -0 1234 2>/dev/null; do sleep 0.1; done; exec '/usr/bin/ibus-engine-mangrs' -gui",
             "the wait is on this pid and the window is exec'd, not kept as a child"
+        );
+    }
+
+    #[test]
+    fn workspace_is_fresh_private_and_never_a_symlink() {
+        let first = workspace().expect("workspace");
+        let second = workspace().expect("workspace again");
+        assert_ne!(first, second, "every call gets its own directory");
+        for dir in [&first, &second] {
+            let meta = std::fs::symlink_metadata(dir).unwrap();
+            assert!(
+                !meta.file_type().is_symlink(),
+                "{} must be a real directory, not a planted link",
+                dir.display()
+            );
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(
+                    meta.permissions().mode() & 0o777,
+                    0o700,
+                    "{} must be private from creation",
+                    dir.display()
+                );
+            }
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn tool_lookup_skips_empty_segments_and_non_executables() {
+        let bin = std::env::temp_dir().join(format!("mangrs-toolpath-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).unwrap();
+        let curl = bin.join("curl");
+        std::fs::write(&curl, b"").unwrap();
+        let path_env = bin.display().to_string();
+        assert_eq!(
+            crate::gui::tool_on_path_in(&path_env, "curl"),
+            None,
+            "a non-executable file is not a tool"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(
+            crate::gui::tool_on_path_in(&path_env, "curl"),
+            Some(curl.clone())
+        );
+        let with_empty = format!(":{path_env}");
+        assert_eq!(
+            crate::gui::tool_on_path_in(&with_empty, "curl"),
+            Some(curl),
+            "an empty segment must not become the current directory"
+        );
+        assert_eq!(crate::gui::tool_on_path_in("", "curl"), None);
+        let _ = std::fs::remove_dir_all(&bin);
+    }
+
+    #[test]
+    fn fetch_cancel_kills_a_stalled_download() {
+        let Some(curl) = super::super::tool_on_path("curl") else {
+            eprintln!("skip: no curl on PATH");
+            return;
+        };
+        // A server that accepts and never answers: without the poll-and-kill
+        // loop this fetch would sit in a blocking read until curl's own
+        // max-time (600 s) ran out.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let _ = listener.accept();
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        });
+        let stopped = std::sync::atomic::AtomicBool::new(true);
+        let out = std::env::temp_dir().join(format!("mangrs-fetch-cancel-{}", std::process::id()));
+        let t0 = std::time::Instant::now();
+        let ok = fetch(
+            &curl,
+            &format!("http://{addr}/pkg"),
+            &out,
+            &stopped,
+            &|_| {},
+        );
+        let elapsed = t0.elapsed();
+        let _ = std::fs::remove_file(&out);
+        assert!(!ok, "a cancelled download is not a success");
+        assert!(
+            elapsed < std::time::Duration::from_secs(10),
+            "cancel must kill the child at once: {elapsed:?}"
         );
     }
 }
