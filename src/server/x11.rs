@@ -12,19 +12,22 @@ use super::*;
 /// never runs on the key path.
 pub(super) fn x11_active_window_name() -> Option<String> {
     std::env::var_os("DISPLAY")?;
-    let root = std::process::Command::new("xprop")
-        .arg("-root")
-        .arg("_NET_ACTIVE_WINDOW")
-        .output()
-        .ok()?;
+    // Bounded: this runs on the focus path of the D-Bus callback; a hung
+    // xprop must read as "unnamed", not freeze every later key.
+    let root = crate::run_command::output_with_timeout(
+        std::process::Command::new("xprop")
+            .arg("-root")
+            .arg("_NET_ACTIVE_WINDOW"),
+        std::time::Duration::from_secs(1),
+    )?;
     if !root.status.success() {
         return None;
     }
     let id = active_window_id(std::str::from_utf8(&root.stdout).ok()?)?;
-    let out = std::process::Command::new("xprop")
-        .args(["-id", &id, "WM_CLASS"])
-        .output()
-        .ok()?;
+    let out = crate::run_command::output_with_timeout(
+        std::process::Command::new("xprop").args(["-id", &id, "WM_CLASS"]),
+        std::time::Duration::from_secs(1),
+    )?;
     if !out.status.success() {
         return None;
     }

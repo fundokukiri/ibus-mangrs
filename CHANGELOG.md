@@ -15,6 +15,8 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 - **Hộp thoại tải bản mới có thanh tiến trình:** phần trăm đọc từ meter của curl hoặc wget khi
   đang tải, thay cho một dòng chữ tĩnh.
+- **Mở cửa sổ cài đặt không chờ lệnh kiểm tra hệ thống:** các thông tin về máy và engine
+  được đọc ở luồng nền sau khi cửa sổ hiện, và mỗi lệnh kiểm tra có hạn chờ riêng.
 
 ### Sửa lỗi
 

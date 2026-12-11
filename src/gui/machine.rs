@@ -99,7 +99,12 @@ fn version_from_ibus(text: &str) -> Option<String> {
 
 fn command_version(args: &[&str]) -> Option<String> {
     let (program, rest) = args.split_first()?;
-    let output = Command::new(program).args(rest).output().ok()?;
+    // Bounded: this runs inside diagnostics; a hung helper must read as
+    // "unknown", not stall whatever thread asked.
+    let output = crate::run_command::output_with_timeout(
+        Command::new(program).args(rest),
+        std::time::Duration::from_secs(2),
+    )?;
     if !output.status.success() {
         return None;
     }

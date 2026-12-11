@@ -113,10 +113,10 @@ pub(super) fn process_started(pid: u32) -> Option<SystemTime> {
 /// One `ibus` subcommand's stdout, trimmed. `None` when the tool or the daemon
 /// does not answer — the rows say so instead of showing an empty value.
 fn ibus(args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("ibus")
-        .args(args)
-        .output()
-        .ok()?;
+    let out = crate::run_command::output_with_timeout(
+        std::process::Command::new("ibus").args(args),
+        std::time::Duration::from_secs(2),
+    )?;
     if !out.status.success() {
         return None;
     }

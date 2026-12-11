@@ -59,7 +59,7 @@ const SPARK_HEIGHT: i32 = 18;
 
 /// The facts that read another process, kept together so one worker thread
 /// updates them all.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Slow {
     engine: Option<engine_probe::EngineStatus>,
     extension: ExtensionState,
@@ -268,11 +268,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // Two of them come from other processes (`ibus engine`, `gsettings get`)
     // and take tens of milliseconds each: they are read on a worker thread, so
     // none of that ever blocks a keystroke. The rows read the last answer.
-    let slow = Arc::new(Mutex::new(Slow {
-        engine: engine_probe::probe(),
-        extension: extension_state(),
-        machine: crate::gui::machine::collect(),
-    }));
+    // Start empty: the first probe runs on the worker below. Building the
+    // window used to spawn ibus/gsettings/gnome-shell synchronously here
+    // (measured: two hung 10-second helpers turned one build from
+    // 389 ms into 20.4 s); the rows read unknown until the worker answers.
+    let slow = Arc::new(Mutex::new(Slow::default()));
     let busy = Arc::new(AtomicBool::new(false));
     let read_slow: Rc<dyn Fn() -> Slow> = {
         let slow = Arc::clone(&slow);
@@ -301,11 +301,19 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 let fresh = Slow {
                     engine: engine_probe::probe(),
                     extension: extension_state(),
-                    // Read once per refresh: what the machine is does not
-                    // change while the page is open.
-                    machine: match slot.lock() {
-                        Ok(held) => held.machine.clone(),
-                        Err(poisoned) => poisoned.into_inner().machine.clone(),
+                    // Read once: what the machine is does not change while
+                    // the page is open — collect only when the slot still
+                    // holds the empty startup value.
+                    machine: {
+                        let cached = match slot.lock() {
+                            Ok(held) => held.machine.clone(),
+                            Err(poisoned) => poisoned.into_inner().machine.clone(),
+                        };
+                        if cached.os.is_empty() {
+                            crate::gui::machine::collect()
+                        } else {
+                            cached
+                        }
                     },
                 };
                 if let Ok(mut held) = slot.lock() {

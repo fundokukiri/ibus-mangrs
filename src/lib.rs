@@ -29,6 +29,7 @@ pub mod keymap;
 pub mod learn;
 pub mod macros;
 mod predict;
+pub mod run_command;
 pub mod server;
 mod suggest;
 #[cfg(test)]

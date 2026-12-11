@@ -1423,9 +1423,10 @@ const FOCUS_EXTENSION_META: &str =
 const FOCUS_EXT_UUID: &str = "mangrs-focus@fundokukiri";
 
 /// What the settings row can say about the shipped focus extension.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(super) enum ExtensionState {
     /// Nothing on disk: never installed.
+    #[default]
     Missing,
     /// Installed, but not the copy this binary carries (an older install).
     Stale,
@@ -1538,10 +1539,14 @@ pub(super) fn extension_state() -> ExtensionState {
 /// translated prose, and a Vietnamese locale made every extension look
 /// enabled. An unreadable answer counts as off, which only offers "Bật".
 fn extension_enabled() -> bool {
-    let Ok(out) = std::process::Command::new("gsettings")
-        .args(["get", "org.gnome.shell", "enabled-extensions"])
-        .output()
-    else {
+    let Some(out) = crate::run_command::output_with_timeout(
+        std::process::Command::new("gsettings").args([
+            "get",
+            "org.gnome.shell",
+            "enabled-extensions",
+        ]),
+        std::time::Duration::from_secs(2),
+    ) else {
         return false;
     };
     String::from_utf8_lossy(&out.stdout).contains(FOCUS_EXT_UUID)
