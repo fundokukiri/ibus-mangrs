@@ -1761,9 +1761,11 @@ pub(crate) fn without_tone(text: &str) -> String {
 
 /// The tone-stripped, horn-keeping base of a vowel (`ề` -> `ê`, `ậ` ->
 /// `â`, `à` -> `a`) — the raw-key encoder's per-character counterpart of
-/// `has_tone_marker`.
+/// `has_tone_marker`. Uppercase marked vowels keep their case (`CHÀO` ->
+/// `CHAO`): a word typed with Caps Lock must lose its mark the same way.
 pub(crate) fn strip_tone_char(c: char) -> char {
-    match c {
+    let lower = c.to_lowercase().next().unwrap_or(c);
+    let base = match lower {
         'á' | 'à' | 'ả' | 'ã' | 'ạ' => 'a',
         'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ' => 'â',
         'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'ă',
@@ -1777,6 +1779,13 @@ pub(crate) fn strip_tone_char(c: char) -> char {
         'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => 'ư',
         'ý' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' => 'y',
         other => other,
+    };
+    if base == lower {
+        c
+    } else if c.is_uppercase() {
+        base.to_uppercase().next().unwrap_or(base)
+    } else {
+        base
     }
 }
 

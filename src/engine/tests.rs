@@ -9014,6 +9014,23 @@ fn retone_z_takes_the_mark_off() {
 }
 
 #[test]
+fn retone_z_takes_the_mark_off_an_uppercase_word() {
+    // A word typed with Caps Lock carries uppercase marked vowels (À, Ế,
+    // Ợ...). The mark-stripping table only knows the lowercase shapes, so
+    // without_tone left the mark in place and the remove-mark key did
+    // nothing: the word was deleted and re-committed exactly as it was.
+    let mut e = retone_setup("CHÀO", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('z'), vec![Action::Forward]);
+    let actions = land_key(&mut e, "CHÀO", 'z');
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("CHAO".into())],
+        "{actions:?}"
+    );
+}
+
+#[test]
 fn retone_mark_choice_leaves_the_caret_at_the_word() {
     let mut e = retone_setup("xin chao bạn nhé", Mode::Preedit, true, false);
     e.note_caret_click();
