@@ -15,9 +15,59 @@ pub(super) enum CandidateEnd {
     Close,
 }
 
+/// Fold a key's own delete into the drift repair prepended at the top of
+/// the same key. The repair's commit lands behind its presses (the server
+/// parks it until the echoes return), so a following `DeleteBefore` would
+/// press before the suffix re-lands and eat a kept prefix character
+/// (`tô` repaired, then deleted, came back as `ôoo` for `too`). The folded
+/// delete counts once: presses grow only past the repaired suffix, and the
+/// edit's insert rides the repair commit.
+fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
+    let mut i = 0;
+    while i + 2 < actions.len() {
+        let (backspaces, commit) = match &actions[i] {
+            Action::RewriteByBackspace { backspaces, commit } => (*backspaces, commit.clone()),
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        let delete = match &actions[i + 1] {
+            Action::DeleteBefore(n) => *n,
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        let insert = match &actions[i + 2] {
+            Action::Commit(s) => s.clone(),
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        let suffix = commit.chars().count() as u32;
+        let eaten = delete.min(suffix);
+        let kept: String = commit.chars().take((suffix - eaten) as usize).collect();
+        actions[i] = Action::RewriteByBackspace {
+            backspaces: backspaces + (delete - eaten),
+            commit: format!("{kept}{insert}"),
+        };
+        actions.remove(i + 1);
+        actions.remove(i + 1);
+        i += 1;
+    }
+}
+
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        let mut actions = self.process_char_inner(c);
+        fold_repair_overlapped_delete(&mut actions);
+        actions
+    }
+
+    fn process_char_inner(&mut self, c: char) -> Vec<Action> {
         self.tail_ends_word = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.

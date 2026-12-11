@@ -22,6 +22,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
   cài cho gói .deb hoặc .rpm, bản trước dừng ở lỗi "No application is registered as handling this
   file" sau khi tải xong. Giờ MăngRS thử mở trình cài của hệ thống trước, và khi máy không có,
   tự cài gói qua pkexec bằng apt-get, dnf, zypper hoặc yum với lời nhắc mật khẩu như thường lệ.
+- **Không còn mất ký tự đầu từ với ứng dụng bỏ qua lệnh xoá:** gõ xong xoá một chữ trong
+  ứng dụng không thực hiện lệnh xoá của giao thức, phần chữ còn lại hiện đúng như ở ứng
+  dụng thường thay vì mất ký tự đầu.
 
 ## [v1.3.7] - 09/12/2026
 

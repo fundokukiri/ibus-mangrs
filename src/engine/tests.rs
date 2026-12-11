@@ -2800,7 +2800,10 @@ fn swallowed_repairs_switch_to_backspace_injection() {
         Action::RewriteByBackspace { backspaces, commit } => Some((*backspaces, commit.clone())),
         _ => None,
     });
-    assert_eq!(injected, Some((3, "ên".into())), "{second:?}");
+    // This key's own edit (delete 2 + insert "eenn", the raw restore)
+    // folds into the repair: one press batch, one commit, same screen.
+    assert_eq!(injected, Some((3, "eenn".into())), "{second:?}");
+    assert_eq!(replay_from("tieên", &second), "tieenn", "{second:?}");
     assert!(
         !second
             .iter()

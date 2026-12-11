@@ -98,11 +98,12 @@ fn stale_report(s: &mut common::Sess) {
 /// Measured on the real engine over D-Bus (the same shape as the headless
 /// client with `DeleteSurroundingText` ignored).
 ///
-/// Known bug, so it is ignored to keep the suite green: the reproduction is
-/// one command away (`tests/e2e/run.sh surrounding`), and the attribute comes
-/// off with the fix.
+/// The engine-side overlap behind this case is fixed and pinned in
+/// `engine::mode_audit::surrounding_swallower_repair_keeps_the_word`; this
+/// wire harness still cannot observe the injected Backspaces the repair
+/// needs (they never become signals), so the case stays ignored here.
 #[test]
-#[ignore = "known bug: a delete-swallowing client never has its deletes delivered"]
+#[ignore = "harness cannot observe injected presses; see mode_audit swallower test"]
 fn e2e_surrounding_swallowing_client() {
     let Some(bin) = std::env::var_os("MANGRS_E2E_BIN").map(std::path::PathBuf::from) else {
         println!("skip: MANGRS_E2E_BIN not set — run through tests/e2e/run.sh");

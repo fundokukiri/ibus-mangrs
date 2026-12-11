@@ -1400,18 +1400,21 @@ fn flow_keeps_a_url_in_order() {
     }
 }
 
-/// A delete-swallowing client gets two overlapping repairs, one letter short.
+/// A delete-swallowing client gets the same screen as a healthy one: the
+/// drift repair and the key's own edit must not delete twice.
 #[test]
-fn surrounding_swallower_repair_loses_a_letter() {
+fn surrounding_swallower_repair_keeps_the_word() {
     // A client that swallows protocol deletes, in Surrounding. Once the
     // engine knows, a drifted word is repaired with real Backspace presses
     // and the common suffix they remove typed back (`RewriteByBackspace`).
     // The server used to drop that commit; it now delivers it behind the
     // presses' echoes (pinned by
     // `server::tests::emit_rewrite_by_backspace_types_the_suffix_back`).
-    // What is still short here is the engine's own doing: the same batch
-    // also carries the plain `DeleteBefore(1)` + `Commit("oo")` pair, and
-    // that injected Backspace removes a letter the rewrite already counted.
+    // The key that surfaces the drift (the undoing third `o`) also carries
+    // its own `DeleteBefore(1)` + `Commit("oo")` edit. That delete is
+    // relative to the repaired tail, but the repair's commit lands behind
+    // its presses, so an unfolded delete eats a letter of the prefix the
+    // repair just restored (`ôoo` instead of `too`).
     let surrounding = Config0 {
         mode: Mode::Surrounding,
         client: Client::Swallower,
@@ -1421,7 +1424,7 @@ fn surrounding_swallower_repair_loses_a_letter() {
     };
     assert_eq!(
         type_script(surrounding, "toool\u{8} ").screen(),
-        "ôoo ",
+        "too ",
         "`toool` + Backspace + space on a client that swallows protocol deletes"
     );
 }
