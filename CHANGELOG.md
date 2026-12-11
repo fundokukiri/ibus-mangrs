@@ -50,6 +50,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 - **Chọn ứng viên trên dải gợi ý giữ đúng chữ hoa/thường đã gõ:** ứng viên lấy từ bảng từ vựng
   dạng chữ thường, nên pick trên từ đang soạn "CHÀO" hoặc "Chào" commit "chào" mất sạch kiểu
   chữ. Giờ pick mang theo quy luật chữ của từ đang soạn.
+- **Chế độ Flow với bảng mã legacy commit đúng bảng mã:** đang gõ màn hình hiện dạng đã encode
+  ("®­îc") nhưng dấu cách cuối từ lại đổ nguyên văn Unicode ra màn hình. Giờ cả từ kết thúc, gõ
+  tắt và emoji shortcode đều đi qua bộ encode như mọi đường commit khác.
 - **Tải model gợi ý từ an toàn hơn:** tệp tải về được đối chiếu mã kiểm tra trước khi ghi,
   và model cũ không bị thay thế nếu tải về hỏng; phần tải bị treo cũng tự dừng thay vì
   đứng mãi.

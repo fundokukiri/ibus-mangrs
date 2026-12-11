@@ -10900,3 +10900,78 @@ fn a_pick_keeps_the_typed_word_s_case() {
         );
     }
 }
+
+#[test]
+fn probe_state_b_cap() {
+    let mut e = suggest_engine(Method::Telex, Mode::Preedit, true);
+    suggest_keys(&mut e, "nghe. ");
+    eprintln!("cap_word={} suggest_open={}", e.cap_word, e.suggest_open);
+    let acts = e.process_char('c');
+    eprintln!("after c: items={:?}", candidates_of(&acts));
+    // force state B: pick without typing a letter
+    let items = e.state_b_candidates(None, "nghe");
+    eprintln!("state_b items={:?}", &items[..items.len().min(3)]);
+    if !items.is_empty() {
+        let actions = e.accept_state_b(0);
+        eprintln!("accept_state_b(0) -> {actions:?}");
+    }
+}
+
+#[test]
+fn a_macro_expansion_is_encoded_like_every_word_end() {
+    // The macro table stores Unicode and every word end commits through the
+    // charset encoder — but the macro path pushed the expansion raw, so on
+    // a legacy-charset screen the expansion landed as unreadable
+    // codepoints while the words around it rendered fine.
+    for key in ["tcvn3", "viqr"] {
+        let charset = crate::config::CharsetConfig::from_key(key).unwrap();
+        let mut e = engine(
+            Mode::Preedit,
+            Config {
+                charset,
+                ..Config::default()
+            },
+        );
+        e.macros
+            .set_entries([("dcx".to_string(), "được".to_string())].into_iter());
+        for c in "dcx".chars() {
+            let _ = e.process_char(c);
+        }
+        let actions = e.process_char(' ');
+        let want = crate::bamboo_wrapper::encode(charset.into(), "được");
+        assert!(
+            actions.contains(&Action::Commit(want)),
+            "{key}: the expansion must be encoded like every word end: {actions:?}"
+        );
+        assert!(
+            !actions.contains(&Action::Commit("được".into())),
+            "{key}: the raw Unicode form must not reach a legacy screen: {actions:?}"
+        );
+    }
+    // The whole Flow word end, macro or not: the per-key stream shows the
+    // encoded tail, so the landing batch must carry the encoded word too —
+    // the owner's TCVN3 screen showed `®­îc` while typing and `được` after
+    // the space, the flip this pins shut.
+    let cs = crate::config::CharsetConfig::from_key("tcvn3").unwrap();
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            charset: cs,
+            flow_per_key_delay_ms: 0,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    for c in "dd".chars() {
+        e.process_char(c);
+        e.tick();
+    }
+    e.process_char(' ');
+    let want = format!("{} ", crate::bamboo_wrapper::encode(cs.into(), "đ"));
+    // The word itself is already on screen from the per-key stream; the
+    // landing batch only owes the terminator. The screen must read the
+    // encoded word throughout — the flip to raw Unicode is what this pins.
+    assert_eq!(e.tail, want, "the Flow screen keeps the encoded word");
+}

@@ -393,11 +393,14 @@ impl Engine {
             if n > 1 {
                 actions.push(Action::InjectBackspaces(n));
             }
-            actions.push(Action::Commit(replacement.clone()));
+            // The replacement lands through the charset encoder like every
+            // word end; the tail mirrors the screen it just created.
+            let encoded = encode(self.charset, &replacement);
+            actions.push(Action::Commit(encoded.clone()));
             if self.post_delay_ms > 0 {
                 actions.push(Action::PostDelay(self.post_delay_ms));
             }
-            self.tail = replacement;
+            self.tail = encoded;
             if let Some(ch) = self.tail.chars().last() {
                 self.note_char(ch);
             }
@@ -409,19 +412,22 @@ impl Engine {
             return None;
         }
         let mut actions = Vec::new();
+        // The replacement lands through the charset encoder like every word
+        // end; the erase width is the encoded form's, the screen it creates.
+        let encoded = encode(self.charset, &replacement);
         if mode == Mode::Preedit {
             // The candidate word is still live preedit: hide it and erase
             // only the committed leading ':'.
             actions.extend(self.hide_if_visible());
-            actions.push(self.delete_action(mode, 1, replacement.chars().count()));
+            actions.push(self.delete_action(mode, 1, encoded.chars().count()));
         } else {
             actions.push(self.delete_action(
                 mode,
                 (1 + shown.chars().count()) as u32,
-                replacement.chars().count(),
+                encoded.chars().count(),
             ));
         }
-        actions.push(Action::Commit(replacement));
+        actions.push(Action::Commit(encoded));
         // The word is gone from the screen: a stale tail made the next
         // Backspace and word model operate on text that is no longer there.
         self.tail.clear();
@@ -579,17 +585,20 @@ impl Engine {
                     && self.deletes_allowed()
                 {
                     if let Some(exp) = self.expand_macro(&raw, valid) {
+                        // The expansion lands through the charset encoder
+                        // like every word end.
+                        let encoded = encode(self.charset, &exp);
                         let mut actions = Vec::new();
                         if !self.tail.is_empty() {
                             actions.push(self.tracked_delete(
                                 self.tail.chars().count() as u32,
-                                exp.chars().count(),
+                                encoded.chars().count(),
                             ));
                         }
-                        actions.push(Action::Commit(exp.clone()));
+                        actions.push(Action::Commit(encoded.clone()));
                         // Word ended: drop the tracked tail (same reason as
                         // `on_finish`).
-                        if let Some(c) = exp.chars().last() {
+                        if let Some(c) = encoded.chars().last() {
                             self.note_char(c);
                         }
                         self.tail.clear();
@@ -1632,6 +1641,12 @@ impl Engine {
         // The whole rewrite coalesces into the in-flight batch — the diff
         // against what the app certainly holds becomes extra Backspaces
         // and the pending commit's text is replaced.
+        // The word lands through the charset encoder like every word end:
+        // the in-flight per-key stream already shows the encoded tail, and
+        // a word end that flipped back to Unicode rewrote a legacy screen
+        // with raw codepoints at its last step (TCVN3 typed `®­îc` and
+        // committed `được`).
+        let text = encode(self.charset, text);
         let want = match terminator {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
@@ -1736,20 +1751,24 @@ impl Engine {
                 self.expand_macro(&raw, valid)
             };
             if let Some(exp) = expansion {
+                // The expansion lands through the charset encoder like every
+                // word end; the erase width is the encoded form's, the
+                // screen it creates.
+                let encoded = encode(self.charset, &exp);
                 if inline && !self.tail.is_empty() {
                     actions.push(self.delete_action(
                         mode,
                         self.tail.chars().count() as u32,
-                        exp.chars().count(),
+                        encoded.chars().count(),
                     ));
                 }
-                actions.push(Action::Commit(exp.clone()));
+                actions.push(Action::Commit(encoded.clone()));
                 // The word ended and its terminator is forwarded next, so
                 // nothing of ours sits before the caret any more. Keeping the
                 // expansion here made the next macro rewrite delete it a
                 // second time — a stale, too-long delete that reached past the
                 // text the client held (mutter aborts on that).
-                if let Some(c) = exp.chars().last() {
+                if let Some(c) = encoded.chars().last() {
                     self.note_char(c);
                 }
                 self.tail.clear();
