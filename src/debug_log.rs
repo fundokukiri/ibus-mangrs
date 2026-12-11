@@ -131,10 +131,13 @@ pub(crate) fn test_guard() -> TestGuard {
 }
 
 /// Restore the process-wide log state after a test that asserted log
-/// lines, so later tests in the same binary start clean.
+/// lines, so later tests in the same binary start clean. The guard owner
+/// stays with the caller: clearing it here would switch the owner check
+/// off for the rest of the holding test's body, and a concurrently
+/// logging test (the GUI scenarios' engines) would then write into this
+/// test's override file.
 #[cfg(test)]
 pub(crate) fn test_reset() {
-    GUARD_THREAD.store(0, Ordering::Relaxed);
     *LOG_FILE.lock().unwrap_or_else(|p| p.into_inner()) = None;
     *PATH_OVERRIDE.lock().unwrap_or_else(|p| p.into_inner()) = None;
     *LAST.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -504,6 +507,33 @@ mod tests {
             1,
             "only this test's line: {text}"
         );
+    }
+
+    #[test]
+    fn the_guard_survives_the_mid_body_reset() {
+        // test_reset() used to clear the guard owner while the guard was
+        // still held: the rest of the test's body then ran with the owner
+        // check off, and a concurrently logging test (a GUI scenario's
+        // engine) wrote its lines into this test's override file — the
+        // flaky counts in the watchdog and the log-tail scenario.
+        let _guard = test_guard();
+        test_reset();
+        let dir = TempLogDir::new("reset-guard");
+        let path = dir.dir().join("debug.log");
+        *PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
+        set_enabled(true);
+        log("mine");
+        std::thread::spawn(|| log("st cur=9 len=9 comp=1 foreign"))
+            .join()
+            .expect("the foreign thread ran");
+        log("mine end");
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(text.contains(" mine"), "{text}");
+        assert!(
+            !text.contains("foreign"),
+            "a foreign line must not land while the guard is held: {text}"
+        );
+        test_reset();
     }
 
     #[test]

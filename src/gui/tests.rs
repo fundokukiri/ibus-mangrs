@@ -3233,10 +3233,15 @@ fn the_open_log_pane_picks_up_what_is_written() {
     std::fs::write(&path, "1795619563000 ctx start uinput=1\n").expect("a log");
     let ui = widgets();
     // The page captures the log path when it is built; nothing else in this
-    // binary shares the file afterwards.
+    // binary shares the file afterwards. The guard keeps the override swap
+    // off every other test's logging window: a parallel scenario's engine
+    // (configs with debug_log on) would otherwise write into this file while
+    // the page is being built against it.
+    let guard = crate::debug_log::test_guard();
     *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
     let overlay = pages::debug::build(&ui);
     *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = None;
+    drop(guard);
 
     let win = gtk4::Window::builder()
         .default_width(1180)
@@ -4378,9 +4383,13 @@ fn the_empty_log_pane_keeps_polling_for_new_lines() {
     let path = dir.dir().join("debug.log");
     std::fs::write(&path, "").expect("an empty log");
     let ui = widgets();
+    // The same guard as the live-log scenario: the override swap must not
+    // race a parallel test's logging window.
+    let guard = crate::debug_log::test_guard();
     *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = Some(path.clone());
     let overlay = pages::debug::build(&ui);
     *crate::debug_log::PATH_OVERRIDE.lock().unwrap() = None;
+    drop(guard);
 
     let win = gtk4::Window::builder()
         .default_width(1180)
