@@ -202,9 +202,15 @@ impl Engine {
         let chars: Vec<char> = text.chars().collect();
         // The application's own report has to hold the key right before the
         // caret: that is where it put it, and nothing before the key can be
-        // compared (its report window changes between reports).
+        // compared (its report window changes between reports). Caps Lock
+        // uppercases the key on its way to the application, so the match is
+        // read case-insensitively — a whole-caps word is retone's main case.
         let at = cursor as usize;
-        if at == 0 || chars.get(at - 1) != Some(&pending.key) {
+        if at == 0
+            || chars
+                .get(at - 1)
+                .is_none_or(|c| c.to_ascii_lowercase() != pending.key)
+        {
             // A canvas editor reports its hidden textarea instead of the
             // document (Google Docs sends "_" or the whole document as a
             // selection), so this is the line that names the reason.
@@ -215,6 +221,9 @@ impl Engine {
             return Vec::new();
         }
         let at = at - 1;
+        // The letter as the application typed it: the kept letter must come
+        // back the way the user's keyboard sent it (`CHÀOF`, not `CHÀOf`).
+        let typed = chars[at];
         // The word the key landed in, key included: inside a word the letters
         // after the caret belong to it as well.
         let (start, end) = run_bounds(&chars, at);
@@ -259,7 +268,7 @@ impl Engine {
         let mut landed = toned.clone();
         if toned == crate::bamboo_wrapper::without_tone(&word) && !remover {
             let mut chars: Vec<char> = toned.chars().collect();
-            chars.insert(at - start, pending.key);
+            chars.insert(at - start, typed);
             landed = chars.into_iter().collect();
             debug_log::log("buf retone keep=letter why=same_mark");
         }

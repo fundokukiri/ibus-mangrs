@@ -10639,3 +10639,58 @@ fn the_six_backspace_choices_differ_where_they_should() {
         }
     }
 }
+
+#[test]
+fn retone_retones_an_uppercase_word() {
+    // A Caps Lock word carries uppercase marked vowels; the retoned word
+    // must keep the case (`CHÀO` + `s` -> `CHÁO`), and the key over its own
+    // mark takes the mark off while keeping the letter (`CHÀO` + `f` ->
+    // `CHAOf`), the same shapes the lowercase word shows.
+    for (key, want) in [('s', "CHÁO"), ('r', "CHẢO"), ('x', "CHÃO"), ('j', "CHẠO")] {
+        let mut e = retone_setup("CHÀO", Mode::Preedit, true, false);
+        e.note_caret_click();
+        assert_eq!(e.process_char(key), vec![Action::Forward], "{key}");
+        let actions = land_key(&mut e, "CHÀO", key);
+        assert_eq!(
+            actions,
+            vec![Action::DeleteBefore(5), Action::Commit(want.into())],
+            "{key}: {actions:?}"
+        );
+    }
+    let mut e = retone_setup("CHÀO", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('f'), vec![Action::Forward]);
+    let actions = land_key(&mut e, "CHÀO", 'f');
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("CHAOf".into())],
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn retone_reads_a_key_the_app_typed_uppercase() {
+    // Caps Lock is how a whole-caps word gets typed, and it uppercases the
+    // retone key too: the application reports `CHÀOS`, while the engine
+    // parked the lowercase key. The landing proof must read the key either
+    // way, or every retone on a caps word silently does nothing.
+    let mut e = retone_setup("CHÀO", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('S'), vec![Action::Forward]);
+    let text = "CHÀOS";
+    let actions = e.set_surrounding(text.into(), 5);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("CHÁO".into())],
+        "{actions:?}"
+    );
+    let mut e = retone_setup("CHÀO", Mode::Preedit, true, false);
+    e.note_caret_click();
+    assert_eq!(e.process_char('Z'), vec![Action::Forward]);
+    let actions = e.set_surrounding("CHÀOZ".into(), 5);
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(5), Action::Commit("CHAO".into())],
+        "{actions:?}"
+    );
+}
