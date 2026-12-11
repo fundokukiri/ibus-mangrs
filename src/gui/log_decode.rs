@@ -247,14 +247,16 @@ pub(super) fn keysym_name(code: u32) -> String {
     format!("0x{code:04x}")
 }
 
-/// Hide the text a user typed. Two log fields carry it: `surrounding` prints
-/// `tail=` and `text=` with the surrounding buffer, which is the document
-/// itself — a password field included. The shape stays (one `*` per character)
-/// so a reader can still see that something was there.
+/// Hide the text a user typed. Five log fields carry it: `tail=` and
+/// `text=` print the surrounding buffer (the document itself, a password
+/// field included), `actual=` prints the same buffer from the drift check,
+/// and `base=`/`insert=` print the park decision's two sides. The shape
+/// stays (one `*` per character) so a reader can still see that something
+/// was there.
 pub(super) fn mask_private(msg: &str) -> String {
     let mut out = String::with_capacity(msg.len());
     let mut rest = msg;
-    while let Some(pos) = ["text=\"", "tail=\""]
+    while let Some(pos) = ["text=\"", "tail=\"", "actual=\"", "base=\"", "insert=\""]
         .iter()
         .filter_map(|field| rest.find(field))
         .min()
@@ -405,6 +407,15 @@ mod tests {
         // Both fields on one line are masked, not just the first.
         let two = mask_private("tail=\"ab\" text=\"cd\" extra=1");
         assert_eq!(two, "tail=\"**\" text=\"**\" extra=1");
+        // The drift/park lines carry the same text under other field names.
+        let drift = mask_private(
+            "st verify=drift tail=\"bi-mat\" actual=\"mat-khau-123\"",
+        );
+        assert_eq!(drift, "st verify=drift tail=\"******\" actual=\"************\"");
+        assert!(!drift.contains("mat-khau-123"), "{drift}");
+        let park = mask_private("buf park base=\"xin chao\" insert=\"chao ban\" on_screen=1");
+        assert_eq!(park, "buf park base=\"********\" insert=\"********\" on_screen=1");
+        assert!(!park.contains("xin chao"), "{park}");
     }
 
     #[test]

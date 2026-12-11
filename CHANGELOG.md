@@ -27,6 +27,8 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
   dụng thường thay vì mất ký tự đầu.
 - **Tệp model hỏng không còn làm treo bộ gõ:** tệp gợi ý từ bị lỗi khi tải được nhận diện
   và bỏ qua ngay, bộ gõ gõ tiếp bình thường thay vì đứng hình tới khi khởi động lại.
+- **Báo cáo lỗi che đủ chữ đã gõ:** nút sao chép báo cáo nay che cả những dòng nhật ký ghi
+  chữ thật dưới các tên trường khác, không chỉ hai trường cũ.
 
 ## [v1.3.7] - 09/12/2026
 
