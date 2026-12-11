@@ -821,8 +821,9 @@ mod tests {
 
     fn sample() -> PredictModel {
         // Test-only expect: the committed fixture's absence is the failure.
-        open(&sample_path())
-            .expect("data/model-sample.bin missing — run tools/model/build-predict-model.py --sample")
+        open(&sample_path()).expect(
+            "data/model-sample.bin missing — run tools/model/build-predict-model.py --sample",
+        )
     }
 
     fn sample_v2_path() -> PathBuf {

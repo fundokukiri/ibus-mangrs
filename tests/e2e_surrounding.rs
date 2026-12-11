@@ -115,7 +115,9 @@ fn e2e_surrounding_swallowing_client() {
     }
     // A red case must not ride in the gate: it runs only when asked for.
     if std::env::var_os("MANGRS_E2E_KNOWN_BUG").is_none() {
-        println!("skip: MANGRS_E2E_KNOWN_BUG not set — the harness cannot observe injected presses");
+        println!(
+            "skip: MANGRS_E2E_KNOWN_BUG not set — the harness cannot observe injected presses"
+        );
         return;
     }
     let case = Case {

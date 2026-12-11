@@ -454,8 +454,9 @@ mod tests {
     fn sample_model() -> crate::predict::PredictModel {
         // Test-only expect: the committed fixture's absence is the failure.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/model-sample.bin");
-        crate::predict::open(&path)
-            .expect("data/model-sample.bin missing — run tools/model/build-predict-model.py --sample")
+        crate::predict::open(&path).expect(
+            "data/model-sample.bin missing — run tools/model/build-predict-model.py --sample",
+        )
     }
 
     // ---- builtin rows (model harvest / legacy fallback) ----
