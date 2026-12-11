@@ -10694,3 +10694,33 @@ fn retone_reads_a_key_the_app_typed_uppercase() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn a_strip_pick_survives_a_legacy_charset() {
+    // VIQR spells every mark with ASCII (`chào` -> "cha`o"), so the screen
+    // holds more characters than the Unicode word in flight. The pick's
+    // equality guard compared the Unicode length against the screen and
+    // refused every marked word: the digit the user pressed to pick fell
+    // through and typed itself into the document. The guard must compare
+    // the encoded word — the screen model the tail already mirrors.
+    let mut e = suggest_engine(Method::Telex, Mode::ForwardBackspace, true);
+    e.set_charset(
+        crate::config::CharsetConfig::from_key("viqr")
+            .unwrap()
+            .into(),
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    for c in "vies".chars() {
+        e.process_char(c);
+    }
+    // The strip is open on the in-flight word; its screen text is longer
+    // than the Unicode word ("vi'e" vs "víe").
+    assert_eq!(e.tail(), "vi'e");
+    assert_eq!(e.wrapper.output(), "víe");
+    let actions = e.accept_candidate(0);
+    assert!(
+        !actions.is_empty(),
+        "the pick must rewrite, not fall through to the digit: {actions:?}"
+    );
+}

@@ -3078,7 +3078,12 @@ impl Engine {
         let Some(candidate) = self.state_a_candidates(&word).into_iter().nth(index) else {
             return Vec::new();
         };
-        let replaced = word.chars().count();
+        // The width the screen holds: a legacy charset spells a mark with
+        // more characters than the Unicode word (`víe` -> `vi'e` in VIQR),
+        // so the count must come off the encoded word — the same model the
+        // tail mirrors — or every marked pick in an inline mode is refused
+        // and the pick key types into the document.
+        let replaced = encode(self.charset, &word).chars().count();
         // Learning records the PICKED candidate — never the keystrokes —
         // with the ranking context (the last committed word) as the pair
         // key. A quiet (password) field never reaches this: the gate above.
