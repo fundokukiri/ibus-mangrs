@@ -2243,9 +2243,11 @@ fn save_before_poll_keeps_external_change() {
     let ui = widgets();
     let macros = Macros::load();
     // Baseline: file and widgets agree on Preedit, hide_underline off.
-    let mut base = Config::default();
-    base.mode = ModeConfig::Preedit;
-    base.hide_underline = false;
+    let base = Config {
+        mode: ModeConfig::Preedit,
+        hide_underline: false,
+        ..Config::default()
+    };
     base.save().expect("baseline save");
     ui.suppress_save.set(true);
     ui.refresh(&base, &macros);
