@@ -12,5 +12,5 @@ Description: Vietnamese input method engine for IBus
  GTK4 settings window.
  .
  The prediction model is not part of this package: without it the engine
- types normally and only loses the word suggestions. Install it by running
- scripts/install.sh from the release tarball, which also fetches the model.
+ types normally and only loses the word suggestions. The settings window
+ downloads it on first use.

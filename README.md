@@ -71,21 +71,21 @@ Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
 
 | Gói | Dùng cho |
 |---|---|
-| ibus-mangrs_1.3.6_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.6.bookworm_amd64.deb | Debian 12, **chỉ bộ gõ** (không có cửa sổ cài đặt) |
-| ibus-mangrs-1.3.6-1.x86_64.rpm | Fedora 41+ |
-| ibus-mangrs-v1.3.6-x86_64-linux.tar.gz | Distro khác, cài bằng scripts/install.sh |
+| ibus-mangrs_1.3.7_amd64.deb | Ubuntu 24.04+, Debian 13+ |
+| ibus-mangrs_1.3.7.bookworm_amd64.deb | Debian 12, **chỉ bộ gõ** (không có cửa sổ cài đặt) |
+| ibus-mangrs-1.3.7-1.x86_64.rpm | Fedora 41+ |
+| ibus-mangrs-v1.3.7-x86_64-linux.tar.gz | Distro khác, cài bằng scripts/install.sh |
 
 Ubuntu / Debian:
 
 ```sh
-sudo apt install ./ibus-mangrs_1.3.6_amd64.deb
+sudo apt install ./ibus-mangrs_1.3.7_amd64.deb
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm
+sudo dnf install ./ibus-mangrs-1.3.7-1.x86_64.rpm
 ```
 
 Sau đó:

@@ -8,7 +8,7 @@ Name:           ibus-mangrs
 Version:        @VERSION@
 Release:        1
 Summary:        Vietnamese input method engine for IBus
-License:        MIT
+License:        GPL-3.0-or-later
 URL:            https://github.com/fundokukiri/ibus-mangrs
 
 # rpmbuild adds the soname and glibc symbol requirements by itself; these carry

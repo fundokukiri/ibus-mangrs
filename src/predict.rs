@@ -8,7 +8,7 @@
 //! syllables and English words share one id space; the emoji layer keeps
 //! its own CLDR keyword table and has no section here. The file layout is
 //! pinned by the spec `docs/superpowers/specs/2026-11-21-word-prediction-design.md`
-//! and built by `scripts/build-predict-model.py`; the committed
+//! and built by `tools/model/build-predict-model.py`; the committed
 //! `data/model-sample.bin` (v1) and `data/model-sample-v2.bin` (v2) are the
 //! test fixtures. Two formats share the magic: the header version picks the
 //! row-id field width — 16 bits in v1 (65,536-row ceiling), 21 bits in v2
@@ -822,7 +822,7 @@ mod tests {
     fn sample() -> PredictModel {
         // Test-only expect: the committed fixture's absence is the failure.
         open(&sample_path())
-            .expect("data/model-sample.bin missing — run scripts/build-predict-model.py --sample")
+            .expect("data/model-sample.bin missing — run tools/model/build-predict-model.py --sample")
     }
 
     fn sample_v2_path() -> PathBuf {
@@ -832,7 +832,7 @@ mod tests {
     fn sample_v2() -> PredictModel {
         // Test-only expect: the committed fixture's absence is the failure.
         open(&sample_v2_path()).expect(
-            "data/model-sample-v2.bin missing — run scripts/build-predict-model.py --sample --format v2",
+            "data/model-sample-v2.bin missing — run tools/model/build-predict-model.py --sample --format v2",
         )
     }
 
