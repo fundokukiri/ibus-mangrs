@@ -1480,3 +1480,42 @@ fn a_retone_does_not_pile_up_raw_keys() {
         }
     }
 }
+
+/// A legacy charset only re-encodes the text sent to the app: the same keys
+/// through the same walk must leave the Unicode screen's exact encoding on
+/// screen, in every mode, for every client and pace. A difference is a raw
+/// leak or a delete count computed on the wrong form: the defect family the
+/// pick, macro and word-end rounds fixed.
+#[test]
+fn audit_legacy_charset_replays_the_unicode_screen() {
+    let configs = configs(&HEALTHY, &[BackspaceToneConfig::WholeChar]);
+    let words: Vec<String> = syllables()
+        .into_iter()
+        .filter_map(|word| telex(word, false).map(|keys| format!("{keys} ")))
+        .take(60)
+        .collect();
+    let script: String = words.concat();
+    for cfg in &configs {
+        let uni = type_script(*cfg, &script).screen();
+        let mut app = new_app_with(cfg.mode, cfg.client, cfg.tone, cfg.take_back);
+        app.e.apply_config(&Config {
+            mode: cfg.mode.into(),
+            charset: crate::config::CharsetConfig::Tcvn3,
+            backspace_tone: cfg.tone,
+            backspace_tone_follow_style: !cfg.take_back,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, cfg.pace, c);
+        }
+        app.settle();
+        let leg = app.screen();
+        let want = crate::bamboo_wrapper::encode(crate::bamboo_wrapper::Charset::Tcvn3, &uni);
+        assert_eq!(
+            leg, want,
+            "mode={:?} client={:?} pace={:?} uni={uni:?} leg={leg:?}",
+            cfg.mode, cfg.client, cfg.pace
+        );
+    }
+}
