@@ -2652,6 +2652,13 @@ impl Engine {
                 actions.push(Action::Commit(text));
             }
         }
+        // Flow's last batch may still be parked: land it before the picker's
+        // glyph commits at the caret, or the tail text flushes after the
+        // glyph and the word reads `ch` glyph `ào` (the same order rule the
+        // pick enforces before its erase).
+        if let Some((_, text)) = self.per_key_park.take() {
+            actions.push(Action::CommitNow(text));
+        }
         actions.extend(self.drop_pending_word(true));
         actions
     }

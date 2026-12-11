@@ -10975,3 +10975,34 @@ fn a_macro_expansion_is_encoded_like_every_word_end() {
     // encoded word throughout — the flip to raw Unicode is what this pins.
     assert_eq!(e.tail, want, "the Flow screen keeps the encoded word");
 }
+
+#[test]
+fn the_picker_lands_the_parked_batch_first() {
+    // Flow: the word's tail sits in the park when a picker opens. The
+    // glyph commits at the caret, so the park must land first or the tail
+    // text flushes after the glyph and the word reads `ch` glyph `ào`.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            flow_per_key_delay_ms: 0,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    type_str(&mut e, "cha");
+    assert!(
+        e.per_key_park.is_some(),
+        "the walk leaves a batch parked: {:?}",
+        e.tail
+    );
+    let actions = e.end_word_for_picker();
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::CommitNow(t) if t == "cha")),
+        "the parked text lands with the picker open: {actions:?}"
+    );
+}

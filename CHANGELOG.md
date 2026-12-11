@@ -50,6 +50,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 - **Chọn ứng viên trên dải gợi ý giữ đúng chữ hoa/thường đã gõ:** ứng viên lấy từ bảng từ vựng
   dạng chữ thường, nên pick trên từ đang soạn "CHÀO" hoặc "Chào" commit "chào" mất sạch kiểu
   chữ. Giờ pick mang theo quy luật chữ của từ đang soạn.
+- **Emoji không còn nhảy xen vào giữa từ ở chế độ Flow:** bấm menu emoji ngay sau khi gõ,
+  khi lô chữ cuối chưa kịp vào app, biểu tượng cảm xúc bị chèn trước phần chữ còn treo
+  ("😀cha"). Giờ lô chữ land trước rồi emoji đứng sau ("cha😀").
 - **Chế độ Flow với bảng mã legacy commit đúng bảng mã:** đang gõ màn hình hiện dạng đã encode
   ("®­îc") nhưng dấu cách cuối từ lại đổ nguyên văn Unicode ra màn hình. Giờ cả từ kết thúc, gõ
   tắt và emoji shortcode đều đi qua bộ encode như mọi đường commit khác.
