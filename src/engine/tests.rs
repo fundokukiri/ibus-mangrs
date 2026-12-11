@@ -10876,3 +10876,27 @@ fn a_client_without_reports_keeps_its_deadline_flush() {
         "no report channel: the deadline flush stands"
     );
 }
+
+#[test]
+fn a_pick_keeps_the_typed_word_s_case() {
+    // Caps Lock and Titlecase are how names and sentence starts get typed,
+    // and the strip offered every candidate lowercase: picking one committed
+    // `chào ` over the user's `CHAO` or `Chao` — the case they typed was
+    // gone (owner, 12/12). The commit re-cases the candidate by the pattern
+    // the word in flight shows: all caps, or the first letter only.
+    for (typed, want) in [("CHAO", "CHÀO "), ("Chao", "Chào ")] {
+        let mut e = suggest_engine(Method::Telex, Mode::Preedit, true);
+        let keys = suggest_keys(&mut e, typed);
+        assert!(
+            keys.iter()
+                .flatten()
+                .any(|a| matches!(a, Action::UpdateCandidates { .. })),
+            "{typed}: the strip opens"
+        );
+        let actions = e.accept_candidate(0);
+        assert!(
+            actions.contains(&Action::Commit(want.to_string())),
+            "{typed}: the pick must keep the case, got {actions:?}"
+        );
+    }
+}

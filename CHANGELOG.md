@@ -47,6 +47,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
   vượt lên trước các phím xoá của chính nó (tìm kiếm GNOME Shell, trình đầu X11); giờ phép chèn
   chờ bằng chứng các phím xoá đã vào màn hình, và khi phím xoá bị nuốt thì từ giữ nguyên dạng
   đã gõ thay vì hỏng chữ.
+- **Chọn ứng viên trên dải gợi ý giữ đúng chữ hoa/thường đã gõ:** ứng viên lấy từ bảng từ vựng
+  dạng chữ thường, nên pick trên từ đang soạn "CHÀO" hoặc "Chào" commit "chào" mất sạch kiểu
+  chữ. Giờ pick mang theo quy luật chữ của từ đang soạn.
 - **Tải model gợi ý từ an toàn hơn:** tệp tải về được đối chiếu mã kiểm tra trước khi ghi,
   và model cũ không bị thay thế nếu tải về hỏng; phần tải bị treo cũng tự dừng thay vì
   đứng mãi.

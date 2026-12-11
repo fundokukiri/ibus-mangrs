@@ -34,6 +34,24 @@ pub(super) fn capitalize_first(s: &str) -> String {
     }
 }
 
+/// Carry the case pattern the typed word shows over to the candidate: all
+/// caps (`CHAO` -> `CHÀO`) or the first letter only (`Chao` -> `Chào`).
+/// Anything else — lowercase, mixed — leaves the candidate as the strip
+/// offered it.
+pub(super) fn case_following(typed: &str, candidate: &str) -> String {
+    let letters: Vec<char> = typed.chars().filter(|c| c.is_alphabetic()).collect();
+    let all_upper = !letters.is_empty() && letters.iter().all(|c| c.is_uppercase());
+    let first_cap = letters.first().is_some_and(|c| c.is_uppercase())
+        && letters.iter().skip(1).all(|c| c.is_lowercase());
+    if all_upper {
+        candidate.to_uppercase()
+    } else if first_cap {
+        capitalize_first(candidate)
+    } else {
+        candidate.to_string()
+    }
+}
+
 /// Drop `delete` characters from the end of `tail` and append `insert`.
 pub(super) fn replace_tail(tail: &str, delete: usize, insert: &str) -> String {
     let keep = tail.chars().count().saturating_sub(delete);

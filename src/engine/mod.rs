@@ -3169,11 +3169,16 @@ impl Engine {
         // auto-restore — exactly what the strip offered. The commit is
         // charset-encoded like every word end. A sentence-start word takes
         // the composition path's own capitalization decision (`cap_word`,
-        // recorded at the word's first key), first character only.
+        // recorded at the word's first key), first character only. The word
+        // in flight shows the case the user typed (`CHAO`, `Chao`); the
+        // strip offers dictionary forms, so the pick carries that pattern
+        // over — a caps pick used to come out lowercase (`CHÀO` for `CHAO`,
+        // owner, 12/12). The all-caps shape subsumes the capitalize above.
+        let word = case_following(&word, &candidate);
         let word = if std::mem::take(&mut self.cap_word) {
-            capitalize_first(&candidate)
+            capitalize_first(&word)
         } else {
-            candidate
+            word
         };
         let text = format!("{} ", encode(self.charset, &word));
         // The mode the word was served in decides the rewrite: preedit holds
