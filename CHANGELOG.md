@@ -25,6 +25,8 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 - **Không còn mất ký tự đầu từ với ứng dụng bỏ qua lệnh xoá:** gõ xong xoá một chữ trong
   ứng dụng không thực hiện lệnh xoá của giao thức, phần chữ còn lại hiện đúng như ở ứng
   dụng thường thay vì mất ký tự đầu.
+- **Tệp model hỏng không còn làm treo bộ gõ:** tệp gợi ý từ bị lỗi khi tải được nhận diện
+  và bỏ qua ngay, bộ gõ gõ tiếp bình thường thay vì đứng hình tới khi khởi động lại.
 
 ## [v1.3.7] - 09/12/2026
 

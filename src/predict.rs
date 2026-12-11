@@ -267,6 +267,55 @@ pub fn open(path: &Path) -> Option<PredictModel> {
     }
     let vocab_start = offsets[SEC_VOCAB] as usize;
     let row_count = u32_le(map.get(vocab_start..vocab_start + 4)?)?;
+    // Every count the header and the section heads claim must fit inside
+    // the section it counts: the open-time scans below iterate exactly
+    // those counts, so a forged `row_count` or entry count would otherwise
+    // spin the engine thread for minutes on a file of a few hundred bytes
+    // (measured: control file exits in 30 ms, forged exits by timeout).
+    let section_len = |i: usize| -> u64 {
+        let start = offsets[i];
+        let end = if i + 1 < SECTION_COUNT {
+            offsets[i + 1]
+        } else {
+            len
+        };
+        end - start
+    };
+    let rows = u64::from(row_count);
+    if section_len(SEC_UNIGRAM) < rows * 4
+        || section_len(SEC_VOCAB_INDEX) < (rows + 1) * 4
+        || section_len(SEC_BIGRAM_INDEX) < (rows + 1) * 4
+        || section_len(SEC_TRIGRAM_INDEX) < (rows + 1) * 4
+        || section_len(SEC_COMPOUNDS_INDEX) < (rows + 1) * 4
+    {
+        return None;
+    }
+    let entries = |sec: usize| -> Option<u64> {
+        let at = offsets[sec] as usize;
+        u32_le(map.get(at..at + 4)?).map(u64::from)
+    };
+    let (bigram_entries, trigram_entries) = (entries(SEC_BIGRAM)?, entries(SEC_TRIGRAM)?);
+    if section_len(SEC_BIGRAM) < 4 + bigram_entries * 12
+        || section_len(SEC_TRIGRAM) < 4 + trigram_entries * 12
+    {
+        return None;
+    }
+    // Index values are offsets into their sections; one past the end is
+    // the contexts' end sentinel, anything beyond is a forged file.
+    let compounds_len = section_len(SEC_COMPOUNDS).saturating_sub(4);
+    for id in 0..=rows {
+        let at = |sec: usize| -> u64 {
+            let off = (offsets[sec] + id * 4) as usize;
+            u32_le(map.get(off..off + 4).unwrap_or(&[])).map_or(u64::MAX, u64::from)
+        };
+        if at(SEC_BIGRAM_INDEX) > bigram_entries
+            || at(SEC_TRIGRAM_INDEX) > trigram_entries
+            || at(SEC_COMPOUNDS_INDEX) > compounds_len
+            || (id < rows && at(SEC_VOCAB_INDEX) > section_len(SEC_VOCAB))
+        {
+            return None;
+        }
+    }
     let mut model = PredictModel {
         map,
         version,
@@ -434,6 +483,24 @@ impl PredictModel {
         (start, end)
     }
 
+    /// Byte offset just past a section: the next section's header offset,
+    /// or the end of the file for the last one.
+    fn section_end(&self, section: usize) -> usize {
+        if section + 1 < SECTION_COUNT {
+            self.offsets[section + 1] as usize
+        } else {
+            self.map.len()
+        }
+    }
+
+    /// Whole 12-byte entries a fixed-width n-gram section can hold.
+    fn section_entries(&self, section: usize) -> usize {
+        let start = self.offsets[section] as usize;
+        self.section_end(section)
+            .saturating_sub(start + 4)
+            / 12
+    }
+
     /// Adjacent-pair count of `(prev, next)`, 0 when absent.
     pub fn bigram(&self, prev: u32, next: u32) -> u32 {
         let key = ((prev as u64) << self.id_shift()) | next as u64;
@@ -444,6 +511,10 @@ impl PredictModel {
     /// sort order inside the range).
     pub fn bigram_iter(&self, prev: u32) -> impl Iterator<Item = (u32, u32)> + '_ {
         let (start, end) = self.ngram_entry_range(SEC_BIGRAM_INDEX, prev);
+        // `open` rejects out-of-range indexes; clamp anyway so a model
+        // assembled by hand can never make this range unbounded.
+        let end = end.min(self.section_entries(SEC_BIGRAM));
+        let start = start.min(end);
         let entries = self.offsets[SEC_BIGRAM] as usize + 4;
         let mask = self.id_mask();
         (start..end).map(move |i| {
@@ -463,6 +534,8 @@ impl PredictModel {
     /// `(w3, count)` pairs after the `(w1, w2)` context, in w3-id order.
     pub fn trigram_iter(&self, w1: u32, w2: u32) -> impl Iterator<Item = (u32, u32)> + '_ {
         let (start, end) = self.ngram_entry_range(SEC_TRIGRAM_INDEX, w1);
+        let end = end.min(self.section_entries(SEC_TRIGRAM));
+        let start = start.min(end);
         let entries = self.offsets[SEC_TRIGRAM] as usize + 4;
         let shift = self.id_shift();
         let base = ((w1 as u64) << (2 * shift)) | ((w2 as u64) << shift);
@@ -807,6 +880,70 @@ mod tests {
         let got = open(&path);
         let _ = std::fs::remove_file(&path);
         assert!(got.is_none(), "a header-only file must not parse");
+    }
+
+    #[test]
+    fn open_rejects_a_row_count_beyond_the_sections() {
+        let m = sample();
+        let mut bytes = m.map.to_vec();
+        let vocab = u64::from_le_bytes(bytes[16..24].try_into().unwrap()) as usize;
+        bytes[vocab..vocab + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let mut path = std::env::temp_dir();
+        path.push(format!("mangrs-rowcount-{}.bin", std::process::id()));
+        std::fs::write(&path, &bytes).unwrap_or_else(|e| panic!("temp write: {e}"));
+        let got = open(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(got.is_none(), "a forged row_count must not parse");
+    }
+
+    #[test]
+    fn open_rejects_entries_beyond_the_section() {
+        let m = sample();
+        let mut bytes = m.map.to_vec();
+        let at = 16 + SEC_BIGRAM * 8;
+        let bigram = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as usize;
+        bytes[bigram..bigram + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let mut path = std::env::temp_dir();
+        path.push(format!("mangrs-entries-{}.bin", std::process::id()));
+        std::fs::write(&path, &bytes).unwrap_or_else(|e| panic!("temp write: {e}"));
+        let got = open(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(got.is_none(), "forged entry counts must not parse");
+    }
+
+    #[test]
+    fn bigram_iter_stays_inside_the_section() {
+        let m = sample();
+        let sinh = m.id_of("sinh").expect("sinh row");
+        let mut bytes = m.map.to_vec();
+        let at = 16 + SEC_BIGRAM_INDEX * 8;
+        let index = u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as usize;
+        let end_at = index + (sinh as usize + 1) * 4;
+        bytes[end_at..end_at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let mut path = std::env::temp_dir();
+        path.push(format!("mangrs-bigiter-{}.bin", std::process::id()));
+        std::fs::write(&path, &bytes).unwrap_or_else(|e| panic!("temp write: {e}"));
+        let file = std::fs::File::open(&path).expect("temp model");
+        // SAFETY: same precondition as `open` — a regular file that is
+        // never truncated while mapped (removed below, after the last read).
+        let map = unsafe { memmap2::Mmap::map(&file) }.expect("mmap temp model");
+        let model = PredictModel {
+            map,
+            version: m.version,
+            row_count: m.row_count,
+            uni_order: Vec::new(),
+            uni_total: 0,
+            disc_bigram: DISCOUNT_FALLBACK,
+            disc_trigram: DISCOUNT_FALLBACK,
+            offsets: m.offsets,
+        };
+        let inside = model.bigram_iter(sinh).count();
+        let total = model.section_entries(SEC_BIGRAM);
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            inside <= total,
+            "iter yielded {inside} rows past the {total}-entry section"
+        );
     }
 
     #[test]
