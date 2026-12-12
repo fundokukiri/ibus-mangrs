@@ -21,11 +21,9 @@ rules · word suggestions. Features and usage: **[FEATURES-en.md](FEATURES-en.md
 
 ## Contents
 
-[Requirements](#requirements) · [Install](#install) · [After installing](#after-installing) · [Turn
-it on](#turn-it-on) · [Configuration files](#configuration-files) ·
-[Troubleshooting](#troubleshooting) · [Reporting a bug](#reporting-a-bug) ·
-[Contributing](#contributing) · [Documentation](#documentation) · [Credits](#credits) ·
-[License](#license)
+[Requirements](#requirements) · [Install](#install) · [Troubleshooting](#troubleshooting) ·
+[Reporting a bug](#reporting-a-bug) · [Contributing](#contributing) · [Documentation](#documentation) ·
+[Credits](#credits) · [License](#license)
 
 ## Requirements
 
@@ -35,25 +33,17 @@ it on](#turn-it-on) · [Configuration files](#configuration-files) ·
 | GTK 4 / libadwaita | 4.10 / 1.5 |
 | Kernel | uinput |
 
-The installer detects the distribution and installs whatever is missing. **Actually tested on:**
-Arch Linux, IBus 1.5.35, GNOME, Wayland. **Never run on X11 (Xorg)**. An X11 report is news, not a
-regression.
-
 ## Install
 
 ### One line
 
-Downloads the prebuilt package of the latest release, verifies its SHA-256 and installs it, with no
-Rust needed. Distributions without a package fall back to building from source (--source forces a
-build, --demo walks through the steps without touching the machine).
-
-With curl:
+CURL:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-Without curl:
+WGET:
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
@@ -63,12 +53,6 @@ It needs sudo; the script grants /dev/uinput through the session's ACL (nobody j
 removes the packages it only needed for building. Piping a script from the network runs someone
 else's code, so read it first if that matters to you.
 
-Uninstall:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
-```
-
 Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
 
 ### Prebuilt packages
@@ -76,7 +60,7 @@ Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
 | Package | For |
 |---|---|
 | ibus-mangrs_1.3.6_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.6.bookworm_amd64.deb | Debian 12, **engine only** (no settings window) |
+| ibus-mangrs_1.3.6.bookworm_amd64.deb | Debian 12 |
 | ibus-mangrs-1.3.6-1.x86_64.rpm | Fedora 41+ |
 | ibus-mangrs-v1.3.6-x86_64-linux.tar.gz | Anything else, installed with scripts/install.sh |
 
@@ -131,7 +115,13 @@ sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-de
 sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
 ```
 
-Then build and install (Rust, if missing, comes from <https://rustup.rs>):
+No Rust yet? Install it from <https://rustup.rs>, or:
+
+```sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Install:
 
 ```sh
 git clone --recurse-submodules https://github.com/fundokukiri/ibus-mangrs.git
@@ -141,24 +131,7 @@ sudo ./scripts/install.sh
 ibus restart
 ```
 
-install.sh copies the engine to /usr/lib/ibus-mangrs/, registers the component, installs the udev
-rule and removes you from the input group if an older build added it. On Arch, makepkg -si is
-shorter. Remove it with sudo ./scripts/uninstall.sh (configuration kept). data/model is a submodule
-pointing at the separate model repository, and without it the build still works, only the word
-suggestions are missing.
-
 ## After installing
-
-**Prediction model.** The engine runs without the model; until then the suggestion panel only offers
-keyword emoji. Turning on **Suggest words while typing** makes the window offer to download it (~100
-MB, with a progress bar), or press **Download** on the *Prediction model* row of the **Debug** page.
-No root needed; the model lives in ~/.config/ibus-mangrs/model/ and the directory keeps several
-versions.
-
-**Updates.** The settings window checks every hour while open: a cyan dot on the **About** row means
-a newer release, and the **General** tab has **Check now**. **Update now** downloads the package
-that matches the machine, compares its SHA-256 with the release's SHA256SUMS and only then installs;
-afterwards it offers to restart MăngRS (ibus restart).
 
 **/dev/uinput permission.** The input method presses real keys through /dev/uinput for applications
 that cannot delete text through IBus; without the permission those applications lose tone marks. The
@@ -189,6 +162,12 @@ join the input group, leave it. That group can read every keyboard on the machin
    ibus-mangrs.
 3. Super+Space switches input sources (a GNOME shortcut); the gear next to the input method opens
    the settings window.
+
+Uninstall:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
+```
 
 ## Configuration files
 

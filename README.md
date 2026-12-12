@@ -21,9 +21,7 @@ gợi ý từ. Tính năng và cách dùng: **[FEATURES-vi.md](docs/FEATURES-vi.
 
 ## Mục lục
 
-[Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Sau khi cài](#sau-khi-cài) · [Bật bộ gõ](#bật-bộ-gõ) ·
-[Tệp cấu hình](#tệp-cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Báo lỗi](#báo-lỗi) · [Đóng
-góp](#đóng-góp) · [Tài liệu](#tài-liệu) · [Ghi công](#ghi-công) · [Giấy phép](#giấy-phép)
+[Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Xử lý sự cố](#xử-lý-sự-cố) · [Báo lỗi](#báo-lỗi) · [Đóng góp](#đóng-góp) · [Tài liệu](#tài-liệu) · [Ghi công](#ghi-công) · [Giấy phép](#giấy-phép)
 
 ## Yêu cầu
 
@@ -33,23 +31,17 @@ góp](#đóng-góp) · [Tài liệu](#tài-liệu) · [Ghi công](#ghi-công) ·
 | GTK 4 / libadwaita | 4.10 / 1.5 |
 | Kernel | có uinput |
 
-Trình cài tự nhận diện distro và cài phần còn thiếu. **Đã thử thật** trên Arch Linux, IBus 1.5.35,
-GNOME, Wayland. **Chưa thử trên X11 (Xorg)**: báo lỗi trên X11 là thông tin mới, không phải hồi quy.
-
 ## Cài đặt
 
 ### Một dòng lệnh
 
-Lấy gói đã biên dịch của bản mới nhất, kiểm SHA-256 rồi cài, không cần Rust. Distro không có gói thì
-tự chuyển sang biên dịch (--source để ép biên dịch, --demo để chạy thử mà không đụng máy).
-
-Có curl:
+CURL:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
 ```
 
-Máy không có curl:
+WGET:
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/install-online.sh | sh
@@ -59,12 +51,6 @@ Cần sudo; script cấp quyền /dev/uinput bằng ACL của phiên (không th�
 gói chỉ dùng để biên dịch. Script chạy thẳng từ mạng, tức là chạy code của người khác. Không yên tâm
 thì tải về đọc trước.
 
-Gỡ:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
-```
-
 Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
 
 ### Gói cài sẵn
@@ -72,7 +58,7 @@ Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
 | Gói | Dùng cho |
 |---|---|
 | ibus-mangrs_1.3.7_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.7.bookworm_amd64.deb | Debian 12, **chỉ bộ gõ** (không có cửa sổ cài đặt) |
+| ibus-mangrs_1.3.7.bookworm_amd64.deb | Debian 12 |
 | ibus-mangrs-1.3.7-1.x86_64.rpm | Fedora 41+ |
 | ibus-mangrs-v1.3.7-x86_64-linux.tar.gz | Distro khác, cài bằng scripts/install.sh |
 
@@ -126,8 +112,11 @@ sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-de
 sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
 ```
 
-Rồi biên dịch và cài (chưa có Rust thì cài từ <https://rustup.rs>):
-
+Chưa có Rust thì cài từ <https://rustup.rs>) hoặc:
+```sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+Cài đặt:
 ```sh
 git clone --recurse-submodules https://github.com/fundokukiri/ibus-mangrs.git
 cd ibus-mangrs
@@ -136,21 +125,7 @@ sudo ./scripts/install.sh
 ibus restart
 ```
 
-install.sh chép bộ thực thi vào /usr/lib/ibus-mangrs/, đăng ký component, cài udev rule và gỡ bạn
-khỏi nhóm input nếu bản cũ đã thêm. Trên Arch, makepkg -si ngắn hơn. Gỡ bằng sudo
-./scripts/uninstall.sh (giữ cấu hình). data/model là submodule trỏ sang repo model riêng, thiếu nó
-thì build vẫn chạy, chỉ mất gợi ý từ.
-
 ## Sau khi cài
-
-**Model gợi ý từ.** Bộ gõ chạy được khi chưa có model; khi đó bảng gợi ý chỉ còn emoji theo từ khoá.
-Bật **Gợi ý từ khi gõ** thì cửa sổ hỏi và tải giúp (~100 MB, có thanh tiến trình), hoặc bấm **Tải
-về** ở hàng *Model gợi ý từ* trong trang **Gỡ lỗi**. Không cần root; model nằm ở
-~/.config/ibus-mangrs/model/, thư mục giữ được nhiều phiên bản.
-
-**Cập nhật.** Cửa sổ tự kiểm tra mỗi giờ khi mở: chấm xanh ở hàng **Giới thiệu** là có bản mới, và
-tab **Chung** có nút **Kiểm tra ngay**. **Cập nhật ngay** tải đúng gói của máy, đối chiếu SHA-256
-với SHA256SUMS rồi mới cài; xong thì hỏi có khởi động lại MăngRS (ibus restart) không.
 
 **Quyền /dev/uinput.** Bộ gõ nhấn phím thật qua /dev/uinput cho những app không xoá chữ được qua
 IBus; thiếu quyền thì những app đó không gõ được dấu. Trình cài và gói đã lo phần này. Làm tay thì
@@ -179,6 +154,12 @@ input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím c�
 2. **Settings → Keyboard → Input Sources → +** → *Vietnamese* → **MăngRS**, hoặc ibus engine
    ibus-mangrs.
 3. Super+Space đổi nguồn nhập (phím của GNOME); bánh răng cạnh tên bộ gõ mở cửa sổ cài đặt.
+
+Gỡ:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
+```
 
 ## Tệp cấu hình
 
