@@ -379,6 +379,7 @@ fn build_inner(
     {
         let pick_rows = pick.clone();
         let about_list = about_list.clone();
+        let about_after_pick = about_list.clone();
         let owner = about_owns.clone();
         sidebar_list.connect_row_selected(move |list, some_row| {
             if !list.is_mapped() {
@@ -400,6 +401,7 @@ fn build_inner(
         let pick_activated = pick.clone();
         sidebar_list.connect_row_activated(move |_, row| {
             owner.set(false);
+            about_after_pick.select_row(None::<&gtk4::ListBoxRow>);
             pick_activated(Some(row));
         });
     }
@@ -424,8 +426,13 @@ fn build_inner(
         });
         let owner = about_owns.clone();
         let pick_about_activated = pick.clone();
+        let main_list = sidebar_list.clone();
         about_list.connect_row_activated(move |_, row| {
             owner.set(true);
+            // A real pick leaves one highlight: the click that opened the
+            // pinned page must drop the sidebar's own, whether or not the
+            // sidebar is remapped later.
+            main_list.select_row(None::<&gtk4::ListBoxRow>);
             pick_about_activated(Some(row));
         });
         // The grab above can also land after the page was put back, leaving
