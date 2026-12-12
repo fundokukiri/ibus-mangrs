@@ -1486,10 +1486,19 @@ impl BambooWrapper {
         self.screen_raw = true;
     }
 
+    /// Record that the screen already holds the word's raw keys without
+    /// moving the delta base: the preedit shows those keys, and the wrapper's
+    /// own last output must stay bamboo's, or the next key's empty edit turns
+    /// into a forwarded raw key that lands before the preedit (`rguerrilla`).
+    pub fn note_screen_raw(&mut self) {
+        self.screen_raw = true;
+    }
+
     /// Whether the screen already holds this word's raw keys, so a later mark
     /// key must not recompose them into a shorter word (`tirer` -> `tier`).
+    /// The word end asks this after the terminator emptied `raw`.
     pub fn screen_holds_raw_keys(&self) -> bool {
-        self.screen_raw && !self.raw.is_empty()
+        self.screen_raw
     }
 
     /// After skipped deletes (no delete transport) the application still

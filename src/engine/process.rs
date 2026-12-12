@@ -664,11 +664,13 @@ impl Engine {
         if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid) {
             // The keys a later tone key made redundant stay out: the user's
             // `f`/`s` toggles are one tone, not fifteen letters.
-            let keys = self.wrapper.restore_raw();
-            // The preedit IS the screen in this mode: record that it holds the
-            // keys, so the rest of the word stays raw (`tirer` kept `tier`).
-            self.wrapper.resync_output_to(&keys);
-            return keys;
+            // The preedit IS the screen in this mode: record that it holds
+            // the keys, so the rest of the word stays raw (`tirer` kept
+            // `tier`). The delta base stays bamboo's: moving it made the next
+            // key's edit empty, and a forwarded raw key landed before the
+            // preedit (`rguerrilla`).
+            self.wrapper.note_screen_raw();
+            return self.wrapper.restore_raw();
         }
         word
     }
@@ -742,7 +744,9 @@ impl Engine {
         // key that bamboo reads as the undo of a mark recomposes a shorter
         // word (`tirer` showed `tier`, and `undo_in_word` below then kept it
         // in the preedit while every committing mode appended the raw key).
-        if self.wrapper.screen_holds_raw_keys() {
+        // Only while the word cannot become Vietnamese any more: a shape that
+        // still can (`thuorw` -> `thuở`) leaves the restore behind.
+        if self.wrapper.screen_holds_raw_keys() && !valid && !valid_prefix {
             return true;
         }
         if valid_prefix {
