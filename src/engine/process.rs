@@ -2034,15 +2034,26 @@ impl Engine {
         let mut keys = self.wrapper.restore_raw();
         keys.pop();
         if keys.is_empty() {
+            // The press empties the word. The preedit holds it alone, so
+            // hiding is the whole delete: a forwarded press ate a character
+            // the application really holds (`a user` + four Backspaces left
+            // `a`, the space gone). The committing modes hold the last letter
+            // on screen and erase it there: emitting nothing left `a u`
+            // standing for a press that deleted a key.
+            let actions = match mode {
+                Mode::Preedit => {
+                    self.preedit_visible = false;
+                    vec![Action::HidePreedit]
+                }
+                Mode::Flow => self.uinput_rewrite("", None, 0),
+                _ if self.tail.is_empty() => Vec::new(),
+                _ => vec![self.delete_action(mode, 1, 0)],
+            };
             self.wrapper.reset();
             self.tail.clear();
             self.release_word_mode();
             self.note_backspace_forwarded();
-            if mode == Mode::Preedit {
-                self.preedit_visible = false;
-                return vec![Action::HidePreedit, Action::Forward];
-            }
-            return Vec::new();
+            return actions;
         }
         self.wrapper.reload_raw(&keys);
         // The screen loses the letter and stays on the keys: the word was

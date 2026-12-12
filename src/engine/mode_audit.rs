@@ -1613,6 +1613,13 @@ fn backspace_after_a_restored_word() {
         ("ues `B``B``B`", "u"),
         ("tired `B`", "tired"),
         ("user`B``B`", "us"),
+        // A word before it: the preedit holds the restored word alone, so the
+        // press that empties it must not reach the application's text
+        // (`a user` + four Backspaces left `a`, the space gone).
+        ("a user`B``B``B``B`", "a "),
+        ("a user`B``B``B``B``B`", "a"),
+        ("user`B``B``B``B`", ""),
+        ("a user`B``B``B`", "a u"),
     ] {
         let script = script.replace("`B`", "\u{8}");
         for mode in MODES {
