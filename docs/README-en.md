@@ -29,11 +29,11 @@ it on](#turn-it-on) · [Configuration files](#configuration-files) ·
 
 ## Requirements
 
-| Component | Minimum | Note |
-|---|---|---|
-| IBus | 1.5 | Must be the desktop's input-method framework (the GNOME default) |
-| GTK 4 / libadwaita | 4.10 / 1.5 | Only for the settings window; Ubuntu 22.04 is too old |
-| Kernel | uinput | To press real keys in the modes that insert directly |
+| Component | Minimum |
+|---|---|
+| IBus | 1.5 |
+| GTK 4 / libadwaita | 4.10 / 1.5 |
+| Kernel | uinput |
 
 The installer detects the distribution and installs whatever is missing. **Actually tested on:**
 Arch Linux, IBus 1.5.35, GNOME, Wayland. **Never run on X11 (Xorg)**. An X11 report is news, not a

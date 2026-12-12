@@ -27,11 +27,11 @@ góp](#đóng-góp) · [Tài liệu](#tài-liệu) · [Ghi công](#ghi-công) ·
 
 ## Yêu cầu
 
-| Thành phần | Tối thiểu | Ghi chú |
-|---|---|---|
-| IBus | 1.5 | Phải là bộ quản lý nguồn nhập của hệ thống (GNOME mặc định đã vậy) |
-| GTK 4 / libadwaita | 4.10 / 1.5 | Chỉ cho cửa sổ cài đặt; Ubuntu 22.04 chưa đủ |
-| Kernel | có uinput | Để nhấn phím thật ở những chế độ cần chèn trực tiếp |
+| Thành phần | Tối thiểu |
+|---|---|
+| IBus | 1.5 |
+| GTK 4 / libadwaita | 4.10 / 1.5 |
+| Kernel | có uinput |
 
 Trình cài tự nhận diện distro và cài phần còn thiếu. **Đã thử thật** trên Arch Linux, IBus 1.5.35,
 GNOME, Wayland. **Chưa thử trên X11 (Xorg)**: báo lỗi trên X11 là thông tin mới, không phải hồi quy.
