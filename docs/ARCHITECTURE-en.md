@@ -31,7 +31,7 @@ configuration when the file changes.
 
 The engine layer decides what a key becomes. It never calls D-Bus, never opens a user file and never
 injects a key, it only returns Action. That is why the whole typing logic is testable without a
-daemon, and why 912 golden cases run through exactly that path.
+daemon, and why the golden tables run through exactly that path.
 
 bamboo_wrapper.rs is the only module that touches bamboo-core. It computes the delta itself by
 diffing against its own previous output instead of trusting bamboo's delta.
@@ -94,7 +94,7 @@ src/
 ├── predict.rs     the mmap'd n-gram model; suggest.rs the suggestion table and its cache
 ├── learn.rs       personalisation from picked candidates
 ├── debug_log.rs   the three-tier log at ~/.cache/ibus-mangrs/debug.log
-└── golden.rs      912 golden cases through the real engine, test only
+└── golden.rs      golden tables through the real engine, test only
 ```
 
 ## Four conventions that shape the code

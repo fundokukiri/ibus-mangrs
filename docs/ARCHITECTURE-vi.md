@@ -29,7 +29,7 @@ DeleteSurroundingText, bơm phím, đọc tên ứng dụng đang focus, và là
 
 Tầng engine quyết định nghĩa là gõ phím này thì thành chữ gì. Nó không gọi D-Bus, không mở tệp của
 người dùng, không bơm phím, chỉ trả về Action. Nhờ vậy toàn bộ logic gõ test được mà không cần
-daemon, và 912 golden case chạy qua đúng đường đó.
+daemon, và các bảng golden chạy qua đúng đường đó.
 
 bamboo_wrapper.rs là module duy nhất chạm bamboo-core. Nó tự tính phần chênh lệch bằng cách so với
 đầu ra lần trước của chính nó, không tin delta mà bamboo trả về.
@@ -93,7 +93,7 @@ src/
 ├── predict.rs     model n-gram mmap; suggest.rs bảng gợi ý và cache dựng hàng
 ├── learn.rs       cá nhân hoá theo lần chọn gợi ý
 ├── debug_log.rs   nhật ký ba mức ở ~/.cache/ibus-mangrs/debug.log
-└── golden.rs      912 golden case chạy qua bộ gõ thật, chỉ trong test
+└── golden.rs      bảng golden chạy qua bộ gõ thật, chỉ trong test
 ```
 
 ## Bốn quy ước định hình code
