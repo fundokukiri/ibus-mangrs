@@ -20,6 +20,11 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 ### Sửa lỗi
 
+- **Backspace ở chế độ Flow xoá ngay từ lần bấm đầu:** từ bản hiện phím gốc ở
+  ba chế độ gõ trực tiếp, Backspace trong Flow đi qua lệnh chèn phím xoá mà
+  ứng dụng nhận qua bộ gõ không thực thi, nên phải bấm vài lần mới mất một
+  chữ ("user" rồi bấm năm lần chỉ mất một ký tự). Giờ Flow chuyển thẳng phím
+  cho ứng dụng như trước, mỗi lần bấm xoá đúng một ký tự.
 - **Từ trả về phím gốc hiện đúng như đã gõ ở mọi chế độ:** trước đây chỉ Preedit
   hiện đúng, còn Surrounding, Flow và Forward Backspace hiện chữ đã ghép dấu
   ("tues" ra "túe", "user" ra "ủe") cho tới khi bấm dấu cách. Giờ bốn chế độ

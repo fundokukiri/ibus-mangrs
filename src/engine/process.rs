@@ -2045,7 +2045,12 @@ impl Engine {
                     self.preedit_visible = false;
                     vec![Action::HidePreedit]
                 }
-                Mode::Flow => self.uinput_rewrite("", None, 0),
+                // Flow's application holds the keys on screen, so one
+                // forwarded press is the erase. The uinput rewrite injected a
+                // Backspace that a relayed client never applied: the owner's
+                // Text Editor log shows five presses, five `op=inject`, five
+                // `echo_stale`, one letter gone.
+                Mode::Flow => vec![Action::Forward],
                 _ if self.tail.is_empty() => Vec::new(),
                 _ => vec![self.delete_action(mode, 1, 0)],
             };
@@ -2064,9 +2069,16 @@ impl Engine {
         let text = keys.clone();
         let encoded = encode(self.charset, &text);
         if mode == Mode::Flow {
-            // The per-key transport erases what the screen holds and commits
-            // the recomposed word in one parked batch.
-            return self.uinput_rewrite(&text, None, text.chars().count());
+            // Same transport, same reason: the forwarded press erases the
+            // letter on screen (the short keys are the rest of the word) and
+            // the model follows it. The parked uinput rewrite paid an injected
+            // pair per press that the client dropped.
+            self.tail = encoded;
+            if let Some(c) = self.tail.chars().last() {
+                self.note_char(c);
+            }
+            self.note_backspace_forwarded();
+            return vec![Action::Forward];
         }
         if mode == Mode::Preedit {
             self.preedit_visible = true;

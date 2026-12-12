@@ -11006,3 +11006,30 @@ fn the_picker_lands_the_parked_batch_first() {
         "the parked text lands with the picker open: {actions:?}"
     );
 }
+
+#[test]
+fn flow_backspace_on_a_restored_word_forwards_the_press() {
+    // Flow's application holds the on-screen keys, so the press goes to it.
+    // The restored-word path used to rewrite the erase through the uinput
+    // channel instead, and a relayed client never applied that injected
+    // Backspace: the owner's Text Editor log shows five presses, five
+    // `op=inject`, five `echo_stale`, one letter gone.
+    let _guard = crate::debug_log::test_guard();
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.set_uinput_available(true);
+    e.set_client(Some("gnome-shell:gnome-shell".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT);
+    type_str(&mut e, "user");
+    let actions = e.backspace().expect("the press belongs to the word");
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::InjectBackspaces(_) | Action::InjectMarkerBackspaces(_)
+        )),
+        "Flow must not inject the erase: {actions:?}"
+    );
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::Forward)),
+        "the forwarded press is the erase: {actions:?}"
+    );
+}
