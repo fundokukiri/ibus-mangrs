@@ -20,6 +20,10 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 ### Sửa lỗi
 
+- **Không còn lặp ký tự khi gõ tiếng Anh ở chế độ Surrounding và Forward
+  Backspace:** gõ một từ tiếng Anh mà bộ gõ phải trả về phím gốc giữa từ rồi
+  gõ tiếp thì chữ ra lặp một ký tự ("tired" thành "tiired", "pixel" thành
+  "piixel"). Giờ từ ra đúng như đã gõ.
 - **Cập nhật ngay chạy được trên máy không có ứng dụng mở gói cài:** trên máy không đăng ký trình
   cài cho gói .deb hoặc .rpm, bản trước dừng ở lỗi "No application is registered as handling this
   file" sau khi tải xong. Giờ MăngRS thử mở trình cài của hệ thống trước, và khi máy không có,

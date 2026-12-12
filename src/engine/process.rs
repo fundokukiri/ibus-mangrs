@@ -1922,6 +1922,10 @@ impl Engine {
                         if !suffix.is_empty() {
                             actions.push(Action::Commit(suffix.clone()));
                         }
+                        // The screen holds the raw keys now: the wrapper must
+                        // diff the next key against them, not the composed
+                        // word this restore just erased.
+                        self.wrapper.resync_output_to(&raw);
                         self.tail = raw;
                         if let Some(c) = self.tail.chars().last() {
                             self.note_char(c);

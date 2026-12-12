@@ -1519,3 +1519,24 @@ fn audit_legacy_charset_replays_the_unicode_screen() {
         );
     }
 }
+
+/// Typing carries on after the mid-word restore to the raw keys. The modes
+/// that commit every key must not write a character twice: `tired` came out
+/// `tiired` because the key after the restore still counted its delete from
+/// the composed word the restore had already erased.
+#[test]
+fn typing_carries_on_after_a_mid_word_restore() {
+    // English words in the Vietnamese engine: each one composes a shape that
+    // cannot become a Vietnamese word (`tỉ`, `pỉ`, `tỉ`), so the restore puts
+    // the raw keys back mid-word, and the next letter follows it.
+    for word in ["tired", "pixel", "tireds"] {
+        let script = format!("{word} ");
+        for mode in MODES {
+            assert_eq!(
+                screen_of(mode, Pace::Steady, &script),
+                script,
+                "mode={mode:?} out={script:?}"
+            );
+        }
+    }
+}

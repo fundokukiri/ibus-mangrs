@@ -1469,6 +1469,14 @@ impl BambooWrapper {
         self.composing = true;
     }
 
+    /// The engine rewrote the screen itself (the mid-word auto-restore to the
+    /// raw keys, a delete the transport skipped): the tracked output is now
+    /// that text, or the next key's delta counts its delete from a word the
+    /// screen no longer holds (`tired` came out `tiired`).
+    pub fn resync_output_to(&mut self, text: &str) {
+        self.last_output = text.to_string();
+    }
+
     /// After skipped deletes (no delete transport) the application still
     /// shows the raw keystrokes; re-align the delta tracking to them so the
     /// next key's edit replays against the text the app actually holds.
