@@ -291,6 +291,23 @@ fn workspace() -> Option<PathBuf> {
     Some(dir)
 }
 
+/// The demo switch: walk the update dialogs without a release or a password.
+fn demo() -> bool {
+    std::env::var("MANGRS_UPDATE_DEMO").is_ok_and(|v| v != "0")
+}
+
+/// Stand-in for the download: a small file under the same name, with a meter
+/// that moves at a watchable pace so the dialog shows the progress bar.
+fn demo_package(work: &Path, name: &str, progress: &dyn Fn(f64)) -> Result<PathBuf, String> {
+    let package = work.join(name);
+    std::fs::write(&package, b"demo package").map_err(|e| e.to_string())?;
+    for step in [12.0, 38.0, 64.0, 88.0, 100.0] {
+        progress(step);
+        std::thread::sleep(std::time::Duration::from_millis(180));
+    }
+    Ok(package)
+}
+
 /// Whether the package already on disk is the one this release publishes, so a
 /// second press of "Cập nhật ngay" installs it instead of downloading it again.
 fn cached_package(package: &Path, want: &str) -> bool {
@@ -392,7 +409,12 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
                 }
                 Ok(Step::Done(path)) => {
                     dialog_for_poll.close();
-                    match hand_off(Path::new(&path)) {
+                    let hand = if demo() {
+                        Ok(HandOff::Installed)
+                    } else {
+                        hand_off(Path::new(&path))
+                    };
+                    match hand {
                         Ok(HandOff::Installed) => {
                             // Installed: the copy under /tmp has done its job.
                             let _ = std::fs::remove_dir_all(&work_for_poll);
@@ -447,6 +469,13 @@ fn prepare(
     })?;
     let name = asset_name(format, version);
     let package = work.join(&name);
+    // The owner's demo walks the whole update flow on a broadway display,
+    // where there is neither a release to download nor a password prompt to
+    // answer. With MANGRS_UPDATE_DEMO set the download is a stand-in file and
+    // install() treats it as installed; without it nothing here changes.
+    if demo() {
+        return demo_package(work, &name, progress);
+    }
     let sums_path = work.join("SHA256SUMS");
     let sums_url = asset_url(version, "SHA256SUMS");
     let noop = |_: f64| {};
@@ -607,14 +636,14 @@ fn hand_off(path: &Path) -> Result<HandOff, String> {
 /// (`ibus restart` needs no root) followed by a fresh settings window.
 fn installed(window: &adw::ApplicationWindow, version: &str) {
     let dialog = adw::AlertDialog::new(
-        Some(&format!(
-            "{} {version}",
-            t("update.installed_title", "Đã cài xong bản")
-        )),
-        Some(&t(
-            "update.installed_body",
-            "Khởi động lại MăngRS để bản mới có hiệu lực: IBus sẽ chạy engine mới và cửa sổ cài đặt mở lại.",
-        )),
+        Some(&t("update.installed_title", "Cập nhật thành công")),
+        Some(
+            &t(
+                "update.installed_body",
+                "Hoàn tất cập nhật phiên bản {v}, khởi động lại ibus để tiếp tục sử dụng.",
+            )
+            .replace("{v}", version),
+        ),
     );
     dialog.add_response("later", &t("update.later", "Để sau"));
     dialog.add_response("restart", &t("update.restart", "Khởi động lại MăngRS"));
@@ -675,11 +704,16 @@ fn relaunch_script(pid: u32, exe: &Path) -> String {
     )
 }
 
-/// The one way out of a failed update: the page that lists every file.
-fn failed(window: &adw::ApplicationWindow, why: &str, page: &str) {
+/// The one way out of a failed update: the page that lists every file. The
+/// dialog carries one sentence the owner asked for whatever went wrong, so the
+/// reason the worker returned is not shown.
+fn failed(window: &adw::ApplicationWindow, _why: &str, page: &str) {
     let dialog = adw::AlertDialog::builder()
         .heading(t("update.failed_title", "Không cập nhật được"))
-        .body(why)
+        .body(t(
+            "update.failed_body",
+            "Không thể cập nhật do lỗi bất định, vui lòng thử cài đặt từ mã nguồn MăngRS.",
+        ))
         .build();
     dialog.add_response("close", &t("update.close", "Đóng"));
     dialog.add_response("page", &t("update.open_page", "Mở trang tải"));
@@ -882,6 +916,32 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&first);
+    }
+
+    #[test]
+    fn the_demo_stand_in_package_reports_a_full_meter() {
+        let dir = std::env::temp_dir().join(format!("mangrs-demo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        let meter = |p: f64| seen.borrow_mut().push(p);
+        let path = demo_package(&dir, "ibus-mangrs_9.9.9_amd64.deb", &meter).expect("stand-in");
+        assert!(
+            path.starts_with(&dir),
+            "the stand-in waits in the workspace"
+        );
+        assert_eq!(path.file_name().unwrap(), "ibus-mangrs_9.9.9_amd64.deb");
+        assert!(
+            path.is_file(),
+            "the demo writes a real file to install from"
+        );
+        let steps = seen.borrow();
+        assert_eq!(steps.last().copied(), Some(100.0), "the meter ends at 100");
+        assert!(
+            steps.windows(2).all(|w| w[0] < w[1]),
+            "the meter only moves forward: {steps:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

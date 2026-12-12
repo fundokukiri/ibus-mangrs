@@ -266,14 +266,14 @@ pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, release: &Release) {
     let body = if release.notes.is_empty() {
         t(
             "update.dialog_body",
-            "Bản đang chạy là {v}. Bản mới nằm ở trang phát hành của MăngRS, mở bằng trình duyệt của bạn.",
+            "Phiên bản hiện tại: {v}. Bấm Cập nhật ngay để cài đặt phiên bản mới.",
         )
         .replace("{v}", &current_version())
     } else {
         release.notes.clone()
     };
     let dialog = adw::AlertDialog::builder()
-        .heading(t("update.dialog_title", "Đã có bản {v}").replace("{v}", &release.version))
+        .heading(t("update.dialog_title", "Phiên bản mới {v}").replace("{v}", &release.version))
         .body(body)
         .build();
     dialog.add_response("later", &t("update.later", "Để sau"));
@@ -377,10 +377,10 @@ pub(crate) fn check_group() -> adw::PreferencesGroup {
                 Answer::Newer(release) => offer(&row, &release),
                 Answer::Current => say(
                     &row,
-                    &t("update.up_to_date", "Không có cập nhật phiên bản mới"),
+                    &t("update.up_to_date", "Không có cập nhật"),
                     &t(
                         "update.up_to_date_body",
-                        "Bạn đang chạy bản mới nhất, {v}. Khi có bản mới, cửa sổ sẽ báo lúc mở.",
+                        "Phiên bản hiện tại đang là phiên bản mới nhất v{v}.",
                     )
                     .replace("{v}", &current_version()),
                 ),

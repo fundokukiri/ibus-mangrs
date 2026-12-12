@@ -8,6 +8,15 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thay đổi
+
+- **Câu chữ bốn hộp thoại cập nhật:** không có bản mới thì báo **Không có cập nhật** kèm "Phiên bản
+  hiện tại đang là phiên bản mới nhất vX.Y.Z"; hộp mời mang tiêu đề **Phiên bản mới X.Y.Z** và nói
+  rõ bấm Cập nhật ngay để cài; cài xong thì tiêu đề là **Cập nhật thành công** kèm "Hoàn tất cập nhật
+  phiên bản X.Y.Z, khởi động lại ibus để tiếp tục sử dụng"; hộp lỗi chỉ còn một câu "Không thể cập
+  nhật do lỗi bất định, vui lòng thử cài đặt từ mã nguồn MăngRS" thay cho thông báo kỹ thuật riêng
+  của từng trường hợp.
+
 ### Sửa lỗi
 
 - **Thu hẹp rồi mở rộng cửa sổ không còn đưa về trang Chung:** đang đứng ở trang Giới thiệu mà
