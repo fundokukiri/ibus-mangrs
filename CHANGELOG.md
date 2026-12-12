@@ -6,6 +6,20 @@ nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
+## [Unreleased]
+
+### Sửa lỗi
+
+- **Bấm Cập nhật ngay lần hai không tải lại gói:** mỗi lượt bấm đều tải lại toàn bộ gói cài dù lần
+  trước đã tải xong, vì mỗi lượt dùng một thư mục tạm mới rồi xoá sau khi cài. Giờ gói nằm trong
+  một thư mục riêng là /tmp/mangrs-updater, tệp đã có mà đúng mã kiểm tra thì dùng lại, không tải
+  nữa. Cài xong thì thư mục bị xoá, nên khởi động lại máy là mất và lượt sau tải lại như thường.
+- **Hộp thoại cập nhật nói đúng việc đang làm:** hộp mời bản mới bảo mở trang phát hành bằng trình
+  duyệt trong khi bấm Cập nhật ngay là tải và cài luôn; hộp sau khi cài bảo khởi động lại IBus
+  trong khi nút của chính nó là Khởi động lại MăngRS; nút bỏ qua của hộp mời ghi Hủy thay vì Để
+  sau; và cửa sổ tiếng Anh hiện chữ Việt vì thiếu ba câu. Giờ mỗi hộp thoại nói đúng bước đang
+  diễn ra.
+
 ## [v1.3.8] - 12/12/2026
 
 Backspace ở chế độ Flow xoá đúng một ký tự mỗi lần bấm, bốn chế độ hiện từ trả về phím gốc giống

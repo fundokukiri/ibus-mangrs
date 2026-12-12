@@ -276,7 +276,7 @@ pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, release: &Release) {
         .heading(t("update.dialog_title", "Đã có bản {v}").replace("{v}", &release.version))
         .body(body)
         .build();
-    dialog.add_response("later", &t("update.later", "Hủy"));
+    dialog.add_response("later", &t("update.later", "Để sau"));
     dialog.add_response("now", &t("update.now", "Cập nhật ngay"));
     dialog.set_response_appearance("now", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("now"));

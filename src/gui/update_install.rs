@@ -251,37 +251,50 @@ fn fetch(tool: &Path, url: &str, out: &Path, stopped: &AtomicBool, progress: &dy
     child.wait().is_ok_and(|status| status.success())
 }
 
-/// Where the package waits: `/tmp`, because it is only a copy of what is about
-/// to be installed in `/usr` and nothing should outlive the run. A private
-/// directory, since `/tmp` is readable by every account on the machine.
+/// Where the package waits between one press of "Cập nhật ngay" and the next:
+/// one fixed directory under `/tmp`, private to this account, deleted once the
+/// install finishes. A reboot or a /tmp clean empties it, and the next press
+/// simply downloads again.
 fn workspace() -> Option<PathBuf> {
-    // Unique per call and created mode 0700 in one step. The old pid-only
-    // name under the shared /tmp was adopted by `create_dir_all` even when
-    // another local account had pre-planted the directory (or a symlink
-    // into their own), and the chmod meant to privatize it failed silently
-    // on a foreign owner — leaving a verified package where its planter
-    // could swap it before pkexec read it. A name a stranger cannot guess
-    // plus a create that refuses to adopt anything closes both halves.
-    for _ in 0..16 {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or_default();
-        let dir =
-            std::env::temp_dir().join(format!("mangrs-update-{}-{stamp}", std::process::id()));
-        let mut builder = std::fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
+    let dir = std::env::temp_dir().join("mangrs-updater");
+    match std::fs::DirBuilder::new().create(&dir) {
+        Ok(()) => {}
+        // The directory survives between presses, so it must be ours: `create`
+        // refuses to adopt an existing path, and the checks below refuse one
+        // another account planted (a real directory it owns, or a symlink into
+        // its own tree) before a verified package is left where it could swap
+        // it and pkexec read that instead.
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let meta = std::fs::symlink_metadata(&dir).ok()?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                // geteuid is the only way to our own id; it touches no memory.
+                if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } {
+                    return None;
+                }
+            }
+            #[cfg(not(unix))]
+            if !meta.is_dir() {
+                return None;
+            }
         }
-        match builder.create(&dir) {
-            Ok(()) => return Some(dir),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return None,
-        }
+        Err(_) => return None,
     }
-    None
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // A no-op on the directory just created; here for one left behind with
+        // looser bits by an older build.
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    Some(dir)
+}
+
+/// Whether the package already on disk is the one this release publishes, so a
+/// second press of "Cập nhật ngay" installs it instead of downloading it again.
+fn cached_package(package: &Path, want: &str) -> bool {
+    package.is_file() && crate::gui::sha256_of(package).is_some_and(|got| got == want)
 }
 
 enum Step {
@@ -329,7 +342,7 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
     content.append(&status);
     let bar = gtk4::ProgressBar::new();
     content.append(&bar);
-    let cancel = gtk4::Button::with_label(&t("update.later", "Hủy"));
+    let cancel = gtk4::Button::with_label(&t("misc.cancel", "Hủy"));
     content.append(&cancel);
     dialog.set_child(Some(&content));
     let stopped = Arc::new(AtomicBool::new(false));
@@ -434,13 +447,12 @@ fn prepare(
     })?;
     let name = asset_name(format, version);
     let package = work.join(&name);
-    let _ = std::fs::remove_file(&package);
     let sums_path = work.join("SHA256SUMS");
     let sums_url = asset_url(version, "SHA256SUMS");
     let noop = |_: f64| {};
     let sums_ok = fetch(&tool, &sums_url, &sums_path, stopped, &noop);
     if stopped.load(Ordering::Relaxed) {
-        return Err(t("update.later", "Hủy"));
+        return Err(t("misc.cancel", "Hủy"));
     }
     if !sums_ok {
         return Err(t(
@@ -455,16 +467,25 @@ fn prepare(
             "Bản phát hành này không có gói cho máy của bạn.",
         )
     })?;
-    let pkg_ok = fetch(
-        &tool,
-        &asset_url(version, &name),
-        &package,
-        stopped,
-        progress,
-    );
+    // The checksum list is fetched every time (a few hundred bytes) so the
+    // verdict below is always this release's; the package is the 2 to 3 MB the
+    // user should not pay twice.
+    let pkg_ok = if cached_package(&package, &want) {
+        progress(100.0);
+        true
+    } else {
+        let _ = std::fs::remove_file(&package);
+        fetch(
+            &tool,
+            &asset_url(version, &name),
+            &package,
+            stopped,
+            progress,
+        )
+    };
     if stopped.load(Ordering::Relaxed) {
         let _ = std::fs::remove_file(&package);
-        return Err(t("update.later", "Hủy"));
+        return Err(t("misc.cancel", "Hủy"));
     }
     if !pkg_ok {
         return Err(t(
@@ -612,12 +633,17 @@ fn installed(window: &adw::ApplicationWindow, version: &str) {
 /// yet. The copy stays in /tmp for the installer to read, and the dialog
 /// says where it is instead of the after-install restart offer.
 fn handed_to_installer(window: &adw::ApplicationWindow, path: &str) {
+    let body = format!(
+        "{} {}",
+        t(
+            "update.handed_to_installer_body",
+            "MăngRS chưa cài gì. Xác nhận cài trong cửa sổ vừa mở. Nếu cửa sổ đó không hiện, gói nằm ở:"
+        ),
+        path
+    );
     let dialog = adw::AlertDialog::new(
-        Some(&t(
-            "update.handed_to_installer",
-            "Đã mở gói cài — xác nhận trong cửa sổ cài đặt của hệ thống.",
-        )),
-        Some(path),
+        Some(&t("update.handed_to_installer", "Đã mở gói cài")),
+        Some(&body),
     );
     dialog.add_response("close", &t("update.close", "Đóng"));
     dialog.set_close_response("close");
@@ -830,29 +856,55 @@ mod tests {
     }
 
     #[test]
-    fn workspace_is_fresh_private_and_never_a_symlink() {
+    fn workspace_is_one_private_directory_that_a_second_press_reuses() {
         let first = workspace().expect("workspace");
         let second = workspace().expect("workspace again");
-        assert_ne!(first, second, "every call gets its own directory");
-        for dir in [&first, &second] {
-            let meta = std::fs::symlink_metadata(dir).unwrap();
-            assert!(
-                !meta.file_type().is_symlink(),
-                "{} must be a real directory, not a planted link",
-                dir.display()
+        assert_eq!(first, second, "one fixed directory holds every download");
+        assert_eq!(
+            first.file_name().unwrap(),
+            "mangrs-updater",
+            "the name is the one the owner asks for"
+        );
+        let meta = std::fs::symlink_metadata(&first).unwrap();
+        assert!(
+            !meta.file_type().is_symlink(),
+            "{} must be a real directory, not a planted link",
+            first.display()
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                meta.permissions().mode() & 0o777,
+                0o700,
+                "{} must be private",
+                first.display()
             );
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                assert_eq!(
-                    meta.permissions().mode() & 0o777,
-                    0o700,
-                    "{} must be private from creation",
-                    dir.display()
-                );
-            }
-            let _ = std::fs::remove_dir_all(dir);
         }
+        let _ = std::fs::remove_dir_all(&first);
+    }
+
+    #[test]
+    fn a_verified_package_on_disk_is_not_downloaded_again() {
+        let dir = std::env::temp_dir().join(format!("mangrs-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let package = dir.join("ibus-mangrs_1.3.8_amd64.deb");
+        std::fs::write(&package, b"package bytes").unwrap();
+        let want = crate::gui::sha256_of(&package).expect("sha256sum");
+        assert!(
+            cached_package(&package, &want),
+            "the file matches its published hash, so the download is skipped"
+        );
+        assert!(
+            !cached_package(&package, &"0".repeat(64)),
+            "a file that does not match is downloaded again"
+        );
+        assert!(
+            !cached_package(&dir.join("missing.deb"), &want),
+            "nothing on disk means a download"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
