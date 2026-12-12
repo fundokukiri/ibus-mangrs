@@ -6,10 +6,13 @@ nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
-## [Unreleased]
+## [v1.3.8] - 12/12/2026
 
-Cập nhật tự động không còn dừng chết trên máy thiếu trình cài gói, và hộp thoại tải hiện tiến
-độ phần trăm.
+Backspace ở chế độ Flow xoá đúng một ký tự mỗi lần bấm, bốn chế độ hiện từ trả về phím gốc giống
+nhau và gõ tiếng Anh không còn lặp ký tự. Hộp thoại cập nhật hiện tiến độ tải và không còn dừng
+chết trên máy thiếu trình cài gói.
+
+Core: bamboo-core 0.7.0
 
 ### Thay đổi
 
@@ -85,30 +88,9 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 ## [v1.3.7] - 09/12/2026
 
-Cửa sổ cài đặt tự kiểm bản mới mỗi giờ, tải gói vào thư mục tạm rồi xoá ngay sau khi cài, và cài
-xong thì có nút **Khởi động lại MăngRS** để panel cùng bộ gõ dùng bản mới luôn. Nhật ký gỡ lỗi chỉ
-còn đúng một tệp.
-
-### Thay đổi
-
-- **Kiểm bản mới mỗi giờ:** trước đây mỗi ngày một lần.
-- **Gói cài nằm trong thư mục tạm:** tải về /tmp (thư mục riêng, quyền 700) và xoá ngay khi cài
-  xong, không còn để lại trong ~/.cache/ibus-mangrs.
-- **Cài xong khởi động lại ngay trong cửa sổ:** hộp thoại _Đã cài xong bản X.Y.Z_ có nút **Khởi
-  động lại MăngRS**, chạy ibus restart rồi mở lại cửa sổ. Trước đây phải tự ibus restart, không thì
-  panel còn ở bản cũ và bấm vào bị đơ.
-- **Tải model nhanh hơn:** cửa sổ tải sáu phần cùng lúc thay vì từng phần một, và mỗi phần được
-  thử lại một lần trước khi báo lỗi. Trên máy tác giả, 100 MB tải hết khoảng 20 giây thay vì hơn
-  hai phút.
-- **Gợi ý từ tiếp theo sát ngữ cảnh hơn:** từ mà hai từ vừa gõ thật sự hay đi cùng giờ đứng trên
-  từ chỉ chung chung là phổ biến, nên thanh gợi ý bớt đưa ra từ sai. Đo trên bộ dữ liệu kiểm tra
-  của model đang phát hành: đúng từ đầu tiên tăng từ 21,24 lên 21,48 phần trăm, đúng trong ba từ
-  đầu từ 32,01 lên 32,64, đúng trong năm từ đầu từ 37,09 lên 37,96.
-- **install-online.sh không còn treo khi chạy bằng sudo/pkexec:** script thôi gọi
-  ibus-daemon -r --replace (root không có session bus nên lệnh treo và dựng thêm một daemon thứ
-  hai), chỉ còn in nhắc ibus restart.
-- **Nhật ký gỡ lỗi chỉ còn một tệp:** quá 25 MB thì tệp bị xoá trắng và ghi lại từ đầu, không sinh
-  thêm debug.log.old.
+Cửa sổ cài đặt tự kiểm bản mới mỗi giờ, tải gói vào thư mục tạm rồi xoá ngay sau khi cài, cài xong
+thì có nút **Khởi động lại MăngRS** để panel và bộ gõ dùng bản mới luôn, và nhật ký gỡ lỗi chỉ còn
+một tệp.
 
 ## [v1.3.6] - 09/12/2026
 

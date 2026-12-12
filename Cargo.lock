@@ -19,9 +19,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "bamboo-core"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e60edaabdeabf5e42ad9c46eaf1118d260f017c3749d04ff8718d1f82bc20c8f"
+checksum = "9980f85252401aa946e871fa0bbacffd88be2235c45548382d3d7fd73155001c"
 dependencies = [
  "bitflags",
  "phf",
@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "ibus-mangrs"
-version = "1.3.7"
+version = "1.3.8"
 dependencies = [
  "bamboo-core",
  "chrono",
