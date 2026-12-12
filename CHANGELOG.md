@@ -1,5 +1,7 @@
 # Changelog
 
+**Tiếng Việt** | [English](docs/CHANGELOG-en.md)
+
 Những thay đổi người dùng cảm nhận được khi gõ và trong cửa sổ cài đặt, mới nhất ở trên. Tệp này là
 nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát hành trên GitHub; bản tiếng Anh
 đầy đủ hơn dành cho người đọc code nằm ở docs/internal/CHANGELOG.md trong repo private.

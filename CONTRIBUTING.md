@@ -1,5 +1,7 @@
 # Đóng góp cho MăngRS
 
+**Tiếng Việt** | [English](docs/CONTRIBUTING-en.md)
+
 Tệp này nói gửi cái gì ở đâu, chạy gì trước khi gửi, và những gì sẽ được hỏi lại khi duyệt.
 
 ## Nhánh

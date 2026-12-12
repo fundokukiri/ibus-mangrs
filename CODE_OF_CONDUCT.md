@@ -1,5 +1,7 @@
 # Quy tắc ứng xử
 
+**Tiếng Việt** | [English](docs/CODE_OF_CONDUCT-en.md)
+
 MăngRS là dự án cá nhân làm trong thời gian rảnh, nhưng ai góp ý cũng được chào đón. File này nói
 cách trao đổi ở đây để việc bàn kỹ thuật không bị kéo sang chuyện cá nhân.
 
