@@ -211,8 +211,9 @@ hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải 
   lấy từ tiếng đó — hữu ích cho ô soạn tiếng Anh. Hộp thoại riêng của từng ứng dụng cũng có hàng
   này, nên một app có thể chỉ gợi ý tiếng Anh trong khi phần còn lại vẫn cả hai.
 - **Kiểm tra cập nhật**: hàng _Giới thiệu_ ở thanh bên hiện một biểu tượng tròn màu cyan khi có bản
-  mới; bấm vào mở hộp thoại _Đã có bản x.y.z_ với hai nút _Huỷ_ và _Cập nhật ngay_. Tab _Chung_ có
-  hàng _Kiểm tra phiên bản mới_ với nút _Kiểm tra ngay_ — kiểm tra ngay, không chờ lần tự động trong
-  ngày; không có bản mới thì báo bằng toast. _Cập nhật ngay_ tải đúng gói của máy, đối chiếu SHA-256
-  với SHA256SUMS của bản phát hành rồi mới cài (Arch: chạy install.sh qua pkexec); máy không có gói
-  phù hợp thì mở trang tải.
+  mới; bấm vào mở hộp thoại _Đã có bản x.y.z_ với hai nút _Để sau_ và _Cập nhật ngay_. Tab _Chung_
+  có hàng _Kiểm tra phiên bản mới_ với nút _Kiểm tra ngay_ — kiểm tra ngay, không chờ lần tự động
+  mỗi giờ; không có bản mới thì báo bằng toast. _Cập nhật ngay_ tải đúng gói của máy, đối chiếu
+  SHA-256 với SHA256SUMS của bản phát hành rồi mới cài (Arch: chạy install.sh qua pkexec); gói đã
+  tải nằm lại trong /tmp/mangrs-updater nên bấm lần nữa không tải lại, và thư mục bị xoá sau khi cài
+  xong. Máy không có gói phù hợp thì mở trang tải.

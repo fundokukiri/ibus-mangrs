@@ -59,21 +59,21 @@ Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
 
 | Package | For |
 |---|---|
-| ibus-mangrs_1.3.6_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.6.bookworm_amd64.deb | Debian 12 |
-| ibus-mangrs-1.3.6-1.x86_64.rpm | Fedora 41+ |
-| ibus-mangrs-v1.3.6-x86_64-linux.tar.gz | Anything else, installed with scripts/install.sh |
+| ibus-mangrs_1.3.8_amd64.deb | Ubuntu 24.04+, Debian 13+ |
+| ibus-mangrs_1.3.8.bookworm_amd64.deb | Debian 12 |
+| ibus-mangrs-1.3.8-1.x86_64.rpm | Fedora 41+ |
+| ibus-mangrs-v1.3.8-x86_64-linux.tar.gz | Anything else, installed with scripts/install.sh |
 
 Ubuntu / Debian:
 
 ```sh
-sudo apt install ./ibus-mangrs_1.3.6_amd64.deb
+sudo apt install ./ibus-mangrs_1.3.8_amd64.deb
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install ./ibus-mangrs-1.3.6-1.x86_64.rpm
+sudo dnf install ./ibus-mangrs-1.3.8-1.x86_64.rpm
 ```
 
 Then, either way:

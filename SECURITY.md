@@ -1,92 +1,101 @@
-# Bảo mật
+# Chính sách bảo mật
 
 **Tiếng Việt** | [English](docs/SECURITY-en.md)
 
-MăngRS là bộ gõ: nó thấy mọi phím gõ vào ứng dụng và đưa được chữ cùng sự kiện phím vào cửa sổ đang
-focus. Tệp này nói nó làm gì với vị trí đó, nó từ chối làm gì, và ranh giới tin cậy ở đâu.
+MăngRS là bộ gõ cho IBus. Theo thiết kế, bộ gõ quan sát mọi phím được gõ trong ứng dụng và có thể
+chèn văn bản cùng sự kiện phím vào cửa sổ đang hoạt động. Tệp này mô tả mô hình tin cậy áp dụng cho
+vị trí đó: bộ gõ được làm gì, bị giới hạn ở đâu, và người dùng báo cáo lỗ hổng bằng kênh nào.
 
 | Câu hỏi | Trả lời |
 |---|---|
-| Báo lỗ hổng ở đâu | [Private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new), **không** mở issue công khai; chi tiết ở [phần cuối](#báo-cáo-lỗ-hổng) |
+| Báo lỗ hổng ở đâu | [Private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new), **không** mở issue công khai; chi tiết ở [phần Báo cáo lỗ hổng](#báo-cáo-lỗ-hổng) |
 | Chạy bằng quyền gì | Quyền của tài khoản đang đăng nhập; không root, không setuid |
-| Có kết nối mạng không | Engine thì không. Cửa sổ cài đặt làm ba việc HTTPS, chỉ khi bạn dùng |
+| Có kết nối mạng không | Engine không. Cửa sổ cài đặt thực hiện ba thao tác HTTPS, chỉ khi bạn sử dụng |
 | Có gửi chữ bạn gõ đi đâu không | Không. Nhật ký mặc định không ghi chữ đã gõ |
-| Bơm được phím gì | Chỉ Backspace và Delete; chữ luôn đi qua IBus |
+| Chèn được phím gì | Chỉ Backspace và Delete; văn bản luôn đi qua IBus |
 
-## Ranh giới tin cậy
+## Mô hình tin cậy
 
-Ranh giới là **tài khoản người dùng**. Bộ gõ do ibus-daemon khởi chạy dưới quyền người dùng, không
-bao giờ chạy root và không qua tệp setuid. Nó không phòng thủ trước mã chạy cùng user, vì mã đó vốn
-đã có sẵn những kênh mà không bộ gõ nào chặn được: đăng ký một engine IBus rồi chuyển sang
-(RegisterComponent, SetGlobalEngine), XTEST/XRecord trên X11, AT-SPI trên Wayland, hoặc sửa
-~/.config/ibus-mangrs/*.toml, mà bộ gõ nạp lại trong khoảng một giây.
+Ranh giới tin cậy là **tài khoản người dùng**. Bộ gõ do ibus-daemon khởi chạy với quyền của người
+dùng, không bao giờ chạy dưới quyền root và không sử dụng tệp setuid. Bộ gõ không phòng thủ trước
+mã chạy cùng tài khoản, vì mã đó vốn có sẵn các kênh mà không bộ gõ nào có thể chặn được: đăng ký
+rồi chuyển sang một engine IBus khác, XTEST/XRecord trên X11, AT-SPI trên Wayland, hoặc sửa các
+tệp cấu hình trong ~/.config/ibus-mangrs/, vốn được bộ gõ nạp lại trong khoảng một giây.
 
-## Bộ gõ làm được gì
+## Năng lực và giới hạn
 
 | Hành động | Cơ chế | Giới hạn |
 |---|---|---|
-| Bơm sự kiện phím | /dev/uinput, XTest (X11), giao thức virtual-keyboard của wlroots, hoặc libei, qua API org.gnome.Mutter.RemoteDesktop trên GNOME, qua org.freedesktop.portal.RemoteDesktop (ConnectToEIS) ở compositor chỉ mở portal | Cùng một whitelist cho mọi backend: **chỉ Backspace và Delete**. Chữ không bao giờ đi qua bơm phím, và không lời gọi backend nào gõ được chữ |
-| Đưa chữ vào văn bản | IBus CommitText | Chỉ input context đang focus |
-| Ghi tệp | ~/.config/ibus-mangrs/, ~/.cache/ibus-mangrs/, tệp xuất từ cửa sổ cài đặt | Không đụng /usr, /etc, hay home của người khác |
+| Chèn sự kiện phím | /dev/uinput, XTest trên X11, virtual-keyboard của wlroots, libei, RemoteDesktop portal, Mutter RemoteDesktop trên GNOME | Một whitelist chung cho mọi backend: **chỉ Backspace và Delete**. Không backend nào chèn được ký tự |
+| Đưa văn bản vào tài liệu | IBus CommitText | Chỉ input context đang có focus |
+| Ghi tệp | ~/.config/ibus-mangrs/, ~/.cache/ibus-mangrs/, /tmp/mangrs-updater (gói cài đang chờ, quyền 0700, xoá ngay sau khi cài), tệp xuất từ cửa sổ cài đặt | Không ghi ra ngoài các vị trí này |
 
-**libei trên GNOME:** đường libei có trong code nhưng không bao giờ tự chọn trên GNOME Wayland (API
-của mutter giữ đèn "đang chia sẻ màn hình" sáng và từng làm sập shell). Đường dùng thật là portal,
-có hộp thoại xin phép ở lần đầu. libei.so.1 được nạp lúc chạy; thiếu nó thì bộ gõ vẫn biên dịch và
-chạy bình thường, chỉ đường libei không kích hoạt.
+Đường libei trên GNOME có trong mã nguồn nhưng không bao giờ được tự động lựa chọn, vì API của
+mutter giữ đèn báo chia sẻ màn hình sáng và từng làm sập shell. Đường dùng thực tế là portal, có
+yêu cầu cấp quyền ở lần đầu sử dụng. Khi thiếu libei.so.1, bộ gõ vẫn biên dịch và chạy bình
+thường, chỉ đường libei không được kích hoạt.
 
-**Cửa sổ cài đặt** là chỗ duy nhất mở kết nối mạng, đúng ba việc và chỉ khi bạn dùng:
+## Mạng, nhật ký và dữ liệu người dùng
 
-| Việc | Gửi đi | Nhận về |
+Cửa sổ cài đặt là thành phần duy nhất thực hiện kết nối mạng, chỉ với ba thao tác sau và chỉ khi
+bạn chủ động sử dụng:
+
+| Thao tác | Gửi đi | Nhận về |
 |---|---|---|
-| Tải model gợi ý từ | GET 96 phần từ raw.githubusercontent.com/fundokukiri/ibus-mangrs-model | Tệp model, kiểm đúng 99.999.854 byte và SHA-256 rồi mới ghi vào ~/.config/ibus-mangrs/model/ |
-| Kiểm tra cập nhật | GET https://mangrs.fundoku.io.vn/version.json, tối đa một lần mỗi giờ khi cửa sổ mở (và mỗi lần bấm **Kiểm tra ngay**) | Số phiên bản; không gửi gì ngoài yêu cầu |
-| Cài bản mới | GET gói cài + SHA256SUMS của đúng bản phát hành | Gói cài, **đối chiếu SHA-256 trước khi cài**; lệch là xoá, không chạy |
+| Tải model gợi ý từ | Yêu cầu HTTPS gồm 96 phần tới kho model trên GitHub | Tệp model, được kiểm tra kích thước chính xác 99.999.854 byte và SHA-256 trước khi ghi vào ~/.config/ibus-mangrs/model/ |
+| Kiểm tra bản mới | GET https://mangrs.fundoku.io.vn/version.json, tối đa một lần mỗi giờ khi cửa sổ mở và mỗi lần chọn **Kiểm tra ngay** | Số phiên bản, ngoài yêu cầu không gửi thêm dữ liệu |
+| Cài bản mới | GET gói cài đặt và SHA256SUMS của bản phát hành tương ứng (SHA256SUMS tải lại mỗi lần) | Gói cài đặt trong /tmp/mangrs-updater, được đối chiếu SHA-256 **trước khi cài**; sai lệch thì hủy và không cài, tệp đã khớp mã thì dùng lại thay vì tải lại |
 
-Không có mã định danh máy, không telemetry, không gửi chữ bạn gõ. Nhật ký gỡ lỗi (debug_log = true)
-mặc định tắt và được tạo với quyền 0600; chỉ mức riêng cho chữ đã gõ (debug_log_text) mới có thể
-chứa những gì bạn gõ.
+Không có mã định danh máy, không telemetry và không truyền văn bản người dùng đã gõ. Nhật ký gỡ
+lỗi mặc định tắt và được tạo với quyền 0600. Chỉ mức ghi văn bản đã gõ mới có thể chứa nội dung
+người dùng gõ vào.
 
 ## Quyền truy cập /dev/uinput
 
-Udev rule 70-uinput.rules gắn tag uaccess, và systemd-logind cấp ACL cho user của **phiên đang hoạt
-động**, thu hồi khi phiên kết thúc. Không dùng nhóm nào.
+Rule 70-uinput.rules gắn thẻ uaccess cho thiết bị, để systemd-logind cấp ACL cho tài khoản của
+**phiên đang hoạt động** và thu hồi khi phiên kết thúc. Quyền truy cập không đi qua nhóm người
+dùng nào.
 
-Bản cài cũ từng thêm người dùng vào nhóm input. Nhóm đó đọc được mọi /dev/input/event*, tức một
-keylogger toàn hệ thống sống qua cả màn hình khoá. Bản cài hiện gỡ bạn khỏi nhóm đó và xoá
-80-uinput.rules còn sót (udev đọc mọi tệp trong rules.d, nên bản cũ sẽ giữ quyền nhóm sống song song
-với rule mới). Module uinput được nạp ngay khi cài và tự nạp mỗi lần khởi động qua
-/etc/modules-load.d/uinput.conf; bản gỡ chỉ xoá tệp đó khi cả tệp vẫn đúng một chữ uinput.
+Các bản cài cũ từng thêm người dùng vào nhóm input, nhóm có thể đọc mọi thiết bị trong
+/dev/input/event*, kể cả khi màn hình bị khoá. Bản cài hiện tại gỡ người dùng khỏi nhóm đó và xóa
+rule 80-uinput.rules còn sót (udev đọc mọi tệp trong thư mục rules.d, nên rule cũ sẽ giữ quyền
+nhóm tồn tại song song với rule mới). Module uinput được nạp khi cài đặt và tự nạp lại mỗi lần hệ
+thống khởi động thông qua /etc/modules-load.d/uinput.conf.
 
-/dev/uinput mở lười và thử lại mỗi hai giây khi chưa mở được (logind có thể cấp ACL sau khi bộ gõ
-khởi động). Không có nó thì Surrounding rơi về xoá qua protocol hoặc phím Backspace gửi tiếp, không
-bao giờ fail âm thầm. Trên X11, XTest được thử trước, nên ACL không phải điều kiện để gõ.
+Thiết bị được mở khi cần và thử lại mỗi hai giây nếu chưa mở được, vì logind có thể cấp ACL sau
+khi bộ gõ đã khởi động. Khi không có quyền, Surrounding chuyển sang xóa qua giao thức hoặc gửi
+tiếp phím Backspace, Flow chuyển sang Forward Backspace, và quá trình không bao giờ thất bại âm
+thầm. Trên X11, XTest được thử trước nên ACL không phải điều kiện để gõ.
 
-## Rủi ro còn lại (đã chấp nhận)
+## Rủi ro còn lại đã chấp nhận
 
-1. **ACL là khả năng theo user, không theo tiến trình**: mọi tiến trình cùng tài khoản đều mở được
-   /dev/uinput và tạo bàn phím ảo riêng, kể cả chuột.
-2. **ACL còn hiệu lực khi phiên bị khoá**, nên phím bơm có thể tới màn hình khoá hoặc ô mật khẩu. Bộ
-   gõ không làm gì khi không có gì phải viết lại, nhưng khả năng thì tồn tại.
-3. **Bơm phím theo focus**: việc viết lại nghỉ vài mili-giây giữa các phím; focus đổi giữa chừng thì
-   phần phím còn lại rơi vào cửa sổ mới, nên bộ gõ xác nhận đúng ứng dụng trước khi viết lại và bỏ
-   qua khi không chắc.
-4. **Tài khoản bị xâm phạm tức bộ gõ bị xâm phạm**: cấu hình, tệp thực thi và nhật ký đều do người
-   dùng ghi.
-5. **X11 không cách ly theo client** (XTEST, XRecord); các biện pháp ở đây chỉ có ý nghĩa trên
-   Wayland.
+1. **ACL là quyền theo tài khoản, không theo tiến trình.** Mọi tiến trình cùng tài khoản đều mở
+   được /dev/uinput và tạo thiết bị bàn phím ảo riêng, kể cả chuột.
+2. **ACL còn hiệu lực khi phiên bị khoá.** Phím chèn vào có thể tới màn hình khoá hoặc ô nhập mật
+   khẩu. Bộ gõ không hoạt động khi không có thao tác viết lại, nhưng khả năng truy cập vẫn tồn tại.
+3. **Thao tác viết lại đi theo focus.** Giữa các phím có khoảng nghỉ vài mili giây; nếu focus thay
+   đổi ở giữa, phần phím còn lại có thể rơi vào cửa sổ mới. Bộ gõ xác nhận đúng ứng dụng trước khi
+   viết lại và hủy thao tác khi không đủ chắc chắn.
+4. **Tài khoản bị xâm phạm đồng nghĩa bộ gõ bị xâm phạm.** Cấu hình, tệp thực thi và nhật ký đều
+   nằm trong quyền ghi của người dùng theo thiết kế.
+5. **X11 không cách ly theo client.** XTEST và XRecord không có ranh giới client, nên các biện
+   pháp trong tệp này chỉ có ý nghĩa trên Wayland.
 
 ## Tự kiểm tra
 
 ```sh
-id -nG | tr ' ' '\n' | grep -x input; echo "exit=$?"      # 1 là tốt: không còn ở nhóm input
-head -c 1 /dev/input/event0                               # Permission denied
-getfacl -p /dev/uinput | grep -E 'user:'                   # phải có user:<bạn>
+id -nG | tr ' ' '\n' | grep -x input; echo "exit=$?"
+head -c 1 /dev/input/event0
+getfacl -p /dev/uinput | grep -E 'user:'
 for f in /sys/class/input/event*/device/name; do
     n=$(cat "$f" 2>/dev/null)
     case "$n" in *mangrs*) cat "${f%name}capabilities/key";; esac
 done
-# mong đợi: 800000000000 4000, chỉ bit 14 và 111, tức Backspace và Delete
 ```
+
+Kết quả mong đợi: lệnh đầu tiên cho `exit=1` (không còn thuộc nhóm input), lệnh thứ hai bị từ
+chối quyền, lệnh thứ ba liệt kê `user:<tên người dùng>`, và capabilities chỉ chứa bit 14 và 111,
+tức Backspace và Delete (800000000000 4000).
 
 ## Thu hồi quyền
 
@@ -97,11 +106,12 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=/dev/ui
 ibus restart
 ```
 
-Preedit và Forward Backspace không đụng tới thiết bị; thiếu nó, Surrounding rơi về xoá qua protocol
-hoặc phím Backspace gửi tiếp, Flow rơi về Forward Backspace, và vẫn gõ được bình thường.
+Khi không có thiết bị, Preedit và Forward Backspace vẫn gõ bình thường.
 
 ## Báo cáo lỗ hổng
 
 Mở [private security advisory](https://github.com/fundokukiri/ibus-mangrs/security/advisories/new)
-trên kho GitHub thay vì issue công khai. Kèm phiên bản, distro và desktop, chế độ đang dùng, và một
-nhật ký với debug_log = true (để debug_log_text tắt trừ khi báo cáo cần chữ đã gõ).
+thay vì issue công khai. Báo cáo nên kèm theo: phiên bản MăngRS, distro và desktop, chế độ hiển
+thị đang dùng, và nhật ký với debug_log = true, giữ debug_log_text tắt trừ khi báo cáo bắt buộc
+phải có văn bản đã gõ. Xin giữ chi tiết lỗ hổng ở trạng thái riêng tư cho đến khi bản vá được
+phát hành, hoặc bên duy trì đồng ý công bố.

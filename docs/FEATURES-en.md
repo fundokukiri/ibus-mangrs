@@ -222,9 +222,10 @@ switcher, not a MăngRS shortcut.
   strip draws on that one alone — the point of it in an English editor. The per-app dialog carries
   the same row, so one application can be English-only while everything else stays on both.
 - **Update check**: the _Giới thiệu_ row in the sidebar shows a round cyan badge when a release is
-  out; clicking it opens a _Đã có bản x.y.z_ dialog with _Huỷ_ and _Cập nhật ngay_. The _Chung_ tab
-  adds a _Kiểm tra phiên bản mới_ row with a _Kiểm tra ngay_ button, which checks immediately
-  instead of waiting for the daily look and answers with a toast when nothing is new. _Cập nhật
+  out; clicking it opens a _Đã có bản x.y.z_ dialog with _Để sau_ and _Cập nhật ngay_. The _Chung_
+  tab adds a _Kiểm tra phiên bản mới_ row with a _Kiểm tra ngay_ button, which checks immediately
+  instead of waiting for the hourly look and answers with a toast when nothing is new. _Cập nhật
   ngay_ fetches the package for this machine, verifies its SHA-256 against the release's SHA256SUMS
-  and only then installs it (Arch: install.sh under pkexec); a distro without a package gets the
-  download page.
+  and only then installs it (Arch: install.sh under pkexec); the package stays in /tmp/mangrs-updater,
+  so a second press installs it again instead of downloading it, and the folder is deleted once the
+  install ends. A distro without a package gets the download page.
