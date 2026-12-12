@@ -191,6 +191,7 @@ fn gtk_widget_scenarios() {
     close_test_windows();
     the_empty_log_pane_keeps_polling_for_new_lines();
     the_window_controls_survive_a_narrow_window();
+    resizing_never_leaves_the_open_page();
 }
 
 /// The combo item lists (mode/charset/method/...) render in the window's
@@ -4818,4 +4819,74 @@ fn the_dodge_row_saves_the_style_it_shows() {
     ui.dodge_fix.set_selected(0);
     ui.save_all().expect("save");
     assert!(!Config::load().dodge_inline_autocomplete, "off is off");
+}
+
+/// Standing on "Giới thiệu" and narrowing the window used to send the user
+/// back to "Chung": collapsing hides the sidebar page, and mapping it again
+/// makes the main list select its first row while the pinned About row loses
+/// its selection. The page and its row must both survive the round trip.
+fn resizing_never_leaves_the_open_page() {
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-about-resize")
+        .build();
+    Config::default().save().expect("config default");
+    let win = crate::gui::content::build(&app, Some("typing"));
+    win.set_default_size(1180, 740);
+    win.present();
+    let ctx = gtk4::glib::MainContext::default();
+    let pump = || {
+        for _ in 0..40 {
+            while ctx.pending() {
+                ctx.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    pump();
+    let about_row = descendants::<gtk4::ListBoxRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| row.widget_name() == "about")
+        .expect("the about row");
+    let about_list = about_row.parent().and_downcast::<gtk4::ListBox>().unwrap();
+    // A click, the way the user opens the page: the row activates, which is
+    // what tells the window the user is now in the pinned list.
+    about_row.activate();
+    pump();
+    let stack = descendants::<gtk4::Stack>(win.upcast_ref())
+        .into_iter()
+        .next()
+        .expect("the page stack");
+    assert_eq!(
+        stack.visible_child_name().as_deref(),
+        Some("about"),
+        "selecting the row switches the page"
+    );
+    // A live drag, the way a pointer resizes: down through the collapse
+    // width and back up, checking the page at every step.
+    for w in (600..=1200).step_by(50) {
+        win.set_default_size(w, 740);
+        pump();
+        assert_eq!(
+            stack.visible_child_name().as_deref(),
+            Some("about"),
+            "the page changed while dragging the window to {w} px"
+        );
+    }
+    let main_list = descendants::<gtk4::ListBox>(win.upcast_ref())
+        .into_iter()
+        .find(|l| !l.is_ancestor(&about_row))
+        .expect("the main sidebar list");
+    assert_eq!(
+        about_list
+            .selected_row()
+            .map(|r| r.widget_name().to_string()),
+        Some("about".to_string()),
+        "the about row keeps its selection"
+    );
+    assert!(
+        main_list.selected_row().is_none(),
+        "the main list must not take the selection back"
+    );
+    win.close();
+    Config::default().save().expect("config back off");
 }

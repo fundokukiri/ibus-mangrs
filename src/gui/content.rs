@@ -344,6 +344,7 @@ fn build_inner(
     // title, reveal the content when collapsed — and keep exactly one
     // selected row across the two lists.
     type PagePick = Rc<dyn Fn(Option<&gtk4::ListBoxRow>)>;
+    let page_titles_for_initial = page_titles.clone();
     let pick: PagePick = {
         let stack = stack.clone();
         let title_label = title_label.clone();
@@ -368,25 +369,80 @@ fn build_inner(
             }
         })
     };
+    // Which list the user is actually in. Hiding and mapping the sidebar again
+    // (a resize across the collapse width) makes GtkListBox select its first
+    // row on its own, with no click and no focus, which carried the user off
+    // the pinned About page and back to "Chung". A selection counts as a pick
+    // only when its list holds focus or the user last activated that list; the
+    // stray one is dropped so the sidebar keeps one highlighted row.
+    let about_owns = Rc::new(std::cell::Cell::new(false));
     {
-        let pick = pick.clone();
+        let pick_rows = pick.clone();
         let about_list = about_list.clone();
-        sidebar_list.connect_row_selected(move |_, some_row| {
-            pick(some_row);
+        let owner = about_owns.clone();
+        sidebar_list.connect_row_selected(move |list, some_row| {
+            if !list.is_mapped() {
+                return;
+            }
+            if !(list.has_focus() || !owner.get()) {
+                if some_row.is_some() {
+                    list.select_row(None::<&gtk4::ListBoxRow>);
+                }
+                return;
+            }
+            pick_rows(some_row);
             if some_row.is_some() {
                 // One selection at a time across the two lists.
                 about_list.select_row(None::<&gtk4::ListBoxRow>);
             }
         });
+        let owner = about_owns.clone();
+        let pick_activated = pick.clone();
+        sidebar_list.connect_row_activated(move |_, row| {
+            owner.set(false);
+            pick_activated(Some(row));
+        });
     }
     {
-        let pick = pick.clone();
+        let pick_about = pick.clone();
         let main_list = sidebar_list.clone();
-        about_list.connect_row_selected(move |_, some_row| {
-            pick(some_row);
+        let owner = about_owns.clone();
+        about_list.connect_row_selected(move |list, some_row| {
+            if !list.is_mapped() {
+                return;
+            }
+            if !(list.has_focus() || owner.get()) {
+                if some_row.is_some() {
+                    list.select_row(None::<&gtk4::ListBoxRow>);
+                }
+                return;
+            }
+            pick_about(some_row);
             if some_row.is_some() {
                 main_list.select_row(None::<&gtk4::ListBoxRow>);
             }
+        });
+        let owner = about_owns.clone();
+        let pick_about_activated = pick.clone();
+        about_list.connect_row_activated(move |_, row| {
+            owner.set(true);
+            pick_about_activated(Some(row));
+        });
+        // The grab above can also land after the page was put back, leaving
+        // the main list holding a second highlight while the user is on the
+        // pinned page. Every time the sidebar appears, only the owning list
+        // may hold a selection.
+        let main_list = sidebar_list.clone();
+        let owner = about_owns.clone();
+        sidebar_list.connect_map(move |list| {
+            let main_list = main_list.clone();
+            let owner = owner.clone();
+            gtk4::glib::idle_add_local_once(move || {
+                if owner.get() && !main_list.has_focus() {
+                    main_list.select_row(None::<&gtk4::ListBoxRow>);
+                }
+                let _ = list;
+            });
         });
     }
 
@@ -400,9 +456,11 @@ fn build_inner(
         // GObject clones are new references, so the shared list stays cheap
         // and the search jump below keeps its own copy of page_rows.
         let page_rows = page_rows.clone();
+        let owner = about_owns.clone();
         *ui.sidebar_select.borrow_mut() = Some(Rc::new(move |name: &str| {
             for (n, row) in &page_rows {
                 if n == name {
+                    owner.set(false);
                     list.select_row(Some(row));
                     break;
                 }
@@ -736,6 +794,31 @@ fn build_inner(
             split_view.set_show_content(!split_view.shows_content());
         });
     }
+    {
+        // Collapsing hides the sidebar page and uncollapsing maps it again,
+        // and on that re-map the main list selects its first row by itself.
+        // The pinned About row loses its selection at the same moment, so the
+        // user standing on "Giới thiệu" was carried back to "Chung" by a
+        // resize. The page open before the change is put back once the re-map
+        // has run, which re-selects its row and the stack together.
+        let stack = stack.clone();
+        let page_rows = page_rows.clone();
+        split_view.connect_notify_local(Some("collapsed"), move |_, _| {
+            let Some(name) = stack.visible_child_name().map(|n| n.to_string()) else {
+                return;
+            };
+            let stack = stack.clone();
+            let page_rows = page_rows.clone();
+            gtk4::glib::idle_add_local_once(move || {
+                if let Some((_, row)) = page_rows.iter().find(|(n, _)| *n == name) {
+                    if let Some(list) = row.parent().and_downcast::<gtk4::ListBox>() {
+                        list.select_row(Some(row));
+                    }
+                }
+                stack.set_visible_child_name(&name);
+            });
+        });
+    }
 
     // Keyboard: close and quit, Ctrl+F for the sidebar search, plus
     // Alt+0..9 to jump straight to a page (an accelerator takes one
@@ -765,8 +848,10 @@ fn build_inner(
             // The row's own parent list — the main pages or the pinned
             // About list — selects it and drives the stack.
             let row = row.clone();
+            let owner = about_owns.clone();
             action.connect_activate(move |_, _| {
                 if let Some(list) = row.parent().and_downcast::<gtk4::ListBox>() {
+                    owner.set(row.widget_name() == "about");
                     list.select_row(Some(&row));
                 }
             });
@@ -807,10 +892,24 @@ fn build_inner(
         .iter()
         .find(|(n, _)| n == wanted)
         .unwrap_or(&page_rows[0]);
-    // The row's own list selects it — the main pages or the pinned About.
+    let wanted_title = page_titles_for_initial
+        .iter()
+        .find(|(n, _)| n == wanted)
+        .map(|(_, title)| title.clone())
+        .unwrap_or_default();
+    // The row's own list selects it — the main pages or the pinned About —
+    // and the page is shown here rather than through the selection handler,
+    // which ignores a selection made before the sidebar is mapped.
     if let Some(list) = wanted_row.parent().and_downcast::<gtk4::ListBox>() {
         list.select_row(Some(wanted_row));
     }
+    stack.set_visible_child_name(wanted);
+    let wanted_title = if wanted_title.is_empty() {
+        app_name.clone()
+    } else {
+        wanted_title
+    };
+    title_label.set_text(&wanted_title);
 
     // The write the debounced funnel ends in, and the immediate one the
     // language rebuild needs: it re-reads config.toml as soon as it runs, so

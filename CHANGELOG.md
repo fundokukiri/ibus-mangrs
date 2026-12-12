@@ -10,6 +10,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Thu hẹp rồi mở rộng cửa sổ không còn đưa về trang Chung:** đang đứng ở trang Giới thiệu mà
+  kéo cửa sổ hẹp lại dưới 900 px rồi mở rộng ra thì danh sách trang tự chọn dòng đầu, kéo cửa sổ
+  về trang Chung và bỏ chọn dòng Giới thiệu. Giờ trang đang mở được giữ nguyên và danh sách chỉ
+  còn một dòng được chọn.
 - **Bấm Cập nhật ngay lần hai không tải lại gói:** mỗi lượt bấm đều tải lại toàn bộ gói cài dù lần
   trước đã tải xong, vì mỗi lượt dùng một thư mục tạm mới rồi xoá sau khi cài. Giờ gói nằm trong
   một thư mục riêng là /tmp/mangrs-updater, tệp đã có mà đúng mã kiểm tra thì dùng lại, không tải
