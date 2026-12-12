@@ -240,7 +240,7 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 
 - [**IBus Bamboo**](https://github.com/BambooEngine/ibus-bamboo): Bản quyền (C) 2018 Luong Thanh
   Lam, [GPL-3.0](https://github.com/bambooengine/ibus-bamboo?tab=GPL-3.0-1-ov-file).
-- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core): thuật toán gõ tiếng Việt,
+- [**bamboo-core (Rust)**](https://github.com/bamboo-vi/bamboo-core): Bản quyền (C) 2026 Dao Trong Nguyen,
   [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
 - [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core): Bản quyền (C) 2018 Luong
   Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
