@@ -2,9 +2,8 @@
 
 [Tiếng Việt](../CHANGELOG.md) | **English**
 
-User-visible changes to typing and to the settings window, newest first. The Vietnamese original,
-CHANGELOG.md at the repository root, is the source for the What's new tab on mangrs.site and for the
-GitHub release body.
+User-visible changes to typing and to the settings window, newest first. CHANGELOG.md at the root is
+the Vietnamese source of the What's new tab and of the GitHub release body.
 
 One section per release, grouped under Added, Changed, Fixed, with an empty group left out. Released
 sections are never edited.
@@ -61,36 +60,35 @@ and English words stop repeating a character.
 
 ## [v1.3.7] - 09/12/2026
 
-The settings window checks for a new version every hour and downloads the package into a temporary
-directory that is deleted once the install ends; the debug log is a single file.
+The window checks for a new version every hour and downloads the package into a temporary directory
+deleted once the install ends.
 
 ## [v1.3.6] - 09/12/2026
 
-Chrome's address bar no longer repeats characters, Backspace on the per-character setting erases
-exactly one character ("push" gives "pus"), and the model installs from the window, not by hand.
+Chrome's address bar no longer repeats characters, Backspace on the per-character setting erases one
+character ("push" gives "pus"), and the model installs from the window.
 
 ## [v1.3.5] - 08/12/2026
 
-The prediction model downloads from the settings window and needs no root, the window can check for
-and install a new release, and the one-line installer takes a prebuilt package where one exists.
+The prediction model downloads from the settings window and needs no root, and the window can check
+for and install a new release.
 
 ## [v1.3.4] - 07/12/2026
 
-Releases ship .deb and .rpm packages next to the tarball, and the debug page names the engine that
-is actually typing.
+Releases ship .deb and .rpm packages next to the tarball, and the debug page names the typing
+engine.
 
 ## [v1.3.3] - 07/12/2026
 
-The prediction model moved to its own repository, so a source download is about 1.6 MB instead of
-96 MB. English words show the keys as typed ("life" no longer becomes "lìe"), and Flow, Surrounding
-and Forward Backspace stop losing or repeating characters.
+The model moved to its own repository, so a source download is about 1.6 MB instead of 96 MB.
+English words show the keys as typed ("life" no longer becomes "lìe").
 
 ## [v1.3.2] - 05/12/2026
 
-A held key streams raw characters instead of composing marks, and Backspace right after a tone key
-takes that key back ("ue", not "ú"). Typing no longer degrades to raw keys until an IBus restart.
+A held key streams raw characters instead of composing marks, Backspace right after a tone key takes
+that key back ("ue", not "ú"), and typing no longer degrades until an IBus restart.
 
 ## [v1.3.1] - 02/12/2026
 
-A tone key repairs the mark of a word already on screen, and every app rule can carry its own copy
-of the typing tuning table.
+A tone key repairs the mark of a word already on screen, and every app rule carries its own copy of
+the typing tuning table.
