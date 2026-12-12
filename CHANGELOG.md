@@ -4,36 +4,18 @@
 
 Những thay đổi người dùng cảm nhận được khi gõ và trong cửa sổ cài đặt, mới nhất ở trên. Tệp này là
 nguồn cho tab **Bản mới** của trang mangrs.site và cho thân bài phát hành trên GitHub; bản tiếng Anh
-đầy đủ hơn dành cho người đọc code nằm ở docs/internal/CHANGELOG.md trong repo private.
+cùng nội dung nằm ở docs/CHANGELOG-en.md.
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
 ## [Unreleased]
 
-### Thay đổi
-
-- **Câu chữ bốn hộp thoại cập nhật:** không có bản mới thì báo **Không có cập nhật** kèm "Phiên bản
-  hiện tại đang là phiên bản mới nhất vX.Y.Z"; hộp mời mang tiêu đề **Phiên bản mới X.Y.Z** và nói
-  rõ bấm Cập nhật ngay để cài; cài xong thì tiêu đề là **Cập nhật thành công** kèm "Hoàn tất cập nhật
-  phiên bản X.Y.Z, khởi động lại ibus để tiếp tục sử dụng"; hộp lỗi chỉ còn một câu "Không thể cập
-  nhật do lỗi bất định, vui lòng thử cài đặt từ mã nguồn MăngRS" thay cho thông báo kỹ thuật riêng
-  của từng trường hợp.
-
 ### Sửa lỗi
 
-- **Thu hẹp rồi mở rộng cửa sổ không còn đưa về trang Chung:** đang đứng ở trang Giới thiệu mà
-  kéo cửa sổ hẹp lại dưới 900 px rồi mở rộng ra thì danh sách trang tự chọn dòng đầu, kéo cửa sổ
-  về trang Chung và bỏ chọn dòng Giới thiệu. Giờ trang đang mở được giữ nguyên và danh sách chỉ
-  còn một dòng được chọn.
-- **Bấm Cập nhật ngay lần hai không tải lại gói:** mỗi lượt bấm đều tải lại toàn bộ gói cài dù lần
-  trước đã tải xong, vì mỗi lượt dùng một thư mục tạm mới rồi xoá sau khi cài. Giờ gói nằm trong
-  một thư mục riêng là /tmp/mangrs-updater, tệp đã có mà đúng mã kiểm tra thì dùng lại, không tải
-  nữa. Cài xong thì thư mục bị xoá, nên khởi động lại máy là mất và lượt sau tải lại như thường.
-- **Hộp thoại cập nhật nói đúng việc đang làm:** hộp mời bản mới bảo mở trang phát hành bằng trình
-  duyệt trong khi bấm Cập nhật ngay là tải và cài luôn; hộp sau khi cài bảo khởi động lại IBus
-  trong khi nút của chính nó là Khởi động lại MăngRS; nút bỏ qua của hộp mời ghi Hủy thay vì Để
-  sau; và cửa sổ tiếng Anh hiện chữ Việt vì thiếu ba câu. Giờ mỗi hộp thoại nói đúng bước đang
-  diễn ra.
+- **Bấm Cập nhật ngay lần hai không tải lại gói:** gói đã tải nằm trong /tmp/mangrs-updater, khớp mã
+  kiểm tra thì cài luôn; cài xong thư mục bị xoá.
+- **Thu nhỏ rồi mở rộng cửa sổ không đưa về trang Chung:** cửa sổ giữ đúng trang đang mở thay vì
+  nhảy về Chung.
 
 ## [v1.3.8] - 12/12/2026
 
