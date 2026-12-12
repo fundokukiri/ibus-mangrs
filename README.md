@@ -234,14 +234,14 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 [LICENSE](LICENSE), GNU General Public License v3.0.
 
 ```
-MăngRS là phần mềm tự do: bạn có thể phân phối lại và/hoặc sửa đổi nó theo các
-điều khoản của Giấy phép Công cộng GNU do Quỹ Phần mềm Tự do công bố,
-phiên bản 3 của Giấy phép, hoặc (theo lựa chọn của bạn) bất kỳ phiên bản nào sau đó.
+MăngRS is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version.
 
-MăngRS được phân phối với hy vọng nó sẽ hữu ích, nhưng KHÔNG CÓ BẢO ĐẢM NÀO; kể cả
-bảo đảm ngầm về khả năng thương mại hay về sự phù hợp cho một mục đích cụ thể. Xem
-Giấy phép Công cộng GNU để biết thêm chi tiết.
+MăngRS is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
-Bạn phải nhận được một bản sao của Giấy phép Công cộng GNU cùng với MăngRS. Nếu chưa,
-xem <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with
+MăngRS. If not, see <https://www.gnu.org/licenses/>.
 ```
