@@ -644,7 +644,7 @@ impl Engine {
     /// the display must therefore already be the final text — the macro
     /// expansion and the auto-restore to the raw keys, exactly like
     /// ibus-bamboo shows the processed string in its preedit.
-    pub(super) fn preedit_text(&self) -> String {
+    pub(super) fn preedit_text(&mut self) -> String {
         let word = self.wrapper.output();
         let raw = self.wrapper.raw();
         if raw.is_empty() {
@@ -664,7 +664,11 @@ impl Engine {
         if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid) {
             // The keys a later tone key made redundant stay out: the user's
             // `f`/`s` toggles are one tone, not fifteen letters.
-            return self.wrapper.restore_raw();
+            let keys = self.wrapper.restore_raw();
+            // The preedit IS the screen in this mode: record that it holds the
+            // keys, so the rest of the word stays raw (`tirer` kept `tier`).
+            self.wrapper.resync_output_to(&keys);
+            return keys;
         }
         word
     }
@@ -732,6 +736,14 @@ impl Engine {
         // user's finger (`ôooooooo` + space used to become `ooooooooo`).
         if self.wrapper.hold_at_word_end() {
             return false;
+        }
+        // The engine already wrote this word's raw keys over the composition
+        // (the mid-word restore), so the keys ARE the text: a following mark
+        // key that bamboo reads as the undo of a mark recomposes a shorter
+        // word (`tirer` showed `tier`, and `undo_in_word` below then kept it
+        // in the preedit while every committing mode appended the raw key).
+        if self.wrapper.screen_holds_raw_keys() {
+            return true;
         }
         if valid_prefix {
             // The prefix verdict is lenient, and it is what keeps an
@@ -876,6 +888,10 @@ impl Engine {
                         } else {
                             encode(self.charset, &raw)
                         };
+                        // The batch lands the raw keys: the next key's delta
+                        // must count from them, not from the composed word
+                        // this restore erases (`tiired` without a space).
+                        self.wrapper.resync_output_to(&want);
                     }
                 }
                 // A key only keeps the region "plain" while the composition

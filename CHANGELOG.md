@@ -20,6 +20,10 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 ### Sửa lỗi
 
+- **Từ đã trả về phím gốc không còn mất ký tự khi gõ tiếp:** phím dấu gõ sau
+  đó bị áp lên chữ đã trả về nên từ ngắn đi ("tirer" ra "tier" ở Preedit và
+  Flow), riêng Flow còn lặp ký tự giữa từ cho tới khi dấu cách viết lại cả từ.
+  Giờ cả bốn chế độ giữ đúng các phím đã gõ.
 - **Không còn lặp ký tự khi gõ tiếng Anh ở chế độ Surrounding và Forward
   Backspace:** gõ một từ tiếng Anh mà bộ gõ phải trả về phím gốc giữa từ rồi
   gõ tiếp thì chữ ra lặp một ký tự ("tired" thành "tiired", "pixel" thành

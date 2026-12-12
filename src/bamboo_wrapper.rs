@@ -244,6 +244,8 @@ pub struct BambooWrapper {
     /// character that is already gone (the "backspace then type eats a
     /// letter" bug). We compute the delta ourselves against `last_output`.
     last_output: String,
+    /// The engine wrote the word's raw keys over the composition mid-word.
+    screen_raw: bool,
     /// The word bamboo-core finalized at the 32-slot overflow boundary
     /// (`Engine::just_committed`): from its side the word is committed text,
     /// and `output_str()` already reports only the fresh composition. The
@@ -295,6 +297,7 @@ impl BambooWrapper {
             composing: false,
             released: None,
             last_output: String::new(),
+            screen_raw: false,
             pending_commit: None,
             backspace_tone: BackspaceToneConfig::ToneFirst,
             take_tone_key_back: false,
@@ -1021,6 +1024,9 @@ impl BambooWrapper {
         // back as a word the user never typed (the ghost word in a later
         // Preedit Backspace, across apps and mode changes).
         self.released = None;
+        // The press recomposes the word: the screen is a composition again,
+        // not the raw keys the restore left there (`ues` + Backspace is `ú`).
+        self.screen_raw = false;
         if !self.enabled || self.raw.is_empty() {
             return None;
         }
@@ -1281,6 +1287,7 @@ impl BambooWrapper {
         self.released = Some(screen.to_string());
         self.last_output.clear();
         self.raw.clear();
+        self.screen_raw = false;
         self.output_override = None;
         self.undo_in_word = false;
         self.undid_mark = false;
@@ -1470,11 +1477,19 @@ impl BambooWrapper {
     }
 
     /// The engine rewrote the screen itself (the mid-word auto-restore to the
-    /// raw keys, a delete the transport skipped): the tracked output is now
-    /// that text, or the next key's delta counts its delete from a word the
-    /// screen no longer holds (`tired` came out `tiired`).
+    /// raw keys): the tracked output is now that text, or the next key's delta
+    /// counts its delete from a word the screen no longer holds (`tired` came
+    /// out `tiired`). From here the raw keys are the text for the rest of the
+    /// word, whatever bamboo composes over them.
     pub fn resync_output_to(&mut self, text: &str) {
         self.last_output = text.to_string();
+        self.screen_raw = true;
+    }
+
+    /// Whether the screen already holds this word's raw keys, so a later mark
+    /// key must not recompose them into a shorter word (`tirer` -> `tier`).
+    pub fn screen_holds_raw_keys(&self) -> bool {
+        self.screen_raw && !self.raw.is_empty()
     }
 
     /// After skipped deletes (no delete transport) the application still

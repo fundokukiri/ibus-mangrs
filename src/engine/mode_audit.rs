@@ -1529,14 +1529,19 @@ fn typing_carries_on_after_a_mid_word_restore() {
     // English words in the Vietnamese engine: each one composes a shape that
     // cannot become a Vietnamese word (`tỉ`, `pỉ`, `tỉ`), so the restore puts
     // the raw keys back mid-word, and the next letter follows it.
-    for word in ["tired", "pixel", "tireds"] {
-        let script = format!("{word} ");
-        for mode in MODES {
-            assert_eq!(
-                screen_of(mode, Pace::Steady, &script),
-                script,
-                "mode={mode:?} out={script:?}"
-            );
+    // Both while the word is still open (the screen is what the typist
+    // reads) and once the space lands it: Flow rewrites the whole word at
+    // the word end, so a broken mid-word screen would hide behind the space.
+    for word in ["tired", "pixel", "tireds", "tirer"] {
+        for tail in ["", " "] {
+            let script = format!("{word}{tail}");
+            for mode in MODES {
+                assert_eq!(
+                    screen_of(mode, Pace::Steady, &script),
+                    script,
+                    "mode={mode:?} out={script:?}"
+                );
+            }
         }
     }
 }
