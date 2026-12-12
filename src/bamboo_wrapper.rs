@@ -773,6 +773,11 @@ impl BambooWrapper {
         if !self.composing {
             self.raw.clear();
             self.raw_superseded.clear();
+            // The restored-keys record describes one word too: left standing
+            // after the word end it sent every Backspace into the restored
+            // path with no keys to drop, which deleted nothing (Flow, `tues`
+            // + space + Backspace).
+            self.screen_raw = false;
             self.tone_run = 0;
             self.tone_run_start = 0;
             self.composing = true;
@@ -1500,6 +1505,12 @@ impl BambooWrapper {
     /// The word end asks this after the terminator emptied `raw`.
     pub fn screen_holds_raw_keys(&self) -> bool {
         self.screen_raw
+    }
+
+    /// The same, for a word that is still being typed: a Backspace may only
+    /// take the restored path while there are keys left to drop.
+    pub fn restored_word_live(&self) -> bool {
+        self.screen_raw && !self.raw.is_empty()
     }
 
     /// Load the composition from `keys` as if the word had been typed with

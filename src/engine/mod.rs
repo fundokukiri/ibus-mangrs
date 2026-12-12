@@ -2329,7 +2329,7 @@ impl Engine {
         // rest recomposes, with no tone model applied — there is no visible
         // mark to take back. `ues` used to reach `ú` in the preedit and `uue`
         // in the committing modes with the tone-key dropdown on.
-        if self.wrapper.screen_holds_raw_keys() {
+        if self.wrapper.restored_word_live() {
             return Some(self.backspace_restored(mode));
         }
         // Flow: the application owns the on-screen text under the per-key

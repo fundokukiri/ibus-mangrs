@@ -1596,3 +1596,31 @@ fn backspace_on_a_restored_word_deletes_the_letter_on_screen() {
         }
     }
 }
+
+/// One Backspace on a word the engine gave back to its keys: mid-word it
+/// deletes the key on screen, and after a word end the terminator. Flow used
+/// to swallow both, because the restored-keys record outlived its word and
+/// sent the press at an empty word (`tues` + space + Backspace deleted
+/// nothing, and cleared the tracked tail with it).
+#[test]
+fn backspace_after_a_restored_word() {
+    for (script, want) in [
+        ("tues`B`", "tue"),
+        ("tues `B`", "tues"),
+        ("tues `B``B`", "tue"),
+        ("dues`B`", "due"),
+        ("dues `B`", "dues"),
+        ("ues `B``B``B`", "u"),
+        ("tired `B`", "tired"),
+        ("user`B``B`", "us"),
+    ] {
+        let script = script.replace("`B`", "\u{8}");
+        for mode in MODES {
+            assert_eq!(
+                screen_of(mode, Pace::Steady, &script),
+                want,
+                "mode={mode:?} in={script:?}"
+            );
+        }
+    }
+}

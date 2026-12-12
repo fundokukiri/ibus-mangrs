@@ -2045,7 +2045,12 @@ impl Engine {
             return Vec::new();
         }
         self.wrapper.reload_raw(&keys);
-        let text = self.preedit_text();
+        // The screen loses the letter and stays on the keys: the word was
+        // given back to them, so a mark must not come back (`user` + two
+        // Backspaces is `us`; recomposing wrote `ú`, which is a different
+        // word and not what the press asked for).
+        self.wrapper.resync_output_to(&keys);
+        let text = keys.clone();
         let encoded = encode(self.charset, &text);
         if mode == Mode::Flow {
             // The per-key transport erases what the screen holds and commits
