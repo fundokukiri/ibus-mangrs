@@ -886,7 +886,19 @@ impl Engine {
                 // an earlier word keeps its word end decision (`"(chao) "`
                 // lost its text when this arm fired on it).
                 if !self.park_spans_word && self.wrapper.output() == want {
-                    if let Some(raw) = self.restore_raw_word() {
+                    // Same one decision as the inline modes and the preedit.
+                    let word = self.wrapper.output();
+                    let restore = if self.should_auto_restore(
+                        &word,
+                        self.wrapper.raw(),
+                        self.wrapper.is_valid_prefix(),
+                        self.wrapper.is_valid(),
+                    ) {
+                        Some(self.wrapper.restore_raw())
+                    } else {
+                        self.restore_raw_word()
+                    };
+                    if let Some(raw) = restore {
                         want = if self.charset == Charset::Unicode {
                             raw
                         } else {
@@ -1917,7 +1929,23 @@ impl Engine {
                 if (self.deletes_allowed() || forwards_delete(mode))
                     && self.wrapper.output() == after
                 {
-                    if let Some(raw) = self.restore_raw_word() {
+                    // One decision, every mode: the shape the preedit already
+                    // gives back to its keys is given back here at the same
+                    // key, or the screen showed `túe` for `tues` until the
+                    // word end. `restore_raw_word` keeps the narrower cases it
+                    // alone covers.
+                    let word = self.wrapper.output();
+                    let restore = if self.should_auto_restore(
+                        &word,
+                        self.wrapper.raw(),
+                        self.wrapper.is_valid_prefix(),
+                        self.wrapper.is_valid(),
+                    ) {
+                        Some(self.wrapper.restore_raw())
+                    } else {
+                        self.restore_raw_word()
+                    };
+                    if let Some(raw) = restore {
                         // A restoring word keeps appending: only the key that
                         // first goes raw has a composed word to erase.
                         let suffix = raw
@@ -1996,6 +2024,50 @@ impl Engine {
                 actions
             }
         }
+    }
+
+    /// The Backspace that lands inside a restored word: one raw key goes, the
+    /// rest recomposes, and the display follows the ordinary restore rule, so
+    /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
+    /// `use`).
+    pub(super) fn backspace_restored(&mut self, mode: Mode) -> Vec<Action> {
+        let mut keys = self.wrapper.restore_raw();
+        keys.pop();
+        if keys.is_empty() {
+            self.wrapper.reset();
+            self.tail.clear();
+            self.release_word_mode();
+            self.note_backspace_forwarded();
+            if mode == Mode::Preedit {
+                self.preedit_visible = false;
+                return vec![Action::HidePreedit, Action::Forward];
+            }
+            return Vec::new();
+        }
+        self.wrapper.reload_raw(&keys);
+        let text = self.preedit_text();
+        let encoded = encode(self.charset, &text);
+        if mode == Mode::Flow {
+            // The per-key transport erases what the screen holds and commits
+            // the recomposed word in one parked batch.
+            return self.uinput_rewrite(&text, None, text.chars().count());
+        }
+        if mode == Mode::Preedit {
+            self.preedit_visible = true;
+            let cursor = text.chars().count() as u32;
+            return vec![Action::UpdatePreedit { text, cursor }];
+        }
+        let mut actions = Vec::new();
+        if !self.tail.is_empty() {
+            let erased = self.tail.chars().count() as u32;
+            actions.push(self.delete_action(mode, erased, encoded.chars().count()));
+        }
+        actions.push(Action::Commit(encoded.clone()));
+        self.tail = encoded;
+        if let Some(c) = self.tail.chars().last() {
+            self.note_char(c);
+        }
+        actions
     }
 
     /// Replace the whole composition with its legacy-encoded form. Needed

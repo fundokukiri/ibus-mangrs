@@ -20,6 +20,11 @@ Cập nhật tự động không còn dừng chết trên máy thiếu trình c�
 
 ### Sửa lỗi
 
+- **Từ trả về phím gốc hiện đúng như đã gõ ở mọi chế độ:** trước đây chỉ Preedit
+  hiện đúng, còn Surrounding, Flow và Forward Backspace hiện chữ đã ghép dấu
+  ("tues" ra "túe", "user" ra "ủe") cho tới khi bấm dấu cách. Giờ bốn chế độ
+  giống nhau. Backspace trong những từ đó xoá đúng ký tự đang thấy ("ues" +
+  Backspace ra "ue"), với cả hai lựa chọn ở mục xoá dấu.
 - **Từ đã trả về phím gốc không còn mất ký tự khi gõ tiếp:** phím dấu gõ sau
   đó bị áp lên chữ đã trả về nên từ ngắn đi ("tirer" ra "tier" ở Preedit và
   Flow), riêng Flow còn lặp ký tự giữa từ cho tới khi dấu cách viết lại cả từ.

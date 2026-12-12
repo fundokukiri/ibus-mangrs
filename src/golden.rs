@@ -1525,9 +1525,9 @@ mod matrix {
 
     #[test]
     fn backspace_after_a_tone_key_undoes_that_key() {
-        // The owner's case: `u e s` leaves `úe` (the `s` put a sắc on the
-        // `u`), and Backspace must take that key back to `ue`, not delete the
-        // `e` the user still needs. Same for a word whose last key is the
+        // The owner's case: `u e s` shows the keys it was typed with (the
+        // restore gave the word back), and Backspace deletes the key on
+        // screen to `ue`, not the `e` the user still needs. Same for a word whose last key is the
         // tone: `tieengs` + Backspace -> `tiêng`. Measured through the client
         // matrix so the four modes and the degraded clients answer alike.
         let faults_rows = [
@@ -1554,8 +1554,11 @@ mod matrix {
                 // The Backspace row's second dropdown is on "Theo kiểu xoá
                 // dấu" by default: the tone key typed last is deleted by the
                 // model ("Xoá cả chữ" here), not handed back. The other answer
-                // is pinned in `engine::tests`.
-                for (keys, want) in [("ues\u{8}", "ú"), ("tieengs\u{8}", "tiến")] {
+                // is pinned in `engine::tests`. A word the restore gave back
+                // to its keys is not the dropdown's business: the screen holds
+                // no visible mark, so the press deletes the key it shows
+                // (`ues` + Backspace is `ue`, not `ú`).
+                for (keys, want) in [("ues\u{8}", "ue"), ("tieengs\u{8}", "tiến")] {
                     assert_eq!(
                         run_session(Method::Telex, mode, faults, "gtk4-im:matrix", keys),
                         want,

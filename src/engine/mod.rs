@@ -2324,6 +2324,14 @@ impl Engine {
         });
         self.wrapper
             .set_take_tone_key_back(!self.backspace_tone_follow_style);
+        // One Backspace inside a word the restore gave back to its keys: the
+        // screen holds those keys, so the press deletes the last one and the
+        // rest recomposes, with no tone model applied — there is no visible
+        // mark to take back. `ues` used to reach `ú` in the preedit and `uue`
+        // in the committing modes with the tone-key dropdown on.
+        if self.wrapper.screen_holds_raw_keys() {
+            return Some(self.backspace_restored(mode));
+        }
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped
         // raw buffer — the user's real key, the one transport the relay

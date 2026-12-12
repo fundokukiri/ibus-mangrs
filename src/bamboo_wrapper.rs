@@ -1025,7 +1025,8 @@ impl BambooWrapper {
         // Preedit Backspace, across apps and mode changes).
         self.released = None;
         // The press recomposes the word: the screen is a composition again,
-        // not the raw keys the restore left there (`ues` + Backspace is `ú`).
+        // not the raw keys the restore left there (the engine asks
+        // `screen_holds_raw_keys` first and lands that press itself).
         self.screen_raw = false;
         if !self.enabled || self.raw.is_empty() {
             return None;
@@ -1499,6 +1500,27 @@ impl BambooWrapper {
     /// The word end asks this after the terminator emptied `raw`.
     pub fn screen_holds_raw_keys(&self) -> bool {
         self.screen_raw
+    }
+
+    /// Load the composition from `keys` as if the word had been typed with
+    /// them: a Backspace inside a word the restore gave back deletes one key
+    /// and the rest recomposes. The caller owns the screen state.
+    pub fn reload_raw(&mut self, keys: &str) {
+        self.raw.clear();
+        self.raw_superseded.clear();
+        self.engine.reset();
+        self.output_override = None;
+        self.kept_composition = false;
+        self.undo_in_word = false;
+        self.undid_mark = false;
+        self.screen_raw = false;
+        self.composing = !keys.is_empty();
+        for r in keys.chars() {
+            self.raw.push(r);
+            self.raw_superseded.push(false);
+            let _ = self.feed_compose(r, false);
+        }
+        self.last_output = self.output();
     }
 
     /// After skipped deletes (no delete transport) the application still

@@ -1279,9 +1279,13 @@ fn the_backspace_row_second_dropdown_decides_the_tone_key() {
     // for. "Theo kiểu xoá dấu" (the default) lets the model above run, so
     // "Xoá cả chữ" takes a screen character; "Lấy lại phím dấu" hands the tone
     // key back first.
+    // A word the restore gave back to its keys is not in this list: the
+    // screen holds no visible mark to take back, so both answers delete the
+    // key the user sees (`ues` + Backspace is `ue` in every mode; see the
+    // restored-word test below). The dropdown keeps its meaning on the words
+    // that still carry a mark.
     for (keys, follow, take_back) in [
         ("tieengs\u{8} ", "tiến ", "tiêng "),
-        ("ues\u{8} ", "ú ", "ue "),
         ("hungf\u{8} ", "hùn ", "hung "),
     ] {
         for mode in [
@@ -1541,6 +1545,53 @@ fn typing_carries_on_after_a_mid_word_restore() {
                     script,
                     "mode={mode:?} out={script:?}"
                 );
+            }
+        }
+    }
+}
+
+/// The committing modes show the raw keys while typing, at the same key the
+/// preedit gives the word back: `tues` used to show `túe`, `user` `ủe`.
+#[test]
+fn every_mode_shows_the_raw_keys_before_the_space() {
+    for word in ["tues", "dues", "user", "users", "hues", "ues", "uef", "uer"] {
+        for tail in ["", " "] {
+            let script = format!("{word}{tail}");
+            for mode in MODES {
+                assert_eq!(
+                    screen_of(mode, Pace::Steady, &script),
+                    script,
+                    "mode={mode:?} out={script:?}"
+                );
+            }
+        }
+    }
+}
+
+/// One Backspace on a word the restore gave back deletes the letter on
+/// screen, in every mode: there is no visible mark to take back, so the
+/// Backspace row must not resurrect one. `ues` used to land on `ú` in the
+/// preedit while the committing modes lost the tone.
+#[test]
+fn backspace_on_a_restored_word_deletes_the_letter_on_screen() {
+    for (word, want) in [
+        ("ues", "ue"),
+        ("tues", "tue"),
+        ("user", "use"),
+        ("uef", "ue"),
+        ("tired", "tire"),
+    ] {
+        for tail in ["", " "] {
+            let script = format!("{word}\u{8}{tail}");
+            let want = format!("{want}{tail}");
+            for mode in MODES {
+                for take_back in [false, true] {
+                    assert_eq!(
+                        screen_of_with(mode, Pace::Steady, &script, take_back),
+                        want,
+                        "mode={mode:?} take_back={take_back} in={script:?}"
+                    );
+                }
             }
         }
     }
