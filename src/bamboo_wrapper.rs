@@ -518,15 +518,6 @@ impl BambooWrapper {
         // While a kept composition is live, bamboo-core sits in its raw
         // append bypass for this word: the key lands literally on the kept
         // word, and the engine only follows to stay in sync.
-        if self.kept_composition && is_vowel_letter(base_letter(c)) {
-            // A kept word may not take a vowel: the keep exists for a letter
-            // the syllable cannot extend (`tùng` + `g`), never for a second
-            // vowel (`cút` + `o` in `custom`). The word goes back to its raw
-            // keys and this key composes on top of them.
-            debug_log::log("buf exp=keep released=vowel");
-            self.release_kept_to_raw();
-            return self.output();
-        }
         if self.kept_composition {
             let prev = self.output();
             let _ = self.engine.process_key_edit(c, Mode::Vietnamese);
@@ -608,23 +599,6 @@ impl BambooWrapper {
             self.kept_composition = false;
         }
         new_output
-    }
-
-    /// Give a kept word back to its raw keys. The engine is reset and the
-    /// raw keys replayed into it through the ordinary path, so what the screen
-    /// shows from here on is the plain composition. `last_output` is deliberately left alone: the caller diffs the new
-    /// text against it to emit the exact delete, and clearing it re-committed
-    /// the whole word (`version` came out `nversion`).
-    fn release_kept_to_raw(&mut self) {
-        let raw = std::mem::take(&mut self.raw);
-        self.kept_composition = false;
-        self.output_override = None;
-        self.engine.reset();
-        for r in raw.chars() {
-            self.raw.push(r);
-            let _ = self.feed_compose(r, false);
-        }
-        self.output_override = None;
     }
 
     /// The engine finalized the previous composition at the 32-slot overflow

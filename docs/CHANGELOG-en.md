@@ -16,6 +16,8 @@ sections are never edited.
   release's checksum list, instead of downloading it again; the folder goes once the install ends.
 - Narrowing the settings window and widening it again keeps the page you were on instead of
   returning to General.
+- VNI typing no longer crashes the engine on a vowel that follows a digit marking nothing ("a7a" now
+  lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 
 ## [v1.3.8] - 12/12/2026
 

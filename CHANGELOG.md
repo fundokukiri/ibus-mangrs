@@ -12,6 +12,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Bấm Cập nhật ngay lần hai không tải lại gói:** gói đã tải nằm trong /tmp/mangrs-updater, khớp mã
   kiểm tra thì cài luôn, cài xong thư mục bị xoá.
 - **Thu nhỏ rồi mở rộng cửa sổ không đưa về trang Chung:** cửa sổ giữ đúng trang đang mở.
+- **Gõ VNI không còn làm sập bộ gõ:** nguyên âm gõ ngay sau chữ số không có tác dụng (a7a) nằm
+  nguyên như đã gõ, ở VNI, Telex VNI và Telex VNI VIQR.
 
 ## [v1.3.8] - 12/12/2026
 

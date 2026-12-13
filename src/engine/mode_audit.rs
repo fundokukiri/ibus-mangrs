@@ -169,8 +169,36 @@ fn new_app(mode: Mode, client: Client, tone: BackspaceToneConfig) -> App {
 /// The same, with the Backspace row's second dropdown chosen: `take_back`
 /// hands a tone key typed last back before the delete model runs.
 fn new_app_with(mode: Mode, client: Client, tone: BackspaceToneConfig, take_back: bool) -> App {
-    let mut e = Engine::new(Method::Telex, mode);
+    new_app_method(Method::Telex, mode, client, tone, take_back)
+}
+
+/// The engine's input method as the config names it.
+fn method_config(method: Method) -> crate::config::MethodConfig {
+    use crate::config::MethodConfig as M;
+    match method {
+        Method::Telex => M::Telex,
+        Method::Vni => M::Vni,
+        Method::Viqr => M::Viqr,
+        Method::MsLayout => M::Microsoft,
+        Method::Telex2 => M::Telex2,
+        Method::TelexVni => M::TelexVni,
+        Method::TelexVniViqr => M::TelexVniViqr,
+        Method::VniFrench => M::VniFrench,
+        Method::TelexW => M::TelexW,
+    }
+}
+
+/// The same in another input method.
+fn new_app_method(
+    method: Method,
+    mode: Mode,
+    client: Client,
+    tone: BackspaceToneConfig,
+    take_back: bool,
+) -> App {
+    let mut e = Engine::new(method, mode);
     e.apply_config(&Config {
+        method: method_config(method),
         mode: mode.into(),
         backspace_tone: tone,
         backspace_tone_follow_style: !take_back,
@@ -1628,6 +1656,51 @@ fn backspace_after_a_restored_word() {
                 want,
                 "mode={mode:?} in={script:?}"
             );
+        }
+    }
+}
+
+/// One script through one input method and mode on a direct client, at a
+/// slow pace: the screen it leaves.
+fn screen_in(method: Method, mode: Mode, script: &str) -> String {
+    let mut app = new_app_method(
+        method,
+        mode,
+        Client::Direct,
+        BackspaceToneConfig::WholeChar,
+        false,
+    );
+    for c in script.chars() {
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    app.screen()
+}
+
+/// A vowel after a kept word lands as typed. In the VNI family a digit that
+/// marks nothing keeps its word (`ba` + `7`); the vowel typed next used to
+/// make the wrapper replay the word's raw keys, the replay kept the word
+/// again, and the replayed vowel asked for the same release until the two
+/// calls had used up the stack.
+#[test]
+fn a_vowel_after_a_kept_word_lands_as_typed() {
+    for method in [Method::Vni, Method::TelexVni, Method::TelexVniViqr] {
+        for mode in MODES {
+            for (keys, want) in [
+                ("ba7a", "ba7a"),
+                ("ba7a ", "ba7a "),
+                // A digit that cannot extend a toned word.
+                ("hao123456o ", "hạo6o "),
+                // Backspace keeps the word a second time.
+                ("ba7x\u{8}a ", "ba7a "),
+            ] {
+                assert_eq!(
+                    screen_in(method, mode, keys),
+                    want,
+                    "{keys:?} in {method:?} in {mode:?}"
+                );
+            }
         }
     }
 }
