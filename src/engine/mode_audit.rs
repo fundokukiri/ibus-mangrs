@@ -1704,3 +1704,5 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
         }
     }
 }
+
+mod flow_key_right_after_backspace;

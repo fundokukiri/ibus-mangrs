@@ -1428,13 +1428,7 @@ impl Engine {
         // The pass-through Backspace deletes one character of the FINAL
         // screen: land the in-flight batch first, or the key deletes a
         // character the batch was still going to add.
-        if let Some((_, text)) = self.per_key_park.take() {
-            debug_log::log(&format!(
-                "del mode=per_key_batch len={}",
-                text.chars().count()
-            ));
-            actions.push(Action::CommitNow(text));
-        }
+        self.land_parked_batch(&mut actions);
         let target = replace_tail(&self.tail, 1, "");
         // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
         // (`push`) alone: no recomposition, no correction queued for it.
@@ -2026,6 +2020,20 @@ impl Engine {
         }
     }
 
+    /// Land the parked per-key batch before a press the application applies
+    /// itself: the press deletes what is on screen, and the parked insert
+    /// arriving after it would take the letter the press was aimed at
+    /// (`tues` + Backspace losing `e` instead of `s`).
+    fn land_parked_batch(&mut self, actions: &mut Vec<Action>) {
+        if let Some((_, text)) = self.per_key_park.take() {
+            debug_log::log(&format!(
+                "del mode=per_key_batch len={}",
+                text.chars().count()
+            ));
+            actions.push(Action::CommitNow(text));
+        }
+    }
+
     /// The Backspace that lands inside a restored word: one raw key goes, the
     /// rest recomposes, and the display follows the ordinary restore rule, so
     /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
@@ -2050,7 +2058,12 @@ impl Engine {
                 // Backspace that a relayed client never applied: the owner's
                 // Text Editor log shows five presses, five `op=inject`, five
                 // `echo_stale`, one letter gone.
-                Mode::Flow => vec![Action::Forward],
+                Mode::Flow => {
+                    let mut actions = Vec::new();
+                    self.land_parked_batch(&mut actions);
+                    actions.push(Action::Forward);
+                    actions
+                }
                 _ if self.tail.is_empty() => Vec::new(),
                 _ => vec![self.delete_action(mode, 1, 0)],
             };
@@ -2078,7 +2091,10 @@ impl Engine {
                 self.note_char(c);
             }
             self.note_backspace_forwarded();
-            return vec![Action::Forward];
+            let mut actions = Vec::new();
+            self.land_parked_batch(&mut actions);
+            actions.push(Action::Forward);
+            return actions;
         }
         if mode == Mode::Preedit {
             self.preedit_visible = true;
