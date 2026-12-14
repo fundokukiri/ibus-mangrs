@@ -18,6 +18,10 @@ sections are never edited.
   returning to General.
 - VNI typing no longer crashes the engine on a vowel that follows a digit marking nothing ("a7a" now
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
+- Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
+  full stop and a space leaves the whole word intact.
+- Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
+  arrive close together.
 
 ## [v1.3.8] - 12/12/2026
 

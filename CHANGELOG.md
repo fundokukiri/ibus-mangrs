@@ -14,6 +14,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Thu nhỏ rồi mở rộng cửa sổ không đưa về trang Chung:** cửa sổ giữ đúng trang đang mở.
 - **Gõ VNI không còn làm sập bộ gõ:** nguyên âm gõ ngay sau chữ số không có tác dụng (a7a) nằm
   nguyên như đã gõ, ở VNI, Telex VNI và Telex VNI VIQR.
+- **Flow không còn mất cả từ khi dấu câu và phím sau nó tới quá nhanh:** gõ chao rồi dấu chấm và
+  dấu cách vẫn giữ nguyên cả từ.
+- **Backspace trong Flow xoá đúng chữ vừa gõ:** bấm sát phím trước không còn xoá lệch sang chữ
+  bên cạnh.
 
 ## [v1.3.8] - 12/12/2026
 
