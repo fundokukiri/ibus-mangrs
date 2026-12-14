@@ -1561,19 +1561,11 @@ impl BambooWrapper {
     pub fn restore_raw(&self) -> String {
         // A raw key that did not go through the ordinary path (a replay, an
         // escape) leaves the mask short; those keys are never superseded.
-        let keys: Vec<char> = self.raw.chars().collect();
-        keys.iter()
+        self.raw
+            .chars()
             .enumerate()
-            .filter(|(i, _)| {
-                !self.raw_superseded.get(*i).copied().unwrap_or(false)
-                    // A cycled tone stays inside one vowel group. A vowel typed
-                    // after the run means the run was letters, not a tone
-                    // (`girfriend` keeps both its `f` and its `r`).
-                    || keys[*i + 1..].iter().any(|c| {
-                        is_vowel_letter(strip_tone_char(*c).to_lowercase().next().unwrap_or(*c))
-                    })
-            })
-            .map(|(_, c)| *c)
+            .filter(|(i, _)| !self.raw_superseded.get(*i).copied().unwrap_or(false))
+            .map(|(_, c)| c)
             .collect()
     }
 
