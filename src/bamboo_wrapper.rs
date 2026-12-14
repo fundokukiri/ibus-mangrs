@@ -1746,6 +1746,62 @@ pub(crate) fn has_impossible_tone(word: &str) -> bool {
     matches!(tone_cluster(word).as_deref(), Some("ie"))
 }
 
+/// Every vowel group a Vietnamese syllable can carry, modifiers kept (`iê`,
+/// `ươ`, `uô`). A group outside this list cannot become a word at all.
+const NUCLEI: &[&str] = &[
+    "a", "ă", "â", "e", "ê", "i", "o", "ô", "ơ", "u", "ư", "y", "ai", "ao", "au", "ay", "âu", "ây",
+    "eo", "êu", "ia", "iê", "iu", "oa", "oă", "oe", "oi", "ôi", "ơi", "ua", "uâ", "uê", "ui", "uô",
+    "uơ", "uy", "ưa", "ưi", "ưu", "ươ", "ưo", "yê", "ya", "oo", "iêu", "yêu", "oai", "oao", "oay",
+    "oeo", "uây", "uôi", "uya", "uyê", "uyu", "ươi", "ươu",
+];
+
+/// The consonants a Vietnamese syllable can end with. `k` never closes one
+/// (only `c` does), and no other letter closes a syllable.
+const FINALS: &[&str] = &["c", "ch", "m", "n", "ng", "nh", "p", "t"];
+
+/// The composed word carries a vowel group or a final that no Vietnamese
+/// syllable writes: `yes` leaves `ýe`, `ask` leaves `ák`, `dduo` leaves `đuo`.
+/// The lenient prefix verdict keeps those composed while the word is still
+/// being typed, but at the word end nothing can turn them into a word, so the
+/// raw keys are what the user meant.
+pub(crate) fn has_impossible_rhyme(word: &str) -> bool {
+    // A digit is a literal key the user kept (`hạo6` in VNI), not a letter of
+    // any syllable: the shape says nothing about where the word ends.
+    if word.chars().any(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let letters: Vec<char> = word
+        .chars()
+        .map(|c| strip_tone_char(c).to_lowercase().next().unwrap_or(c))
+        .collect();
+    let Some(last) = letters.iter().rposition(|c| is_vowel_letter(*c)) else {
+        return false;
+    };
+    let mut first = last;
+    while first > 0 && is_vowel_letter(letters[first - 1]) {
+        first -= 1;
+    }
+    // `gi` and `qu` carry a vowel of their own: `gièm` is `gi` + `èm`, and the
+    // `u` of `qu` belongs to the onset (`quiét` is `qu` + `iét`).
+    if first > 0 && first < last {
+        match (letters[first - 1], letters[first]) {
+            ('g', 'i') | ('q', 'u') => first += 1,
+            _ => {}
+        }
+    }
+    let nucleus: String = letters[first..=last].iter().collect();
+    let final_part: String = letters[last + 1..].iter().collect();
+    if !NUCLEI.contains(&nucleus.as_str()) {
+        return true;
+    }
+    if final_part.is_empty() || FINALS.contains(&final_part.as_str()) {
+        return false;
+    }
+    // The Central Highlands write a proper name with `ă` and `k` (`Đắk Lắk`),
+    // the one `k` a Vietnamese syllable can end on.
+    !(final_part == "k" && nucleus == "ă")
+}
+
 /// The plain letters of the vowel cluster whose first vowel carries a tone,
 /// when that first vowel is `u` or `i` written plainly (a modified `ư` is a
 /// real partial state: `ư` + `o` is `ươi`).

@@ -3413,10 +3413,10 @@ fn auto_restore_keeps_vietnamese_words() {
 }
 
 #[test]
-fn a_valid_prefix_is_kept_in_every_display_mode() {
-    // `đuo` is not a complete syllable but is still a valid prefix, so it
-    // must not be reverted to the raw keys at the word end. ibus-bamboo
-    // keeps it (its preedit fallback uses the prefix check).
+fn an_unfinished_syllable_goes_back_to_its_keys_at_the_word_end() {
+    // `đuo` is a valid prefix but not a syllable, and a closed word that cannot
+    // become one gives its raw keys back: the prefix verdict belongs to the
+    // word still being typed, not to the one the user ended.
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut config = Config {
             ..Config::default()
@@ -3424,7 +3424,7 @@ fn a_valid_prefix_is_kept_in_every_display_mode() {
         config.mode = mode.into();
         assert_eq!(
             type_replay(&mut engine(mode, config), "dduo "),
-            "đuo ",
+            "dduo ",
             "{mode:?}"
         );
     }

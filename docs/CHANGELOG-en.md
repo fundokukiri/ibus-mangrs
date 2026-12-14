@@ -24,6 +24,8 @@ sections are never edited.
   arrive close together.
 - English typing keeps every letter when a mark key comes back away from its twin: lists stays
   lists and a.m. stays a.m. instead of losing one character.
+- A closed word that cannot be a Vietnamese syllable gives its raw keys back: yes stays yes, ask
+  stays ask, died stays died, instead of landing as ýe, ák, đie.
 
 ## [v1.3.8] - 12/12/2026
 

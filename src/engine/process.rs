@@ -661,7 +661,7 @@ impl Engine {
         if let Some(exp) = self.expand_macro(raw, valid) {
             return exp;
         }
-        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid) {
+        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
             // The keys a later tone key made redundant stay out: the user's
             // `f`/`s` toggles are one tone, not fifteen letters.
             // The preedit IS the screen in this mode: record that it holds
@@ -729,7 +729,17 @@ impl Engine {
             .then(|| self.wrapper.restore_raw())
     }
 
-    fn should_auto_restore(&self, word: &str, raw: &str, valid_prefix: bool, valid: bool) -> bool {
+    /// `at_word_end` is true only from the word-end paths: the lenient prefix
+    /// verdict belongs to a word still being typed, and a vowel group or final
+    /// no syllable writes is litter once the word is closed.
+    fn should_auto_restore(
+        &self,
+        word: &str,
+        raw: &str,
+        valid_prefix: bool,
+        valid: bool,
+        at_word_end: bool,
+    ) -> bool {
         if !self.auto_restore || word.is_empty() || word == raw {
             return false;
         }
@@ -763,6 +773,18 @@ impl Engine {
             // cannot carry one.
             if !valid && crate::bamboo_wrapper::has_buried_foreign_tone(word) {
                 return !self.wrapper.undo_in_word();
+            }
+            // Closed, a word is kept composed only while its letters can still
+            // spell one: `yes` kept `ýe`, `ask` kept `ák`. Mid-word the lenient
+            // verdict stands, because an untoned group is still being built
+            // (`uo` becomes `uô`, `ưo` becomes `ươ`).
+            // A kept word (`hạo6` in VNI) is the user's own digits: its shape is
+            // not a syllable and it never was meant to be one.
+            if at_word_end
+                && !self.wrapper.kept_composition()
+                && crate::bamboo_wrapper::has_impossible_rhyme(word)
+            {
+                return !self.wrapper.undo_in_word() || !self.wrapper.undo_from_a_repeat();
             }
             return false;
         }
@@ -897,6 +919,7 @@ impl Engine {
                         self.wrapper.raw(),
                         self.wrapper.is_valid_prefix(),
                         self.wrapper.is_valid(),
+                        false,
                     ) {
                         Some(self.wrapper.restore_raw())
                     } else {
@@ -1646,7 +1669,7 @@ impl Engine {
         // `ooooooooo` under the finger).
         // Same gate as the inline modes, so an extendable word stays composed
         // in every mode: `gièm` is not a syllable but is still a prefix.
-        if self.should_auto_restore(&word, &raw, valid_prefix, valid) {
+        if self.should_auto_restore(&word, &raw, valid_prefix, valid, true) {
             self.wrapper.reset();
             // Auto-capitalize still needs the rewrite — otherwise the
             // sentence starts lowercase. The app holds the composed word,
@@ -1833,14 +1856,16 @@ impl Engine {
                 u8::from(valid),
                 u8::from(self.wrapper.undo_in_word()),
                 u8::from(self.wrapper.kept_composition()),
-                u8::from(force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid)),
+                u8::from(
+                    force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true)
+                ),
                 u8::from(self.deletes_allowed()),
                 u8::from(self.key_delete_only()),
                 u8::from(self.surrounding_data_ok()),
                 u8::from(self.relay_context()),
             ));
         }
-        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid))
+        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
             // nothing to restore.
@@ -1951,6 +1976,7 @@ impl Engine {
                         self.wrapper.raw(),
                         self.wrapper.is_valid_prefix(),
                         self.wrapper.is_valid(),
+                        false,
                     ) {
                         Some(self.wrapper.restore_raw())
                     } else {

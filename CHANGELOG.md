@@ -20,6 +20,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   bên cạnh.
 - **Gõ tiếng Anh không còn mất chữ khi phím dấu lặp lại ở chỗ khác:** lists ra lists và a.m. ra
   a.m. như đã gõ, thay vì mất một ký tự.
+- **Hết từ mà chữ ghép không thành âm tiết Việt thì trả về đúng phím đã gõ:** yes ra yes, ask ra
+  ask, died ra died, thay vì ýe, ák, đie.
 
 ## [v1.3.8] - 12/12/2026
 
