@@ -1248,18 +1248,11 @@ impl BambooWrapper {
                 .unwrap_or(false);
             if !rebuilt {
                 // Neither a raw prefix nor a rebuild reaches the shortened
-                // word. The raw-key undo still deletes something (`viẹt` ->
-                // `viet`) and that is what this press has always done; only
-                // when it keeps the letter count and changes the letters is it
-                // the composition rewriting fallback text (`toool` -> `toooo`,
-                // which then poisoned the keys after it into `tóo`). That press
-                // is handed to the application as a plain Backspace.
-                self.replay_raw(&original);
-                self.pop_one();
-                let popped = self.output();
-                if popped.chars().count() < old.chars().count() || same_base_letters(old, &popped) {
-                    return Backspace::Edit(Self::edit_between(old, &popped));
-                }
+                // word, so no key order this machine accepts types it: `choác`
+                // minus `c` is `choá`, which it types `chóa`. Popping a raw key
+                // there takes the tone key off and the screen loses the mark
+                // instead of the character, so the press goes to the
+                // application and deletes the one character it asked for.
                 self.replay_raw(&original);
                 self.release_composition(old);
                 return Backspace::Released;

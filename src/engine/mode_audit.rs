@@ -1724,3 +1724,4 @@ mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
 mod held_keys;
 mod mark_key_repeated_apart_from_its_twin;
+mod whole_char_backspace;

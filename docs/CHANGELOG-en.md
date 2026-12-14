@@ -28,6 +28,8 @@ sections are never edited.
   stays ask, died stays died, instead of landing as ýe, ák, đie.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
+- "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come
+  off first and the letters stayed, and now the last character leaves with the mark untouched.
 
 ## [v1.3.8] - 12/12/2026
 

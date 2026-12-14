@@ -9225,6 +9225,14 @@ fn flow_restores_the_mark_where_preedit_does() {
             let _ = type_str(&mut p, keys);
             let _ = p.backspace();
             let want = p.preedit_text();
+            if want.is_empty() {
+                // The press could not be written as a shorter composition (the
+                // tone placement this machine types does not reach the
+                // shortened word): the word goes to the application and its own
+                // Backspace deletes one character. Flow keeps its unikey undo
+                // there, covered by `whole_char_backspace_deletes_one_character`.
+                continue;
+            }
 
             let mut e = per_key_engine(Mode::Flow);
             e.apply_config(&Config {
