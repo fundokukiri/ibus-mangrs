@@ -32,7 +32,7 @@ const TONE_PLACED_OUT_OF_REACH: [&str; 128] = [
 /// character after it is the one that leaves.
 #[test]
 fn whole_char_backspace_deletes_one_character() {
-    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
+    for mode in MODES {
         for syl in TONE_PLACED_OUT_OF_REACH {
             let Some(keys) = telex(syl, false) else {
                 panic!("{syl} has a letter Telex cannot type");
@@ -51,21 +51,25 @@ fn whole_char_backspace_deletes_one_character() {
     }
 }
 
-/// Flow is left out above: its Backspace forces the unikey undo, so the tone
-/// key comes off first there and `choác` gives `choac`. Documented, not fixed.
+/// Flow deletes the same character: the press goes to the application, which
+/// holds the word in that mode, and the composition stops tracking it.
 #[test]
-fn flow_still_pops_the_tone_key_on_these_words() {
-    let mut app = new_app_with(
-        Mode::Flow,
-        Client::Direct,
-        BackspaceToneConfig::WholeChar,
-        false,
-    );
-    for c in "choacs".chars() {
-        app.key(script_key(c));
+fn flow_deletes_the_same_character() {
+    for keys in ["choacs", "buyts", "yeus"] {
+        let mut app = new_app_with(
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        for c in keys.chars() {
+            app.key(script_key(c));
+            app.settle();
+        }
+        let before = app.screen();
+        app.key(Key::Backspace);
         app.settle();
+        let want: String = before.chars().take(before.chars().count() - 1).collect();
+        assert_eq!(app.screen(), want, "{keys}");
     }
-    app.key(Key::Backspace);
-    app.settle();
-    assert_eq!(app.screen().trim_end(), "choac");
 }

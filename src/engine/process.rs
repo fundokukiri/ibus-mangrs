@@ -1468,7 +1468,13 @@ impl Engine {
         let target = replace_tail(&self.tail, 1, "");
         // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
         // (`push`) alone: no recomposition, no correction queued for it.
-        let plain_text = self.wrapper.raw() == self.tail;
+        // Plain text on screen (`push`) is not the only press this model owns:
+        // a word whose shortened form no key order reaches lands here too, and
+        // popping a raw key would take the tone off instead of the character.
+        let screen_model = matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+        );
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
@@ -1496,12 +1502,13 @@ impl Engine {
                 self.release_word_mode();
             }
         } else {
-            // No prefix of the raw keys deletes to the screen's text, because
-            // the recomposition changes an earlier character: `push` minus
-            // one letter recomposes `pus` to `pú`. "Xóa từng ký tự" wants plain
-            // text deleted one character at a time there; the other models keep
-            // the correction.
-            if self.backspace_tone == BackspaceToneConfig::WholeChar && plain_text {
+            // No prefix of the raw keys deletes to the screen's text: the
+            // recomposition changes an earlier character (`push` minus one
+            // letter recomposes `pus` to `pú`), or the shortened word is not
+            // typeable at all (`yéu` minus `u` is `yé`, which this machine types
+            // `ýe`). "Xóa từng ký tự" wants the character deleted there; the
+            // other models keep the correction.
+            if screen_model {
                 if !self.wrapper.retrack_from_screen(&target) {
                     self.wrapper.reset();
                     self.release_word_mode();
