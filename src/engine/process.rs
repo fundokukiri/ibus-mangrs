@@ -1613,6 +1613,19 @@ impl Engine {
                 u8::from(self.relay_context()),
             ));
         }
+        // A key that ends no word of its own (a terminator arriving before the
+        // word before it landed) belongs to the parked batch it follows. A
+        // rewrite for that empty word alone measured its deletes against the
+        // keys already on screen and erased the whole word: `chao` with `.`
+        // and a space inside one park window came out as a space.
+        if word.is_empty() {
+            if let Some((_, parked)) = &mut self.per_key_park {
+                parked.push(c);
+                self.tail.push(c);
+                self.note_char(c);
+                return Vec::new();
+            }
+        }
         if word == raw || word.is_empty() {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
