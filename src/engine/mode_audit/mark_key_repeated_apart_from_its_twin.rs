@@ -55,16 +55,24 @@ fn a_full_stop_repeated_apart_from_its_twin_keeps_both() {
     }
 }
 
-/// The doubled key right beside its twin is the method's own escape and
-/// keeps typing itself once.
+/// The doubled key right beside its twin is the method's own escape: it types
+/// itself once while the word is open, and the word end gives the letter back
+/// (a letter tone key is what the user typed).
 #[test]
 fn a_tone_key_doubled_beside_its_twin_still_escapes() {
     for mode in MODES {
         assert_eq!(
-            screen_in(Method::Telex, mode, "pass "),
-            "pas ",
+            screen_in(Method::Telex, mode, "pass"),
+            "pas",
             "pass in {mode:?}"
         );
+        if mode != Mode::Flow {
+            assert_eq!(
+                screen_in(Method::Telex, mode, "pass "),
+                "pass ",
+                "pass in {mode:?}"
+            );
+        }
         assert_eq!(
             screen_in(Method::Viqr, mode, "No.. "),
             "No. ",

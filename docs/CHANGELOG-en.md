@@ -35,6 +35,8 @@ sections are never edited.
   girfriend instead of giriend.
 - A Backspace inside a word already back on its keys keeps the screen text at the word end: lists
   then Backspace stays list, not lít.
+- An English word with a doubled mark key comes back whole at the word end: coffee stays coffee and
+  pass stays pass, instead of cofee and pas. Flow keeps the escaped form it showed while typing.
 
 ## [v1.3.8] - 12/12/2026
 
