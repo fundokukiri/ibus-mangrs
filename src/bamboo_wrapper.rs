@@ -202,11 +202,6 @@ pub struct BambooWrapper {
     /// for (`pass`, `caaujj`). False means the repeat merely came away from
     /// its twin.
     undo_from_repeat: bool,
-    /// The doubled key that undid the mark was a tone key, not a vowel or
-    /// modifier key: its escape key is a letter the user typed, so the word end
-    /// gives the whole raw back (`coffee`), while a modifier escape keeps the
-    /// extra key off the screen (`tooolbox` is `toolbox`).
-    undo_from_tone_key: bool,
     /// The last key took a mark off (`chào` + `f`, `cậu` + `j`, `ấm` + `a`),
     /// so the first Backspace of `wholechar_restore` pops it and the mark
     /// returns. One shot: consumed by that Backspace.
@@ -295,7 +290,6 @@ impl BambooWrapper {
             output_override: None,
             undo_in_word: false,
             undo_from_repeat: false,
-            undo_from_tone_key: false,
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
@@ -946,7 +940,6 @@ impl BambooWrapper {
                     .next()
                     .zip(rev.next())
                     .is_some_and(|(a, b)| a.eq_ignore_ascii_case(&b));
-                self.undo_from_tone_key = tone_keys(self.method).contains(&c.to_ascii_lowercase());
                 self.undid_mark = true;
             }
             // The same undo where the letters keep a modifier or the tone
@@ -986,7 +979,6 @@ impl BambooWrapper {
                         self.undo_in_word = true;
                         // This block only ever fires on the doubled key.
                         self.undo_from_repeat = true;
-                        self.undo_from_tone_key = is_tone_letter(self.method, c);
                     }
                 }
             }
@@ -1554,13 +1546,6 @@ impl BambooWrapper {
         self.undo_in_word && self.undo_from_repeat
     }
 
-    /// The escape was a tone key written as a letter (`coffee`'s `f`, which
-    /// keeps every key at the word end) rather than a modifier key (`tooolbox`
-    /// loses the extra `o`) or punctuation (`No..` keeps one full stop).
-    pub fn undo_from_a_tone_key(&self) -> bool {
-        self.undo_in_word && self.undo_from_tone_key
-    }
-
     pub fn undo_in_word(&self) -> bool {
         self.undo_in_word
     }
@@ -1877,12 +1862,6 @@ fn is_vowel_letter(c: char) -> bool {
 
 /// The method's tone-key characters. Horn/breve/circumflex keys (`w`, `6`,
 /// `ow`...) are not tone keys — a tone skip must keep the vowel shape.
-/// Whether this key is a tone key that is also a letter: the escape it makes
-/// puts a letter back on the screen, so the word end may keep it.
-fn is_tone_letter(method: Method, c: char) -> bool {
-    c.is_ascii_alphabetic() && tone_keys(method).contains(&c.to_ascii_lowercase())
-}
-
 pub(crate) fn tone_keys(method: Method) -> &'static [char] {
     match method {
         Method::Telex | Method::Telex2 | Method::TelexW => &['s', 'f', 'x', 'j', 'r'],

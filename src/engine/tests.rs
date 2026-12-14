@@ -6689,10 +6689,7 @@ fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
             format!("{buf}{preedit}")
         };
         assert_eq!(run(true), run(false), "{mode:?}: the mark must still apply");
-        // The held second `s` undoes the mark, and the word end gives the key
-        // back: the point here is that the repeat still marked the word, not
-        // that the escaped key disappears.
-        assert_eq!(run(true), "xinss ", "{mode:?}");
+        assert_eq!(run(true), "xins ", "{mode:?}");
     }
 }
 

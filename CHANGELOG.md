@@ -30,8 +30,6 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   giriend.
 - **Backspace trong từ đã trả về phím gốc rồi gõ dấu cách thì giữ đúng chữ đang thấy:** lists rồi
   Backspace ra list, không thành lít.
-- **Gõ tiếng Anh có phím dấu lặp lại giờ ra đúng cả từ khi kết thúc:** coffee ra coffee, pass ra
-  pass, thay vì cofee, pas. Riêng Flow vẫn giữ dạng lúc đang gõ.
 
 ## [v1.3.8] - 12/12/2026
 

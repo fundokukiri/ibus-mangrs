@@ -797,22 +797,6 @@ impl Engine {
             }
             return false;
         }
-        // Closed, a word whose shape no syllable writes gives every key back,
-        // the escaped one included: the escape dropped it from the screen while
-        // typing (`coffee` showed `cofee`), and the word the user meant is the
-        // keys they typed.
-        // Flow is left out: its word end works by erasing the tracked region,
-        // and the escaped key was already committed per key, so the rewrite
-        // repeated it on screen (`tungf` + space became `tungff`). Flow keeps
-        // the escaped form there until that transport can tell the two apart.
-        if at_word_end
-            && self.word_mode.unwrap_or(self.mode) != Mode::Flow
-            && !self.wrapper.kept_composition()
-            && self.wrapper.undo_from_a_tone_key()
-            && crate::bamboo_wrapper::has_impossible_rhyme(word)
-        {
-            return true;
-        }
         // The undo only speaks for the method's escape, the same mark key
         // pressed right after itself. A repeat away from its twin took away a
         // mark the user did not aim at, so the word still goes back to its raw

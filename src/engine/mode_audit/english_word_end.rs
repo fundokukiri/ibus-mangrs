@@ -71,40 +71,26 @@ fn an_english_word_comes_back_as_typed() {
     }
 }
 
-/// The method's own escape drops one key while typing, and the word end gives
-/// every key back: the escaped key is a letter the user typed (`coffee`). Flow
-/// keeps the escaped form, its word end cannot repeat a committed key.
+/// The method's own escape is a lost key the user asked for: the doubled mark
+/// key right after itself, kept composed even though `j` closes nothing.
 #[test]
-fn the_doubled_key_escape_loses_its_key_while_typing_only() {
-    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
-        for (typed, while_typing, at_the_end) in [
-            ("pass", "pas", "pass "),
-            ("coffee", "cofee", "coffee "),
-            ("caaujj", "câuj", "caaujj "),
-            ("nexxt", "next", "nexxt "),
-            ("pussh", "push", "pussh "),
+fn the_doubled_key_escape_still_loses_its_one_key() {
+    for mode in MODES {
+        for (typed, want) in [
+            ("pass ", "pas "),
+            ("coffee ", "cofee "),
+            ("caaujj ", "câuj "),
+            ("nexxt ", "next "),
+            ("pussh ", "push "),
+            ("too ", "tô "),
         ] {
             assert_eq!(
                 screen_in(Method::Telex, mode, typed),
-                while_typing,
-                "{typed} in {mode:?}"
-            );
-            assert_eq!(
-                screen_in(Method::Telex, mode, &format!("{typed} ")),
-                at_the_end,
+                want,
                 "{typed} in {mode:?}"
             );
         }
-        // `too` doubles a vowel, not a tone key: `tô` is the word.
-        assert_eq!(screen_in(Method::Telex, mode, "too "), "tô ", "{mode:?}");
     }
-    // Punctuation keys keep the escape: one full stop, one apostrophe.
-    for mode in MODES {
-        assert_eq!(screen_in(Method::Viqr, mode, "No.. "), "No. ", "{mode:?}");
-        assert_eq!(screen_in(Method::Viqr, mode, "I''m "), "I'm ", "{mode:?}");
-    }
-    // Flow cannot repeat the committed key, so it keeps the escaped form.
-    assert_eq!(screen_in(Method::Telex, Mode::Flow, "coffee "), "cofee ");
 }
 
 /// Vietnamese words bamboo only calls a prefix stay composed: `gièm` is `gi` +

@@ -783,8 +783,8 @@ fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
         ("list ", "lít "),
         ("test ", "tét "),
         ("most ", "mót "),
-        ("pussh ", "pussh "),
-        ("caaujj ", "caaujj "),
+        ("pussh ", "push "),
+        ("caaujj ", "câuj "),
         ("raww ", "raw "),
     ] {
         for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
