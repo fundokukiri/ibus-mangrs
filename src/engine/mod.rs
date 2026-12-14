@@ -436,6 +436,10 @@ pub struct Engine {
     /// erasing it may restore the region behind it. A real word clears this
     /// on its first composing key.
     region_plain: bool,
+    /// The screen holds this word's raw keys because a Backspace deleted one of
+    /// them (`lists` -> `list`): the word end lands those keys, not a
+    /// recomposition of them both the user never typed.
+    word_keys_on_screen: bool,
     /// Screen correction waiting for the user's Backspace to land: the text
     /// the tracked region must read, once the main loop wakes. See
     /// `DEFERRED_FIX_MS` for why it cannot be emitted with the key.
@@ -827,6 +831,7 @@ impl Engine {
             flow_backspace_restore_delay_ms: Self::DEFERRED_FIX_MS,
             landed_region: String::new(),
             region_plain: false,
+            word_keys_on_screen: false,
             deferred_fix: None,
             backspace_down: false,
             undo_key_at: None,

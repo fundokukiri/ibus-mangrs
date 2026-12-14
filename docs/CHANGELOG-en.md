@@ -31,6 +31,10 @@ sections are never edited.
 - "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come
   off first and the letters stayed, and now the last character leaves with the mark untouched. Flow
   included.
+- An English word whose mark key a later one replaced still comes back as typed: girfriend stays
+  girfriend instead of giriend.
+- A Backspace inside a word already back on its keys keeps the screen text at the word end: lists
+  then Backspace stays list, not lít.
 
 ## [v1.3.8] - 12/12/2026
 
