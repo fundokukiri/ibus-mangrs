@@ -1765,18 +1765,43 @@ const FINALS: &[&str] = &["c", "ch", "m", "n", "ng", "nh", "p", "t"];
 /// being typed, but at the word end nothing can turn them into a word, so the
 /// raw keys are what the user meant.
 pub(crate) fn has_impossible_rhyme(word: &str) -> bool {
-    // A digit is a literal key the user kept (`hạo6` in VNI), not a letter of
-    // any syllable: the shape says nothing about where the word ends.
-    if word.chars().any(|c| c.is_ascii_digit()) {
+    let Some((nucleus, final_part)) = rhyme_parts(word) else {
         return false;
+    };
+    !NUCLEI.contains(&nucleus.as_str()) || impossible_final(&nucleus, &final_part)
+}
+
+/// The word ends on a consonant no syllable writes. Unlike a vowel group, a
+/// typed final cannot be repaired by a later key, so this one decides while the
+/// word is still being typed: `ask` gives its keys back at the `k`.
+pub(crate) fn has_impossible_final(word: &str) -> bool {
+    match rhyme_parts(word) {
+        Some((nucleus, final_part)) => impossible_final(&nucleus, &final_part),
+        None => false,
+    }
+}
+
+fn impossible_final(nucleus: &str, final_part: &str) -> bool {
+    if final_part.is_empty() || FINALS.contains(&final_part) {
+        return false;
+    }
+    // The Central Highlands write a proper name with `ă` and `k` (`Đắk Lắk`),
+    // the one `k` a Vietnamese syllable can end on.
+    !(final_part == "k" && nucleus == "ă")
+}
+
+/// The vowel group carrying the tone and the consonants after it, tones
+/// stripped and letters lowercased. `None` when the word holds a digit: that is
+/// a literal key the user kept (`hạo6` in VNI), not a letter of any syllable.
+fn rhyme_parts(word: &str) -> Option<(String, String)> {
+    if word.chars().any(|c| c.is_ascii_digit()) {
+        return None;
     }
     let letters: Vec<char> = word
         .chars()
         .map(|c| strip_tone_char(c).to_lowercase().next().unwrap_or(c))
         .collect();
-    let Some(last) = letters.iter().rposition(|c| is_vowel_letter(*c)) else {
-        return false;
-    };
+    let last = letters.iter().rposition(|c| is_vowel_letter(*c))?;
     let mut first = last;
     while first > 0 && is_vowel_letter(letters[first - 1]) {
         first -= 1;
@@ -1789,17 +1814,10 @@ pub(crate) fn has_impossible_rhyme(word: &str) -> bool {
             _ => {}
         }
     }
-    let nucleus: String = letters[first..=last].iter().collect();
-    let final_part: String = letters[last + 1..].iter().collect();
-    if !NUCLEI.contains(&nucleus.as_str()) {
-        return true;
-    }
-    if final_part.is_empty() || FINALS.contains(&final_part.as_str()) {
-        return false;
-    }
-    // The Central Highlands write a proper name with `ă` and `k` (`Đắk Lắk`),
-    // the one `k` a Vietnamese syllable can end on.
-    !(final_part == "k" && nucleus == "ă")
+    Some((
+        letters[first..=last].iter().collect(),
+        letters[last + 1..].iter().collect(),
+    ))
 }
 
 /// The plain letters of the vowel cluster whose first vowel carries a tone,

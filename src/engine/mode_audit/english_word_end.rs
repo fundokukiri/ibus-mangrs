@@ -87,3 +87,26 @@ fn a_vietnamese_word_that_is_only_a_prefix_stays_composed() {
         }
     }
 }
+
+/// A final consonant no syllable writes needs no space: the key that types it
+/// gives the raw word back.
+#[test]
+fn a_final_no_syllable_has_comes_back_at_once() {
+    for mode in MODES {
+        for w in [
+            "ask", "bask", "cask", "dusk", "husk", "mask", "musk", "rusk", "task", "tusk",
+        ] {
+            assert_eq!(screen_in(Method::Telex, mode, w), w, "{w} in {mode:?}");
+        }
+    }
+}
+
+/// A vowel group a later key can still repair keeps the word composed until the
+/// word end: `uo` becomes `uô` by typing `o` again.
+#[test]
+fn a_group_a_later_key_repairs_waits_for_the_word_end() {
+    for mode in MODES {
+        assert_eq!(screen_in(Method::Telex, mode, "dduo"), "đuo", "{mode:?}");
+        assert_eq!(screen_in(Method::Telex, mode, "dduo "), "dduo ", "{mode:?}");
+    }
+}

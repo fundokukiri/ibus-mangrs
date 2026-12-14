@@ -774,6 +774,15 @@ impl Engine {
             if !valid && crate::bamboo_wrapper::has_buried_foreign_tone(word) {
                 return !self.wrapper.undo_in_word();
             }
+            // A final no syllable writes is decided while typing: nothing typed
+            // later turns `k` into a legal ending, so `ask` gives its keys back
+            // at the `k` instead of waiting for the space.
+            if !at_word_end
+                && !self.wrapper.kept_composition()
+                && crate::bamboo_wrapper::has_impossible_final(word)
+            {
+                return !self.wrapper.undo_in_word() || !self.wrapper.undo_from_a_repeat();
+            }
             // Closed, a word is kept composed only while its letters can still
             // spell one: `yes` kept `ýe`, `ask` kept `ák`. Mid-word the lenient
             // verdict stands, because an untoned group is still being built

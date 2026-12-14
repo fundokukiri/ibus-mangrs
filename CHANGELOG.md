@@ -22,6 +22,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   a.m. như đã gõ, thay vì mất một ký tự.
 - **Hết từ mà chữ ghép không thành âm tiết Việt thì trả về đúng phím đã gõ:** yes ra yes, ask ra
   ask, died ra died, thay vì ýe, ák, đie.
+- **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
+  task, dusk.
 
 ## [v1.3.8] - 12/12/2026
 
