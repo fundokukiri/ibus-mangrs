@@ -26,6 +26,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   task, dusk.
 - **"Xóa từng ký tự" xóa đúng một ký tự với những từ như choác, buýt, yéu:** trước đây dấu bị gỡ
   trước nên chữ còn nguyên, giờ ký tự cuối mất đi và dấu ở lại. Chế độ Flow cũng vậy.
+- **Gõ tiếng Anh có phím dấu bị nuốt giữa từ vẫn ra đúng như đã gõ:** girfriend ra girfriend thay vì
+  giriend.
+- **Backspace trong từ đã trả về phím gốc rồi gõ dấu cách thì giữ đúng chữ đang thấy:** lists rồi
+  Backspace ra list, không thành lít.
 
 ## [v1.3.8] - 12/12/2026
 
