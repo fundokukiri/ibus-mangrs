@@ -1598,13 +1598,11 @@ impl Engine {
         let raw = keys.raw;
         // Same shape as the preedit: the composition collapsed to the keys
         // themselves, and the replaced tone keys must not reach the screen.
-        // A screen that holds the keys because a Backspace deleted one of them
-        // wins over the composition: the word end lands what the user sees,
-        // not a shorter word they never saw (`lists` + Backspace committed
-        // `lít` under a `list`).
-        let keys_win = self.word_keys_on_screen && !restore_raw.is_empty()
-            || word == raw && restore_raw != raw;
-        let word = if keys_win { restore_raw.clone() } else { word };
+        let word = if word == raw && restore_raw != raw {
+            restore_raw.clone()
+        } else {
+            word
+        };
         // The key that just arrived closed the word and is the last character
         // of the tracked region: Backspace erases that key, not the word.
         self.tail_ends_word = true;
@@ -1807,13 +1805,11 @@ impl Engine {
         let raw = keys.raw;
         // Same shape as the preedit: the composition collapsed to the keys
         // themselves, and the replaced tone keys must not reach the screen.
-        // A screen that holds the keys because a Backspace deleted one of them
-        // wins over the composition: the word end lands what the user sees,
-        // not a shorter word they never saw (`lists` + Backspace committed
-        // `lít` under a `list`).
-        let keys_win = self.word_keys_on_screen && !restore_raw.is_empty()
-            || word == raw && restore_raw != raw;
-        let word = if keys_win { restore_raw.clone() } else { word };
+        let word = if word == raw && restore_raw != raw {
+            restore_raw.clone()
+        } else {
+            word
+        };
         let mut actions = self.hide_if_visible();
         // The strip's context memory: the word as Finish carried it, before
         // the macro/auto-restore rewrites below replace what actually lands
@@ -1885,11 +1881,7 @@ impl Engine {
                 u8::from(self.relay_context()),
             ));
         }
-        // A screen that already holds exactly these keys needs no rewrite, and
-        // a client that drops our erase would gain characters from one.
-        let screen_has_it = inline && !self.tail.is_empty() && self.tail == restore_raw;
-        if !screen_has_it
-            && (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true))
+        if (force_raw || self.should_auto_restore(&word, &raw, kept_prefix, valid, true))
             // Inline restore rewrites committed text; without a delete
             // transport the raw keys are already on screen, so there is
             // nothing to restore.
@@ -1930,9 +1922,6 @@ impl Engine {
         if edit.is_empty() {
             return vec![Action::Consumed];
         }
-        // A key typed after the Backspace composes the word again: the screen
-        // is the composition now, not the keys the delete left there.
-        self.word_keys_on_screen = false;
         // The engine finalized the previous word at the 32-slot overflow
         // boundary and the edit is relative to the fresh one-char word it
         // started: land the committed word first, or the delete below would
@@ -2149,7 +2138,6 @@ impl Engine {
         // Backspaces is `us`; recomposing wrote `ú`, which is a different
         // word and not what the press asked for).
         self.wrapper.resync_output_to(&keys);
-        self.word_keys_on_screen = true;
         let text = keys.clone();
         let encoded = encode(self.charset, &text);
         if mode == Mode::Flow {
