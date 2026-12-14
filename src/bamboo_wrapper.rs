@@ -197,6 +197,11 @@ pub struct BambooWrapper {
     /// it on the next few keys ("too" + 'l' → "toool"), so later
     /// implausible deltas in this word fall back to plain appends.
     undo_in_word: bool,
+    /// Whether the key that undid it was the same one typed just before: the
+    /// method's own escape, where the lost character is what the user asked
+    /// for (`pass`, `caaujj`). False means the repeat merely came away from
+    /// its twin.
+    undo_from_repeat: bool,
     /// The last key took a mark off (`chào` + `f`, `cậu` + `j`, `ấm` + `a`),
     /// so the first Backspace of `wholechar_restore` pops it and the mark
     /// returns. One shot: consumed by that Backspace.
@@ -284,6 +289,7 @@ impl BambooWrapper {
             tone_run_start: 0,
             output_override: None,
             undo_in_word: false,
+            undo_from_repeat: false,
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
@@ -929,6 +935,11 @@ impl BambooWrapper {
             {
                 debug_log::log("buf mark=undone");
                 self.undo_in_word = true;
+                let mut rev = self.raw.chars().rev();
+                self.undo_from_repeat = rev
+                    .next()
+                    .zip(rev.next())
+                    .is_some_and(|(a, b)| a.eq_ignore_ascii_case(&b));
                 self.undid_mark = true;
             }
             // The same undo where the letters keep a modifier or the tone
@@ -966,6 +977,8 @@ impl BambooWrapper {
                         && prev.next().is_some_and(|before| before == c);
                     if repeats {
                         self.undo_in_word = true;
+                        // This block only ever fires on the doubled key.
+                        self.undo_from_repeat = true;
                     }
                 }
             }
@@ -1531,6 +1544,13 @@ impl BambooWrapper {
     /// and a second Backspace must not restore the mark again.
     pub fn take_undid_mark(&mut self) -> bool {
         std::mem::take(&mut self.undid_mark)
+    }
+
+    /// Whether that undo came from the method's own escape, the same key
+    /// pressed right after itself. False means it took away a mark the user
+    /// did not aim at (`lists`, `a.m.`), and the word keeps its raw keys.
+    pub fn undo_from_a_repeat(&self) -> bool {
+        self.undo_in_word && self.undo_from_repeat
     }
 
     pub fn undo_in_word(&self) -> bool {

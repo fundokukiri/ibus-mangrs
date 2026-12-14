@@ -18,6 +18,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   dấu cách vẫn giữ nguyên cả từ.
 - **Backspace trong Flow xoá đúng chữ vừa gõ:** bấm sát phím trước không còn xoá lệch sang chữ
   bên cạnh.
+- **Gõ tiếng Anh không còn mất chữ khi phím dấu lặp lại ở chỗ khác:** lists ra lists và a.m. ra
+  a.m. như đã gõ, thay vì mất một ký tự.
 
 ## [v1.3.8] - 12/12/2026
 

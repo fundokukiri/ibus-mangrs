@@ -22,6 +22,8 @@ sections are never edited.
   full stop and a space leaves the whole word intact.
 - Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
   arrive close together.
+- English typing keeps every letter when a mark key comes back away from its twin: lists stays
+  lists and a.m. stays a.m. instead of losing one character.
 
 ## [v1.3.8] - 12/12/2026
 

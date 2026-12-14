@@ -766,7 +766,11 @@ impl Engine {
             }
             return false;
         }
-        !self.wrapper.undo_in_word()
+        // The undo only speaks for the method's escape, the same mark key
+        // pressed right after itself. A repeat away from its twin took away a
+        // mark the user did not aim at, so the word still goes back to its raw
+        // keys (`lists`, `a.m.`); without this the lost letter stayed lost.
+        !self.wrapper.undo_in_word() || !self.wrapper.undo_from_a_repeat()
     }
 
     /// The uinput mode (Flow): the application keeps the raw keystroke;
