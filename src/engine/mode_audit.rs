@@ -470,6 +470,9 @@ impl App {
                     }
                 }
                 let actions = self.e.reset();
+                if matches!(key, Key::Enter) {
+                    self.e.note_enter();
+                }
                 self.emit(&actions);
                 match key {
                     Key::Enter => self.insert("\n"),
@@ -1725,6 +1728,7 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
     }
 }
 
+mod auto_capitalize;
 mod backspace_models;
 mod double_space;
 mod english_word_end;

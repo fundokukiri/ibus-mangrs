@@ -135,6 +135,12 @@ pub fn is_navigation_key(keyval: u32) -> bool {
     )
 }
 
+/// Enter, main block or keypad: it ends the word and goes to the
+/// application, where it starts a new sentence.
+pub fn is_enter(keyval: u32) -> bool {
+    matches!(keyval, XK_RETURN | 0xff8d)
+}
+
 pub const BACKSPACE: u32 = XK_BACKSPACE;
 pub const RETURN: u32 = XK_RETURN;
 pub const ESCAPE: u32 = XK_ESCAPE;
@@ -209,5 +215,13 @@ mod tests {
         assert!(is_editing_key(XK_BACKSPACE));
         assert!(is_editing_key(XK_RETURN));
         assert!(!is_editing_key(0x61));
+    }
+
+    #[test]
+    fn both_enters_are_enter() {
+        assert!(is_enter(XK_RETURN));
+        assert!(is_enter(0xff8d));
+        assert!(!is_enter(XK_TAB));
+        assert!(!is_enter(XK_ESCAPE));
     }
 }

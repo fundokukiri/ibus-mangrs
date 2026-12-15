@@ -1,0 +1,74 @@
+//! "Tự viết hoa đầu câu": the capital follows `. `, `! `, `? ` and Enter.
+//! Enter is forwarded to the application and ends the word in the editing-key
+//! branch, so the engine never sees its newline through `note_char` and the
+//! next sentence stayed lowercase in every mode.
+
+use super::*;
+
+fn app(mode: Mode, auto_capitalize: bool) -> App {
+    let mut e = Engine::new(Method::Telex, mode);
+    e.apply_config(&Config {
+        method: method_config(Method::Telex),
+        mode: mode.into(),
+        backspace_tone: BackspaceToneConfig::WholeChar,
+        auto_capitalize,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    App {
+        e,
+        buf: Vec::new(),
+        cursor: 0,
+        preedit: String::new(),
+        dropped: 0,
+        stuck: false,
+        swallow: false,
+        log: Vec::new(),
+        rewrites: Vec::new(),
+        swallowed: 0,
+    }
+}
+
+fn typed(mode: Mode, auto_capitalize: bool, script: &str) -> String {
+    let mut app = app(mode, auto_capitalize);
+    for c in script.chars() {
+        if c == '\n' {
+            app.key(Key::Enter);
+            continue;
+        }
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    app.screen()
+}
+
+#[test]
+fn enter_starts_a_capitalized_sentence_in_every_mode() {
+    for mode in MODES {
+        assert_eq!(
+            typed(mode, true, "chao\ntieengs "),
+            "chao\nTiếng ",
+            "{mode:?}"
+        );
+        // Off, the sentence stays lowercase.
+        assert_eq!(
+            typed(mode, false, "chao\ntieengs "),
+            "chao\ntiếng ",
+            "{mode:?}"
+        );
+    }
+}
+
+#[test]
+fn a_sentence_end_still_starts_a_capitalized_word() {
+    for mode in MODES {
+        assert_eq!(
+            typed(mode, true, "chao. tieengs "),
+            "chao. Tiếng ",
+            "{mode:?}"
+        );
+    }
+}

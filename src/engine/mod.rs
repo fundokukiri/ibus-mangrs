@@ -1699,6 +1699,13 @@ impl Engine {
         }
     }
 
+    /// The application received Enter: the key ends the word and goes
+    /// straight to the client, so `note_char` never sees the newline. The
+    /// next letter starts a sentence and takes the capital.
+    pub fn note_enter(&mut self) {
+        self.note_char('\n');
+    }
+
     /// Record a character the application received, updating the
     /// auto-capitalization window (`. `, `! `, `? `, Enter).
     fn note_char(&mut self, c: char) {

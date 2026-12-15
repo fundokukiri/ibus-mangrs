@@ -1226,6 +1226,12 @@ fn process_key(
             && engine.preedit_commit_pending();
         let nav_behavior = engine.nav_key_while_preedit();
         let actions = engine.reset();
+        // Enter ends the sentence: the key is forwarded, so the engine never
+        // sees the newline through `note_char` and the next word would stay
+        // lowercase.
+        if keymap::is_enter(keyval) {
+            engine.note_enter();
+        }
         // A navigation key moves the caret: the experimental retone may repair
         // the word it lands after (a no-op while the feature is off).
         if keymap::is_navigation_key(keyval) {

@@ -16,6 +16,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   nguyên như đã gõ, ở VNI, Telex VNI và Telex VNI VIQR.
 - **Flow không còn mất cả từ khi dấu câu và phím sau nó tới quá nhanh:** gõ chao rồi dấu chấm và
   dấu cách vẫn giữ nguyên cả từ.
+- **Tự viết hoa đầu câu viết hoa cả sau khi Enter:** trước đây Enter xuống dòng xong chữ đầu
+  câu sau vẫn thường.
 - **Hai dấu cách thành dấu chấm chạy cả ở Flow:** trước đây chỉ Preedit, Surrounding và
   ForwardBackspace đổi, Flow vẫn ra hai dấu cách.
 - **Bật Âm cuối mở rộng thì g, k, nk, h nhận dấu như ng, c, nh:** trước đây bật lên vẫn ra
