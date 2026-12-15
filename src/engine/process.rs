@@ -1411,8 +1411,10 @@ impl Engine {
         // popping that would delete a second character (`tungf ` + two
         // Backspaces ate the `g`).
         let region_len = self.tail.chars().count();
-        if self.backspace_tone == BackspaceToneConfig::ToneFirst
-            && self.wrapper.has_composition()
+        if matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk
+        ) && self.wrapper.has_composition()
             // A word that is not Vietnamese is on screen as its raw keys
             // (`push`): popping the last key and recomposing turns the delete
             // into a tone edit (`pus` reads as `pú`), so one Backspace painted
@@ -1445,8 +1447,7 @@ impl Engine {
             // plain path below handles that case.
             let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
             if in_sync {
-                self.wrapper
-                    .set_backspace_tone(BackspaceToneConfig::ToneFirst);
+                self.wrapper.set_backspace_tone(self.backspace_tone);
                 if self.wrapper.backspace().is_some() {
                     if let Some((_, text)) = self.per_key_park.take() {
                         actions.push(Action::CommitNow(text));

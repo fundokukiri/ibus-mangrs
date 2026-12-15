@@ -1,0 +1,70 @@
+//! The six Backspace choices, through the key path the application uses.
+//!
+//! `the_six_backspace_choices_differ_where_they_should` drives `Engine::backspace`
+//! directly, which is the replay path of the inline modes. Flow's Backspace
+//! arrives through `backspace_per_key`, and "Lùi từng phím" had no arm there:
+//! it fell through to the plain delete and behaved as "Xóa & hoàn dấu"
+//! (`haj` + Backspace gave `h`, `tieengs` gave `tiến`).
+
+use super::*;
+use crate::config::BackspaceToneConfig as B;
+
+const SCRIPTS: [&str; 7] = [
+    "haj\u{8}",
+    "hasf\u{8}",
+    "tieengs\u{8}",
+    "chaoff\u{8}",
+    "vieejt\u{8}\u{8}",
+    "too\u{8}",
+    "haj\u{8}\u{8}",
+];
+
+const CHOICES: [(&str, B, bool); 6] = [
+    ("Gỡ dấu trước", B::ToneFirst, true),
+    ("Lùi từng phím", B::UnikeyWalk, true),
+    ("Xóa từng ký tự", B::WholeChar, true),
+    ("Xóa & nhả phím", B::WholeChar, false),
+    ("Xóa & hoàn dấu", B::WholeCharRestore, true),
+    ("Xóa đầy đủ", B::WholeCharRestore, false),
+];
+
+/// Every choice reads the same in Flow as in Preedit.
+#[test]
+fn every_backspace_choice_agrees_with_preedit() {
+    for (name, model, follow) in CHOICES {
+        for script in SCRIPTS {
+            let screen = |mode: Mode| {
+                let mut app = new_app_method(Method::Telex, mode, Client::Direct, model, !follow);
+                for c in script.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                app.screen()
+            };
+            let preedit = screen(Mode::Preedit);
+            for mode in [Mode::Surrounding, Mode::Flow, Mode::ForwardBackspace] {
+                assert_eq!(screen(mode), preedit, "{name} {script:?} in {mode:?}");
+            }
+        }
+    }
+}
+
+/// The walk pops the last key and the mark comes back: `hasf` + Backspace is
+/// `há`, not the `ha` of "Gỡ dấu trước" and not the `h` of "Xóa từng ký tự".
+#[test]
+fn the_unikey_walk_gives_the_key_back_in_flow() {
+    let mut app = new_app_method(
+        Method::Telex,
+        Mode::Flow,
+        Client::Direct,
+        B::UnikeyWalk,
+        false,
+    );
+    for c in "hasf\u{8}".chars() {
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    assert_eq!(app.screen(), "há");
+}

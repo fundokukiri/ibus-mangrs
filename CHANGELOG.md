@@ -38,6 +38,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   guest, peru khi gõ dấu cách.
 - **Backspace trong từ mà phím lặp đã trả về phím gốc thì cuối từ giữ đúng chữ đang thấy:** gõ
   lists, bấm Backspace, gõ dấu cách ra list thay vì lít, đúng ở cả bốn chế độ hiển thị.
+- **Chọn Lùi từng phím cho Backspace thì Flow cũng lùi từng phím:** hasf rồi Backspace ra há,
+  tieengs ra tiêng, không còn ra ha hay tiến như kiểu Xóa & hoàn dấu.
 - **"Xóa từng ký tự" xóa đúng một ký tự với những từ như choác, buýt, yéu:** trước đây dấu bị gỡ
   trước nên chữ còn nguyên, giờ ký tự cuối mất đi và dấu ở lại. Chế độ Flow cũng vậy.
 
