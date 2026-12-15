@@ -115,9 +115,10 @@ pub(super) fn widgets() -> Rc<Ui> {
             "g, k, h, nk thay ng, c, nh",
         ),
     );
-    let extended_onsets = switch_row(
+    let extended_onsets = combo_row(
         &t("rows.extended_onsets.title", "Âm đầu mở rộng"),
-        &t("rows.extended_onsets.subtitle", "f, j, w làm âm đầu"),
+        &t("rows.extended_onsets.subtitle", "z, p, f, j, w làm âm đầu"),
+        &labels(ONSET_CHOICES),
     );
     let abbrev = switch_row(
         &t("rows.abbrev.title", "Giữ đ trong từ viết tắt"),
@@ -558,7 +559,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         extended_onsets,
         "tips.extended_onsets",
-        "Cho f, j, w làm âm đầu và nhận dấu. Mặc định tắt để từ tiếng Anh không bị ghi dấu oan."
+        "Chọn âm đầu nào được ghép tiếng Việt: tắt thì z, p bị trả về phím thô như trước, chỉ z & p thì zông, pún ghép được, cả bốn thì thêm f, j, w."
     );
     tip!(
         abbrev,

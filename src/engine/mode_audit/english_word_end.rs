@@ -282,3 +282,46 @@ fn the_keys_on_screen_outlast_a_shape_the_check_would_accept() {
         }
     }
 }
+
+/// The "âm đầu mở rộng" row decides which rare onsets compose: off returns
+/// z and p to their keys like before the row existed, z & p lets the two
+/// loanword onsets keep their syllable, and all four adds f, j and w.
+#[test]
+fn the_onset_row_picks_which_rare_onsets_compose() {
+    use crate::config::ExtendedOnsetsConfig as O;
+    let screen = |mode: Mode, onsets: O, keys: &str| {
+        let mut app = new_app_onsets(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+            onsets,
+        );
+        for c in keys.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in [Mode::Preedit, Mode::Flow] {
+        // Off: as before the row existed, z and p go back to their keys.
+        assert_eq!(screen(mode, O::Off, "zoong "), "zoong ", "{mode:?}");
+        assert_eq!(screen(mode, O::Off, "puns "), "puns ", "{mode:?}");
+        assert_eq!(screen(mode, O::Off, "fuwng "), "fuwng ", "{mode:?}");
+        // z & p: the loanword onsets compose, f, j and w do not.
+        assert_eq!(screen(mode, O::Zp, "zoong "), "zông ", "{mode:?}");
+        assert_eq!(screen(mode, O::Zp, "puns "), "pún ", "{mode:?}");
+        assert_eq!(screen(mode, O::Zp, "fuwng "), "fuwng ", "{mode:?}");
+        // All four: f, j and w compose too.
+        assert_eq!(screen(mode, O::All, "zoong "), "zông ", "{mode:?}");
+        assert_eq!(screen(mode, O::All, "fuwng "), "fưng ", "{mode:?}");
+        assert_eq!(screen(mode, O::All, "juans "), "juán ", "{mode:?}");
+        // And the English words stay as typed in every row.
+        for onsets in [O::Off, O::Zp, O::All] {
+            assert_eq!(screen(mode, onsets, "perest "), "perest ", "{mode:?}");
+            assert_eq!(screen(mode, onsets, "guest "), "guest ", "{mode:?}");
+        }
+    }
+}

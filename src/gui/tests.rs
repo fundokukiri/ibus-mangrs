@@ -2066,7 +2066,7 @@ fn refresh_round_trips_every_widget() {
         free_tone_marking: true,
         auto_correct: false,
         extended_finals: true,
-        extended_onsets: true,
+        extended_onsets: crate::config::ExtendedOnsetsConfig::All,
         keep_repeats_raw: true,
         backspace_tone_follow_style: true,
         flow_atomic_rewrite: false,

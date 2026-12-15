@@ -18,8 +18,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::config::{
-    AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config, MenuNode,
-    MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode, W2uConfig,
+    AutocompleteFix, BackspaceToneConfig, BracketConfig, CharsetConfig, Config,
+    ExtendedOnsetsConfig, MenuNode, MethodConfig, ModeConfig, PreferredBackendConfig, RetoneMode,
+    W2uConfig,
 };
 use crate::macros::Macros;
 use gtk4::prelude::*;
@@ -248,6 +249,16 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
     ("Trừ đầu từ", "Not at word start"),
     ("Mọi vị trí", "Everywhere"),
 ];
+/// The "âm đầu mở rộng" row: which rare onsets count as Vietnamese. Off is
+/// the shipped behaviour, z and p are the loanword onsets, and all four adds
+/// f, j and w through bamboo-core.
+pub(crate) const ONSET_CHOICES: &[(&str, &str)] = &[
+    ("Tắt", "Off"),
+    ("Chỉ z & p", "z & p only"),
+    ("Cả z, p, f, j & w", "z, p, f, j & w"),
+];
+/// The config spellings behind each entry of `ONSET_CHOICES`.
+pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "all"];
 /// The Backspace tone models as the user meets them: one entry per behaviour
 /// instead of a model plus a second switch. The tone-key flag only moves the
 /// two whole-character models (the mark-first ones ignore it), so those two
@@ -541,7 +552,7 @@ struct Ui {
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
     extended_finals: adw::SwitchRow,
-    extended_onsets: adw::SwitchRow,
+    extended_onsets: adw::ComboRow,
     abbrev: adw::SwitchRow,
     bypass_url: adw::SwitchRow,
     w2u: adw::ComboRow,
@@ -958,7 +969,12 @@ impl Ui {
         self.free.set_active(config.free_tone_marking);
         self.auto_correct.set_active(config.auto_correct);
         self.extended_finals.set_active(config.extended_finals);
-        self.extended_onsets.set_active(config.extended_onsets);
+        self.extended_onsets
+            .set_selected(match config.extended_onsets {
+                ExtendedOnsetsConfig::Off => 0,
+                ExtendedOnsetsConfig::Zp => 1,
+                ExtendedOnsetsConfig::All => 2,
+            });
         self.abbrev.set_active(config.abbreviations);
         self.bypass_url.set_active(config.bypass_url);
         self.w2u.set_selected(on_off_index(
@@ -1144,7 +1160,11 @@ impl Ui {
         config.free_tone_marking = self.free.is_active();
         config.auto_correct = self.auto_correct.is_active();
         config.extended_finals = self.extended_finals.is_active();
-        config.extended_onsets = self.extended_onsets.is_active();
+        config.extended_onsets = match self.extended_onsets.selected() {
+            1 => ExtendedOnsetsConfig::Zp,
+            2 => ExtendedOnsetsConfig::All,
+            _ => ExtendedOnsetsConfig::Off,
+        };
         config.abbreviations = self.abbrev.is_active();
         config.hide_underline = self.hide_underline.is_active();
         config.bypass_url = self.bypass_url.is_active();

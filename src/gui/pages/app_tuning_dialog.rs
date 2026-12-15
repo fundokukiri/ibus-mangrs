@@ -94,10 +94,12 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "extended_finals",
                 title: "Âm cuối mở rộng",
             },
-            Row::Bool {
+            Row::Pick {
                 key: "extended_onsets",
                 text: "extended_onsets",
                 title: "Âm đầu mở rộng",
+                pairs: crate::gui::ONSET_CHOICES,
+                values: crate::gui::ONSET_VALUES,
             },
             Row::Bool {
                 key: "bypass_url",

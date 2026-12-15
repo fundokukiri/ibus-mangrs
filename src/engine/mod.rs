@@ -28,7 +28,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::app_tuning::Tuning;
 use crate::bamboo_wrapper::{encode, BambooWrapper, Charset, Method, Outcome};
-use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config};
+use crate::config::{AppRule, AutocompleteFix, BackspaceToneConfig, Config, ExtendedOnsetsConfig};
 use crate::debug_log::{self, brief};
 use crate::emoji::UserEmoji;
 use crate::macros::Macros;
@@ -356,6 +356,8 @@ pub struct Engine {
     // --- settings, mirrors of the config file ---
     app_rules: Vec<AppRule>,
     auto_restore: bool,
+    /// Which rare onsets count as Vietnamese: z and p, f, j and w, or none.
+    extended_onsets: ExtendedOnsetsConfig,
     /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
@@ -749,6 +751,7 @@ impl Engine {
             extension_answered: false,
             app_rules: Vec::new(),
             auto_restore: true,
+            extended_onsets: ExtendedOnsetsConfig::Off,
             flow_atomic_rewrite: false,
             em_dash: false,
             auto_capitalize: false,
@@ -931,6 +934,7 @@ impl Engine {
         let experimental = config.experimental_features;
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
+        self.extended_onsets = config.extended_onsets;
         self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
@@ -1863,6 +1867,7 @@ impl Engine {
         self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_correct;
+        self.extended_onsets = effective.extended_onsets;
         self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;

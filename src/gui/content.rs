@@ -992,6 +992,10 @@ fn build_inner(
         }
         {
             let s = save.clone();
+            ui.extended_onsets.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = save.clone();
             ui.backspace_tone.connect_selected_notify(move |_| s());
         }
         {
@@ -1164,7 +1168,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.free);
     on_change!(ui.auto_correct);
     on_change!(ui.extended_finals);
-    on_change!(ui.extended_onsets);
     on_change!(ui.abbrev);
     on_change!(ui.bypass_url);
     on_change!(ui.em_dash);

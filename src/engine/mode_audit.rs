@@ -196,12 +196,32 @@ fn new_app_method(
     tone: BackspaceToneConfig,
     take_back: bool,
 ) -> App {
+    new_app_onsets(
+        method,
+        mode,
+        client,
+        tone,
+        take_back,
+        crate::config::ExtendedOnsetsConfig::Off,
+    )
+}
+
+/// The same, with the "âm đầu mở rộng" row set to one of its three entries.
+fn new_app_onsets(
+    method: Method,
+    mode: Mode,
+    client: Client,
+    tone: BackspaceToneConfig,
+    take_back: bool,
+    extended_onsets: crate::config::ExtendedOnsetsConfig,
+) -> App {
     let mut e = Engine::new(method, mode);
     e.apply_config(&Config {
         method: method_config(method),
         mode: mode.into(),
         backspace_tone: tone,
         backspace_tone_follow_style: !take_back,
+        extended_onsets,
         ..Config::default()
     });
     e.set_client(Some(

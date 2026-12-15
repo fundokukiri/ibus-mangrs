@@ -1155,7 +1155,7 @@ mod sweep {
             (
                 "extended_onsets",
                 Config {
-                    extended_onsets: true,
+                    extended_onsets: crate::config::ExtendedOnsetsConfig::All,
                     ..Config::default()
                 },
             ),
@@ -1201,7 +1201,19 @@ mod sweep {
                 merged.double_space_period |= cb.double_space_period;
                 merged.em_dash |= cb.em_dash;
                 merged.extended_finals |= cb.extended_finals;
-                merged.extended_onsets |= cb.extended_onsets;
+                // The widest of the two rows wins, the way the bool merge
+                // below does for the switches.
+                merged.extended_onsets = match (merged.extended_onsets, cb.extended_onsets) {
+                    (crate::config::ExtendedOnsetsConfig::All, _)
+                    | (_, crate::config::ExtendedOnsetsConfig::All) => {
+                        crate::config::ExtendedOnsetsConfig::All
+                    }
+                    (crate::config::ExtendedOnsetsConfig::Zp, _)
+                    | (_, crate::config::ExtendedOnsetsConfig::Zp) => {
+                        crate::config::ExtendedOnsetsConfig::Zp
+                    }
+                    _ => crate::config::ExtendedOnsetsConfig::Off,
+                };
                 merged.bypass_url |= cb.bypass_url;
                 merged.abbreviations |= cb.abbreviations;
                 merged.experimental_features = true;

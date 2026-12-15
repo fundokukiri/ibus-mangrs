@@ -32,11 +32,11 @@ pub struct Config {
     /// same typed before or after the final (`nhuwgx` -> `nhữg`). English
     /// words ending in these letters may change (`book` -> `bôk`).
     pub extended_finals: bool,
-    /// Extended phonetic onsets (bamboo-core 0.6.0, off by default): `f`,
-    /// `j`, `w` act as onset consonants and take tone marks (`fos` ->
-    /// `fỏ`). No Vietnamese syllable starts with them, so the off default
-    /// keeps English words (`fire`, `water`) free of accidental marks.
-    pub extended_onsets: bool,
+    /// Which rare onsets count as Vietnamese: off keeps z and p words out
+    /// and leaves f, j, w unable to start a syllable, z & p lets the two
+    /// loanword onsets compose, and all four adds f, j, w through
+    /// bamboo-core's extended onsets (`fos` -> `fó`).
+    pub extended_onsets: ExtendedOnsetsConfig,
     /// Experimental: after a complete valid syllable, a plain-letter key
     /// bamboo-core cannot extend reverts the composition to the raw keys
     /// (`tùng` + `g` -> `tungfg`). On: the word stays and the key appends
@@ -796,6 +796,83 @@ pub enum AutocompleteFix {
     Marker,
 }
 
+/// The "âm đầu mở rộng" row: which rare onsets count as Vietnamese.
+/// `Off` is the shipped behaviour (no z or p word composes, f, j, w never
+/// start a syllable), `Zp` lets z and p start one, `All` adds f, j, w.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ExtendedOnsetsConfig {
+    #[default]
+    Off,
+    Zp,
+    All,
+}
+
+impl ExtendedOnsetsConfig {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Zp => "zp",
+            Self::All => "all",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "off" => Some(Self::Off),
+            "zp" => Some(Self::Zp),
+            "all" => Some(Self::All),
+            _ => None,
+        }
+    }
+
+    /// bamboo-core only knows f, j and w, and only as a bool.
+    pub fn bamboo_onsets(self) -> bool {
+        matches!(self, Self::All)
+    }
+
+    /// Whether a z or p word keeps its syllable past the dead-end rule.
+    pub fn keeps_zp(self) -> bool {
+        matches!(self, Self::Zp | Self::All)
+    }
+
+    /// Whether an f, j or w word keeps its syllable past the dead-end rule.
+    pub fn keeps_fjw(self) -> bool {
+        matches!(self, Self::All)
+    }
+}
+
+impl Serialize for ExtendedOnsetsConfig {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+/// Accepts the string spellings and the old `true`/`false` switch, so a
+/// file saved before the row became a dropdown keeps its meaning.
+impl<'de> Deserialize<'de> for ExtendedOnsetsConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Vis;
+        impl serde::de::Visitor<'_> for Vis {
+            type Value = ExtendedOnsetsConfig;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("off, zp, all or a boolean")
+            }
+            fn visit_bool<E>(self, on: bool) -> Result<Self::Value, E> {
+                Ok(if on {
+                    ExtendedOnsetsConfig::All
+                } else {
+                    ExtendedOnsetsConfig::Off
+                })
+            }
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                ExtendedOnsetsConfig::parse(v.to_ascii_lowercase().as_str())
+                    .ok_or_else(|| E::custom(format!("unknown extended_onsets {v:?}")))
+            }
+        }
+        deserializer.deserialize_any(Vis)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum W2uConfig {
@@ -1124,7 +1201,7 @@ impl Default for Config {
             free_tone_marking: true,
             auto_correct: true,
             extended_finals: false,
-            extended_onsets: false,
+            extended_onsets: ExtendedOnsetsConfig::Off,
             keep_repeats_raw: false,
             flow_atomic_rewrite: false,
             retone_committed: RetoneMode::Off,
@@ -1341,7 +1418,7 @@ impl Config {
             })
             .auto_correct(self.auto_correct)
             .extended_finals(self.extended_finals)
-            .extended_onsets(self.extended_onsets)
+            .extended_onsets(self.extended_onsets.bamboo_onsets())
             .w2u_mode(match self.w2u {
                 W2uConfig::Disabled => bamboo_core::W2uMode::Disabled,
                 W2uConfig::NonStart => bamboo_core::W2uMode::NonStart,
@@ -2247,13 +2324,30 @@ children = ["preedit", "flow"]
 
     #[test]
     fn extended_onsets_defaults_off_and_maps_to_bamboo() {
-        // New key (bamboo-core 0.6.0, core default on): ours ships off so
-        // f/j/w words never take marks unless the switch says so.
+        // Ships off so no rare onset composes until the row says so.
         let c: Config = toml::from_str("").unwrap();
-        assert!(!c.extended_onsets);
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Off);
         assert!(!c.bamboo_config().extended_onsets);
-        let c: Config = toml::from_str("extended_onsets = true").unwrap();
+        // z and p are ours alone: bamboo-core keeps f, j, w off.
+        let c: Config = toml::from_str("extended_onsets = \"zp\"").unwrap();
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Zp);
+        assert!(!c.bamboo_config().extended_onsets);
+        assert!(c.extended_onsets.keeps_zp());
+        assert!(!c.extended_onsets.keeps_fjw());
+        let c: Config = toml::from_str("extended_onsets = \"all\"").unwrap();
         assert!(c.bamboo_config().extended_onsets);
+        assert!(c.extended_onsets.keeps_zp() && c.extended_onsets.keeps_fjw());
+        // A file saved while the row was a switch keeps its meaning: true
+        // meant the f, j, w side, so it reads as the fullest entry.
+        let c: Config = toml::from_str("extended_onsets = true").unwrap();
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::All);
+        assert!(c.bamboo_config().extended_onsets);
+        let c: Config = toml::from_str("extended_onsets = false").unwrap();
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Off);
+        assert!(!c.bamboo_config().extended_onsets);
+        // And the file writes the word, not the old switch.
+        let text = toml::to_string(&Config::default()).unwrap();
+        assert!(text.contains("extended_onsets = \"off\""), "{text}");
     }
 
     #[test]

@@ -6220,7 +6220,7 @@ fn extended_onsets_switch_reaches_the_engine() {
     let mut e = engine(
         Mode::Preedit,
         Config {
-            extended_onsets: true,
+            extended_onsets: crate::config::ExtendedOnsetsConfig::All,
             ..Config::default()
         },
     );
@@ -6559,7 +6559,7 @@ fn every_mode_agrees_on_the_field_corpus() {
         Method::Telex,
         &fast("ploong "),
         Config {
-            extended_onsets: true,
+            extended_onsets: crate::config::ExtendedOnsetsConfig::All,
             ..Config::default()
         },
     );

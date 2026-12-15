@@ -49,7 +49,7 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_correct: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub extended_onsets: Option<bool>,
+    pub extended_onsets: Option<crate::config::ExtendedOnsetsConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extended_finals: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -129,11 +129,13 @@ impl Tuning {
         macro_rules! flags {
             ($($f:ident),* $(,)?) => {$(if let Some(v) = self.$f { c.$f = v; })*};
         }
+        if let Some(v) = self.extended_onsets {
+            c.extended_onsets = v;
+        }
         flags!(
             modern_tone_style,
             free_tone_marking,
             auto_correct,
-            extended_onsets,
             extended_finals,
             bypass_url,
             keep_repeats_raw,
@@ -197,7 +199,6 @@ impl Tuning {
             "modern_tone_style" => &mut self.modern_tone_style,
             "free_tone_marking" => &mut self.free_tone_marking,
             "auto_correct" => &mut self.auto_correct,
-            "extended_onsets" => &mut self.extended_onsets,
             "extended_finals" => &mut self.extended_finals,
             "bypass_url" => &mut self.bypass_url,
             "keep_repeats_raw" => &mut self.keep_repeats_raw,
@@ -252,6 +253,7 @@ impl Tuning {
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             "autocomplete_fix" => is!(self.autocomplete_fix),
             "w2u" => is!(self.w2u),
+            "extended_onsets" => is!(self.extended_onsets),
             // A pair row carries a plain switch beside its choice (the
             // address-bar row writes `dodge_inline_autocomplete` this way).
             other => match self.bool_of(other) {
@@ -319,7 +321,6 @@ impl Tuning {
             free_tone_marking,
             auto_correct,
             backspace_tone_follow_style,
-            extended_onsets,
             extended_finals,
             bypass_url,
             keep_repeats_raw,
@@ -382,6 +383,7 @@ impl Tuning {
             }
             "autocomplete_fix" => self.autocomplete_fix = value.and_then(from_value),
             "w2u" => self.w2u = value.and_then(from_value),
+            "extended_onsets" => self.extended_onsets = value.and_then(from_value),
             // Same fallback as `choice_is`: a switch inside a pair row.
             other => return self.set_bool(other, value.and_then(|v| v.parse::<bool>().ok())),
         }
