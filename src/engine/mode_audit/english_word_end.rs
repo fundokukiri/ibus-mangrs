@@ -182,3 +182,43 @@ fn a_valid_word_is_untouched_on_enter_and_tab() {
         );
     }
 }
+
+/// A mark that lands on the `y` of a `ye` cluster is misplaced the same way
+/// `lìe` is, so the word shows its keys while typing instead of holding `ýe`
+/// until a terminator: `yes`, `myself`, `yesterday`.
+#[test]
+fn a_mark_on_the_y_of_ye_shows_the_keys_while_typing() {
+    for mode in MODES {
+        for word in ["yes", "myself", "yesterday", "lyre", "pyre", "dyer"] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, word),
+                word,
+                "{word} in {mode:?}"
+            );
+            assert_eq!(
+                screen_in(Method::Telex, mode, &format!("{word} ")),
+                format!("{word} "),
+                "{word} + space in {mode:?}"
+            );
+        }
+    }
+}
+
+/// A shape that only a terminator can settle still waits for it: `died` holds
+/// `đie` while typing, because `đie` is also the way to `điê` and only the next
+/// key tells them apart.
+#[test]
+fn an_untoned_group_still_waits_for_the_terminator() {
+    for mode in MODES {
+        assert_eq!(
+            screen_in(Method::Telex, mode, "died"),
+            "đie",
+            "mode={mode:?}"
+        );
+        assert_eq!(
+            screen_in(Method::Telex, mode, "died "),
+            "died ",
+            "mode={mode:?}"
+        );
+    }
+}

@@ -24,6 +24,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   ask, died ra died, thay vì ýe, ák, đie.
 - **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
   task, dusk.
+- **Gõ tiếng Anh bắt đầu bằng y hiện đúng ngay khi đang gõ:** yes ra yes, myself ra myself, thay vì
+  hiện ýe cho tới khi gõ dấu cách.
 - **Enter, Tab và phím di chuyển con trỏ cũng trả từ về đúng phím đã gõ:** gõ yes rồi Enter ra yes,
   không còn thành ýe, giống như khi gõ dấu cách.
 - **Gõ tiếng Anh có phím dấu bị nuốt giữa từ vẫn ra đúng như đã gõ:** girfriend ra girfriend thay vì

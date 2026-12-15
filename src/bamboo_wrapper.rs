@@ -1702,12 +1702,16 @@ fn is_tone_marked(c: char) -> bool {
 /// `mùa` and `của`; `ư` before `o` is a real partial state (`ươi`); and the
 /// `oo` of an English word (`tool`) is a different cluster.
 /// A tone on the first vowel of a cluster that Vietnamese types with a modified
-/// vowel (`củo`, `ủe`, `lìe` from `life`): such a shape is not a word and cannot
-/// become one. Everything else keeps its verdict — `gièm` (tone on the last
-/// vowel), `mùa`/`chào` (tone on the first, which is correct there), and a
-/// modified first vowel, where `ư` + `o` is a real partial state (`ươi`).
+/// vowel (`củo`, `ủe`, `lìe` from `life`, `ýe` from `yes`): such a shape is not a
+/// word and cannot become one. Everything else keeps its verdict — `gièm` (tone
+/// on the last vowel), `mùa`/`chào` (tone on the first, which is correct there),
+/// `thièn` (a real VNI word), and a modified first vowel, where `ư` + `o` is a
+/// real partial state (`ươi`).
 pub(crate) fn has_misplaced_tone(word: &str) -> bool {
-    matches!(tone_cluster(word).as_deref(), Some("uo" | "ue" | "ie"))
+    matches!(
+        tone_cluster(word).as_deref(),
+        Some("uo" | "ue" | "ie" | "ye")
+    )
 }
 
 /// A letter Vietnamese never writes (`w`, `f`, `j`, `z`) surviving literally in
@@ -1840,11 +1844,13 @@ fn tone_cluster(word: &str) -> Option<String> {
         let first = strip_tone_char(cluster[0]);
         // The tone must sit on the first vowel, and that vowel must be the
         // plain letter: a modified one (`ư`) is a real partial state.
-        if first == cluster[0] || !matches!(first, 'u' | 'i') {
+        // `y` counts as well: `ýe` from `yes` is the same misplaced mark, and no
+        // Vietnamese word starts a `ye` cluster with a tone on the `y`.
+        if first == cluster[0] || !matches!(first, 'u' | 'i' | 'y') {
             continue;
         }
         let letters: String = cluster.iter().map(|c| strip_tone_char(*c)).collect();
-        if matches!(letters.as_str(), "uo" | "ue" | "ie") {
+        if matches!(letters.as_str(), "uo" | "ue" | "ie" | "ye") {
             return Some(letters);
         }
     }
