@@ -43,6 +43,8 @@ sections are never edited.
   guru, guest and peru on a space.
 - A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
   end: lists, Backspace, a space stays list instead of lít, in all four display modes.
+- Choosing "Lùi từng phím" for Backspace now walks the keys in Flow too: hasf then Backspace is
+  há, tieengs gives tiêng, instead of ha or tiến as the restore choice did.
 - "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come
   off first and the letters stayed, and now the last character leaves with the mark untouched. Flow
   included.
