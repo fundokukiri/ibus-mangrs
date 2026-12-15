@@ -9,26 +9,25 @@
 
 use super::*;
 
-/// The preedit is the word on screen, so the terminator commits it as it
-/// stands. Both committing modes already did, because they write the word
-/// end to the application and it matched the keys.
+/// The preedit is the word on screen and Flow's application holds it, so the
+/// word end lands what is there as it stands. The two modes that write the
+/// word end to the application already did, because their text matched the
+/// keys.
 #[test]
 fn a_backspace_inside_the_keys_keeps_them_at_the_word_end() {
-    for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
-        assert_eq!(
-            screen_in(Method::Telex, mode, "lists\u{8} "),
-            "list ",
-            "mode={mode:?}"
-        );
+    for mode in MODES {
+        for (script, want) in [
+            ("lists\u{8} ", "list "),
+            ("tests\u{8} ", "test "),
+            ("horses\u{8} ", "horse "),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, script),
+                want,
+                "{script:?} mode={mode:?}"
+            );
+        }
     }
-}
-
-/// Flow commits every key to the application, so its word end still recomposes
-/// what the screen holds and `lists`, one Backspace and a space gives `lít `
-/// there. The rule is asserted on the three modes that agree.
-#[test]
-fn flow_still_recomposes_the_keys_it_kept() {
-    assert_eq!(screen_in(Method::Telex, Mode::Flow, "lists\u{8} "), "lít ");
 }
 
 /// The keys only stand until the next key composes: a vowel after the

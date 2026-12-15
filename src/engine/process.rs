@@ -1676,6 +1676,16 @@ impl Engine {
             return self.uinput_rewrite(&word, Some(c), word.chars().count());
         }
 
+        // A Backspace left the keys in the application and no key composed
+        // since, so the text on screen is the word (`lists` and one Backspace
+        // hold `list`). The terminator lands that text as it stands: the
+        // coalesce writes the terminator alone, so nothing is erased.
+        if self.word_keys_on_screen && !self.tail.is_empty() {
+            let keys = self.tail.clone();
+            let n = keys.chars().count();
+            return self.uinput_rewrite(&keys, Some(c), n);
+        }
+
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
         // Vietnamese syllable (English typing). The raw keys already sit in
         // the application — keep them instead of rewriting the word into a
