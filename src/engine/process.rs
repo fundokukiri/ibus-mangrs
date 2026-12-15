@@ -732,6 +732,25 @@ impl Engine {
     /// `at_word_end` is true only from the word-end paths: the lenient prefix
     /// verdict belongs to a word still being typed, and a vowel group or final
     /// no syllable writes is litter once the word is closed.
+    /// A modifier key still on its way to a vowel shape keeps the composition:
+    /// `ddroo` is `đrô` with its second `o` not applied yet, so that word end
+    /// still has a key to give. A digit counts in the VNI family.
+    fn shape_key_pending(&self) -> bool {
+        let raw = self.wrapper.raw();
+        let mut tail = raw.chars().rev();
+        let last = tail.next().map(|c| c.to_ascii_lowercase());
+        let prev = tail.next().map(|c| c.to_ascii_lowercase());
+        match (prev, last) {
+            (Some(p), Some(l)) => {
+                matches!(
+                    (p, l),
+                    ('o', 'o') | ('a', 'a') | ('e', 'e') | ('a', 'w') | ('o', 'w') | ('u', 'w')
+                ) || l.is_ascii_digit()
+            }
+            _ => false,
+        }
+    }
+
     fn should_auto_restore(
         &self,
         word: &str,
@@ -785,13 +804,13 @@ impl Engine {
             }
             // Plain letters no word begins with are a dead end: `guét`, `gủu`,
             // `pẻu` (guest, guru, peru) can never become Vietnamese, while
-            // `quet` shares the same vowel group and does begin a word. The
-            // mark is what makes such a shape look like a word, three letters
-            // is past the abbreviations (`đc`) and the shape keys are left to
-            // the word end (`ddroo` is on the way to `đrô`).
+            // `quet` shares the same vowel group and does begin a word. Three
+            // letters is past the abbreviations (`đc`), and a modifier key
+            // still on its way to a shape keeps the composition (`ddroo` is on
+            // the way to `đrô`).
             if !at_word_end
                 && !self.wrapper.kept_composition()
-                && crate::bamboo_wrapper::has_tone_marker(word)
+                && !self.shape_key_pending()
                 && word.chars().count() >= 3
                 && !crate::suggest::SuggestTable::begins_a_word(
                     &crate::suggest::SuggestTable::plain_letters(word),
