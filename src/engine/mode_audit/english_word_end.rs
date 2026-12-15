@@ -143,3 +143,42 @@ fn a_group_a_later_key_repairs_waits_for_the_word_end() {
         assert_eq!(screen_in(Method::Telex, mode, "dduo "), "dduo ", "{mode:?}");
     }
 }
+
+/// Enter, Tab and a caret key close the word for the committing modes too: the
+/// shape gives its keys back there exactly as it does on a space, because the
+/// reset now asks the word end the same question. `ýe` then Enter used to stay.
+#[test]
+fn the_keys_come_back_on_enter_and_tab_too() {
+    for mode in MODES {
+        for (script, want) in [
+            ("yes\n", "yes\n"),
+            ("yes\t", "yes\t"),
+            ("yes>", "yes"),
+            ("tiengs\n", "tiengs\n"),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// A word that composes normally is untouched: the reset only rewrites the
+/// shapes a space would give back as keys.
+#[test]
+fn a_valid_word_is_untouched_on_enter_and_tab() {
+    for mode in MODES {
+        assert_eq!(
+            screen_in(Method::Telex, mode, "vieejt\n"),
+            "việt\n",
+            "mode={mode:?}"
+        );
+        assert_eq!(
+            screen_in(Method::Telex, mode, "chaof\t"),
+            "chào\t",
+            "mode={mode:?}"
+        );
+    }
+}

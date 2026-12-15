@@ -2592,6 +2592,30 @@ impl Engine {
             );
             finished.retain(|a| !matches!(a, Action::Forward));
             actions.extend(finished);
+        } else if !pending.is_empty() {
+            // The committing modes write their text key by key, so Enter, Tab
+            // and a caret key left the composed shape on screen where a space
+            // would have given the keys back: `yes` then Enter stayed `ýe`.
+            // The word end answers the same question here, and a word that
+            // needs no rewrite emits nothing.
+            let mode = self.effective_mode();
+            if mode != Mode::Off {
+                let keys = crate::bamboo_wrapper::WordKeys {
+                    raw: self.wrapper.raw().to_string(),
+                    restore: self.wrapper.restore_raw(),
+                };
+                let valid = self.wrapper.is_valid();
+                let valid_prefix = self.wrapper.is_valid_prefix();
+                let candidate = if self.emoji_word {
+                    CandidateEnd::Word
+                } else {
+                    CandidateEnd::None
+                };
+                let mut finished =
+                    self.on_finish(mode, pending.clone(), keys, valid, valid_prefix, candidate);
+                finished.retain(|a| !matches!(a, Action::Forward));
+                actions.extend(finished);
+            }
         }
         actions.extend(self.drop_pending_word(true));
         actions

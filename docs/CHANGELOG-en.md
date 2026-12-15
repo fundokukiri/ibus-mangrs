@@ -28,6 +28,8 @@ sections are never edited.
   stays ask, died stays died, instead of landing as ýe, ák, đie.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
+- Enter, Tab and a caret key give a word its keys back too: yes then Enter stays yes instead of ýe,
+  just like a space.
 - An English word whose mark key a later one replaced still comes back as typed: girfriend stays
   girfriend instead of giriend.
 - A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
