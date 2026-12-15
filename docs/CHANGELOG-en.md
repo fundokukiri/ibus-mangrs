@@ -20,6 +20,8 @@ sections are never edited.
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 - Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
   full stop and a space leaves the whole word intact.
+- Double space becomes a period in Flow too: only Preedit, Surrounding and ForwardBackspace
+  rewrote the pair before, and Flow kept the two spaces.
 - With extended finals on, g, k, nk and h take tones as ng, c and nh: turning it on used to leave
   the raw keys; now nhuwgx gives nhữg, khoks gives khók and minkf gives mìnk.
 - Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before, z & p

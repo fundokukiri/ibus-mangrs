@@ -1779,6 +1779,29 @@ impl Engine {
                 u8::from(self.relay_context()),
             ));
         }
+        // Double space -> ". ": the first space is already on screen; this
+        // key turns it into the period and keeps its own space, as the inline
+        // modes do (`xin  chao` -> `xin. chao`). The space it replaces is
+        // either still in the in-flight word or the landed region before it.
+        if self.double_space_period
+            && c == ' '
+            && word.is_empty()
+            && (self.deletes_allowed() || forwards_delete(mode))
+        {
+            let base = if self.tail.ends_with(' ') {
+                self.tail.clone()
+            } else if self.landed_region.ends_with(' ') {
+                std::mem::take(&mut self.landed_region)
+            } else {
+                String::new()
+            };
+            if base.ends_with(' ') {
+                self.tail = base;
+                let want = format!("{}. ", replace_tail(&self.tail, 1, ""));
+                debug_log::log("key rewrite=double_space");
+                return self.per_key_coalesce(want);
+            }
+        }
         // A key that ends no word of its own (a terminator arriving before the
         // word before it landed) belongs to the parked batch it follows. A
         // rewrite for that empty word alone measured its deletes against the

@@ -1726,6 +1726,7 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
 }
 
 mod backspace_models;
+mod double_space;
 mod english_word_end;
 mod extended_finals;
 mod flow_key_right_after_backspace;
