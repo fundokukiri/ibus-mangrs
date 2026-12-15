@@ -23,7 +23,7 @@ sections are never edited.
 - Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before, z & p
   lets zông, pún, pết and pắk compose, f, j & w lets fưng and juán compose, all four turns on both.
 - Off still writes z and p the Vietnamese way while it does not touch an English word: zậy, zụng,
-  ziết, zưng compose as typed, and pest, pens, zest, zoom stay as typed.
+  ziết, zưng, pưởi, pước compose as typed, and pest, pens, zest, zoom, pết, pình stay as typed.
 - Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
   arrive close together.
 - English typing keeps every letter when a mark key comes back away from its twin: lists stays

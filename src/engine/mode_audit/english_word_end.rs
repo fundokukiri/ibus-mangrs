@@ -366,6 +366,9 @@ fn the_rare_onsets_keep_the_words_no_english_word_collides_with() {
             ("zungj ", "zụng "),
             ("zieets ", "ziết "),
             ("zuwng ", "zưng "),
+            // The p side of the same list: b written with p.
+            ("puowir ", "pưởi "),
+            ("puowcs ", "pước "),
         ] {
             assert_eq!(screen(mode, O::Off, keys), want, "{keys:?} off in {mode:?}");
         }
@@ -374,6 +377,10 @@ fn the_rare_onsets_keep_the_words_no_english_word_collides_with() {
             ("pens ", "pens "),
             ("zest ", "zest "),
             ("zoom ", "zoom "),
+            // p words that collide with an English word: English wins.
+            ("peets ", "peets "),
+            ("pawsk ", "pawsk "),
+            ("pinhf ", "pinhf "),
         ] {
             assert_eq!(screen(mode, O::Off, keys), want, "{keys:?} off in {mode:?}");
         }
