@@ -20,8 +20,8 @@ sections are never edited.
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 - Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
   full stop and a space leaves the whole word intact.
-- Extended onsets is now a list: Off returns z and p to their keys as before, z & p lets zông and
-  pún compose, and all four adds f, j and w (fuwng becomes fưng).
+- Extended onsets is now a list: Off returns z and p to their keys as before, z & p lets zông, pún,
+  pết and pắk compose, and all four adds f, j and w (fuwng becomes fưng).
 - Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
   arrive close together.
 - English typing keeps every letter when a mark key comes back away from its twin: lists stays

@@ -17,7 +17,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Flow không còn mất cả từ khi dấu câu và phím sau nó tới quá nhanh:** gõ chao rồi dấu chấm và
   dấu cách vẫn giữ nguyên cả từ.
 - **Âm đầu mở rộng thành danh sách chọn:** Tắt trả z, p về phím thô như trước; Chỉ z & p ghép
-  zông, pún; Cả z, p, f, j & w ghép thêm f, j, w (fuwng ra fưng).
+  zông, pún, pết, pắk; Cả z, p, f, j & w ghép thêm f, j, w (fuwng ra fưng).
 - **Backspace trong Flow xoá đúng chữ vừa gõ:** bấm sát phím trước không còn xoá lệch sang chữ
   bên cạnh.
 - **Gõ tiếng Anh không còn mất chữ khi phím dấu lặp lại ở chỗ khác:** lists ra lists và a.m. ra

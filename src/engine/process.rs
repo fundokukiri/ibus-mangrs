@@ -759,16 +759,15 @@ impl Engine {
     /// "âm đầu mở rộng" row decides which of them compose: z and p always
     /// allowed there, f, j and w only in `All`. The dead-end rule reads the
     /// syllable table, so it would hand such a word back to its keys (`zông`,
-    /// `pún`, `fưng`). The keys must be the word plus its mark keys only:
-    /// `p` collides with English the most (`perest`, `peest`), so it keeps
-    /// the tighter bound.
+    /// `pún`, `fưng`). The keys must be the word plus its mark keys only: a
+    /// word that also lost letters (`perest` -> `pết`) is not the user
+    /// building a syllable.
     fn extended_onset_word(&self, word: &str, raw: &str) -> bool {
         let Some(first) = word.chars().next() else {
             return false;
         };
         let limit = match first {
-            'p' if self.extended_onsets.keeps_zp() => 1,
-            'z' if self.extended_onsets.keeps_zp() => 2,
+            'p' | 'z' if self.extended_onsets.keeps_zp() => 2,
             'f' | 'j' | 'w' if self.extended_onsets.keeps_fjw() => 2,
             _ => return false,
         };
@@ -790,6 +789,12 @@ impl Engine {
         // streams, and rewriting it at a word break changes letters under the
         // user's finger (`ôooooooo` + space used to become `ooooooooo`).
         if self.wrapper.hold_at_word_end() {
+            return false;
+        }
+        // A word built on an onset the syllable table has no entries for keeps
+        // its syllable: the row says which onsets count, and nothing in the
+        // table can speak for them (`pết`, `pắk`, `zông`).
+        if !self.wrapper.kept_composition() && self.extended_onset_word(word, raw) {
             return false;
         }
         // The engine already wrote this word's raw keys over the composition
@@ -836,7 +841,6 @@ impl Engine {
                 && !self.wrapper.kept_composition()
                 && !self.shape_key_pending()
                 && word.chars().count() >= 3
-                && !self.extended_onset_word(word, raw)
                 && !crate::suggest::SuggestTable::begins_a_word(
                     &crate::suggest::SuggestTable::plain_letters(word),
                 )

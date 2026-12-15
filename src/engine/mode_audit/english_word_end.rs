@@ -309,10 +309,16 @@ fn the_onset_row_picks_which_rare_onsets_compose() {
         // Off: as before the row existed, z and p go back to their keys.
         assert_eq!(screen(mode, O::Off, "zoong "), "zoong ", "{mode:?}");
         assert_eq!(screen(mode, O::Off, "puns "), "puns ", "{mode:?}");
+        assert_eq!(screen(mode, O::Off, "peets "), "peets ", "{mode:?}");
         assert_eq!(screen(mode, O::Off, "fuwng "), "fuwng ", "{mode:?}");
-        // z & p: the loanword onsets compose, f, j and w do not.
+        // z & p: the loanword onsets compose, f, j and w do not. A p word
+        // with a shape key and a tone key is still two keys over its letters
+        // (`peets`, `pawsk`), so the bound counts mark keys, not letters.
         assert_eq!(screen(mode, O::Zp, "zoong "), "zông ", "{mode:?}");
         assert_eq!(screen(mode, O::Zp, "puns "), "pún ", "{mode:?}");
+        assert_eq!(screen(mode, O::Zp, "peets "), "pết ", "{mode:?}");
+        assert_eq!(screen(mode, O::Zp, "pawsk "), "pắk ", "{mode:?}");
+        assert_eq!(screen(mode, O::Zp, "puyeenr "), "puyển ", "{mode:?}");
         assert_eq!(screen(mode, O::Zp, "fuwng "), "fuwng ", "{mode:?}");
         // All four: f, j and w compose too.
         assert_eq!(screen(mode, O::All, "zoong "), "zông ", "{mode:?}");
