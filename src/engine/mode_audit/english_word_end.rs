@@ -265,3 +265,21 @@ fn a_vietnamese_shape_keeps_its_composition() {
         }
     }
 }
+
+/// A word the engine already gave its keys back to keeps them at the
+/// terminator, even when bamboo calls its composed shape a syllable: `perest`
+/// composes to a `pết` the shape check accepts, and Flow's space landed `pết`
+/// under a screen holding `perest`. Preedit still commits the composed shape,
+/// which is what it did before the keys came back mid-word.
+#[test]
+fn the_keys_on_screen_outlast_a_shape_the_check_would_accept() {
+    for mode in [Mode::Surrounding, Mode::Flow, Mode::ForwardBackspace] {
+        for word in ["perest", "peest"] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, &format!("{word} ")),
+                format!("{word} "),
+                "{word} in {mode:?}"
+            );
+        }
+    }
+}

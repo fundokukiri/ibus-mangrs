@@ -1727,6 +1727,20 @@ impl Engine {
             return self.uinput_rewrite(&keys, Some(c), n);
         }
 
+        // A mid-word restore also wrote this word's keys over the
+        // application's text, so the keys are what the user sees: land them
+        // even when the composed word passes the shape check (`perest`
+        // composes to a `pết` bamboo accepts, and the word end kept `pết`).
+        // The tracked text must be the keys themselves: a flag left by an
+        // earlier word must not land a composed word as keys (`buxom`
+        // composed `buõm`, and the space kept it).
+        if self.wrapper.screen_holds_raw_keys() && !self.tail.is_empty() && self.tail == restore_raw
+        {
+            let keys = self.tail.clone();
+            let n = keys.chars().count();
+            return self.uinput_rewrite(&keys, Some(c), n);
+        }
+
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
         // Vietnamese syllable (English typing). The raw keys already sit in
         // the application — keep them instead of rewriting the word into a
