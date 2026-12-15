@@ -1908,7 +1908,16 @@ impl Engine {
         }
 
         if mode == Mode::Preedit && !word.is_empty() {
-            let text = if force_raw { &raw } else { &word };
+            // The preedit holds the keys a Backspace restored, and that is the
+            // word on screen; committing the recomposed `lít` instead rewrote
+            // a word the user never saw. No erase is involved here.
+            let text = if force_raw {
+                &raw
+            } else if self.word_keys_on_screen && !restore_raw.is_empty() {
+                &restore_raw
+            } else {
+                &word
+            };
             actions.push(Action::Commit(encode(self.charset, text)));
         }
         self.tail.clear();
@@ -1922,6 +1931,9 @@ impl Engine {
         if edit.is_empty() {
             return vec![Action::Consumed];
         }
+        // A key typed after the Backspace composes the word again: the screen
+        // is the composition now, not the keys the delete left there.
+        self.word_keys_on_screen = false;
         // The engine finalized the previous word at the 32-slot overflow
         // boundary and the edit is relative to the fresh one-char word it
         // started: land the committed word first, or the delete below would
@@ -2138,6 +2150,7 @@ impl Engine {
         // Backspaces is `us`; recomposing wrote `ú`, which is a different
         // word and not what the press asked for).
         self.wrapper.resync_output_to(&keys);
+        self.word_keys_on_screen = true;
         let text = keys.clone();
         let encoded = encode(self.charset, &text);
         if mode == Mode::Flow {

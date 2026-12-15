@@ -24,6 +24,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   ask, died ra died, thay vì ýe, ák, đie.
 - **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
   task, dusk.
+- **Backspace trong từ mà phím lặp đã trả về phím gốc thì cuối từ giữ đúng chữ đang thấy:** gõ
+  lists, bấm Backspace, gõ dấu cách ra list thay vì lít.
 - **"Xóa từng ký tự" xóa đúng một ký tự với những từ như choác, buýt, yéu:** trước đây dấu bị gỡ
   trước nên chữ còn nguyên, giờ ký tự cuối mất đi và dấu ở lại. Chế độ Flow cũng vậy.
 

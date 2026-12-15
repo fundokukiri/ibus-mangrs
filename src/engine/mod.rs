@@ -221,6 +221,10 @@ pub struct Engine {
     /// True while a preedit string is on screen, so we only send `HidePreedit`
     /// when there is something to hide.
     preedit_visible: bool,
+    /// A Backspace left the raw keys on screen and no key composed since, so
+    /// the text the user sees is those keys and not a syllable built from them
+    /// (`lists`, one Backspace, a space used to commit `lít`).
+    word_keys_on_screen: bool,
     /// `client` from `FocusInId`, e.g. `gtk4-im:chrome`. `None` before the
     /// first focus.
     client: Option<String>,
@@ -728,6 +732,7 @@ impl Engine {
             mode,
             caps: 0,
             preedit_visible: false,
+            word_keys_on_screen: false,
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),

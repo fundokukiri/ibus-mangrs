@@ -28,6 +28,8 @@ sections are never edited.
   stays ask, died stays died, instead of landing as ýe, ák, đie.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
+- A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
+  end: lists, Backspace, a space stays list instead of lít.
 - "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come
   off first and the letters stayed, and now the last character leaves with the mark untouched. Flow
   included.
