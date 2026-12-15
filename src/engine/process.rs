@@ -1481,6 +1481,45 @@ impl Engine {
                 }
             }
         }
+        // A word the last key reverted to its raw keys is not on screen as a
+        // composition: dropping the stray key brings the word back (`tùng` +
+        // 'g' + Backspace is `tùng`, not `tungf`), the whole-char models
+        // included.
+        if matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+        ) && self.wrapper.reverted_live()
+            && !(self.url_word || self.emoji_word)
+            && !self.tail_ends_word
+        {
+            let target = replace_tail(&self.tail, 1, "");
+            let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
+            if in_sync && self.wrapper.backspace().is_some() {
+                if let Some((_, text)) = self.per_key_park.take() {
+                    actions.push(Action::CommitNow(text));
+                }
+                let want = encode(self.charset, &self.wrapper.output());
+                self.tail = target;
+                if want != self.tail {
+                    self.deferred_fix = Some((
+                        Instant::now()
+                            + Duration::from_millis(
+                                self.rule_tuning
+                                    .flow_backspace_restore_delay_ms
+                                    .unwrap_or(self.flow_backspace_restore_delay_ms),
+                            ),
+                        want,
+                    ));
+                    debug_log::log("del mode=per_key fix=reverted");
+                }
+                if !self.wrapper.has_composition() {
+                    self.release_word_mode();
+                }
+                self.note_backspace_forwarded();
+                actions.push(Action::Forward);
+                return actions;
+            }
+        }
         // A tone key is the last raw key and the user asked for the key back
         // (`backspace_tone_follow_style` off): the unikey walk gives the word
         // back without it, so the screen edit is more than the one character

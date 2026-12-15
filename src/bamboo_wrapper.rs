@@ -237,6 +237,11 @@ pub struct BambooWrapper {
     /// word-end auto-restore cannot resurrect the consumed digits. Cleared
     /// with the other per-word flags on word end, reset, recomposition.
     kept_composition: bool,
+    /// The last key made bamboo revert the whole composition to the raw keys
+    /// (`tùng` + 'g' -> `tungfg`). The screen holds the keys, not the word, so
+    /// the whole-character Backspace models recompose what is left instead of
+    /// deleting one character of the raw text (`tungf` -> `tùng`).
+    reverted_live: bool,
     /// True while a word is being composed (raw belongs to it).
     composing: bool,
     /// The text of a word this Backspace stopped composing: the caller has to
@@ -300,6 +305,7 @@ impl BambooWrapper {
             release_seen: false,
             trail_live: false,
             kept_composition: false,
+            reverted_live: false,
             composing: false,
             released: None,
             last_output: String::new(),
@@ -333,6 +339,7 @@ impl BambooWrapper {
             self.undo_in_word = false;
             self.undid_mark = false;
             self.kept_composition = false;
+            self.reverted_live = false;
             self.repeat_watch = None;
             self.composing = false;
             self.pending_commit = None;
@@ -399,6 +406,7 @@ impl BambooWrapper {
         self.undid_mark = false;
         self.abbrev_fixed = false;
         self.kept_composition = false;
+        self.reverted_live = false;
         self.repeat_watch = None;
         self.output_override = None;
         self.last_output.clear();
@@ -780,6 +788,11 @@ impl BambooWrapper {
             return Outcome::PassThrough;
         }
 
+        // Was the word a complete syllable before this key: a revert to the
+        // raw keys from a real word (`tùng` + 'g') is not the same as one
+        // from a half-built shape (`pú` + 'h'). Only the former comes back on
+        // Backspace.
+        let prev_was_word = !self.last_output.is_empty() && self.engine.is_valid_word();
         let mut new_output = self.feed_compose(c, true);
         // True when the text below came from a replay of the raw keys rather
         // than from this keystroke: the undo diff then only sees the whole
@@ -984,6 +997,16 @@ impl BambooWrapper {
             }
         }
 
+        // The key made bamboo revert the whole composition to the raw keys
+        // (`tùng` + 'g' -> `tungfg`): the screen holds the keys, not the word.
+        let mut raw_prev = self.raw.clone();
+        raw_prev.pop();
+        self.reverted_live = self.output_override.is_none()
+            && prev_was_word
+            && self.last_output.chars().count() >= 3
+            && new_output == self.raw
+            && !raw_prev.is_empty()
+            && self.last_output != raw_prev;
         if edit.is_empty() {
             // The key is forwarded: the application appends the raw
             // character. Bamboo's own output can lag the raw keys (an undone
@@ -1087,6 +1110,7 @@ impl BambooWrapper {
         // kept composition (`hạo6`) stays with the unikey undo — its digits
         // are literal text, not tone keys. WholeChar is the screen model and
         // applies to every word.
+        let reverted_live = std::mem::take(&mut self.reverted_live);
         let decided = if restore_undone {
             Backspace::Unikey
         } else {
@@ -1096,6 +1120,14 @@ impl BambooWrapper {
                 BackspaceToneConfig::ToneFirst if has_tone_marker(&old) => self
                     .backspace_tone_first(&old)
                     .map_or(Backspace::Unikey, Backspace::Edit),
+                // A word the last key reverted to its raw keys is not on
+                // screen as a composition: dropping the stray key brings the
+                // word back (`tùng` + 'g' + Backspace is `tùng`, not `tungf`).
+                BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+                    if reverted_live =>
+                {
+                    Backspace::Unikey
+                }
                 BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore => {
                     self.backspace_whole_char(&old)
                 }
@@ -1483,6 +1515,12 @@ impl BambooWrapper {
     /// Whether the screen already holds this word's raw keys, so a later mark
     /// key must not recompose them into a shorter word (`tirer` -> `tier`).
     /// The word end asks this after the terminator emptied `raw`.
+    /// The last key reverted the whole composition to its raw keys
+    /// (`tùng` + 'g' -> `tungfg`): the screen holds the keys, not the word.
+    pub fn reverted_live(&self) -> bool {
+        self.reverted_live
+    }
+
     pub fn screen_holds_raw_keys(&self) -> bool {
         self.screen_raw
     }
@@ -1603,6 +1641,7 @@ impl BambooWrapper {
         self.undo_in_word = false;
         self.undid_mark = false;
         self.kept_composition = false;
+        self.reverted_live = false;
         // The repeat detector describes the physical key, not the
         // composition: a reset mid-hold (an untrusted echo report, a focus
         // bounce, a reload) must not turn the next repeat into a fresh word,

@@ -68,3 +68,38 @@ fn the_unikey_walk_gives_the_key_back_in_flow() {
     app.settle();
     assert_eq!(app.screen(), "há");
 }
+
+/// A word the last key reverted to its raw keys (`tùng` + `g` -> `tungfg`)
+/// is not on screen as a composition: Backspace drops the stray key and the
+/// word comes back, in the whole-character models too, which otherwise
+/// delete one character of the raw text.
+#[test]
+fn a_reverted_word_comes_back_on_backspace() {
+    for (name, model, follow) in CHOICES {
+        for mode in MODES {
+            let mut app = new_app_method(Method::Telex, mode, Client::Direct, model, !follow);
+            for c in "tungfg\u{8}".chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "tùng", "{name} in {mode:?}");
+        }
+    }
+    // A half-built shape reverted by its last key is plain text: the
+    // whole-character models delete its character and leave it alone.
+    for (name, model, follow) in CHOICES {
+        if !matches!(model, B::WholeChar | B::WholeCharRestore) {
+            continue;
+        }
+        for mode in MODES {
+            let mut app = new_app_method(Method::Telex, mode, Client::Direct, model, !follow);
+            for c in "push\u{8}".chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "pus", "{name} in {mode:?}");
+        }
+    }
+}
