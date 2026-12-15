@@ -237,7 +237,11 @@ impl Engine {
             // in Preedit (`a  b  c` -> `a. b .c`).
             actions.push(self.delete_action(mode, 1, 2));
             actions.push(Action::Commit(". ".into()));
-            self.tail = replace_tail(&self.tail, 1, ".");
+            // The space is ours now that it travels inside the commit: the
+            // tracked region must hold it, or the next word's edit counts one
+            // character short and erases the space (`  x` gave `.x` in
+            // Surrounding).
+            self.tail = replace_tail(&self.tail, 1, ". ");
             self.note_char('.');
             self.note_char(' ');
             return actions;

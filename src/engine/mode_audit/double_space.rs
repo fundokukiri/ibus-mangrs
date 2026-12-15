@@ -46,6 +46,7 @@ fn the_double_space_row_rewrites_in_every_mode() {
         assert_eq!(typed(mode, true, "xin  chao"), "xin. chao", "{mode:?}");
         assert_eq!(typed(mode, true, "xin  "), "xin. ", "{mode:?}");
         assert_eq!(typed(mode, true, "a  b  c"), "a. b. c", "{mode:?}");
+        assert_eq!(typed(mode, true, "  x"), ". x", "{mode:?}");
         // Off, the two spaces stay.
         assert_eq!(typed(mode, false, "xin  chao"), "xin  chao", "{mode:?}");
         // A space after a sentence end takes no second period.
