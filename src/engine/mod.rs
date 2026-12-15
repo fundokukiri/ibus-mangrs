@@ -356,9 +356,6 @@ pub struct Engine {
     // --- settings, mirrors of the config file ---
     app_rules: Vec<AppRule>,
     auto_restore: bool,
-    /// The user allows f, j, w as onsets, so the dead-end rule must not
-    /// drag those words back to their keys while they are being built.
-    extended_onsets: bool,
     /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
@@ -752,7 +749,6 @@ impl Engine {
             extension_answered: false,
             app_rules: Vec::new(),
             auto_restore: true,
-            extended_onsets: false,
             flow_atomic_rewrite: false,
             em_dash: false,
             auto_capitalize: false,
@@ -935,7 +931,6 @@ impl Engine {
         let experimental = config.experimental_features;
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
-        self.extended_onsets = config.extended_onsets;
         self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
@@ -1868,7 +1863,6 @@ impl Engine {
         self.wrapper
             .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
         self.auto_restore = effective.auto_correct;
-        self.extended_onsets = effective.extended_onsets;
         self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;

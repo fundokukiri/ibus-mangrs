@@ -755,25 +755,6 @@ impl Engine {
         }
     }
 
-    /// A word built on an onset the syllable table has no entries for: z and p
-    /// are Vietnamese onsets in loanwords, and f, j, w are when the user turns
-    /// extended onsets on. The dead-end rule reads the syllable table, so it
-    /// would hand every such word back to its keys (`zông`, `pún`, `fưng`).
-    /// The keys must be the word plus its mark keys only: `p` collides with
-    /// English the most (`perest`, `peest`), so it keeps the tighter bound.
-    fn extended_onset_word(&self, word: &str, raw: &str) -> bool {
-        let Some(first) = word.chars().next() else {
-            return false;
-        };
-        let limit = match first {
-            'p' => 1,
-            'z' => 2,
-            'f' | 'j' | 'w' if self.extended_onsets => 2,
-            _ => return false,
-        };
-        raw.chars().count() <= word.chars().count() + limit
-    }
-
     fn should_auto_restore(
         &self,
         word: &str,
@@ -835,7 +816,6 @@ impl Engine {
                 && !self.wrapper.kept_composition()
                 && !self.shape_key_pending()
                 && word.chars().count() >= 3
-                && !self.extended_onset_word(word, raw)
                 && !crate::suggest::SuggestTable::begins_a_word(
                     &crate::suggest::SuggestTable::plain_letters(word),
                 )

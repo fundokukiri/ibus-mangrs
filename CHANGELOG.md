@@ -25,9 +25,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
   task, dusk.
 - **Từ tiếng Anh mà chữ không mở đầu được từ Việt nào thì trả về phím ngay:** guest ra guest, guru ra
-  guru, dyed ra dyed, perest ra perest, cả lúc gõ lẫn lúc gõ dấu cách, ở cả Preedit.
-- **z và p vẫn ghép tiếng Việt như trước:** zông, zấn, pún, púm giữ nguyên hình đang gõ, không bị trả
-  về phím thô.
+  guru, peru ra peru, dyed ra dyed, perest ra perest, cả lúc gõ lẫn lúc gõ dấu cách, ở cả Preedit.
 - **Gõ tiếng Anh bắt đầu bằng y hiện đúng ngay khi đang gõ:** yes ra yes, myself ra myself, thay vì
   hiện ýe cho tới khi gõ dấu cách.
 - **Enter, Tab và phím di chuyển con trỏ cũng trả từ về đúng phím đã gõ:** gõ yes rồi Enter ra yes,

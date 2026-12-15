@@ -29,10 +29,8 @@ sections are never edited.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
 - An English word whose letters begin no Vietnamese word gives its keys back at once: guest stays
-  guest, guru stays guru, dyed stays dyed, perest stays perest, while typing and at the space, in
-  Preedit too.
-- z and p still compose Vietnamese as before: zông, zấn, pún, púm keep the shape being typed instead
-  of falling back to the raw keys.
+  guest, guru stays guru, peru stays peru, dyed stays dyed, perest stays perest, while typing and at
+  the space, in Preedit too.
 - An English word starting with y shows itself while typing: yes stays yes and myself stays myself,
   instead of holding ýe until a space.
 - Enter, Tab and a caret key give a word its keys back too: yes then Enter stays yes instead of ýe,
