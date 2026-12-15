@@ -20,8 +20,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   ra một gạch dài như các chế độ khác.
 - **Tự viết hoa đầu câu viết hoa cả sau khi Enter:** trước đây Enter xuống dòng xong chữ đầu
   câu sau vẫn thường.
-- **Hai dấu cách thành dấu chấm chạy cả ở Flow:** trước đây chỉ Preedit, Surrounding và
-  ForwardBackspace đổi, Flow vẫn ra hai dấu cách.
+- **Hai dấu cách thành dấu chấm chạy đúng ở cả bốn chế độ:** Flow trước đây vẫn ra hai dấu cách,
+  còn Preedit gõ `a  b  c` ra sai; ba dấu cách giờ ra một dấu chấm rồi hai dấu cách.
 - **Bật Âm cuối mở rộng thì g, k, nk, h nhận dấu như ng, c, nh:** trước đây bật lên vẫn ra
   phím thô, giờ gõ nhuwgx ra nhữg, khoks ra khók, minkf ra mìnk.
 - **Âm đầu mở rộng thành danh sách chọn bốn mục:** Tắt trả z, p, f, j, w về phím thô như trước;

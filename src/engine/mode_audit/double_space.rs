@@ -45,14 +45,43 @@ fn the_double_space_row_rewrites_in_every_mode() {
     for mode in MODES {
         assert_eq!(typed(mode, true, "xin  chao"), "xin. chao", "{mode:?}");
         assert_eq!(typed(mode, true, "xin  "), "xin. ", "{mode:?}");
-        assert_eq!(typed(mode, true, "xin   chao"), "xin.. chao", "{mode:?}");
+        assert_eq!(typed(mode, true, "a  b  c"), "a. b. c", "{mode:?}");
         // Off, the two spaces stay.
         assert_eq!(typed(mode, false, "xin  chao"), "xin  chao", "{mode:?}");
+        // A space after a sentence end takes no second period.
+        assert_eq!(typed(mode, true, "a.  b"), "a.  b", "{mode:?}");
+        assert_eq!(typed(mode, true, "a!  b"), "a!  b", "{mode:?}");
     }
-    // Every mode agrees with Preedit where the screen has room for both
-    // spaces; a leading pair differs elsewhere already, and Flow follows it.
-    for keys in ["xin  chao", "xin  ", "xin   chao", "  x"] {
-        let preedit = typed(Mode::Preedit, true, keys);
-        assert_eq!(typed(Mode::Flow, true, keys), preedit, "{keys:?}");
+}
+
+/// Three spaces are one period and plain spaces: the pair that made the
+/// period does not fire again on a space that already follows one.
+#[test]
+fn a_third_space_stays_a_space() {
+    for mode in MODES {
+        assert_eq!(typed(mode, true, "xin   chao"), "xin.  chao", "{mode:?}");
+    }
+}
+
+/// The period a double space makes starts a sentence: the next word takes the
+/// auto-capitalize its setting asks for.
+#[test]
+fn the_period_a_double_space_makes_starts_a_sentence() {
+    for mode in MODES {
+        let mut app = app(mode, true);
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            backspace_tone: BackspaceToneConfig::WholeChar,
+            double_space_period: true,
+            auto_capitalize: true,
+            ..Config::default()
+        });
+        for c in "a  b  c ".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "a. B. C ", "{mode:?}");
     }
 }

@@ -227,13 +227,19 @@ impl Engine {
             && (self.deletes_allowed() || forwards_delete(mode))
             && c == ' '
             && self.last_char == Some(' ')
+            // The space already after a sentence end (`. `, `! `, `? `) takes
+            // no second period: a triple space is one period and plain spaces.
+            && !self.capitalize_next
         {
             let mut actions = self.hide_if_visible();
-            actions.push(self.delete_action(mode, 1, 1));
-            actions.push(Action::Commit(".".into()));
+            // The space travels with the period: a commit after an injected
+            // delete waits for the echoes, and a forwarded space overtook it
+            // in Preedit (`a  b  c` -> `a. b .c`).
+            actions.push(self.delete_action(mode, 1, 2));
+            actions.push(Action::Commit(". ".into()));
             self.tail = replace_tail(&self.tail, 1, ".");
+            self.note_char('.');
             self.note_char(' ');
-            actions.push(Action::Forward);
             return actions;
         }
 
@@ -1785,7 +1791,8 @@ impl Engine {
         // it.
         if word.is_empty()
             && (self.deletes_allowed() || forwards_delete(mode))
-            && ((self.em_dash && c == '-') || (self.double_space_period && c == ' '))
+            && ((self.em_dash && c == '-')
+                || (self.double_space_period && c == ' ' && !self.capitalize_next))
         {
             let base = if self.tail.ends_with(c) {
                 self.tail.clone()
@@ -1800,6 +1807,12 @@ impl Engine {
                 } else {
                     (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
                 };
+                // The period starts a sentence: the next word is capitalized
+                // like after a typed `. `.
+                if c == ' ' {
+                    self.note_char('.');
+                    self.note_char(' ');
+                }
                 self.tail = base;
                 debug_log::log(&format!("key rewrite={why}"));
                 return self.per_key_coalesce(want);
@@ -2130,6 +2143,12 @@ impl Engine {
             let text = self.preedit_text();
             let cursor = text.chars().count() as u32;
             self.preedit_visible = true;
+            // The screen holds the preedit, not `tail`: `last_char` must
+            // follow what the user sees or the pair rewrites read the space
+            // before the word (`a  b  c`).
+            if let Some(ch) = text.chars().last() {
+                self.note_char(ch);
+            }
             actions.push(Action::UpdatePreedit { text, cursor });
             return actions;
         }

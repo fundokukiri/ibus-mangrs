@@ -24,8 +24,8 @@ sections are never edited.
   as in the other modes.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
   lowercase.
-- Double space becomes a period in Flow too: only Preedit, Surrounding and ForwardBackspace
-  rewrote the pair before, and Flow kept the two spaces.
+- Double space becomes a period in all four modes now: Flow kept the two spaces and Preedit
+  mangled `a  b  c`; three spaces now give one period and plain spaces.
 - With extended finals on, g, k, nk and h take tones as ng, c and nh: turning it on used to leave
   the raw keys; now nhuwgx gives nhữg, khoks gives khók and minkf gives mìnk.
 - Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before, z & p
