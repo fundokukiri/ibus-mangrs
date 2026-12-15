@@ -655,10 +655,12 @@ impl Engine {
         // later one replaced still do not belong in the text.
         let keys = self.wrapper.restore_raw();
         if word == raw && keys != raw {
+            self.preedit_shows_keys = false;
             return keys;
         }
         let valid = self.wrapper.is_valid();
         if let Some(exp) = self.expand_macro(raw, valid) {
+            self.preedit_shows_keys = false;
             return exp;
         }
         if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
@@ -670,8 +672,10 @@ impl Engine {
             // key's edit empty, and a forwarded raw key landed before the
             // preedit (`rguerrilla`).
             self.wrapper.note_screen_raw();
+            self.preedit_shows_keys = true;
             return self.wrapper.restore_raw();
         }
+        self.preedit_shows_keys = false;
         word
     }
 
@@ -1978,7 +1982,9 @@ impl Engine {
             // a word the user never saw. No erase is involved here.
             let text = if force_raw {
                 &raw
-            } else if self.word_keys_on_screen && !restore_raw.is_empty() {
+            } else if (self.word_keys_on_screen || self.preedit_shows_keys)
+                && !restore_raw.is_empty()
+            {
                 &restore_raw
             } else {
                 &word
@@ -1986,6 +1992,7 @@ impl Engine {
             actions.push(Action::Commit(encode(self.charset, text)));
         }
         self.tail.clear();
+        self.preedit_shows_keys = false;
         self.release_word_mode();
         actions.push(Action::Forward);
         actions

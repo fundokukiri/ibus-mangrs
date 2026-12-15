@@ -225,6 +225,10 @@ pub struct Engine {
     /// the text the user sees is those keys and not a syllable built from them
     /// (`lists`, one Backspace, a space used to commit `lít`).
     word_keys_on_screen: bool,
+    /// The preedit shows the raw keys because the mid-word restore put them
+    /// there, so the word end lands them and not the composed shape (`perest`
+    /// showed `perest` and the space landed `pết`).
+    preedit_shows_keys: bool,
     /// `client` from `FocusInId`, e.g. `gtk4-im:chrome`. `None` before the
     /// first focus.
     client: Option<String>,
@@ -733,6 +737,7 @@ impl Engine {
             caps: 0,
             preedit_visible: false,
             word_keys_on_screen: false,
+            preedit_shows_keys: false,
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),
