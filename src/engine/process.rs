@@ -229,7 +229,7 @@ impl Engine {
             && self.last_char == Some(' ')
             // The space already after a sentence end (`. `, `! `, `? `) takes
             // no second period: a triple space is one period and plain spaces.
-            && !self.capitalize_next
+            && !self.sentence_end
         {
             let mut actions = self.hide_if_visible();
             // The space travels with the period: a commit after an injected
@@ -1800,7 +1800,7 @@ impl Engine {
         if word.is_empty()
             && (self.deletes_allowed() || forwards_delete(mode))
             && ((self.em_dash && c == '-')
-                || (self.double_space_period && c == ' ' && !self.capitalize_next))
+                || (self.double_space_period && c == ' ' && !self.sentence_end))
         {
             let base = if self.tail.ends_with(c) {
                 self.tail.clone()

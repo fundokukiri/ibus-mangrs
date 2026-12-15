@@ -246,6 +246,11 @@ pub struct Engine {
     /// True while the next word starts a sentence (after `.`, `!`, `?`,
     /// Enter — spaces in between keep the flag).
     capitalize_next: bool,
+    /// True while the character before the last space ends a sentence (`.`,
+    /// `!`, `?`): the double space rule does not add a second period there.
+    /// Separate from `capitalize_next` so Enter starts a sentence for
+    /// capitalization without changing the double space rule.
+    sentence_end: bool,
     /// The word that just started begins a sentence. The uinput modes only
     /// see the finished word, so the decision is taken at the first key.
     cap_word: bool,
@@ -824,6 +829,7 @@ impl Engine {
             burst_start: None,
             burst_count: 0,
             capitalize_next: false,
+            sentence_end: false,
             cap_word: false,
             backspace_interval_ms: 5,
             post_delay_ms: 10,
@@ -1711,9 +1717,19 @@ impl Engine {
     fn note_char(&mut self, c: char) {
         self.last_char = Some(c);
         match c {
-            '.' | '!' | '?' | '\n' | '\r' => self.capitalize_next = true,
+            '.' | '!' | '?' => {
+                self.capitalize_next = true;
+                self.sentence_end = true;
+            }
+            '\n' | '\r' => {
+                self.capitalize_next = true;
+                self.sentence_end = false;
+            }
             ' ' | '\t' => {}
-            _ => self.capitalize_next = false,
+            _ => {
+                self.capitalize_next = false;
+                self.sentence_end = false;
+            }
         }
     }
 
@@ -2290,6 +2306,7 @@ impl Engine {
         self.last_char = self.tail.chars().last();
         self.tail_ends_word = false;
         self.capitalize_next = false;
+        self.sentence_end = false;
         // The deleted character invalidates pending URL evidence too.
         self.scheme_pending = false;
         self.www_pending = false;

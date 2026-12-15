@@ -5,12 +5,17 @@
 use super::*;
 
 fn app(mode: Mode, double_space: bool) -> App {
+    app_caps(mode, double_space, false)
+}
+
+fn app_caps(mode: Mode, double_space: bool, auto_capitalize: bool) -> App {
     let mut e = Engine::new(Method::Telex, mode);
     e.apply_config(&Config {
         method: method_config(Method::Telex),
         mode: mode.into(),
         backspace_tone: BackspaceToneConfig::WholeChar,
         double_space_period: double_space,
+        auto_capitalize,
         ..Config::default()
     });
     e.set_client(Some("gtk4-im:test".into()));
@@ -31,8 +36,16 @@ fn app(mode: Mode, double_space: bool) -> App {
 }
 
 fn typed(mode: Mode, double_space: bool, keys: &str) -> String {
-    let mut app = app(mode, double_space);
+    typed_caps(mode, double_space, false, keys)
+}
+
+fn typed_caps(mode: Mode, double_space: bool, auto_capitalize: bool, keys: &str) -> String {
+    let mut app = app_caps(mode, double_space, auto_capitalize);
     for c in keys.chars() {
+        if c == '\n' {
+            app.key(Key::Enter);
+            continue;
+        }
         app.key(script_key(c));
         after_key(&mut app, Pace::Slow, c);
     }
@@ -84,5 +97,35 @@ fn the_period_a_double_space_makes_starts_a_sentence() {
         }
         app.settle();
         assert_eq!(app.screen(), "a. B. C ", "{mode:?}");
+    }
+}
+
+/// The double space rule's own state is separate from the capitalize switch:
+/// a space after `.` or `!` takes no second period with the switch either
+/// way, and Enter does not arm that rule at all (so two spaces after Enter
+/// still give the period they gave before auto-capitalize existed).
+#[test]
+fn the_double_space_rule_ignores_the_capitalize_switch() {
+    for mode in MODES {
+        assert_eq!(
+            typed_caps(mode, true, false, "a.  b"),
+            "a.  b",
+            "off: {mode:?}"
+        );
+        assert_eq!(
+            typed_caps(mode, true, true, "a.  b"),
+            "a.  B",
+            "on: {mode:?}"
+        );
+        assert_eq!(
+            typed_caps(mode, true, false, "\n  x"),
+            "\n. x",
+            "off: {mode:?}"
+        );
+        assert_eq!(
+            typed_caps(mode, true, true, "\n  x"),
+            "\n. X",
+            "on: {mode:?}"
+        );
     }
 }
