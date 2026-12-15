@@ -1485,10 +1485,8 @@ impl Engine {
         // composition: dropping the stray key brings the word back (`tùng` +
         // 'g' + Backspace is `tùng`, not `tungf`), the whole-char models
         // included.
-        if matches!(
-            self.backspace_tone,
-            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
-        ) && self.wrapper.reverted_live()
+        if matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+            && self.wrapper.reverted_live()
             && !(self.url_word || self.emoji_word)
             && !self.tail_ends_word
         {

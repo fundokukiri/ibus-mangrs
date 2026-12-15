@@ -1123,11 +1123,8 @@ impl BambooWrapper {
                 // A word the last key reverted to its raw keys is not on
                 // screen as a composition: dropping the stray key brings the
                 // word back (`tùng` + 'g' + Backspace is `tùng`, not `tungf`).
-                BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
-                    if reverted_live =>
-                {
-                    Backspace::Unikey
-                }
+                // "Xóa từng ký tự" keeps deleting the raw character.
+                BackspaceToneConfig::WholeCharRestore if reverted_live => Backspace::Unikey,
                 BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore => {
                     self.backspace_whole_char(&old)
                 }

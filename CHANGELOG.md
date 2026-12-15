@@ -41,7 +41,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Backspace trong từ mà phím lặp đã trả về phím gốc thì cuối từ giữ đúng chữ đang thấy:** gõ
   lists, bấm Backspace, gõ dấu cách ra list thay vì lít, đúng ở cả bốn chế độ hiển thị.
 - **Từ bị chuyển thành phím thô rồi bấm Backspace thì từ trở lại:** gõ tùng rồi g, ra tungfg, bấm
-  Backspace ra tùng ở mọi kiểu xoá dấu, cả Xóa & nhả phím, Xóa & hoàn dấu, Xóa đầy đủ.
+  Backspace ra tùng. Đúng cho Xóa & nhả phím, Xóa & hoàn dấu và Xóa đầy đủ.
 - **Chọn Lùi từng phím cho Backspace thì Flow cũng lùi từng phím:** hasf rồi Backspace ra há,
   tieengs ra tiêng, không còn ra ha hay tiến như kiểu Xóa & hoàn dấu.
 - **"Xóa từng ký tự" xóa đúng một ký tự với những từ như choác, buýt, yéu:** trước đây dấu bị gỡ
