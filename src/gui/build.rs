@@ -559,7 +559,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         extended_onsets,
         "tips.extended_onsets",
-        "Chọn âm đầu nào được ghép tiếng Việt: tắt thì z, p bị trả về phím thô như trước, chỉ z & p thì zông, pún ghép được, cả bốn thì thêm f, j, w."
+        "Chọn âm đầu nào được ghép tiếng Việt: tắt thì z, p, f, j, w đều về phím thô, chỉ z & p thì zông, pún ghép được, chỉ f, j & w thì fuwng, juans ghép được, cả bốn thì cả hai."
     );
     tip!(
         abbrev,

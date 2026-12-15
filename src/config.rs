@@ -798,12 +798,14 @@ pub enum AutocompleteFix {
 
 /// The "âm đầu mở rộng" row: which rare onsets count as Vietnamese.
 /// `Off` is the shipped behaviour (no z or p word composes, f, j, w never
-/// start a syllable), `Zp` lets z and p start one, `All` adds f, j, w.
+/// start a syllable), `Zp` lets z and p start one, `Fjw` lets f, j and w
+/// through bamboo-core's extended onsets, and `All` turns both on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ExtendedOnsetsConfig {
     #[default]
     Off,
     Zp,
+    Fjw,
     All,
 }
 
@@ -812,6 +814,7 @@ impl ExtendedOnsetsConfig {
         match self {
             Self::Off => "off",
             Self::Zp => "zp",
+            Self::Fjw => "fjw",
             Self::All => "all",
         }
     }
@@ -820,6 +823,7 @@ impl ExtendedOnsetsConfig {
         match value {
             "off" => Some(Self::Off),
             "zp" => Some(Self::Zp),
+            "fjw" => Some(Self::Fjw),
             "all" => Some(Self::All),
             _ => None,
         }
@@ -827,7 +831,7 @@ impl ExtendedOnsetsConfig {
 
     /// bamboo-core only knows f, j and w, and only as a bool.
     pub fn bamboo_onsets(self) -> bool {
-        matches!(self, Self::All)
+        self.keeps_fjw()
     }
 
     /// Whether a z or p word keeps its syllable past the dead-end rule.
@@ -837,7 +841,7 @@ impl ExtendedOnsetsConfig {
 
     /// Whether an f, j or w word keeps its syllable past the dead-end rule.
     pub fn keeps_fjw(self) -> bool {
-        matches!(self, Self::All)
+        matches!(self, Self::Fjw | Self::All)
     }
 }
 
@@ -859,7 +863,7 @@ impl<'de> Deserialize<'de> for ExtendedOnsetsConfig {
             }
             fn visit_bool<E>(self, on: bool) -> Result<Self::Value, E> {
                 Ok(if on {
-                    ExtendedOnsetsConfig::All
+                    ExtendedOnsetsConfig::Fjw
                 } else {
                     ExtendedOnsetsConfig::Off
                 })
@@ -2337,10 +2341,16 @@ children = ["preedit", "flow"]
         let c: Config = toml::from_str("extended_onsets = \"all\"").unwrap();
         assert!(c.bamboo_config().extended_onsets);
         assert!(c.extended_onsets.keeps_zp() && c.extended_onsets.keeps_fjw());
+        // The f, j, w entry on its own: bamboo composes them, z and p stay out.
+        let c: Config = toml::from_str("extended_onsets = \"fjw\"").unwrap();
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Fjw);
+        assert!(c.bamboo_config().extended_onsets);
+        assert!(!c.extended_onsets.keeps_zp());
+        assert!(c.extended_onsets.keeps_fjw());
         // A file saved while the row was a switch keeps its meaning: true
-        // meant the f, j, w side, so it reads as the fullest entry.
+        // meant the f, j, w side, which is now its own entry.
         let c: Config = toml::from_str("extended_onsets = true").unwrap();
-        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::All);
+        assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Fjw);
         assert!(c.bamboo_config().extended_onsets);
         let c: Config = toml::from_str("extended_onsets = false").unwrap();
         assert_eq!(c.extended_onsets, ExtendedOnsetsConfig::Off);

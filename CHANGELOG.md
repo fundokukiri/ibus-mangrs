@@ -16,8 +16,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   nguyên như đã gõ, ở VNI, Telex VNI và Telex VNI VIQR.
 - **Flow không còn mất cả từ khi dấu câu và phím sau nó tới quá nhanh:** gõ chao rồi dấu chấm và
   dấu cách vẫn giữ nguyên cả từ.
-- **Âm đầu mở rộng thành danh sách chọn:** Tắt trả z, p về phím thô như trước; Chỉ z & p ghép
-  zông, pún, pết, pắk; Cả z, p, f, j & w ghép thêm f, j, w (fuwng ra fưng).
+- **Âm đầu mở rộng thành danh sách chọn bốn mục:** Tắt trả z, p, f, j, w về phím thô như trước;
+  Chỉ z & p ghép zông, pún, pết, pắk; Chỉ f, j & w ghép fưng, juán; Cả bốn ghép cả hai.
 - **Backspace trong Flow xoá đúng chữ vừa gõ:** bấm sát phím trước không còn xoá lệch sang chữ
   bên cạnh.
 - **Gõ tiếng Anh không còn mất chữ khi phím dấu lặp lại ở chỗ khác:** lists ra lists và a.m. ra

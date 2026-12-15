@@ -1203,17 +1203,19 @@ mod sweep {
                 merged.extended_finals |= cb.extended_finals;
                 // The widest of the two rows wins, the way the bool merge
                 // below does for the switches.
-                merged.extended_onsets = match (merged.extended_onsets, cb.extended_onsets) {
-                    (crate::config::ExtendedOnsetsConfig::All, _)
-                    | (_, crate::config::ExtendedOnsetsConfig::All) => {
-                        crate::config::ExtendedOnsetsConfig::All
-                    }
-                    (crate::config::ExtendedOnsetsConfig::Zp, _)
-                    | (_, crate::config::ExtendedOnsetsConfig::Zp) => {
-                        crate::config::ExtendedOnsetsConfig::Zp
-                    }
-                    _ => crate::config::ExtendedOnsetsConfig::Off,
-                };
+                // The two sides of the row are independent, so the merge
+                // keeps each one on when either config has it.
+                {
+                    use crate::config::ExtendedOnsetsConfig as O;
+                    let z = merged.extended_onsets.keeps_zp() || cb.extended_onsets.keeps_zp();
+                    let f = merged.extended_onsets.keeps_fjw() || cb.extended_onsets.keeps_fjw();
+                    merged.extended_onsets = match (z, f) {
+                        (true, true) => O::All,
+                        (true, false) => O::Zp,
+                        (false, true) => O::Fjw,
+                        (false, false) => O::Off,
+                    };
+                }
                 merged.bypass_url |= cb.bypass_url;
                 merged.abbreviations |= cb.abbreviations;
                 merged.experimental_features = true;

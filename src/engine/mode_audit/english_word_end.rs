@@ -320,12 +320,17 @@ fn the_onset_row_picks_which_rare_onsets_compose() {
         assert_eq!(screen(mode, O::Zp, "pawsk "), "pắk ", "{mode:?}");
         assert_eq!(screen(mode, O::Zp, "puyeenr "), "puyển ", "{mode:?}");
         assert_eq!(screen(mode, O::Zp, "fuwng "), "fuwng ", "{mode:?}");
+        // f, j and w only: they compose, z and p go back to their keys.
+        assert_eq!(screen(mode, O::Fjw, "fuwng "), "fưng ", "{mode:?}");
+        assert_eq!(screen(mode, O::Fjw, "juans "), "juán ", "{mode:?}");
+        assert_eq!(screen(mode, O::Fjw, "zoong "), "zoong ", "{mode:?}");
+        assert_eq!(screen(mode, O::Fjw, "peets "), "peets ", "{mode:?}");
         // All four: f, j and w compose too.
         assert_eq!(screen(mode, O::All, "zoong "), "zông ", "{mode:?}");
         assert_eq!(screen(mode, O::All, "fuwng "), "fưng ", "{mode:?}");
         assert_eq!(screen(mode, O::All, "juans "), "juán ", "{mode:?}");
         // And the English words stay as typed in every row.
-        for onsets in [O::Off, O::Zp, O::All] {
+        for onsets in [O::Off, O::Zp, O::Fjw, O::All] {
             assert_eq!(screen(mode, onsets, "perest "), "perest ", "{mode:?}");
             assert_eq!(screen(mode, onsets, "guest "), "guest ", "{mode:?}");
         }

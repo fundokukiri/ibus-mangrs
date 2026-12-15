@@ -255,10 +255,11 @@ pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
 pub(crate) const ONSET_CHOICES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Chỉ z & p", "z & p only"),
+    ("Chỉ f, j & w", "f, j & w only"),
     ("Cả z, p, f, j & w", "z, p, f, j & w"),
 ];
 /// The config spellings behind each entry of `ONSET_CHOICES`.
-pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "all"];
+pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "fjw", "all"];
 /// The Backspace tone models as the user meets them: one entry per behaviour
 /// instead of a model plus a second switch. The tone-key flag only moves the
 /// two whole-character models (the mark-first ones ignore it), so those two
@@ -973,7 +974,8 @@ impl Ui {
             .set_selected(match config.extended_onsets {
                 ExtendedOnsetsConfig::Off => 0,
                 ExtendedOnsetsConfig::Zp => 1,
-                ExtendedOnsetsConfig::All => 2,
+                ExtendedOnsetsConfig::Fjw => 2,
+                ExtendedOnsetsConfig::All => 3,
             });
         self.abbrev.set_active(config.abbreviations);
         self.bypass_url.set_active(config.bypass_url);
@@ -1162,7 +1164,8 @@ impl Ui {
         config.extended_finals = self.extended_finals.is_active();
         config.extended_onsets = match self.extended_onsets.selected() {
             1 => ExtendedOnsetsConfig::Zp,
-            2 => ExtendedOnsetsConfig::All,
+            2 => ExtendedOnsetsConfig::Fjw,
+            3 => ExtendedOnsetsConfig::All,
             _ => ExtendedOnsetsConfig::Off,
         };
         config.abbreviations = self.abbrev.is_active();
