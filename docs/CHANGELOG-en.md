@@ -23,7 +23,7 @@ sections are never edited.
 - Em dash works in Flow too: two hyphens stayed two hyphens there and now give one em dash,
   as in the other modes.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
-  lowercase.
+  lowercase. In Flow the capital also shows while typing, a word closed by Enter included.
 - Double space becomes a period in all four modes now: Flow kept the two spaces and Preedit
   mangled `a  b  c`; three spaces now give one period and plain spaces.
 - With extended finals on, g, k, nk and h take tones as ng, c and nh: turning it on used to leave

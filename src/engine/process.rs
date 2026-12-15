@@ -897,14 +897,18 @@ impl Engine {
     /// bamboo transforms internally. The per-key display applies every
     /// composition-changing key immediately through the injected transport;
     /// the word end only lands the terminator.
-    fn process_char_uinput(&mut self, mode: Mode, c: char) -> Vec<Action> {
+    fn process_char_uinput(&mut self, mode: Mode, mut c: char) -> Vec<Action> {
         let mut actions = Vec::new();
-        // Auto-capitalize: the application keeps the raw key, so the capital
-        // can only appear in the word-end rewrite. Decide at the first key —
-        // the per-key `note_char` below clears `capitalize_next` as soon as
-        // the word starts.
+        // Auto-capitalize: the first key of a sentence feeds the letter
+        // capitalized into the composition, as the inline modes do, so the
+        // capital is part of the shown word. Deciding it only at the word end
+        // left a word closed by Enter lowercase: Flow's rewrite is parked and
+        // lands after the newline.
         if !self.wrapper.has_composition() {
             self.cap_word = self.auto_capitalize && self.capitalize_next && c.is_alphabetic();
+            if self.cap_word {
+                c = c.to_uppercase().next().unwrap_or(c);
+            }
             // The previous word's region has landed (its own commit or the
             // batch's) — this word's region starts empty, so the coalesce
             // diffs and erases stay INSIDE the word and can never touch

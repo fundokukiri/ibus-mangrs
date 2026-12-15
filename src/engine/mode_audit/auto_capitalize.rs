@@ -72,3 +72,22 @@ fn a_sentence_end_still_starts_a_capitalized_word() {
         );
     }
 }
+
+/// A word closed by Enter is capitalized too: the capital is in the
+/// composition from the first letter, so Flow's parked rewrite does not have
+/// to land after the newline (`tieengs` Enter gave `tiếng` there before).
+#[test]
+fn a_word_closed_by_enter_is_capitalized_in_every_mode() {
+    for mode in MODES {
+        assert_eq!(
+            typed(mode, true, "chao\ntieengs\nmoi"),
+            "chao\nTiếng\nMoi",
+            "{mode:?}"
+        );
+        // Mid-word the capital is visible while typing, not only at the word
+        // end.
+        assert_eq!(typed(mode, true, "chao. tie"), "chao. Tie", "{mode:?}");
+        // A transformed first letter still capitalizes: `dd` -> `Đ`.
+        assert_eq!(typed(mode, true, "chao. dd "), "chao. Đ ", "{mode:?}");
+    }
+}
