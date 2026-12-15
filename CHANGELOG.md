@@ -24,6 +24,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   ask, died ra died, thay vì ýe, ák, đie.
 - **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
   task, dusk.
+- **Gõ tiếng Anh có phím dấu bị nuốt giữa từ vẫn ra đúng như đã gõ:** girfriend ra girfriend thay vì
+  giriend.
 - **Backspace trong từ mà phím lặp đã trả về phím gốc thì cuối từ giữ đúng chữ đang thấy:** gõ
   lists, bấm Backspace, gõ dấu cách ra list thay vì lít, đúng ở cả bốn chế độ hiển thị.
 - **"Xóa từng ký tự" xóa đúng một ký tự với những từ như choác, buýt, yéu:** trước đây dấu bị gỡ

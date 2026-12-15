@@ -12,15 +12,48 @@ use super::*;
 
 /// Every lowercase word of the machine's list that closed on a group no
 /// syllable writes: the `-ye`/`-ie` tails (`yes`, `diets`, `died`), the `ue`
-/// tail (`guest`), `k` as a final (`ask`), and the `uo`/`eu`/`uu` open tails.
-///
-/// `girfriend` is the one left out: its key is lost mid-word (`giriend`
-/// before any word end), which is not the word-end decision this covers.
-const WORDS: [&str; 37] = [
-    "ask", "bask", "buxom", "buyer", "buyers", "byers", "cask", "deus", "died", "diets", "dyed",
-    "dyer", "dyers", "dyes", "guest", "guru", "guyer", "guyers", "huron", "liens", "lyre", "mask",
-    "myers", "peru", "purest", "pyre", "pyrex", "quiets", "risen", "rufous", "rufus", "siren",
-    "sirens", "task", "truest", "vixen", "yes",
+/// tail (`guest`), `k` as a final (`ask`), the `uo`/`eu`/`uu` open tails, and
+/// `girfriend`, whose `f` and `r` a tone key made redundant while a vowel
+/// followed them.
+const WORDS: [&str; 38] = [
+    "ask",
+    "bask",
+    "buxom",
+    "buyer",
+    "buyers",
+    "byers",
+    "cask",
+    "deus",
+    "died",
+    "diets",
+    "dyed",
+    "dyer",
+    "dyers",
+    "dyes",
+    "girfriend",
+    "guest",
+    "guru",
+    "guyer",
+    "guyers",
+    "huron",
+    "liens",
+    "lyre",
+    "mask",
+    "myers",
+    "peru",
+    "purest",
+    "pyre",
+    "pyrex",
+    "quiets",
+    "risen",
+    "rufous",
+    "rufus",
+    "siren",
+    "sirens",
+    "task",
+    "truest",
+    "vixen",
+    "yes",
 ];
 
 /// The word end gives the raw keys back in every display mode.
