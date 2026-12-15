@@ -1779,26 +1779,29 @@ impl Engine {
                 u8::from(self.relay_context()),
             ));
         }
-        // Double space -> ". ": the first space is already on screen; this
-        // key turns it into the period and keeps its own space, as the inline
-        // modes do (`xin  chao` -> `xin. chao`). The space it replaces is
-        // either still in the in-flight word or the landed region before it.
-        if self.double_space_period
-            && c == ' '
-            && word.is_empty()
+        // Pair rewrites on the terminator, as the inline modes do: `--` ->
+        // `—`, a second space -> `. `. The character the key replaces is
+        // either still in the in-flight word or in the landed region before
+        // it.
+        if word.is_empty()
             && (self.deletes_allowed() || forwards_delete(mode))
+            && ((self.em_dash && c == '-') || (self.double_space_period && c == ' '))
         {
-            let base = if self.tail.ends_with(' ') {
+            let base = if self.tail.ends_with(c) {
                 self.tail.clone()
-            } else if self.landed_region.ends_with(' ') {
+            } else if self.landed_region.ends_with(c) {
                 std::mem::take(&mut self.landed_region)
             } else {
                 String::new()
             };
-            if base.ends_with(' ') {
+            if base.ends_with(c) {
+                let (want, why) = if c == '-' {
+                    (replace_tail(&base, 1, "—"), "em_dash")
+                } else {
+                    (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
+                };
                 self.tail = base;
-                let want = format!("{}. ", replace_tail(&self.tail, 1, ""));
-                debug_log::log("key rewrite=double_space");
+                debug_log::log(&format!("key rewrite={why}"));
                 return self.per_key_coalesce(want);
             }
         }

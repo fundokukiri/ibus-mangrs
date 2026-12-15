@@ -20,6 +20,8 @@ sections are never edited.
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 - Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
   full stop and a space leaves the whole word intact.
+- Em dash works in Flow too: two hyphens stayed two hyphens there and now give one em dash,
+  as in the other modes.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
   lowercase.
 - Double space becomes a period in Flow too: only Preedit, Surrounding and ForwardBackspace
