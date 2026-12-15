@@ -1518,6 +1518,10 @@ impl BambooWrapper {
         self.reverted_live
     }
 
+    pub fn extended_finals(&self) -> bool {
+        self.config.extended_finals
+    }
+
     pub fn screen_holds_raw_keys(&self) -> bool {
         self.screen_raw
     }
@@ -1820,6 +1824,25 @@ pub(crate) fn has_impossible_final(word: &str) -> bool {
         Some((nucleus, final_part)) => impossible_final(&nucleus, &final_part),
         None => false,
     }
+}
+
+/// "Âm cuối mở rộng" lets `g`, `k`, `nk`, `h` stand for the standard finals
+/// `ng`, `c`, `nh`, `nh` (`nhữg` as `những`, `khók` as `khóc`): the checks
+/// below ask whether the word can be Vietnamese, so they read the standard
+/// final when the row is on.
+pub(crate) fn standard_final_word(word: &str) -> String {
+    let Some((_, final_part)) = rhyme_parts(word) else {
+        return word.to_string();
+    };
+    let standard = match final_part.as_str() {
+        "g" => "ng",
+        "k" => "c",
+        "nk" | "h" => "nh",
+        _ => return word.to_string(),
+    };
+    let stem_len = word.chars().count() - final_part.chars().count();
+    let stem: String = word.chars().take(stem_len).collect();
+    format!("{stem}{standard}")
 }
 
 fn impossible_final(nucleus: &str, final_part: &str) -> bool {

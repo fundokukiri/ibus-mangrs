@@ -710,6 +710,13 @@ impl Engine {
         // lenient prefix verdict is not enough here (`uế` is built as `ues`,
         // a tone before the final vowel), so the misplaced-tone branch is
         // narrowed to the `ie` cluster, which no Vietnamese word has.
+        // "Âm cuối mở rộng" finals are the standard ones for every check.
+        let check = if self.wrapper.extended_finals() {
+            crate::bamboo_wrapper::standard_final_word(word)
+        } else {
+            word.to_string()
+        };
+        let word = &check;
         let impossible = !self.wrapper.is_valid_prefix()
             || crate::bamboo_wrapper::has_impossible_tone(word)
             // A tone on a word that also holds a letter Vietnamese never
@@ -797,6 +804,14 @@ impl Engine {
         if !self.wrapper.kept_composition() && self.extended_onset_word(word, raw) {
             return false;
         }
+        // "Âm cuối mở rộng" finals (`g`, `k`, `nk`, `h`) are the standard
+        // ones (`ng`, `c`, `nh`) for every check below, as bamboo reads them.
+        let check = if self.wrapper.extended_finals() {
+            crate::bamboo_wrapper::standard_final_word(word)
+        } else {
+            word.to_string()
+        };
+        let word = check.as_str();
         // The engine already wrote this word's raw keys over the composition
         // (the mid-word restore), so the keys ARE the text: a following mark
         // key that bamboo reads as the undo of a mark recomposes a shorter

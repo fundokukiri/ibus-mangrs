@@ -16,6 +16,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   nguyên như đã gõ, ở VNI, Telex VNI và Telex VNI VIQR.
 - **Flow không còn mất cả từ khi dấu câu và phím sau nó tới quá nhanh:** gõ chao rồi dấu chấm và
   dấu cách vẫn giữ nguyên cả từ.
+- **Bật Âm cuối mở rộng thì g, k, nk, h nhận dấu như ng, c, nh:** trước đây bật lên vẫn ra
+  phím thô, giờ gõ nhuwgx ra nhữg, khoks ra khók, minkf ra mìnk.
 - **Âm đầu mở rộng thành danh sách chọn bốn mục:** Tắt trả z, p, f, j, w về phím thô như trước;
   Chỉ z & p ghép zông, pún, pết, pắk; Chỉ f, j & w ghép fưng, juán; Cả bốn ghép cả hai.
 - **Ở mục Tắt vẫn viết được z, p kiểu tiếng Việt nếu không đụng từ tiếng Anh:** zậy, zụng, ziết,
