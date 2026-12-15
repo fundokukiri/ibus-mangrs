@@ -19,6 +19,11 @@ use std::sync::OnceLock;
 
 const FREQ_DATA: &str = include_str!("../data/vietnamese-freq.dict");
 
+/// z and p syllables the dead-end rule must leave composed: the teen spelling
+/// of the table's syllables minus any whose plain letters start an English
+/// word, so English typing stays clean. One syllable per line.
+const ZP_DATA: &str = include_str!("../data/vietnamese-zp.dict");
+
 /// Completions and corrections lists never grow past this; the strip pages
 /// through the rest. The engine's state-A builder shares the cap so the
 /// emitted list and the pick path stay one list.
@@ -357,7 +362,9 @@ impl SuggestTable {
             let mut all: Vec<String> = FREQ_DATA
                 .lines()
                 .filter_map(|line| line.split_once('\t').map(|(word, _)| word))
-                .map(SuggestTable::plain_letters)
+                .chain(ZP_DATA.lines().filter(|line| !line.starts_with('#')))
+                .map(|word| SuggestTable::plain_letters(word.trim()))
+                .filter(|plain| !plain.is_empty())
                 .collect();
             all.sort_unstable();
             all.dedup();

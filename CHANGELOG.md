@@ -18,6 +18,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   dấu cách vẫn giữ nguyên cả từ.
 - **Âm đầu mở rộng thành danh sách chọn bốn mục:** Tắt trả z, p, f, j, w về phím thô như trước;
   Chỉ z & p ghép zông, pún, pết, pắk; Chỉ f, j & w ghép fưng, juán; Cả bốn ghép cả hai.
+- **Ở mục Tắt vẫn viết được z, p kiểu tiếng Việt nếu không đụng từ tiếng Anh:** zậy, zụng, ziết,
+  zưng ghép như đang gõ, còn pest, pens, zest, zoom vẫn ra đúng như gõ.
 - **Backspace trong Flow xoá đúng chữ vừa gõ:** bấm sát phím trước không còn xoá lệch sang chữ
   bên cạnh.
 - **Gõ tiếng Anh không còn mất chữ khi phím dấu lặp lại ở chỗ khác:** lists ra lists và a.m. ra

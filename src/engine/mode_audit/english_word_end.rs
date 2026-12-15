@@ -336,3 +336,49 @@ fn the_onset_row_picks_which_rare_onsets_compose() {
         }
     }
 }
+
+/// With the onset row off, a z or p word the dead-end rule would hand back
+/// still composes when its letters begin no English word Telex marks:
+/// `zậy`, `zụng`, `ziết` are Vietnamese typing, `pest`, `pens`, `zest`,
+/// `zoom` are English and stay as typed.
+#[test]
+fn the_rare_onsets_keep_the_words_no_english_word_collides_with() {
+    use crate::config::ExtendedOnsetsConfig as O;
+    let screen = |mode: Mode, onsets: O, keys: &str| {
+        let mut app = new_app_onsets(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+            onsets,
+        );
+        for c in keys.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in [Mode::Preedit, Mode::Flow] {
+        for (keys, want) in [
+            ("zaayj ", "zậy "),
+            ("zungj ", "zụng "),
+            ("zieets ", "ziết "),
+            ("zuwng ", "zưng "),
+        ] {
+            assert_eq!(screen(mode, O::Off, keys), want, "{keys:?} off in {mode:?}");
+        }
+        for (keys, want) in [
+            ("pest ", "pest "),
+            ("pens ", "pens "),
+            ("zest ", "zest "),
+            ("zoom ", "zoom "),
+        ] {
+            assert_eq!(screen(mode, O::Off, keys), want, "{keys:?} off in {mode:?}");
+        }
+        // And the row still wins where it says more: zông is out of the
+        // off list (an English word marks zorn), so the row turns it on.
+        assert_eq!(screen(mode, O::Zp, "zoong "), "zông ", "{mode:?}");
+    }
+}
