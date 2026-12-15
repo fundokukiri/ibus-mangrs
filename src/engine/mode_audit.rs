@@ -196,12 +196,26 @@ fn new_app_method(
     tone: BackspaceToneConfig,
     take_back: bool,
 ) -> App {
+    new_app_on(method, mode, client, tone, take_back, false)
+}
+
+/// The same, with extended onsets on or off: f, j and w start a syllable
+/// only when the switch is on.
+fn new_app_on(
+    method: Method,
+    mode: Mode,
+    client: Client,
+    tone: BackspaceToneConfig,
+    take_back: bool,
+    extended_onsets: bool,
+) -> App {
     let mut e = Engine::new(method, mode);
     e.apply_config(&Config {
         method: method_config(method),
         mode: mode.into(),
         backspace_tone: tone,
         backspace_tone_follow_style: !take_back,
+        extended_onsets,
         ..Config::default()
     });
     e.set_client(Some(

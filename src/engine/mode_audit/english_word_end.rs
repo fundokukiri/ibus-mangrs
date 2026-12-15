@@ -224,14 +224,14 @@ fn an_untoned_group_still_waits_for_the_terminator() {
 }
 
 /// English words whose shape no Vietnamese word begins with give their keys
-/// back on the key that creates it, not at the terminator: `guét`, `pẻu`,
-/// `puét`, `đye` and the plain letters under them belong to no word.
+/// back on the key that creates it, not at the terminator: `guét`, `puét`,
+/// `đye` and the plain letters under them belong to no word.
 #[test]
 fn a_shape_no_word_begins_with_gives_its_keys_back_at_once() {
     for mode in MODES {
         for word in [
-            "guest", "guru", "peru", "purest", "truest", "rufus", "quiets", "buyer", "buyers",
-            "dyed", "guyer", "guyers",
+            "guest", "guru", "purest", "truest", "rufus", "quiets", "buyer", "buyers", "dyed",
+            "guyer", "guyers",
         ] {
             assert_eq!(
                 screen_in(Method::Telex, mode, word),
@@ -279,6 +279,82 @@ fn the_keys_on_screen_outlast_a_shape_the_check_would_accept() {
                 format!("{word} "),
                 "{word} in {mode:?}"
             );
+        }
+    }
+}
+
+/// The syllable table has no z or p word, so the dead-end rule would hand
+/// every such word back to its keys. They are Vietnamese onsets in loanwords
+/// and the user types them as Vietnamese: `zông`, `pún` keep their shape
+/// while the keys are the word plus its mark keys only.
+#[test]
+fn a_loanword_onset_keeps_its_syllable() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("zoong ", "zông "),
+            ("zaans ", "zấn "),
+            ("zays ", "záy "),
+            ("puns ", "pún "),
+            ("pums ", "púm "),
+        ] {
+            let mut app = new_app_on(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+                false,
+            );
+            for c in keys.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{keys:?} in {mode:?}");
+        }
+    }
+}
+
+/// With extended onsets on, f, j and w start a syllable and the dead-end rule
+/// leaves those words alone at every length; with the switch off the keys
+/// stay raw.
+#[test]
+fn extended_onsets_keep_their_words_past_two_letters() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("fuwng ", "fưng "),
+            ("juans ", "juán "),
+            ("wungs ", "wúng "),
+        ] {
+            let mut on = new_app_on(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+                true,
+            );
+            for c in keys.chars() {
+                on.key(script_key(c));
+                after_key(&mut on, Pace::Slow, c);
+            }
+            on.settle();
+            assert_eq!(on.screen(), want, "{keys:?} on in {mode:?}");
+
+            let mut off = new_app_on(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+                false,
+            );
+            for c in keys.chars() {
+                off.key(script_key(c));
+                after_key(&mut off, Pace::Slow, c);
+            }
+            off.settle();
+            assert_eq!(off.screen(), keys, "{keys:?} off in {mode:?}");
         }
     }
 }
