@@ -42,3 +42,26 @@ fn a_key_after_the_backspace_composes_again() {
         );
     }
 }
+
+/// The keys mark belongs to the word it was set on. A key typed after it
+/// composes again, and every later word ends as it should: in Flow the mark
+/// used to outlive its word, because that path writes its keys itself and
+/// never cleared it, so one Backspace made every following word end land the
+/// composed text (`lists`, Backspace, then `guru` gave `gủu`).
+#[test]
+fn the_keys_mark_does_not_outlive_its_word() {
+    for mode in MODES {
+        for (script, want) in [
+            ("lists\u{8} guru ", "list guru "),
+            ("lists\u{8} guest ", "list guest "),
+            ("lists\u{8} peru ", "list peru "),
+            ("lists\u{8} lists\u{8} ", "list list "),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, script),
+                want,
+                "{script:?} mode={mode:?}"
+            );
+        }
+    }
+}

@@ -32,6 +32,8 @@ sections are never edited.
   just like a space.
 - An English word whose mark key a later one replaced still comes back as typed: girfriend stays
   girfriend instead of giriend.
+- After one Backspace in Flow, the words that follow end right again: gủu, guét and pẻu come back as
+  guru, guest and peru on a space.
 - A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
   end: lists, Backspace, a space stays list instead of lít, in all four display modes.
 - "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come

@@ -874,6 +874,12 @@ impl Engine {
                 actions
             }
             Outcome::Edit(edit) => {
+                // A key typed here composes the word again: the screen is the
+                // composition now, not the keys a Backspace left on it. The
+                // inline modes clear this in `on_edit`, which this path never
+                // calls, and a stale flag made every later word end land the
+                // composed text (`lists` + Backspace, then `guru` gave `gủu`).
+                self.word_keys_on_screen = false;
                 // The engine finalized the previous word at the 32-slot
                 // overflow boundary: land it the way a word end does (minus
                 // the terminator — the key that arrived starts the next
