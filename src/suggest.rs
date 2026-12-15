@@ -330,6 +330,43 @@ impl SuggestTable {
     /// a tone-mangled spelling (sỏt) is not a row even though its toneless
     /// form matches sót, which is what keeps its shape neighbor sốt
     /// correction-eligible.
+    /// The plain letters a word's sound leaves behind: the tones and the
+    /// vowel shapes both gone (`điê` -> `die`, `người` -> `nguoi`). A typist
+    /// who has not reached the shape keys yet sits on these letters, so
+    /// `điê` passes through `đie`.
+    pub fn plain_letters(text: &str) -> String {
+        toneless(text)
+            .chars()
+            .map(|c| match c {
+                'đ' => 'd',
+                'ă' | 'â' => 'a',
+                'ê' => 'e',
+                'ô' | 'ơ' => 'o',
+                'ư' => 'u',
+                c => c,
+            })
+            .collect()
+    }
+
+    /// Whether some word of the table begins with these plain letters, so a
+    /// typist could still be on the way to one. `die` does (`diêm`, `diều`),
+    /// `guet` does not: no Vietnamese word starts with it.
+    pub fn begins_a_word(plain: &str) -> bool {
+        static PLAIN: OnceLock<Vec<String>> = OnceLock::new();
+        let table = PLAIN.get_or_init(|| {
+            let mut all: Vec<String> = FREQ_DATA
+                .lines()
+                .filter_map(|line| line.split_once('\t').map(|(word, _)| word))
+                .map(SuggestTable::plain_letters)
+                .collect();
+            all.sort_unstable();
+            all.dedup();
+            all
+        });
+        let at = table.partition_point(|key| key.as_str() < plain);
+        table.get(at).is_some_and(|key| key.starts_with(plain))
+    }
+
     pub fn contains(&self, word: &str) -> bool {
         let word = word.to_lowercase();
         let key = toneless(&word);

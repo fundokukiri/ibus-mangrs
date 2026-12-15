@@ -783,6 +783,22 @@ impl Engine {
             {
                 return !self.wrapper.undo_in_word() || !self.wrapper.undo_from_a_repeat();
             }
+            // Plain letters no word begins with are a dead end: `guét`, `gủu`,
+            // `pẻu` (guest, guru, peru) can never become Vietnamese, while
+            // `quet` shares the same vowel group and does begin a word. The
+            // mark is what makes such a shape look like a word, three letters
+            // is past the abbreviations (`đc`) and the shape keys are left to
+            // the word end (`ddroo` is on the way to `đrô`).
+            if !at_word_end
+                && !self.wrapper.kept_composition()
+                && crate::bamboo_wrapper::has_tone_marker(word)
+                && word.chars().count() >= 3
+                && !crate::suggest::SuggestTable::begins_a_word(
+                    &crate::suggest::SuggestTable::plain_letters(word),
+                )
+            {
+                return !self.wrapper.undo_in_word() || !self.wrapper.undo_from_a_repeat();
+            }
             // Closed, a word is kept composed only while its letters can still
             // spell one: `yes` kept `ýe`, `ask` kept `ák`. Mid-word the lenient
             // verdict stands, because an untoned group is still being built

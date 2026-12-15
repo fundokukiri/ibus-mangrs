@@ -28,6 +28,8 @@ sections are never edited.
   stays ask, died stays died, instead of landing as ýe, ák, đie.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
+- An English word whose letters begin no Vietnamese word gives its keys back at once: guest stays
+  guest, guru stays guru, peru stays peru, without waiting for a space.
 - An English word starting with y shows itself while typing: yes stays yes and myself stays myself,
   instead of holding ýe until a space.
 - Enter, Tab and a caret key give a word its keys back too: yes then Enter stays yes instead of ýe,

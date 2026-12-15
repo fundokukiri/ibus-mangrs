@@ -222,3 +222,45 @@ fn an_untoned_group_still_waits_for_the_terminator() {
         );
     }
 }
+
+/// English words whose shape no Vietnamese word begins with give their keys
+/// back on the key that creates it, not at the terminator: the mark lands on
+/// `guét`, `pẻu`, `puét` and the plain letters under it belong to no word.
+#[test]
+fn a_shape_no_word_begins_with_gives_its_keys_back_at_once() {
+    for mode in MODES {
+        for word in [
+            "guest", "guru", "peru", "purest", "truest", "rufus", "quiets", "buyer", "buyers",
+            "guyer", "guyers",
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, word),
+                word,
+                "{word} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// The shapes the rule must leave alone: the abbreviation `đc` is too short,
+/// `đroo` is the key sequence of the name `đrô`, and `quet`, `ddiem`, `ruou`
+/// are on the way to real words.
+#[test]
+fn a_vietnamese_shape_keeps_its_composition() {
+    for mode in MODES {
+        for (script, want) in [
+            ("ddc", "đc"),
+            ("ddroo", "đroo"),
+            ("quet", "quet"),
+            ("ddiem", "điem"),
+            ("ruou", "ruou"),
+            ("quyet", "quyet"),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}
