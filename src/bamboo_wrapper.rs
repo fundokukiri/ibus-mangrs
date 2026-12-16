@@ -472,6 +472,26 @@ impl BambooWrapper {
     /// another (Backspace, the idle-commit re-entry). `timed` marks the
     /// real keystroke path — only it updates the autorepeat detector, so a
     /// replay's instant re-derivation never measures gaps.
+    /// The character fed to bamboo-core for a key. The Microsoft layout
+    /// types the capitals on its shifted digit row (`! @ # $ )` -> Ă Â Ê Ô
+    /// Đ), but bamboo's DFA fast path rebuilds a rule's result from its
+    /// lowercase form and the key's own case, and `!` is not uppercase, so
+    /// every shifted word after the first came out lowercase. Feeding the
+    /// capital directly keeps the case on both paths.
+    fn ms_fed_char(&self, c: char) -> char {
+        if self.method != Method::MsLayout {
+            return c;
+        }
+        match c {
+            '!' => 'Ă',
+            '@' => 'Â',
+            '#' => 'Ê',
+            '$' => 'Ô',
+            ')' => 'Đ',
+            _ => c,
+        }
+    }
+
     fn feed_compose(&mut self, c: char, timed: bool) -> String {
         // The detector runs on real keystrokes only (timed): replays
         // re-feed chars instantly and must not measure gaps. Same char
@@ -532,9 +552,10 @@ impl BambooWrapper {
         // While a kept composition is live, bamboo-core sits in its raw
         // append bypass for this word: the key lands literally on the kept
         // word, and the engine only follows to stay in sync.
+        let fed = self.ms_fed_char(c);
         if self.kept_composition {
             let prev = self.output();
-            let _ = self.engine.process_key_edit(c, Mode::Vietnamese);
+            let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
             if self.engine.just_committed() {
                 return self.resync_after_commit(c, prev);
             }
@@ -544,7 +565,7 @@ impl BambooWrapper {
         }
         let prev = self.output();
         let prev_valid_word = !prev.is_empty() && self.engine.is_valid_word();
-        let _ = self.engine.process_key_edit(c, Mode::Vietnamese);
+        let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
         if self.engine.just_committed() {
             return self.resync_after_commit(c, prev);
         }
@@ -819,7 +840,8 @@ impl BambooWrapper {
             rebuilt = true;
             self.engine.reset();
             for r in self.raw.chars() {
-                let _ = self.engine.process_key_edit(r, Mode::Vietnamese);
+                let fed = self.ms_fed_char(r);
+                let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
             }
             new_output = self.engine.output_str().to_string();
         }
@@ -879,7 +901,8 @@ impl BambooWrapper {
             let app_text = self.last_output.clone();
             self.engine.reset();
             for r in self.raw.chars() {
-                let _ = self.engine.process_key_edit(r, Mode::Vietnamese);
+                let fed = self.ms_fed_char(r);
+                let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
             }
             let rebuilt_text = self.engine.output_str().to_string();
             let retry = self.delta_between(&app_text, &rebuilt_text);

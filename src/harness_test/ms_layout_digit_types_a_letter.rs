@@ -76,6 +76,28 @@ fn a_shifted_digit_capitalizes_inside_a_word() {
     }
 }
 
+/// The shifted capitals keep their case in every word, not only the first:
+/// bamboo's DFA fast path used to rebuild the result from the clause's
+/// lowercase form, so the second `!n` gave `ăn`.
+#[test]
+fn a_shifted_digit_keeps_its_capital_in_every_word() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("!n !n ", "Ăn Ăn "),
+            ("N!NG N!NG ", "NĂNG NĂNG "),
+            ("T!NG8 T!NG8 ", "TẮNG TẮNG "),
+            ("B$NG B$NG ", "BÔNG BÔNG "),
+            (")I )I ", "ĐI ĐI "),
+        ] {
+            assert_eq!(
+                screen_in(Method::MsLayout, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
 /// Right today: a digit marks inside a word as FEATURES documents the layout
 /// (ti3ng8 gives tiếng), and VNI, documented the same way, keeps a digit
 /// that cannot mark.
