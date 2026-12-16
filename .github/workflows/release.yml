@@ -1,0 +1,229 @@
+# Publishing. A `v*` tag is the only thing that starts this workflow, and it
+# runs the gate first by calling the CI workflow itself rather than repeating
+# its steps here.
+#
+# Like test.yml, this file sits outside `.github/workflows/` so the private repo
+# never records a run; the sync copies it into `.github/workflows/release.yml`.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Nothing on a runner competes with the owner's desktop: every core.
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  gate:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    uses: ./.github/workflows/test.yml
+
+  # The cheap guards, on their own runner and in parallel with the build: a tag
+  # that disagrees with Cargo.toml, notes written for another version, or a site
+  # that still advertises the previous release all fail here in seconds instead
+  # of after a full compile.
+  check:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag matches the version
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "tag $want, Cargo.toml $have"
+          [ "$want" = "$have" ]
+
+      # A bump that forgets to rewrite the notes would publish the previous
+      # version's list under this tag; the marker on the first line catches it.
+      - name: The release notes are written for this tag
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=$(sed -n '1s/.*version: *\([0-9.]*\).*/\1/p' .github/release-notes.md)
+          echo "tag $want, notes $have"
+          if [ "$want" != "$have" ]; then
+            echo "::error::.github/release-notes.md still says $have"
+            exit 1
+          fi
+
+      # The bump runs scripts/site-version.sh; a forgotten run leaves the repo
+      # advertising the previous version, and the deployed-JSON check below
+      # would only fail minutes later, after the build.
+      - name: The site source carries this tag
+        run: |
+          # The public repo has no mangrs-site/ (see .publicfilter), so there is
+          # nothing to compare there; the deployed-JSON step below still runs.
+          if [ ! -f mangrs-site/version.json ]; then
+            echo "no site source in this tree, skipping"
+            exit 0
+          fi
+          want=${GITHUB_REF_NAME#v}
+          have=$(sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' mangrs-site/version.json)
+          echo "tag $want, mangrs-site/version.json $have"
+          if [ "$want" != "$have" ]; then
+            echo "::error::mangrs-site/version.json still says $have, run scripts/site-version.sh <tests>"
+            exit 1
+          fi
+
+      # The app looks for a newer release on the website, so a tag the site does
+      # not advertise would tell every installed copy that it is up to date. The
+      # deployed JSON is read, not the source (which is private): that is exactly
+      # what an installed app sees. Cloudflare needs a minute after the push.
+      - name: The site advertises this tag
+        run: |
+          want=${GITHUB_REF_NAME#v}
+          have=""
+          for attempt in 1 2 3 4 5 6; do
+            have=$(curl -fsS -m 10 https://mangrs.fundoku.io.vn/version.json \
+              | sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' || true)
+            echo "attempt $attempt: tag $want, site ${have:-unknown}"
+            [ "$want" = "$have" ] && break
+            sleep 15
+          done
+          if [ "$want" != "$have" ]; then
+            echo "::error::the site still advertises ${have:-nothing}"
+            exit 1
+          fi
+
+  # One binary, built once: every package below lays the same file out in its own
+  # format. This is the only job that compiles the release profile (LTO).
+  build:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libdbus-1-dev pkg-config
+
+      - name: Build
+        run: cargo build --release --features gui
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: target/release/ibus-engine-mangrs
+          if-no-files-found: error
+
+  # One job per package, so a Fedora container pull or a slow Arch-shaped tarball
+  # never holds the others up.
+  packages:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [deb, rpm, tar]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine
+          path: target/release
+
+      - name: Make it executable
+        run: chmod +x target/release/ibus-engine-mangrs
+
+      # dpkg-deb on the runner, rpmbuild in a Fedora container (the runner has
+      # no rpmbuild). The script picks the container engine itself.
+      - name: Distribution package
+        if: matrix.kind != 'tar'
+        run: packaging/build-packages.sh ${{ matrix.kind }} "${GITHUB_REF_NAME#v}" dist
+
+      # install.sh looks for the binary at target/release/: keep the tarball in
+      # that shape so `./scripts/install.sh` works straight from it, which is
+      # what the settings window's own updater runs on Arch. The prediction model
+      # is not attached — install.sh fetches it from its own repository, which
+      # keeps the assets a couple of megabytes instead of 96.
+      - name: Tarball
+        if: matrix.kind == 'tar'
+        run: |
+          name="ibus-mangrs-${GITHUB_REF_NAME}-x86_64-linux"
+          mkdir -p "$name"
+          install -Dm755 target/release/ibus-engine-mangrs "$name/target/release/ibus-engine-mangrs"
+          # PKGBUILD moved to packaging/arch/ with the other distribution files, so the
+          # copy above already carries it.
+          cp -r data docs scripts packaging README.md LICENSE "$name/"
+          rm -rf "$name/data/model"
+          mkdir -p dist
+          tar -czf "dist/$name.tar.gz" "$name"
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.kind }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Debian 12 keeps glibc 2.36 and libadwaita 1.2, so it gets its own build from
+  # a bookworm container, without the GTK settings window. It cannot reuse the
+  # binary above: that one is linked against the runner's newer glibc.
+  debian12:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Debian 12 package
+        run: packaging/build-packages.sh deb-engine "${GITHUB_REF_NAME#v}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-debian12
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.repository == 'fundokukiri/ibus-mangrs'
+    needs: [check, packages, debian12]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: pkg-*
+          merge-multiple: true
+
+      # The window verifies every download against this list before installing
+      # anything, so a release without it cannot update itself — that is the
+      # point, not an oversight.
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.deb *.rpm *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      # Title and body come from the repository, not from this file: the body is
+      # `.github/release-notes.md`, edited once per release with the changes a
+      # user can see. The version marker never reaches the page.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed '/^<!-- version:/d' .github/release-notes.md > notes.md
+          gh release create "v${GITHUB_REF_NAME#v}" dist/* \
+            --title "Release ${GITHUB_REF_NAME}" \
+            --notes-file notes.md
