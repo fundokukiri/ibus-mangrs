@@ -7,10 +7,10 @@ states how discussion works here so that technical debate does not turn personal
 
 ## Communication
 
-- **Talk about behavior, not about people.** Describe what went wrong and the circumstances; do not
+- Talk about behaviour, not about people. Describe what went wrong and the circumstances; do not
   comment on the person who wrote it.
-- **Treat the reporter as a real user.** Anyone reporting a bug has a real problem in their work.
-- **Accept "no".** A proposal may be declined as out of scope; the reason will be stated clearly,
+- Treat the reporter as a real user. Anyone reporting a bug has a real problem in their work.
+- Accept "no". A proposal may be declined as out of scope; the reason will be stated clearly,
   and that is not a judgment of you.
 
 ## Not acceptable
@@ -35,7 +35,7 @@ through the GitHub profile [@fundokukiri](https://github.com/fundokukiri). State
 happened, where (link), who is involved, and what you want. Reports stay confidential within the
 people who need to know in order to act.
 
-**Security vulnerabilities are not covered by this file**; see [SECURITY.md](../SECURITY.md).
+Security vulnerabilities are not covered by this file; see [SECURITY.md](../SECURITY.md).
 
 ## Scope
 

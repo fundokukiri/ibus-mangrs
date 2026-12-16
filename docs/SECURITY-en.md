@@ -4,7 +4,7 @@
 
 MăngRS is an input engine for IBus. By design, the engine observes every key typed in applications
 and can insert text and key events into the active window. This file describes the trust model that
-applies to that position: what the engine is allowed to do, where it is limited, and which channel
+applies to that position: what the engine is allowed to do, where its limits are, and which channel
 users should use to report a vulnerability.
 
 | Question | Answer |
@@ -32,8 +32,7 @@ within about a second.
 | Insert text into a document | IBus CommitText | The focused input context only |
 | Write files | ~/.config/ibus-mangrs/, ~/.cache/ibus-mangrs/, /tmp/mangrs-updater (the waiting package, mode 0700, deleted right after the install), files exported from the settings window | No writes outside these locations |
 
-The libei path on GNOME is present in the code but is never selected automatically, because
-mutter's API keeps the screen-sharing indicator lit and has crashed the shell. The path used in
+The libei path on GNOME is present in the code but is never selected automatically, because it keeps the screen-sharing indicator on and has crashed the shell. The path used in
 practice is the portal, which requests permission on first use. Without libei.so.1 the engine
 still builds and runs normally; only the libei path stays inactive.
 
@@ -46,7 +45,7 @@ operations, triggered by you:
 |---|---|---|
 | Download the prediction model | An HTTPS request in 96 parts to the model repository on GitHub | The model file, verified for exact size of 99,999,854 bytes and SHA-256 before being written to ~/.config/ibus-mangrs/model/ |
 | Check for a new release | GET https://mangrs.fundoku.io.vn/version.json, at most once an hour while the window is open and on each **Kiểm tra ngay** press | A version number; nothing beyond the request is sent |
-| Install a new release | GET of the package and the SHA256SUMS of the corresponding release (the sums are fetched every time) | The package in /tmp/mangrs-updater, with its SHA-256 verified **before installing**; a mismatch aborts the install, and a file that matches is installed again instead of downloaded again |
+| Install a new release | GET of the package and the SHA256SUMS of the corresponding release (the sums are fetched every time) | The package in /tmp/mangrs-updater, with its SHA-256 verified **before installing**; a mismatch aborts the install, and a file whose hash matches is installed again instead of downloaded again |
 
 There is no machine identifier, no telemetry, and no transmission of typed text. The debug log is
 off by default and created with mode 0600. Only the typed-text level can contain what the user
@@ -54,20 +53,18 @@ typed.
 
 ## /dev/uinput access
 
-Rule 70-uinput.rules tags the device uaccess so that systemd-logind grants an ACL to the **active
+Rule 70-uinput.rules marks the device with uaccess so that systemd-logind grants an ACL to the **active
 session's** account and revokes it when the session ends. Access does not go through any user
 group.
 
 Older installs added the user to the input group, which can read every device in /dev/input/event*,
 including while the screen is locked. Current installs remove the user from that group and delete
-any leftover 80-uinput.rules (udev reads every file in rules.d, so the old rule would keep the
-group access alive alongside the new one). The uinput module is loaded at install time and again
+any leftover 80-uinput.rules (udev reads every file in rules.d, so the old rule would keep group access in place alongside the new rule). The uinput module is loaded at install time and again
 on every boot through /etc/modules-load.d/uinput.conf.
 
 The device is opened on demand and retried every two seconds while unavailable, because logind may
 grant the ACL after the engine has started. Without access, Surrounding falls back to protocol
-deletes or forwarded Backspace keys and Flow falls back to Forward Backspace; the failure is never
-silent. On X11, XTest is tried first, so typing does not require the ACL there.
+deletes or forwarded Backspace keys and Flow falls back to Forward Backspace; it never fails without telling you. On X11, XTest is tried first, so typing does not require the ACL there.
 
 ## Accepted residual risks
 
@@ -76,8 +73,7 @@ silent. On X11, XTest is tried first, so typing does not require the ACL there.
 2. **The ACL remains valid while the session is locked.** Injected keys can reach the lock screen
    or a password field. The engine does nothing when no rewrite is required, but the access
    capability exists.
-3. **Rewrites follow focus.** Keys are paced with a gap of a few milliseconds; if focus changes in
-   between, the remaining keys land in the new window. The engine confirms the correct application
+3. **Rewrites follow the selected window.** Keys are paced with a gap of a few milliseconds; if the selected window changes in between, the remaining keys can reach the new window. The engine confirms the correct application
    before rewriting and aborts the rewrite when it cannot be sure.
 4. **A compromised account means a compromised engine.** Configuration, executable and log are all
    user-writable by design.

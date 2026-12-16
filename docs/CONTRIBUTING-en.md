@@ -51,7 +51,7 @@ Open the settings window on its own:
 Installing into the system needs root: sudo ./scripts/install.sh. This script does not download the
 prediction model; the settings window downloads it when you turn that feature on.
 
-Actually tested on **GNOME Wayland**. The X11 path is in the code but has never been run, so a bug
+Only tested on **GNOME Wayland**. The X11 path is in the code but has never been run, so a bug
 report on X11 is new information, not a regression.
 
 ## Before you open a pull request
@@ -71,19 +71,19 @@ Code structure: [ARCHITECTURE-en.md](ARCHITECTURE-en.md).
 
 ## Code principles
 
-- **A bug fix ships with a test that reproduces the bug first.** Write the failing test first, fix
+- A bug fix ships with a test that reproduces the bug first. Write the failing test first, fix
   until it passes, and say in the PR that you reverted the fix to confirm the test goes red.
-- **One logical change per commit.** Conventional Commits, subject line at most 72 characters, body
+- One logical change per commit. Conventional Commits, subject line at most 72 characters, body
   says what users will see change and why.
-- **Code and comments in English**; user documentation in Vietnamese (the -en version where a pair
+- Code and comments in English; user documentation in Vietnamese (the -en version where a pair
   exists).
-- **No panic in the typing path**: one panic in the engine breaks typing across the whole desktop.
-- **The engine knows nothing about D-Bus**: the engine layer must be testable without a daemon;
+- No panic in the typing path: one panic in the engine breaks typing across the whole desktop.
+- The engine knows nothing about D-Bus: the engine layer must be testable without a daemon;
   only the server touches IBus.
-- **Never log what the user types** in the default log.
-- **Adding a new option needs discussion first**: every switch is a combination of behaviors that
+- Never log what the user types in the default log.
+- Adding a new option needs discussion first: every switch is a combination of behaviors that
   must be tested.
-- **Keep changes small**: fix exactly what is broken, no bundled refactors.
+- Keep changes small: fix exactly what is broken, no bundled refactors.
 
 ## What a pull request contains
 
@@ -94,8 +94,7 @@ The template is ready when you open a PR; sections to note:
 - Choose a **change type**, and write Fixes #... if this PR is tied to an issue.
 - State clearly **what was not tested**: which apps, which desktop, X11 or Wayland. For interface
   changes, attach before and after screenshots.
-- If AI helped write part of it, keep the final line Assisted-by: AI. Do not add odd trailers or
-  automatic signatures.
+- If AI helped write part of it, keep the final line Assisted-by: AI. Do not add odd final lines or automatic signatures.
 
 ## License
 

@@ -22,8 +22,7 @@ pull request vào dev. Nhánh không cần sạch tuyệt đối, người duy�
 | Lỗ hổng bảo mật | **Không mở issue**, xem [SECURITY.md](SECURITY.md) |
 | Một đoạn code đã sửa xong | **Pull request** (xem dưới) |
 
-Báo lỗi gõ nên kèm báo cáo từ trang **Gỡ lỗi** (cách lấy ở [README.md](README.md)); thiếu log thì
-phải hỏi lại một vòng mới tái hiện được.
+Báo lỗi gõ nên kèm báo cáo từ trang **Gỡ lỗi** (cách lấy ở [README.md](README.md)); thiếu nhật ký thì phải hỏi lại một vòng mới tái hiện được.
 
 ## Dựng và chạy thử
 
@@ -45,10 +44,10 @@ Mở riêng cửa sổ cài đặt:
 ./target/release/ibus-engine-mangrs -gui
 ```
 
-Cài vào hệ thống cần root: sudo ./scripts/install.sh. Script này không tải model gợi ý từ; cửa sổ
+Cài vào hệ thống cần root: sudo ./scripts/install.sh. Script này không tải mô hình gợi ý từ; cửa sổ
 cài đặt tải khi bạn bật tính năng đó.
 
-Đã thử thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
+Chỉ thử thật trên **GNOME Wayland**. Đường X11 có trong code nhưng chưa từng được chạy, nên báo lỗi
 trên X11 là thông tin mới, không phải hồi quy.
 
 ## Trước khi gửi pull request
@@ -61,35 +60,34 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-./scripts/gui-test.sh mở cửa sổ GTK thật, nên nó dùng display ảo (broadway) chứ không vẽ lên màn
-hình đang dùng. Ghi kết quả vào mô tả pull request.
+./scripts/gui-test.sh mở cửa sổ GTK thật, nên nó dùng màn hình ảo (broadway) thay vì màn hình đang dùng. Ghi kết quả vào mô tả pull request.
 
 Cấu trúc code: [docs/ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md).
 
 ## Nguyên tắc code
 
-- **Sửa lỗi phải kèm test tái hiện lỗi trước.** Viết test đỏ trước, sửa cho xanh, và nói trong PR
+- Sửa lỗi phải kèm test tái hiện lỗi trước. Viết test đỏ trước, sửa cho xanh, và nói trong PR
   rằng bạn đã thử đảo lại bản sửa để thấy test đỏ.
-- **Một thay đổi logic cho một commit.** Conventional Commits, dòng đầu không quá 72 ký tự, phần
+- Một thay đổi logic cho một commit. Conventional Commits, dòng đầu không quá 72 ký tự, phần
   thân nói người dùng thấy gì thay đổi và tại sao.
-- **Code và comment bằng tiếng Anh**; tài liệu người dùng bằng tiếng Việt (bản -en khi có cặp).
-- **Không panic trong đường gõ phím**: một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền.
-- **Bộ gõ không biết tới D-Bus**: phần engine phải test được mà không cần daemon; chỉ server chạm
+- Code và comment bằng tiếng Anh; tài liệu người dùng bằng tiếng Việt (bản -en khi có cặp).
+- Không panic trong đường gõ phím: một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền.
+- Bộ gõ không biết tới D-Bus: phần engine phải test được mà không cần daemon; chỉ server chạm
   IBus.
-- **Không log chữ người dùng gõ** trong nhật ký mặc định.
-- **Thêm tuỳ chọn mới là việc cần bàn trước**: mỗi công tắc là một tổ hợp hành vi phải kiểm.
-- **Giữ thay đổi nhỏ**: sửa đúng chỗ hỏng, đừng refactor kèm theo.
+- Không log chữ người dùng gõ trong nhật ký mặc định.
+- Thêm tuỳ chọn mới là việc cần bàn trước: mỗi công tắc là một tổ hợp hành vi phải kiểm.
+- Giữ thay đổi nhỏ: sửa đúng chỗ hỏng, đừng refactor kèm theo.
 
 ## Nội dung một pull request
 
 Mẫu có sẵn khi bạn mở PR; các mục đáng chú ý:
 
-- Một việc cho một PR, mô tả dưới 800 ký tự, vấn đề trước cách sửa sau; số liệu nào cũng nói đo bằng
+- Một việc cho một PR, mô tả dưới 800 ký tự, nêu vấn đề trước rồi nêu cách sửa sau; số liệu nào cũng nói đo bằng
   cách nào.
 - Chọn **loại thay đổi** và ghi Fixes #… nếu PR gắn với một issue.
 - Nói rõ **cái gì chưa được kiểm**: ứng dụng nào, desktop nào, X11 hay Wayland. Đổi giao diện thì
   dán ảnh trước và sau.
-- Dùng AI để viết thì thêm dòng cuối Assisted-by: AI. Không thêm trailer lạ hay chữ ký tự động.
+- Dùng AI để viết thì thêm dòng cuối Assisted-by: AI. Không thêm dòng cuối lạ hay chữ ký tự động.
 
 ## Giấy phép
 

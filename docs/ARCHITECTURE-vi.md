@@ -27,7 +27,7 @@ server/            D-Bus và giao thức IBus
 Tầng server là chỗ duy nhất biết IBus: nhận sự kiện phím, đọc và ghi preedit, gửi
 DeleteSurroundingText, bơm phím, đọc tên ứng dụng đang focus, và làm mới cấu hình khi tệp đổi.
 
-Tầng engine quyết định nghĩa là gõ phím này thì thành chữ gì. Nó không gọi D-Bus, không mở tệp của
+Tầng engine quyết định một phím gõ thành chữ gì. Nó không gọi D-Bus, không mở tệp của
 người dùng, không bơm phím, chỉ trả về Action. Nhờ vậy toàn bộ logic gõ test được mà không cần
 daemon, và các bảng golden chạy qua đúng đường đó.
 
@@ -41,7 +41,7 @@ sự kiện D-Bus
   → lọc phím, kiểm tra cấu hình có đổi không
   → phím tắt xoay vòng, khớp thì dừng ở đây
   → Engine::process_char
-       → key_mode(): chọn chế độ hiệu lực rồi khoá nó cho cả từ
+       → key_mode(): chọn chế độ hiệu lực rồi giữ cố định chế độ đó cho cả từ
        → verify_surrounding(): đối chiếu chữ app báo với phần đuôi đang tin
        → bamboo_wrapper, rồi Outcome (Edit, Finish, PassThrough)
   → Action
@@ -49,33 +49,30 @@ sự kiện D-Bus
     DeleteSurroundingText, InjectBackspaces, RewriteByBackspace, CommitNow, ForwardBackspaces
 ```
 
-Chế độ hiệu lực được chọn một lần cho mỗi từ rồi giữ tới hết từ, nên đổi cửa sổ giữa chừng không làm
-từ đang gõ đổi cách xử lý.
+Chế độ hiệu lực được chọn một lần cho mỗi từ rồi giữ tới hết từ, nên chuyển cửa sổ giữa chừng không làm từ đang gõ đổi cách xử lý.
 
 ## Năm chế độ, năm hợp đồng
 
 | Chế độ | Hợp đồng | Cần gì | Thiếu thì sao |
 |---|---|---|---|
-| Underline (preedit, mặc định) | chữ hiện ngay tại con trỏ có gạch chân, hết từ thì vào văn bản | client nhận preedit | rơi về Surrounding |
-| Surrounding (surrounding) | mỗi phím vào ngay, phần đuôi viết lại bằng DeleteSurroundingText, đối chiếu với chữ app báo | một transport xoá chạy được | tự chọn: báo cáo ST, bơm phím, hoặc phím Backspace gửi tiếp |
-| Flow (flow) | phím thêm thuần đi thẳng, phím đổi dấu áp dụng ngay thành mini-burst, hết từ thì chốt | một đường chèn phím | rơi về Forward Backspace |
-| Forward Backspace (forwardbackspace) | mỗi phím vào ngay, phần xoá đi bằng phím Backspace gửi qua IBus | chỉ IBus | không rơi về đâu |
+| Gạch chân (preedit, mặc định) | chữ hiện ngay tại con trỏ có gạch chân, hết từ thì vào văn bản | client nhận preedit | rơi về Surrounding |
+| Surrounding (surrounding) | mỗi phím vào ngay, phần đuôi viết lại bằng DeleteSurroundingText, đối chiếu với vùng chữ ứng dụng gửi lên | một transport xoá chạy được | tự chọn: báo cáo ST, bơm phím, hoặc phím Backspace gửi tiếp |
+| Flow (flow) | phím chỉ thêm chữ được gửi thẳng, phím đổi dấu áp dụng ngay thành mini-burst, hết từ thì chốt | một đường chèn phím | rơi về Forward Backspace |
+| Forward Backspace (forwardbackspace) | mỗi phím vào ngay, phần xoá được gửi bằng phím Backspace qua IBus | chỉ IBus | không rơi về đâu |
 | OFF (off) | tắt xử lý tiếng Việt | không cần gì | không có |
 
-## Transport chèn phím
+## Đường chèn phím
 
-Các chế độ cần nhấn phím thật dùng chung một trait tên BackendOps, và cả bốn đường chèn phím bị giới
-hạn trong cùng một danh sách trắng: chỉ Backspace và Delete. Chữ không bao giờ đi qua bơm phím.
+Các chế độ cần nhấn phím thật dùng chung một trait tên BackendOps, và cả bốn đường chèn phím bị giới hạn cùng một danh sách cho phép: chỉ Backspace và Delete. Chữ không bao giờ đi qua đường chèn phím.
 
 | Backend | Dùng ở đâu |
 |---|---|
-| /dev/uinput | mọi nơi, là đường dự phòng phổ quát |
+| /dev/uinput | mọi nơi, là đường dự phòng khi đường khác không dùng được |
 | XTest | phiên X11 (Xorg) |
 | zwp_virtual_keyboard_v1 | Hyprland và compositor wlroots |
 | libei, qua mutter hoặc qua xdg-desktop-portal RemoteDesktop | Wayland khi compositor cho phép |
 
-Backend được chọn một lần cho mỗi phiên. Cái đầu không dùng được thì thử cái tiếp theo và ghi lý do
-vào nhật ký.
+Đường chèn được chọn một lần cho mỗi phiên. Đường đầu không dùng được thì thử đường tiếp theo và ghi lý do vào nhật ký.
 
 ## Cây thư mục
 
@@ -84,30 +81,30 @@ src/
 ├── server/        D-Bus, message filter, menu panel, phím tắt, chọn app, hot-reload
 ├── transport/     trait BackendOps và bốn backend chèn phím
 ├── engine/        máy trạng thái: mod.rs (trạng thái, chọn chế độ), process.rs (đường phím),
-│                  surrounding.rs (báo cáo ST), retone.rs, scoring.rs, adaptive.rs
+│                  surrounding.rs (báo cáo vùng chữ xung quanh), retone.rs, scoring.rs, adaptive.rs
 ├── gui/           cửa sổ GTK4 (feature gui): 13 trang, editor menu, editor luật, picker
 ├── bamboo_wrapper.rs   điểm chạm duy nhất tới bamboo-core
 ├── config.rs      config.toml, dùng chung cho engine và GUI, có bước migrate
-├── appname.rs     tên ứng dụng để viết luật; app_tuning.rs ghi đè theo app
+├── appname.rs     tên ứng dụng để khớp luật; app_tuning.rs ghi đè theo app
 ├── macros.rs      macros.toml; emoji.rs emoji dựng sẵn và emoji.toml của người dùng
-├── predict.rs     model n-gram mmap; suggest.rs bảng gợi ý và cache dựng hàng
+├── predict.rs     mô hình n-gram mmap; suggest.rs bảng gợi ý và cache dựng hàng
 ├── learn.rs       cá nhân hoá theo lần chọn gợi ý
 ├── debug_log.rs   nhật ký ba mức ở ~/.cache/ibus-mangrs/debug.log
 └── golden.rs      bảng golden chạy qua bộ gõ thật, chỉ trong test
 ```
 
-## Bốn quy ước định hình code
+## Bốn quy ước trong code
 
-**Bộ gõ không biết D-Bus.** Mọi thứ cần giao thức nằm ở tầng server, tầng engine chỉ phát Action.
-Đổi lại, test không cần daemon và không cần phiên đồ hoạ.
+Bộ gõ không biết D-Bus. Mọi thứ cần giao thức nằm ở tầng server, tầng engine chỉ phát Action.
+Đổi lại, test không cần daemon và không cần phiên đồ họa.
 
-**Không panic trên đường gõ.** Một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền chứ không chỉ
+Không panic trên đường gõ. Một panic ở bộ gõ làm hỏng việc gõ của cả màn hình nền chứ không chỉ
 một ứng dụng, nên unwrap và expect bị cấm ngoài test.
 
-**Cấu hình nóng.** config.toml được đọc lại trong khoảng một giây, từ ba đường: đường phím, vòng chờ
+Cấu hình nạp lại ngay. config.toml được đọc lại trong khoảng một giây, từ ba đường: đường phím, vòng chờ
 khi rảnh, và lúc đổi cửa sổ. Cả ba đi qua một cửa duy nhất, nên một lần sửa không thể nạp hai lần.
 
-**Nhật ký có ba mức.** Mức mặc định chỉ ghi quyết định như con trỏ, độ dài, kiểu xoá, và không bao
+Nhật ký có ba mức. Mức mặc định chỉ ghi quyết định như con trỏ, độ dài, kiểu xoá, và không bao
 giờ ghi chữ đã gõ. Hai mức còn lại dành cho người tự nguyện bật khi gỡ lỗi. Mỗi dòng mở đầu bằng một
 tag ngắn (st, ins, del, buf, key, ctx, cfg, ext), dòng lỗi mang ok=0, dòng lặp liền nhau được gộp
 kèm rep=N.

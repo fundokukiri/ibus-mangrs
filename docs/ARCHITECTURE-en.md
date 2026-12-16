@@ -59,8 +59,8 @@ middle of a word does not change how the rest of it is handled.
 | Mode | Contract | Needs | Without it |
 |---|---|---|---|
 | Underline (preedit, default) | text shows inline with an underline, commits at word end | client preedit support | falls back to Surrounding |
-| Surrounding (surrounding) | every key commits at once, the tail is rewritten with DeleteSurroundingText and verified against the app's report | a working delete transport | the walk picks one: ST report, key injection, or forwarded Backspace |
-| Flow (flow) | pure-append keys are forwarded, a key that changes a mark applies immediately as a mini-burst, word end commits | a key-injection backend | falls back to Forward Backspace |
+| Surrounding (surrounding) | every key commits at once, the tail is rewritten with DeleteSurroundingText and verified against the app's report | a working delete transport | the engine picks one: surrounding-text report, key injection, or forwarded Backspace |
+| Flow (flow) | keys that only add text are forwarded, a key that changes a mark applies immediately as a mini-burst, word end commits | a key-injection backend | falls back to Forward Backspace |
 | Forward Backspace (forwardbackspace) | every key commits at once, deletions are Backspace key events forwarded through IBus | only IBus | never falls back |
 | OFF (off) | Vietnamese processing off | nothing | none |
 
@@ -71,12 +71,12 @@ limited by the same whitelist: Backspace and Delete only. Text never goes throug
 
 | Backend | Where it runs |
 |---|---|
-| /dev/uinput | everywhere, the universal fallback |
+| /dev/uinput | everywhere, as the fallback when nothing else works |
 | XTest | X11 (Xorg) sessions |
 | zwp_virtual_keyboard_v1 | Hyprland and wlroots compositors |
 | libei, through mutter or through xdg-desktop-portal RemoteDesktop | Wayland where the compositor allows it |
 
-A backend is chosen once per session. If one is unavailable the walk tries the next and logs why.
+A backend is chosen once per session. If one is unavailable the engine tries the next one and logs why.
 
 ## Directory layout
 
@@ -85,11 +85,11 @@ src/
 ├── server/        D-Bus, message filter, panel menu, hotkeys, app picker, hot-reload
 ├── transport/     the BackendOps trait and the four injection backends
 ├── engine/        the state machine: mod.rs (state, mode resolution), process.rs (the key path),
-│                  surrounding.rs (ST reports), retone.rs, scoring.rs, adaptive.rs
+│                  surrounding.rs (surrounding-text reports), retone.rs, scoring.rs, adaptive.rs
 ├── gui/           the GTK4 window (feature gui): 13 pages, menu editor, rule editor, picker
 ├── bamboo_wrapper.rs   the only touch point for bamboo-core
 ├── config.rs      config.toml, shared by engine and GUI, with a migration step
-├── appname.rs     the name an app rule is written with; app_tuning.rs per-app overrides
+├── appname.rs     the name app rules match on; app_tuning.rs per-app overrides
 ├── macros.rs      macros.toml; emoji.rs built-in emoji and the user's emoji.toml
 ├── predict.rs     the mmap'd n-gram model; suggest.rs the suggestion table and its cache
 ├── learn.rs       personalisation from picked candidates
@@ -97,18 +97,18 @@ src/
 └── golden.rs      golden tables through the real engine, test only
 ```
 
-## Four conventions that shape the code
+## Four rules for the code
 
-**The engine does not know D-Bus.** Anything protocol-shaped lives in the server layer, the engine
+The engine does not know D-Bus. Anything protocol-shaped lives in the server layer, the engine
 only emits Action. In return, tests need neither a daemon nor a graphical session.
 
-**No panics on the key path.** A panic in the engine breaks typing for the whole desktop, not just
+No panics on the key path. A panic in the engine breaks typing for the whole desktop, not just
 one application, so unwrap and expect are banned outside tests.
 
-**Configuration is hot.** config.toml is re-read within about a second through three paths: the key
+Configuration reloads live. config.toml is re-read within about a second through three paths: the key
 path, an idle poll, and a focus change. All three share one gate, so one edit cannot load twice.
 
-**The log has three tiers.** The default tier records decisions only, such as caret, length and
+The log has three tiers. The default tier records decisions only, such as caret, length and
 delete style, and never typed text. The other two exist for someone who deliberately turns them on
 while debugging. Every line starts with a short tag (st, ins, del, buf, key, ctx, cfg, ext),
 failures carry ok=0, and consecutive identical lines collapse into rep=N.

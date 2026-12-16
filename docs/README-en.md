@@ -62,7 +62,7 @@ Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
 | ibus-mangrs_1.3.8_amd64.deb | Ubuntu 24.04+, Debian 13+ |
 | ibus-mangrs_1.3.8.bookworm_amd64.deb | Debian 12 |
 | ibus-mangrs-1.3.8-1.x86_64.rpm | Fedora 41+ |
-| ibus-mangrs-v1.3.8-x86_64-linux.tar.gz | Anything else, installed with scripts/install.sh |
+| ibus-mangrs-v1.3.8-x86_64-linux.tar.gz | Other distributions, installed with scripts/install.sh |
 
 Ubuntu / Debian:
 
@@ -76,7 +76,7 @@ Fedora:
 sudo dnf install ./ibus-mangrs-1.3.8-1.x86_64.rpm
 ```
 
-Then, either way:
+Then run:
 
 ```sh
 ibus restart
@@ -134,8 +134,7 @@ ibus restart
 ## After installing
 
 **/dev/uinput permission.** The input method presses real keys through /dev/uinput for applications
-that cannot delete text through IBus; without the permission those applications lose tone marks. The
-installer and the packages handle it. By hand, create /etc/udev/rules.d/70-uinput.rules (a copy
+that cannot delete text through IBus; without the permission those applications lose tone marks. The installer and packages set this up for you. By hand, create /etc/udev/rules.d/70-uinput.rules (a copy
 ships in data/rules/70-uinput.rules):
 
 ```
@@ -171,7 +170,7 @@ curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scri
 
 ## Configuration files
 
-| File | Content |
+| File | Description |
 |---|---|
 | ~/.config/ibus-mangrs/config.toml | Every setting; an edit applies within about a second |
 | ~/.config/ibus-mangrs/macros.toml | Macros, one key=expansion per line, $TIME / $DATE supported |
@@ -197,8 +196,7 @@ A typing bug needs the log; a written description is rarely enough to reproduce 
    switches on the **Advanced settings** page.
 2. Retype the failing text a few times, **keep that application in focus**, then open the settings
    window.
-3. Press **Copy report** on the **Live log** tab. The text is already Markdown: the **Quick check**
-   results, the environment, the config.toml entries that differ from the defaults, and the last 100
+3. Press **Copy report** on the **Live log** tab. The report is already Markdown: the **Quick check** results, the environment, the config.toml entries that differ from the defaults, and the last 100
    log lines.
 4. Paste it into the form at
    <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
@@ -222,7 +220,7 @@ Unsure whether it is a bug, or want to discuss a proposal first:
 - [FEATURES-en.md](FEATURES-en.md): every feature, the five display modes, usage per area.
 - [README.md](../README.md): Vietnamese readme.
 - [SECURITY-en.md](SECURITY-en.md): trust boundary, remaining risks, checking and revoking access.
-- [ARCHITECTURE-en.md](ARCHITECTURE-en.md): how the engine is put together, for people reading code.
+- [ARCHITECTURE-en.md](ARCHITECTURE-en.md): the engine architecture, for people reading code.
 - [Releases](https://github.com/fundokukiri/ibus-mangrs/releases): what changed in each version,
   with the packages and SHA256SUMS.
 - Chrome/Firefox rules on GNOME Wayland need the bundled extension, see data/extension/README.md.

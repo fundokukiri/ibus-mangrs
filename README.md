@@ -112,7 +112,7 @@ sudo dnf install gcc pkgconf-pkg-config ibus dbus-devel gtk4-devel libadwaita-de
 sudo zypper install gcc pkg-config ibus dbus-1-devel gtk4-devel libadwaita-devel desktop-file-utils
 ```
 
-Chưa có Rust thì cài từ <https://rustup.rs>) hoặc:
+Chưa có Rust thì cài từ <https://rustup.rs> hoặc:
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
@@ -127,8 +127,7 @@ ibus restart
 
 ## Sau khi cài
 
-**Quyền /dev/uinput.** Bộ gõ nhấn phím thật qua /dev/uinput cho những app không xoá chữ được qua
-IBus; thiếu quyền thì những app đó không gõ được dấu. Trình cài và gói đã lo phần này. Làm tay thì
+**Quyền /dev/uinput.** Bộ gõ nhấn phím thật qua /dev/uinput cho những ứng dụng không xoá chữ được qua IBus; thiếu quyền thì những ứng dụng đó không gõ được dấu. Trình cài và gói đã lo phần này. Làm tay thì
 tạo /etc/udev/rules.d/70-uinput.rules (mẫu: data/rules/70-uinput.rules):
 
 ```
@@ -150,7 +149,7 @@ input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím c�
 
 ## Bật bộ gõ
 
-1. ibus restart sau mỗi lần cài hoặc nâng cấp binary.
+1. khởi động lại IBus sau mỗi lần cài hoặc nâng cấp tệp thực thi.
 2. **Settings → Keyboard → Input Sources → +** → *Vietnamese* → **MăngRS**, hoặc ibus engine
    ibus-mangrs.
 3. Super+Space đổi nguồn nhập (phím của GNOME); bánh răng cạnh tên bộ gõ mở cửa sổ cài đặt.
@@ -163,12 +162,12 @@ curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scri
 
 ## Tệp cấu hình
 
-| Tệp | Nội dung |
+| Tệp | Mô tả |
 |---|---|
 | ~/.config/ibus-mangrs/config.toml | Toàn bộ cài đặt; sửa xong áp dụng sau khoảng 1 giây |
-| ~/.config/ibus-mangrs/macros.toml | Gõ tắt, mỗi dòng key=chữ thay vào, có $TIME / $DATE |
+| ~/.config/ibus-mangrs/macros.toml | Gõ tắt, mỗi dòng một khoá bằng cụm từ thay thế, có $TIME / $DATE |
 | ~/.config/ibus-mangrs/emoji.toml | Emoji riêng, dạng tên = "ký tự" |
-| ~/.cache/ibus-mangrs/debug.log | Nhật ký gỡ lỗi (khi bật *Chế độ gỡ lỗi*), xoá trắng ở 25 MB |
+| ~/.cache/ibus-mangrs/debug.log | Nhật ký gỡ lỗi (khi bật *Chế độ gỡ lỗi*), xoá hết khi quá 25 MB |
 | ~/.cache/ibus-mangrs/updater.toml | Mốc lần cuối kiểm tra bản mới |
 
 ## Xử lý sự cố
@@ -178,17 +177,17 @@ curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scri
 | Không thấy bộ gõ trong Input Sources | ibus write-cache --system rồi ibus-daemon -drx; kiểm tra /usr/share/ibus/component/mangrs.xml |
 | Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Bộ gõ đang chạy vẫn là bản cũ: ibus restart |
 | Không gõ được dấu trong vài ứng dụng (Sublime, app XWayland) | Thiếu quyền /dev/uinput; kiểm tra bằng getfacl -p /dev/uinput |
-| Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng đè chế độ chung, xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
-| App XIM (JetBrains) hoặc app X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tinh chỉnh* |
+| Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng ghi đè chế độ chung, xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
+| Ứng dụng XIM (JetBrains) hoặc ứng dụng X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tinh chỉnh* |
 
 ## Báo lỗi
 
-Báo lỗi gõ cần kèm nhật ký; mô tả bằng lời thường không đủ để tái hiện.
+Báo lỗi gõ cần kèm nhật ký; mô tả bằng lời thường không đủ để tái hiện lỗi.
 
 1. Mở cửa sổ cài đặt → trang **Gỡ lỗi**. Chưa thấy thì bật một trong ba công tắc ghi nhật ký ở trang
    **Cài đặt nâng cao**.
 2. Gõ lại đúng chỗ lỗi vài lần, **giữ nguyên ứng dụng đó**, rồi mở cửa sổ cài đặt.
-3. Bấm **Sao chép báo cáo** ở tab **Nhật ký trực tiếp**. Nội dung đã là Markdown, gồm kết quả **Kiểm
+3. Bấm **Sao chép báo cáo** ở tab **Nhật ký trực tiếp**. Báo cáo đã ở dạng Markdown, gồm kết quả **Kiểm
    tra nhanh**, môi trường, những mục config.toml khác mặc định và 100 dòng nhật ký cuối.
 4. Dán vào biểu mẫu
    <https://github.com/fundokukiri/ibus-mangrs/issues/new?template=issue-report.yml>.
@@ -212,7 +211,7 @@ Chưa chắc là lỗi, hoặc muốn bàn đề xuất trước:
 - [README-en.md](docs/README-en.md): English readme.
 - [SECURITY.md](SECURITY.md): ranh giới tin cậy, rủi ro còn lại, cách tự kiểm tra và thu hồi quyền
   ([bản tiếng Anh](docs/SECURITY-en.md)).
-- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md): cách bộ gõ ghép lại, dành cho người đọc code.
+- [ARCHITECTURE-vi.md](docs/ARCHITECTURE-vi.md): kiến trúc bộ gõ, dành cho người đọc code.
 - [Bản phát hành](https://github.com/fundokukiri/ibus-mangrs/releases): thay đổi từng bản, gói cài
   và SHA256SUMS.
 - Luật cho Chrome/Firefox trên GNOME Wayland cần extension kèm theo, xem data/extension/README.md.

@@ -2,15 +2,15 @@
 
 **Tiếng Việt** | [English](docs/CODE_OF_CONDUCT-en.md)
 
-MăngRS là dự án cá nhân làm trong thời gian rảnh, nhưng ai góp ý cũng được chào đón. File này nói
+MăngRS là dự án cá nhân làm trong thời gian rảnh, nhưng ai góp ý đều được ghi nhận. File này nói
 cách trao đổi ở đây để việc bàn kỹ thuật không bị kéo sang chuyện cá nhân.
 
 ## Cách trao đổi
 
-- **Nói về hành vi, không nói về người.** Mô tả cái sai và hoàn cảnh nó xảy ra; đừng nhận xét về
+- Nói về hành vi, không nói về người. Mô tả cái sai và hoàn cảnh nó xảy ra; đừng nhận xét về
   người viết.
-- **Coi người hỏi là người dùng thật.** Ai báo lỗi cũng đang gặp chuyện thật trong công việc của họ.
-- **Chấp nhận "không".** Đề xuất có thể bị từ chối vì không hợp phạm vi; lý do sẽ được nói rõ, và
+- Coi người báo lỗi là người dùng thật. Ai báo lỗi cũng đang gặp chuyện thật trong công việc của họ.
+- Chấp nhận "không". Đề xuất có thể bị từ chối vì không hợp phạm vi; lý do sẽ được nói rõ, và
   điều đó không phải đánh giá về bạn.
 
 ## Không chấp nhận
@@ -34,7 +34,7 @@ Việc liên quan tới một người cụ thể thì đừng báo công khai: 
 GitHub [@fundokukiri](https://github.com/fundokukiri). Ghi rõ chuyện gì, ở đâu (link), ai liên quan,
 và bạn muốn điều gì. Báo cáo được giữ kín trong phạm vi những người cần biết để xử lý.
 
-**Lỗ hổng bảo mật không thuộc tệp này**, xem [SECURITY.md](SECURITY.md).
+Lỗ hổng bảo mật không thuộc tệp này, xem [SECURITY.md](SECURITY.md).
 
 ## Phạm vi
 

@@ -12,7 +12,7 @@ sections are never edited.
 
 ### Fixed
 
-- Cancelling a mark with its repeated key and typing on keeps the rest literal: dooomday gives
+- When a mark is cancelled by pressing its key again, the rest of the word stays literal: dooomday gives
   doomday instead of đoomay, booomsday gives boomsday, dooomx gives doomx, ddooomday gives đoomday.
 - The Microsoft layout keeps a digit that ends a word, and the shifted keys type the capitals:
   typing 1. used to give ă., 3.14 gave ê.14, x1 gave xă and N!NG gave N!NG; digits now become
@@ -25,25 +25,24 @@ sections are never edited.
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 - Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
   full stop and a space leaves the whole word intact.
-- Em dash works in Flow too: two hyphens stayed two hyphens there and now give one em dash,
-  as in the other modes.
-- An uppercase English word gives its keys back while typing like a lowercase one: LIFE used to
+- Em dash works in Flow too: two hyphens used to stay as two hyphens in Flow; they now give one em dash, as in the other modes.
+- An uppercase English word gives its keys back while typing it like a lowercase word: LIFE used to
   wait for a space and now returns at once; uppercase PẾT composes like pết.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
   lowercase. In Flow the capital also shows while typing, a word closed by Enter included.
-- Double space becomes a period in all four modes now: Flow kept the two spaces and Preedit
+- Double space becomes a period in every typing mode now: Flow kept the two spaces and Preedit
   mangled `a  b  c`; three spaces now give one period and plain spaces.
 - With extended finals on, g, k, nk and h take tones as ng, c and nh: turning it on used to leave
   the raw keys; now nhuwgx gives nhữg, khoks gives khók and minkf gives mìnk.
 - Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before, z & p
-  lets zông, pún, pết and pắk compose, f, j & w lets fưng and juán compose, all four turns on both.
-- Off still writes z and p the Vietnamese way while it does not touch an English word: zậy, zụng,
+  lets zông, pún, pết and pắk compose, f, j & w lets fưng and juán compose, With both groups on, both sets can take marks.
+- Off still composes words starting with z and p, but it does not touch an English word: zậy, zụng,
   ziết, zưng, pưởi, pước compose as typed, and pest, pens, zest, zoom, pết, pình stay as typed.
 - Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
   arrive close together.
 - English typing keeps every letter when a mark key comes back away from its twin: lists stays
   lists and a.m. stays a.m. instead of losing one character.
-- A closed word that cannot be a Vietnamese syllable gives its raw keys back: yes stays yes, ask
+- A closed word that cannot be a Vietnamese syllable returns the keys as typed: yes stays yes, ask
   stays ask, died stays died, instead of landing as ýe, ák, đie.
 - A word ending on a consonant no Vietnamese syllable closes with comes out right on that key, no
   space needed: ask, mask, task, dusk.
@@ -56,16 +55,15 @@ sections are never edited.
   just like a space.
 - An English word whose mark key a later one replaced still comes back as typed: girfriend stays
   girfriend instead of giriend.
-- After one Backspace in Flow, the words that follow end right again: gủu, guét and pẻu come back as
-  guru, guest and peru on a space.
+- After one Backspace in Flow, the words that follow end right again: gủu, guét and pẻu return to guru, guest and peru at the space.
 - A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
   end: lists, Backspace, a space stays list instead of lít, in all four display modes.
 - A word whose last key fell back to its raw keys comes back on Backspace: tùng, then g, gives
   tungfg, and Backspace gives tùng again. Holds for Xóa & nhả phím, Xóa & hoàn dấu and Xóa đầy đủ.
-- Choosing "Lùi từng phím" for Backspace now walks the keys in Flow too: hasf then Backspace is
+- Choosing "Lùi từng phím" for Backspace now works in Flow too: hasf then Backspace is
   há, tieengs gives tiêng, instead of ha or tiến as the restore choice did.
 - "Delete one character" deletes one character on words like choác, buýt, yéu: the mark used to come
-  off first and the letters stayed, and now the last character leaves with the mark untouched. Flow
+  off first and the letters stayed, and now the last character is deleted along with its mark. Flow
   included.
 
 ## [v1.3.8] - 12/12/2026
