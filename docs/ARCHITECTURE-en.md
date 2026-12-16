@@ -7,6 +7,40 @@ which file to open and which rules the code must keep. User-visible behaviour li
 [FEATURES-en.md](FEATURES-en.md), the trust boundary in [SECURITY-en.md](SECURITY-en.md), and how
 to send a change in [CONTRIBUTING-en.md](CONTRIBUTING-en.md).
 
+## How it works at a glance
+
+```
+application (editor, browser, terminal)
+  |  key event                                  ^  CommitText, UpdatePreeditText,
+  |                                             |  DeleteSurroundingText, injected keys
+  v                                             |
+ibus-daemon (private bus)                       |
+  |  ProcessKeyEvent                            |
+  v                                             |
+ibus-engine-mangrs                              |
+  +-- src/server/ ------------------------------+----------------------------+
+  |     filter -> config reload -> hotkey -> focus/app name -> emit signals  |
+  |        |                                                       ^         |
+  |        v                                                       | Action  |
+  |   src/engine/ (protocol-free)                                  |         |
+  |     mode resolution -> word state -> surrounding verify -> rules         |
+  |        |                                                       |         |
+  |        v                                                       |         |
+  |   bamboo_wrapper.rs --> bamboo-core --> Outcome ---------------+---------+
+  +--------------------------------------------------------------------------+
+        ^
+        |  key, idle poll, FocusIn
+        |
+  settings window (GTK4, same binary) writes config.toml
+```
+
+The application's surrounding-text report travels from the client through
+ibus-daemon to src/server/ and into the engine's verify step. Every Action the engine returns
+becomes one of four outputs: CommitText or UpdatePreeditText and HidePreedit; a protocol
+DeleteSurroundingText; an injected Backspace through uinput, XTest, wlr-virtual-keyboard or
+libei; or forwarded Backspace key events through IBus. The mode chosen for the word decides which
+of those paths is used.
+
 ## What an IBus engine is
 
 ibus-daemon runs ibus-engine-mangrs as a child process of the user. That process owns the bus name

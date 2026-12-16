@@ -7,6 +7,39 @@ giữ những quy tắc nào. Hành vi người dùng thấy nằm ở [FEATURES
 tin cậy ở [SECURITY.md](../SECURITY.md), cách gửi thay đổi ở
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+## Cách hoạt động trong một cái nhìn
+
+```
+ứng dụng (trình soạn, trình duyệt, terminal)
+  |  sự kiện phím                              ^  CommitText, UpdatePreeditText,
+  |                                             |  DeleteSurroundingText, phím chèn
+  v                                             |
+ibus-daemon (bus riêng)                         |
+  |  ProcessKeyEvent                            |
+  v                                             |
+ibus-engine-mangrs                              |
+  +-- src/server/ ------------------------------+----------------------------+
+  |     lọc -> nạp cấu hình -> phím tắt -> focus/tên app -> phát signal      |
+  |        |                                                       ^         |
+  |        v                                                       | Action  |
+  |   src/engine/ (không biết giao thức)                          |         |
+  |     chọn chế độ -> trạng thái từ -> đối chiếu chữ -> luật                |
+  |        |                                                       |         |
+  |        v                                                       |         |
+  |   bamboo_wrapper.rs --> bamboo-core --> Outcome ---------------+---------+
+  +--------------------------------------------------------------------------+
+        ^
+        |  phím, vòng chờ rảnh, FocusIn
+        |
+  cửa sổ cài đặt (GTK4, cùng tệp thực thi) ghi config.toml
+```
+
+Báo cáo chữ quanh con trỏ của ứng dụng đi từ client qua ibus-daemon vào src/server/ rồi tới bước
+đối chiếu của tầng xử lý. Mọi Action tầng xử lý trả về thành một trong bốn đầu ra: CommitText
+hay UpdatePreeditText và HidePreedit; DeleteSurroundingText giao thức; Backspace chèn qua uinput,
+XTest, wlr-virtual-keyboard hoặc libei; hoặc sự kiện Backspace chuyển tiếp qua IBus. Chế độ được
+chọn cho từ quyết định đường nào được dùng.
+
 ## Một bộ gõ IBus là gì
 
 ibus-daemon chạy ibus-engine-mangrs như một tiến trình con của người dùng. Tiến trình đó nhận tên
