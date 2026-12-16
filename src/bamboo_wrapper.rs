@@ -202,6 +202,11 @@ pub struct BambooWrapper {
     /// for (`pass`, `caaujj`). False means the repeat merely came away from
     /// its twin.
     undo_from_repeat: bool,
+    /// After a repeated-key undo the rest of the word is literal letters:
+    /// the undone key is gone and the next key must not re-compose the
+    /// cancelled shape or the raw restore would write the extra key back
+    /// (`dooomday` -> `đoomay`, `booomsday` -> `boómday`).
+    literal_tail: bool,
     /// The last key took a mark off (`chào` + `f`, `cậu` + `j`, `ấm` + `a`),
     /// so the first Backspace of `wholechar_restore` pops it and the mark
     /// returns. One shot: consumed by that Backspace.
@@ -295,6 +300,7 @@ impl BambooWrapper {
             output_override: None,
             undo_in_word: false,
             undo_from_repeat: false,
+            literal_tail: false,
             undid_mark: false,
             abbrev_fixed: false,
             abbrev: true,
@@ -337,6 +343,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.literal_tail = false;
             self.undid_mark = false;
             self.kept_composition = false;
             self.reverted_live = false;
@@ -358,6 +365,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.literal_tail = false;
             self.undid_mark = false;
             self.kept_composition = false;
             self.repeat_watch = None;
@@ -376,6 +384,7 @@ impl BambooWrapper {
             self.last_output.clear();
             self.output_override = None;
             self.undo_in_word = false;
+            self.literal_tail = false;
             self.undid_mark = false;
             self.kept_composition = false;
             self.repeat_watch = None;
@@ -403,6 +412,7 @@ impl BambooWrapper {
         self.raw = raw.to_string();
         self.composing = !raw.is_empty();
         self.undo_in_word = false;
+        self.literal_tail = false;
         self.undid_mark = false;
         self.abbrev_fixed = false;
         self.kept_composition = false;
@@ -654,6 +664,7 @@ impl BambooWrapper {
         self.raw.push(c);
         self.composing = true;
         self.undo_in_word = false;
+        self.literal_tail = false;
         self.undid_mark = false;
         self.abbrev_fixed = false;
         self.kept_composition = false;
@@ -797,6 +808,7 @@ impl BambooWrapper {
             self.tone_run_start = 0;
             self.composing = true;
             self.undo_in_word = false;
+            self.literal_tail = false;
             self.undid_mark = false;
             self.abbrev_fixed = false;
             self.kept_composition = false;
@@ -813,6 +825,19 @@ impl BambooWrapper {
 
         if !self.enabled {
             return Outcome::PassThrough;
+        }
+
+        if self.literal_tail {
+            self.raw_superseded.push(false);
+            self.undid_mark = false;
+            self.trail_live = false;
+            self.key_released = false;
+            let prev = self.output();
+            let new_output = format!("{prev}{c}");
+            let edit = self.delta_from_last(&new_output);
+            self.output_override = Some(new_output.clone());
+            self.last_output = new_output;
+            return Outcome::Edit(edit);
         }
 
         // Was the word a complete syllable before this key: a revert to the
@@ -982,6 +1007,7 @@ impl BambooWrapper {
                     .next()
                     .zip(rev.next())
                     .is_some_and(|(a, b)| a.eq_ignore_ascii_case(&b));
+                self.literal_tail = self.undo_from_repeat;
                 self.undid_mark = true;
             }
             // The same undo where the letters keep a modifier or the tone
@@ -1021,6 +1047,7 @@ impl BambooWrapper {
                         self.undo_in_word = true;
                         // This block only ever fires on the doubled key.
                         self.undo_from_repeat = true;
+                        self.literal_tail = true;
                     }
                 }
             }
@@ -1213,6 +1240,7 @@ impl BambooWrapper {
         // recomposed to `ôo` and ate an extra visible character).
         self.output_override = None;
         self.kept_composition = false;
+        self.literal_tail = false;
         if !self.keep_repeats_raw {
             self.repeat_watch = None;
         }
@@ -1334,6 +1362,7 @@ impl BambooWrapper {
         self.screen_raw = false;
         self.output_override = None;
         self.undo_in_word = false;
+        self.literal_tail = false;
         self.undid_mark = false;
         self.kept_composition = false;
         self.composing = false;
@@ -1571,6 +1600,7 @@ impl BambooWrapper {
         self.output_override = None;
         self.kept_composition = false;
         self.undo_in_word = false;
+        self.literal_tail = false;
         self.undid_mark = false;
         self.screen_raw = false;
         self.composing = !keys.is_empty();
@@ -1669,6 +1699,7 @@ impl BambooWrapper {
         self.raw.clear();
         self.output_override = None;
         self.undo_in_word = false;
+        self.literal_tail = false;
         self.undid_mark = false;
         self.kept_composition = false;
         self.reverted_live = false;

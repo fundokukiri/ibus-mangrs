@@ -12,6 +12,8 @@ sections are never edited.
 
 ### Fixed
 
+- Cancelling a mark with its repeated key and typing on keeps the rest literal: dooomday gives
+  doomday instead of đoomay, booomsday gives boomsday, dooomx gives doomx, ddooomday gives đoomday.
 - The Microsoft layout keeps a digit that ends a word, and the shifted keys type the capitals:
   typing 1. used to give ă., 3.14 gave ê.14, x1 gave xă and N!NG gave N!NG; digits now become
   letters only inside a word (ti3ng8, 0i, n1ng) and ! @ # $ ) give Ă Â Ê Ô Đ there (N!NG gives NĂNG).

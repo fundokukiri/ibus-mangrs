@@ -9,6 +9,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Hủy dấu bằng phím lặp lại rồi gõ tiếp không còn làm sai chữ:** gõ dooomday ra doomday thay
+  vì đoomay, booomsday ra boomsday, dooomx ra doomx, ddooomday ra đoomday.
 - **Bố cục Microsoft giữ số khi số đứng cuối từ, phím Shift ghép được chữ hoa:** trước đây gõ 1.
   ra ă., 3.14 ra ê.14, x1 ra xă, N!NG ra N!NG; giờ số chỉ thành chữ khi đứng trong từ (ti3ng8,
   0i, n1ng), ! @ # $ ) ra Ă Â Ê Ô Đ trong từ (N!NG ra NĂNG, V#T9 ra VỆT).

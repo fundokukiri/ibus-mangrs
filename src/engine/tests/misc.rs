@@ -116,9 +116,10 @@ fn keep_repeats_raw_a_tone_key_after_a_hold_leaves_no_gap_with_the_screen() {
 }
 
 #[test]
-fn keep_repeats_raw_off_still_applies_the_tone_after_a_hold() {
-    // The switch must never change the off path: the same session with it off
-    // keeps the pair it always gave.
+fn keep_repeats_raw_off_keeps_the_cancelled_pair_literal() {
+    // With the switch off the third `o` cancels the circumflex and the pair
+    // stays literal: the tone key after it is a letter, not a tone on the
+    // cancelled `oo` cluster (`tooo` + `s` used to give `tóo`).
     for mode in [
         Mode::Preedit,
         Mode::Surrounding,
@@ -128,8 +129,8 @@ fn keep_repeats_raw_off_still_applies_the_tone_after_a_hold() {
         let (screen, engine_sees) = hold_then_tone(mode, false);
         assert_eq!(
             (screen.as_str(), engine_sees.as_str()),
-            ("tóo", "tóo"),
-            "{mode:?}: off keeps the tone and the raw pairing"
+            ("toos", "toos"),
+            "{mode:?}: off keeps the cancelled pair literal"
         );
     }
 }
