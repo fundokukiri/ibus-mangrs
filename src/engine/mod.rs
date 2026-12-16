@@ -43,8 +43,6 @@ mod surrounding;
 #[cfg(test)]
 mod backspace_probe;
 #[cfg(test)]
-mod harness_test;
-#[cfg(test)]
 mod keys_workload_probe;
 mod scoring;
 #[cfg(test)]
@@ -200,7 +198,7 @@ struct PendingRetone {
 }
 
 pub struct Engine {
-    wrapper: BambooWrapper,
+    pub(crate) wrapper: BambooWrapper,
     mode: Mode,
     /// The focused application's name from sources beyond the IBus client
     /// string (the focus extension for Wayland apps, the X active window for
@@ -236,7 +234,7 @@ pub struct Engine {
     charset: Charset,
     /// Encoded text the engine believes sits right before the cursor in the
     /// application (the current word, or the macro/restore replacement).
-    tail: String,
+    pub(crate) tail: String,
     /// Last `SetSurroundingText(text, cursor_pos)` from the client.
     surrounding: Option<(String, u32)>,
     /// The last repair delete sent, to recognize clients that swallow it.
@@ -323,13 +321,13 @@ pub struct Engine {
     /// so a rewrite commit must be emitted past the last delete of its
     /// batch even though every echo has already been forwarded; the
     /// server parks them here and the main-loop tick emits them.
-    timed_commits: Vec<(Instant, String)>,
+    pub(crate) timed_commits: Vec<(Instant, String)>,
     /// The per-key display's single in-flight batch: the parked commit
     /// whose text each new key REPLACES (coalescing). Kept apart from
     /// `timed_commits` so a macro/emoji park from another producer can
     /// never be clobbered by a per-key replace. `None` = no batch in
     /// flight; the next key starts one.
-    per_key_park: Option<(Instant, String)>,
+    pub(crate) per_key_park: Option<(Instant, String)>,
     /// Evidence about the parked batch, read only while one is parked and
     /// reset when the next batch parks (the base it is read against is
     /// `in_flight_landed`): whether a report arrived since the batch went
@@ -351,7 +349,7 @@ pub struct Engine {
     /// the batch is already on its way (both channels keep their order), so
     /// counting from the shorter screen re-sends text the client will get
     /// twice — the owner's `hiêên`. Expires with `IN_FLIGHT_MAX_MS`.
-    in_flight_batch: Option<(Instant, String)>,
+    pub(crate) in_flight_batch: Option<(Instant, String)>,
     /// What the application certainly holds while that batch is in flight:
     /// the tail minus the pending insert, as `per_key_coalesce` computed it
     /// when the batch armed (the screen state before the batch's deletes
@@ -454,7 +452,7 @@ pub struct Engine {
     /// Screen correction waiting for the user's Backspace to land: the text
     /// the tracked region must read, once the main loop wakes. See
     /// `DEFERRED_FIX_MS` for why it cannot be emitted with the key.
-    deferred_fix: Option<(Instant, String)>,
+    pub(crate) deferred_fix: Option<(Instant, String)>,
     /// The user's Backspace is physically down. Injected Backspaces sent while
     /// it is (the deferred fix included) never reach the application, so the
     /// fix waits for the release — the server reports it.
@@ -632,14 +630,14 @@ pub struct Engine {
 /// it right after the word just committed, then how common it is on its own.
 type Rated = (String, u32, u32);
 
-const CAP_PREEDIT_TEXT: u32 = 1 << 0;
+pub(crate) const CAP_PREEDIT_TEXT: u32 = 1 << 0;
 
 /// `GtkInputPurpose`/`IBusInputPurpose` values delivered through the
 /// engine's ContentType property — PASSWORD and PIN close the strip and
 /// the learning files; TERMINAL (10) keeps ordinary typing.
 pub const PURPOSE_PASSWORD: u32 = 8;
 pub const PURPOSE_PIN: u32 = 9;
-const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
+pub(crate) const CAP_SURROUNDING_TEXT: u32 = 1 << 5;
 
 /// Safety net for clients that are neither covered by an `AppRule` nor by the
 /// config file but drop `DeleteSurroundingText`. Chromium's

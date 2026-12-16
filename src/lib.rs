@@ -23,6 +23,8 @@ pub mod engine;
 mod golden;
 #[cfg(feature = "gui")]
 pub mod gui;
+#[cfg(test)]
+mod harness_test;
 pub mod ibus_prop;
 pub mod ibus_text;
 pub mod keymap;

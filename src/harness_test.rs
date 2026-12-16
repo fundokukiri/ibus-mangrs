@@ -9,11 +9,13 @@
 //! Script notation: a plain character types itself, `\u{8}` is Backspace,
 //! `\n` Enter, `\t` Tab, `<` Left, `>` Right, `^` Home, `\u{7f}` Delete.
 
-use super::*;
-use crate::config::Config;
+use crate::bamboo_wrapper::Method;
+use crate::config::{BackspaceToneConfig, Config};
+use crate::engine::{Action, Engine, Mode};
+use crate::engine::{CAP_PREEDIT_TEXT, CAP_SURROUNDING_TEXT};
 use std::time::{Duration, Instant};
 
-const FREQ: &str = include_str!("../../data/vietnamese-freq.dict");
+const FREQ: &str = include_str!("../data/vietnamese-freq.dict");
 
 const MODES: [Mode; 4] = [
     Mode::Preedit,
