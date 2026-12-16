@@ -10,13 +10,20 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.3.9] - 16/12/2026
+
+English typing no longer loses or mangles words in any mode, several mark and Flow Backspace bugs
+are fixed, and the extended options now work as described.
+
 ### Fixed
 
-- When a mark is cancelled by pressing its key again, the rest of the word stays literal: dooomday gives
-  doomday instead of đoomay, booomsday gives boomsday, dooomx gives doomx, ddooomday gives đoomday.
+- When a mark is cancelled by pressing its key again, the rest of the word stays literal:
+  dooomday gives doomday instead of đoomay, booomsday gives boomsday, dooomx gives doomx,
+  ddooomday gives đoomday.
 - The Microsoft layout keeps a digit that ends a word, and the shifted keys type the capitals:
   typing 1. used to give ă., 3.14 gave ê.14, x1 gave xă and N!NG gave N!NG; digits now become
-  letters only inside a word (ti3ng8, 0i, n1ng) and ! @ # $ ) give Ă Â Ê Ô Đ there (N!NG gives NĂNG).
+  letters only inside a word (ti3ng8, 0i, n1ng) and ! @ # $ ) give Ă Â Ê Ô Đ there (N!NG gives
+  NĂNG).
 - Pressing Update now a second time installs the package already on disk, verified against the
   release's checksum list, instead of downloading it again; the folder goes once the install ends.
 - Narrowing the settings window and widening it again keeps the page you were on instead of
@@ -25,7 +32,8 @@ sections are never edited.
   lands as typed), in VNI, Telex VNI and Telex VNI VIQR.
 - Flow keeps the whole word when a full stop and the key after it arrive too fast: typing chao, a
   full stop and a space leaves the whole word intact.
-- Em dash works in Flow too: two hyphens used to stay as two hyphens in Flow; they now give one em dash, as in the other modes.
+- Em dash works in Flow too: two hyphens used to stay as two hyphens in Flow; they now give one
+  em dash, as in the other modes.
 - An uppercase English word gives its keys back while typing it like a lowercase word: LIFE used to
   wait for a space and now returns at once; uppercase PẾT composes like pết.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
@@ -34,8 +42,9 @@ sections are never edited.
   mangled `a  b  c`; three spaces now give one period and plain spaces.
 - With extended finals on, g, k, nk and h take tones as ng, c and nh: turning it on used to leave
   the raw keys; now nhuwgx gives nhữg, khoks gives khók and minkf gives mìnk.
-- Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before, z & p
-  lets zông, pún, pết and pắk compose, f, j & w lets fưng and juán compose, With both groups on, both sets can take marks.
+- Extended onsets is now a list of four: Off returns z, p, f, j and w to their keys as before,
+  z & p lets zông, pún, pết and pắk compose, f, j & w lets fưng and juán compose, With both groups
+  on, both sets can take marks.
 - Off still composes words starting with z and p, but it does not touch an English word: zậy, zụng,
   ziết, zưng, pưởi, pước compose as typed, and pest, pens, zest, zoom, pết, pình stay as typed.
 - Backspace in Flow deletes the letter just typed instead of the one beside it when the two keys
@@ -55,9 +64,10 @@ sections are never edited.
   just like a space.
 - An English word whose mark key a later one replaced still comes back as typed: girfriend stays
   girfriend instead of giriend.
-- After one Backspace in Flow, the words that follow end right again: gủu, guét and pẻu return to guru, guest and peru at the space.
-- A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the word
-  end: lists, Backspace, a space stays list instead of lít, in all four display modes.
+- After one Backspace in Flow, the words that follow end right again: gủu, guét and pẻu return to
+  guru, guest and peru at the space.
+- A Backspace inside a word the doubled key put back on its keys keeps the text on screen at the
+  word end: lists, Backspace, a space stays list instead of lít, in all four display modes.
 - A word whose last key fell back to its raw keys comes back on Backspace: tùng, then g, gives
   tungfg, and Backspace gives tùng again. Holds for Xóa & nhả phím, Xóa & hoàn dấu and Xóa đầy đủ.
 - Choosing "Lùi từng phím" for Backspace now works in Flow too: hasf then Backspace is

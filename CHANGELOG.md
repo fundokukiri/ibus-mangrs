@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+## [v1.3.9] - 16/12/2026
+
+Gõ tiếng Anh không còn mất hay sai chữ ở cả bốn chế độ, nhiều lỗi dấu và Backspace trong Flow
+được sửa, và các tùy chọn mở rộng hoạt động đúng như mô tả.
+
 ### Sửa lỗi
 
 - **Hủy dấu bằng phím lặp lại rồi gõ tiếp không còn làm sai chữ:** gõ dooomday ra doomday thay
@@ -43,8 +48,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   ask, died ra died, thay vì ýe, ák, đie.
 - **Từ kết thúc bằng phụ âm không phải âm cuối Việt ra đúng ngay, không cần dấu cách:** ask, mask,
   task, dusk.
-- **Từ tiếng Anh mà chữ không mở đầu được từ Việt nào thì trả về phím ngay:** guest ra guest, guru ra
-  guru, peru ra peru, dyed ra dyed, perest ra perest, cả lúc gõ lẫn lúc gõ dấu cách, ở cả Preedit.
+- **Từ tiếng Anh mà chữ không mở đầu được từ Việt nào thì trả về phím ngay:** guest ra guest,
+  guru ra guru, peru ra peru, dyed ra dyed, perest ra perest, cả lúc gõ lẫn lúc gõ dấu cách, ở cả
+  Preedit.
 - **Gõ tiếng Anh bắt đầu bằng y hiện đúng ngay khi đang gõ:** yes ra yes, myself ra myself, thay vì
   hiện ýe cho tới khi gõ dấu cách.
 - **Enter, Tab và phím di chuyển con trỏ cũng trả từ về đúng phím đã gõ:** gõ yes rồi Enter ra yes,
