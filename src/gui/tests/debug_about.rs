@@ -129,7 +129,7 @@ pub(super) fn the_about_page_and_its_detail_dialog_split_the_facts() {
         "Giấy phép",
         "Ghi công",
         "Báo cáo lỗi",
-        "Giới thiệu chi tiết",
+        "Thông tin chi tiết",
     ];
     assert_eq!(titles, expected, "the rows, in this order");
     for home in ["Tác giả", "Trang chủ"] {

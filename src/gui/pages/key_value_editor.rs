@@ -62,7 +62,7 @@ fn caption(single: bool) -> gtk4::Box {
         label
     };
     if single {
-        let value = dim(&t("editor.value_title", "Nội dung"));
+        let value = dim(&t("editor.value_title", "Chuỗi thay thế"));
         value.set_hexpand(true);
         bar.append(&value);
         return bar;
@@ -72,7 +72,7 @@ fn caption(single: bool) -> gtk4::Box {
     cell.add_css_class("key-cell");
     cell.append(&dim(&t("editor.key_title", "Khoá")));
     bar.append(&cell);
-    let value = dim(&t("editor.value_title", "Nội dung"));
+    let value = dim(&t("editor.value_title", "Chuỗi thay thế"));
     value.set_hexpand(true);
     bar.append(&value);
     bar
@@ -224,7 +224,7 @@ pub(crate) fn section(
         .build();
     key_in.set_widget_name("add-key");
     let value_in = adw::EntryRow::builder()
-        .title(t("editor.value_title", "Nội dung"))
+        .title(t("editor.value_title", "Chuỗi thay thế"))
         .build();
     value_in.set_widget_name("add-value");
     value_in.set_visible(!spec.single);
@@ -388,7 +388,7 @@ pub(crate) fn section(
         let key_row = key_in.clone();
         let value_row = value_in.clone();
         let error_label = error.clone();
-        let error_text = t("editor.exists", "Khoá này đã có rồi");
+        let error_text = t("editor.exists", "Khoá này đã tồn tại");
         let single = spec.single;
         // Returns false when nothing was written, so the caller can put the
         // alert back on screen with the complaint filled in.
@@ -514,7 +514,7 @@ pub(crate) fn section(
     {
         let buffer = buffer.clone();
         let toasts = toasts.clone();
-        let name = t("editor.open_dialog", "Mở danh sách");
+        let name = t("editor.open_dialog", "Mở tệp");
         open.connect_clicked(move |button| {
             let dialog = gtk4::FileDialog::builder().title(&name).modal(true).build();
             let window = button.root().and_downcast::<gtk4::Window>();

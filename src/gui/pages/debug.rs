@@ -176,9 +176,12 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     filter_entry.set_hexpand(true);
     filter_entry.set_tooltip_text(Some(&t(
         "tips.debug_filter",
-        "Gõ một phần nội dung để lọc, không phân biệt hoa thường.",
+        "Gõ một phần của dòng để lọc, không phân biệt hoa thường.",
     )));
-    let clear_btn = icon_button("user-trash-symbolic", &t("misc.debug_clear_log", "Xoá log"));
+    let clear_btn = icon_button(
+        "user-trash-symbolic",
+        &t("misc.debug_clear_log", "Xoá nhật ký"),
+    );
     let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
     toolbar.set_margin_top(10);
     toolbar.set_margin_start(10);
@@ -558,7 +561,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     views.add_titled(
         &centred(&log_page, PAGE_MAX_WIDTH),
         Some("log"),
-        &t("misc.tab_log", "Nhật ký trực tiếp"),
+        &t("misc.tab_log", "Nhật ký đang ghi"),
     );
     views.add_titled(
         &centred(&facts_page, PAGE_MAX_WIDTH),
@@ -630,13 +633,13 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                     empty.set_title(&t("misc.debug_paused_title", "Đã tạm dừng"));
                     empty.set_description(Some(&t(
                         "misc.debug_paused_body",
-                        "Bật lại công tắc để engine ghi tiếp.",
+                        "Bật lại công tắc để bộ gõ ghi tiếp.",
                     )));
                 } else {
                     empty.set_title(&t("misc.debug_empty_title", "Chưa có log"));
                     empty.set_description(Some(&t(
                         "misc.debug_empty_body",
-                        "Gõ vào ô Thử gõ bên phải để engine ghi dòng đầu tiên.",
+                        "Gõ vào ô Gõ thử bên phải để bộ gõ ghi dòng đầu tiên.",
                     )));
                 }
                 stack.set_visible_child_name("empty");
@@ -684,7 +687,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 .unwrap_or_else(|| "—".to_string());
             clear_btn.set_tooltip_text(Some(&format!(
                 "{} ({size})",
-                t("misc.debug_clear_log", "Xoá log")
+                t("misc.debug_clear_log", "Xoá nhật ký")
             )));
         })
     };
@@ -698,7 +701,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         Rc::new(move || match read_slow().engine {
             Some(engine) => {
                 set_head_state(&head_tile, true);
-                set_if_changed(&state, &t("misc.status_running", "Engine đang chạy"));
+                set_if_changed(&state, &t("misc.status_running", "Bộ gõ đang chạy"));
                 let uptime = engine
                     .started
                     .and_then(|began| std::time::SystemTime::now().duration_since(began).ok())
@@ -732,7 +735,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                         "{} · {}",
                         t(
                             "misc.status_stopped_hint",
-                            "IBus chỉ khởi động engine khi có phím"
+                            "IBus chỉ khởi động bộ gõ khi bạn nhấn phím"
                         ),
                         env!("CARGO_PKG_VERSION")
                     ),
@@ -836,7 +839,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
                 .heading(t("debug_restart.heading", "Khởi động lại IBus?"))
                 .body(t(
                     "debug_restart.body",
-                    "Bộ gõ ngắt trong giây lát ở mọi ứng dụng, chữ đang gõ dở sẽ mất.",
+                    "Bộ gõ tạm dừng trong giây lát ở mọi ứng dụng, chữ bạn đang gõ còn dang dở sẽ mất.",
                 ))
                 .build();
             dialog.add_response("cancel", &t("debug_clear.cancel", "Huỷ"));
@@ -1051,7 +1054,7 @@ fn model_row(
     overlay: &adw::ToastOverlay,
 ) {
     let row = adw::ActionRow::builder()
-        .title(t("misc.debug_model_title", "Model gợi ý từ"))
+        .title(t("misc.debug_model_title", "Mô hình gợi ý từ"))
         .build();
     // The path rides in a suffix label like the other rows carry their value: a
     // subtitle wraps the whole ~45-character path onto a second line and made
@@ -1064,7 +1067,7 @@ fn model_row(
             .unwrap_or_else(|| {
                 t(
                     "misc.debug_model_missing",
-                    "Chưa cài — gợi ý từ sẽ không chạy",
+                    "Chưa cài. Gợi ý từ sẽ không chạy",
                 )
             }),
     ));
@@ -1154,12 +1157,12 @@ fn refresh_hide_button(btn: &gtk4::ToggleButton) {
     let label = if hiding {
         t(
             "misc.debug_hide_on",
-            "Đang ẩn nội dung gõ và macro khi sao chép",
+            "Đang ẩn chữ bạn đã gõ và các mục gõ tắt khi sao chép",
         )
     } else {
         t(
             "misc.debug_hide_off",
-            "Báo cáo mang cả nội dung gõ và macro",
+            "Báo cáo mang cả chữ bạn đã gõ và các mục gõ tắt",
         )
     };
     btn.set_tooltip_text(Some(&label));
@@ -1176,9 +1179,9 @@ fn refresh_pause_button(btn: &gtk4::ToggleButton) {
         "media-playback-pause-symbolic"
     });
     let label = if paused {
-        t("misc.debug_resume", "Tiếp tục ghi log")
+        t("misc.debug_resume", "Tiếp tục ghi nhật ký")
     } else {
-        t("misc.debug_pause_log", "Tạm dừng ghi log")
+        t("misc.debug_pause_log", "Tạm dừng ghi nhật ký")
     };
     if paused {
         btn.add_css_class("suggested-action");
@@ -1187,7 +1190,7 @@ fn refresh_pause_button(btn: &gtk4::ToggleButton) {
     }
     btn.set_tooltip_text(Some(&t(
         "tips.debug_log_pause",
-        "Tạm dừng việc ghi log, engine không thêm dòng nào cho tới khi bạn bật lại.",
+        "Tạm dừng việc ghi nhật ký, bộ gõ không thêm dòng nào cho tới khi bạn bật lại.",
     )));
     btn.update_property(&[gtk4::accessible::Property::Label(&label)]);
 }
@@ -1225,10 +1228,10 @@ fn uptime_label(secs: u64) -> String {
 
 fn kind_label(kind: Kind) -> String {
     match kind {
-        Kind::Key => t("misc.chip_key", "Phím gõ"),
-        Kind::Insert => t("misc.chip_insert", "Chèn chữ"),
-        Kind::Delete => t("misc.chip_delete", "Xoá chữ"),
-        Kind::Flush => t("misc.chip_flush", "Sự kiện bộ đệm"),
+        Kind::Key => t("misc.chip_key", "Lần nhấn phím"),
+        Kind::Insert => t("misc.chip_insert", "Dòng chèn chữ"),
+        Kind::Delete => t("misc.chip_delete", "Dòng xoá chữ"),
+        Kind::Flush => t("misc.chip_flush", "Dòng bộ đệm"),
         Kind::Error => t("misc.chip_error", "Dòng báo lỗi"),
         Kind::Other => t("misc.chip_other", "Loại khác"),
     }
@@ -1377,7 +1380,7 @@ fn macro_block(hide: bool, entries: Vec<(String, String)>) -> Vec<String> {
         return vec![format!(
             "[macro] {} {}",
             entries.len(),
-            t("debug_report.macro_hidden", "mục, đã ẩn nội dung")
+            t("debug_report.macro_hidden", "mục, đã ẩn chữ đã gõ")
         )];
     }
     let mut out = vec![format!("[macro] {}", entries.len())];
@@ -1558,7 +1561,7 @@ mod tests {
         ] {
             assert!(!kind_label(kind).is_empty(), "{kind:?}");
         }
-        assert_eq!(kind_label(Kind::Key), "Phím gõ");
+        assert_eq!(kind_label(Kind::Key), "Lần nhấn phím");
         assert_eq!(kind_label(Kind::Error), "Dòng báo lỗi");
     }
 

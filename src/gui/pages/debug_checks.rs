@@ -28,15 +28,15 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
 
     match facts.engine {
         Some(engine) => out.push(Check {
-            title: t("checks.engine_ok", "Engine đang chạy"),
+            title: t("checks.engine_ok", "Bộ gõ đang chạy"),
             subtitle: format!("PID {}", engine.pid),
             ok: true,
         }),
         None => out.push(Check {
-            title: t("checks.engine_missing", "Engine chưa chạy"),
+            title: t("checks.engine_missing", "Bộ gõ chưa chạy"),
             subtitle: t(
                 "checks.engine_missing_note",
-                "IBus chỉ khởi động engine khi có phím. Gõ thử một chữ trong ô Thử gõ.",
+                "IBus chỉ khởi động bộ gõ khi bạn nhấn phím. Gõ thử một chữ trong ô Gõ thử.",
             ),
             ok: false,
         }),
@@ -78,7 +78,7 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
             true,
         ),
         _ => (
-            t("checks.session_unknown", "Không rõ phiên đồ hoạ"),
+            t("checks.session_unknown", "Không rõ loại phiên"),
             t(
                 "checks.session_unknown_note",
                 "Không đọc được XDG_SESSION_TYPE, cách chèn sẽ do engine tự chọn.",
@@ -100,7 +100,7 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
             title: t("checks.backend_denied", "Cách chèn đã chọn không dựng được"),
             subtitle: t(
                 "checks.backend_denied_note",
-                "Máy này không có quyền hoặc thiếu công cụ cho cách chèn đó. Chọn Tự động để bộ gõ tự đi theo phiên đang đăng nhập.",
+                "Máy này không có quyền hoặc thiếu công cụ cho cách chèn đó. Chọn Tự động để bộ gõ tự chọn theo phiên đang dùng.",
             ),
             ok: false,
         },
@@ -117,7 +117,7 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
             title: t("checks.backend_unknown", "Chưa thấy cách chèn trong log"),
             subtitle: t(
                 "checks.backend_unknown_note",
-                "Gõ thử một phím để engine ghi lại cách nó chèn chữ.",
+                "Gõ thử một phím để bộ gõ ghi lại cách nó chèn chữ.",
             ),
             ok: false,
         },

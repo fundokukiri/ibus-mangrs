@@ -239,7 +239,7 @@ pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"
 pub(crate) const DODGE_CHOICES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
     ("Xoá thẳng", "Rewrite while typing"),
-    ("Chèn dấu ·", "Type a · first"),
+    ("Chèn ký tự ·", "Type a · first"),
 ];
 /// The (dodge, fix) config spellings behind each entry of `DODGE_CHOICES`.
 pub(crate) const DODGE_VALUES: &[(&str, &str)] =
@@ -521,7 +521,7 @@ const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
     "Xoay kiểu gõ",
     "Tự viết hoa",
     "Viết tắt",
-    "Từ sai trả phím gốc",
+    "Từ không phải tiếng Việt giữ nguyên ký tự đã gõ",
     "Không dấu sau URL",
     "2 dấu cách = chấm",
     "Gạch ngang dài",
@@ -872,11 +872,8 @@ impl Ui {
         } else {
             let (text, keys) = *self.debug_tiers.borrow();
             let tiers = match (text, keys) {
-                (true, true) => t(
-                    "rows.debug_log.tiers_both",
-                    ": nội dung đang gõ + từng phím",
-                ),
-                (true, false) => t("rows.debug_log.tiers_text", ": nội dung đang gõ"),
+                (true, true) => t("rows.debug_log.tiers_both", ": chữ bạn đang gõ + từng phím"),
+                (true, false) => t("rows.debug_log.tiers_text", ": chữ bạn đang gõ"),
                 (false, true) => t("rows.debug_log.tiers_keys", ": từng phím"),
                 (false, false) => String::new(),
             };
@@ -1549,7 +1546,7 @@ pub(super) fn extension_row_for(state: ExtensionState) -> ExtensionRowText {
         ExtensionState::Stale => ExtensionRowText {
             subtitle: (
                 "rows.focus_extension.subtitle_stale",
-                "Bản trên máy cũ hơn bản trong app",
+                "Bản trên máy cũ hơn bản trong MăngRS",
             ),
             button: Some((
                 ("misc.extension_update_button", "Cập nhật"),
@@ -1569,7 +1566,7 @@ pub(super) fn extension_row_for(state: ExtensionState) -> ExtensionRowText {
         ExtensionState::NeedsLogout => ExtensionRowText {
             subtitle: (
                 "rows.focus_extension.subtitle_needs_logout",
-                "Đã bật, cần đăng xuất để GNOME tải",
+                "Đã bật. Hãy đăng xuất để GNOME nạp extension.",
             ),
             button: Some((
                 ("misc.logout_button", "Đăng xuất"),

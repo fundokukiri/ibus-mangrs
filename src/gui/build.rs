@@ -56,7 +56,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.enabled.title", "Bật tiếng Việt"),
         // {page} is the macros page's real sidebar label, so the sentence
         // cannot drift from the sidebar.
-        &t("rows.enabled.subtitle", "Tắt là mọi phím đi thẳng vào app")
+        &t("rows.enabled.subtitle", "Tắt thì phím vào thẳng ứng dụng")
             .replace("{page}", &t("pages.macros", "Gõ tắt")),
     );
     let method = combo_row(
@@ -87,7 +87,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     let enabled_hotkey_value = Rc::new(RefCell::new(String::new()));
     let app_rule_hotkey_display = ShortcutDisplay::new(&t(
         "rows.hotkey_app_rule.title",
-        "Phím tắt chọn luật theo app",
+        "Phím tắt chọn luật theo ứng dụng",
     ));
     let app_rule_hotkey_value = Rc::new(RefCell::new(String::new()));
     let modern = switch_row(
@@ -106,7 +106,10 @@ pub(super) fn widgets() -> Rc<Ui> {
             "rows.auto_correct.title",
             "Khôi phục từ không phải tiếng Việt",
         ),
-        &t("rows.auto_correct.subtitle", "Âm tiết lạ thì trả phím gốc"),
+        &t(
+            "rows.auto_correct.subtitle",
+            "Âm tiết lạ thì giữ nguyên ký tự đã gõ",
+        ),
     );
     let extended_finals = switch_row(
         &t("rows.extended_finals.title", "Âm cuối mở rộng"),
@@ -181,21 +184,21 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.macro_enabled.title", "Gõ tắt"),
         &t(
             "rows.macro_enabled.subtitle",
-            "Khóa mở rộng thành cụm khi hết từ",
+            "Khóa mở rộng khi từ kết thúc",
         ),
     );
     let capitalize_macro = switch_row(
         &t("rows.capitalize_macro.title", "Viết hoa gõ tắt"),
         &t(
             "rows.capitalize_macro.subtitle",
-            "Khóa viết hoa → nội dung viết hoa theo",
+            "Khóa viết hoa → cụm thay thế hoa theo",
         ),
     );
     let macro_in_off_mode = switch_row(
         &t("rows.macro_in_off_mode.title", "Gõ tắt khi tắt tiếng Việt"),
         &t(
             "rows.macro_in_off_mode.subtitle",
-            "Vẫn mở rộng khi tiếng Việt đang tắt",
+            "Khoá vẫn mở rộng khi tiếng Việt tắt",
         ),
     );
     let macro_valid_words = switch_row(
@@ -273,7 +276,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &[
             &t("rows.dodge_fix.off", "Tắt"),
             &t("rows.dodge_fix.raw", "Xoá thẳng"),
-            &t("rows.dodge_fix.marker", "Chèn dấu ·"),
+            &t("rows.dodge_fix.marker", "Chèn ký tự ·"),
         ],
     );
     let adaptive_wait = switch_row(
@@ -389,11 +392,11 @@ pub(super) fn widgets() -> Rc<Ui> {
     // decision of the block that hosts the pill.
     rule_name_entry.set_placeholder_text(Some(&t(
         "rows.rule_name.placeholder",
-        "vd: firefox, org.gnome.Console",
+        "ví dụ: firefox, org.gnome.Console",
     )));
     rule_name_entry.set_tooltip_text(Some(&t(
         "rows.rule_name.tooltip",
-        "Tên app: khớp một phần, không phân biệt hoa/thường (vd firefox, sublime)",
+        "Tên ứng dụng: khớp một phần, không phân biệt hoa thường (ví dụ firefox, sublime)",
     )));
     let rule_copy_btn = gtk4::Button::from_icon_name("edit-copy-symbolic");
     rule_copy_btn.add_css_class("flat");
@@ -403,11 +406,11 @@ pub(super) fn widgets() -> Rc<Ui> {
     rule_copy_btn.set_visible(false);
     rule_copy_btn.set_tooltip_text(Some(&t(
         "rows.rule_copy.tooltip",
-        "Sao chép app đang focus",
+        "Sao chép ứng dụng đang được chọn",
     )));
     rule_copy_btn.update_property(&[gtk4::accessible::Property::Label(&t(
         "rows.rule_copy.tooltip",
-        "Sao chép app đang focus",
+        "Sao chép ứng dụng đang được chọn",
     ))]);
     // The check stands for "use the detected app"; object-select is the
     // same glyph GNOME Settings uses for "apply this".
@@ -417,10 +420,13 @@ pub(super) fn widgets() -> Rc<Ui> {
     rule_apply_btn.set_size_request(36, 36);
     rule_apply_btn.set_valign(gtk4::Align::Center);
     rule_apply_btn.set_visible(false);
-    rule_apply_btn.set_tooltip_text(Some(&t("rows.rule_apply.tooltip", "Dùng app đang focus")));
+    rule_apply_btn.set_tooltip_text(Some(&t(
+        "rows.rule_apply.tooltip",
+        "Dùng ứng dụng đang được chọn",
+    )));
     rule_apply_btn.update_property(&[gtk4::accessible::Property::Label(&t(
         "rows.rule_apply.tooltip",
-        "Dùng app đang focus",
+        "Dùng ứng dụng đang được chọn",
     ))]);
     let rule_add_btn = gtk4::Button::with_label(&t("rules.add_button", "Thêm luật"));
     rule_add_btn.add_css_class("suggested-action");
@@ -522,12 +528,12 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         enabled,
         "tips.enabled",
-        "Bật hoặc tắt cả bộ gõ. Khi tắt, phím đi thẳng vào app như chưa cài."
+        "Bật hoặc tắt cả bộ gõ. Khi tắt, phím vào thẳng ứng dụng như chưa cài bộ gõ."
     );
     tip!(
         method,
         "tips.method",
-        "Kiểu gõ quyết định cách ra chữ có dấu, ví dụ Telex gõ ss ra á, VNI gõ a1 ra á."
+        "Kiểu gõ quyết định cách tạo chữ có dấu, ví dụ Telex gõ ss được á, VNI gõ a1 được á."
     );
     tip!(
         mode,
@@ -537,7 +543,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         charset,
         "tips.charset",
-        "Bảng mã chữ. Unicode dùng cho mọi việc thường ngày, VNI và TCVN3 chỉ để đọc file cũ."
+        "Bảng mã chữ. Unicode dùng trong hầu hết trường hợp, VNI và TCVN3 chỉ để đọc tệp cũ."
     );
     tip!(
         modern,
@@ -547,7 +553,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         free,
         "tips.free",
-        "Cho dấu đứng tự do trong từ, không buộc phải nằm ở nguyên âm gần nhất."
+        "Cho phép đặt dấu ở bất kỳ vị trí nào trong từ, không buộc đặt trên nguyên âm gần nhất."
     );
     tip!(
         auto_correct,
@@ -603,7 +609,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         double_space,
         "tips.double_space",
-        "Nhấn hai dấu cách liền nhau thành dấu chấm và khoảng cách."
+        "Nhấn hai dấu cách liền nhau thành dấu chấm kèm một dấu cách."
     );
     tip!(
         macro_enabled,
@@ -618,7 +624,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         macro_in_off_mode,
         "tips.macro_in_off_mode",
-        "Gõ tắt vẫn chạy khi tiếng Việt đang tắt."
+        "Gõ tắt vẫn hoạt động khi tiếng Việt đang tắt."
     );
     tip!(
         emoji_enabled,
@@ -628,12 +634,12 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         hide_underline,
         "tips.hide_underline",
-        "Ẩn gạch chân ở những app vẽ gạch chân bị lỗi, ví dụ vài game và terminal."
+        "Ẩn gạch chân ở những ứng dụng vẽ gạch chân sai, ví dụ vài game và terminal."
     );
     tip!(
         debug_log,
         "tips.debug_log",
-        "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Khi bật sẽ hỏi có ghi nội dung đang gõ và từng phím hay không. Log tự cắt mỗi 5 MB."
+        "Bộ gõ ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Khi bật sẽ hỏi có ghi chữ bạn đang gõ và từng phím hay không. Nhật ký tự xoay vòng khi quá 5 MB."
     );
     tip!(
         x11_delete,
@@ -643,17 +649,17 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         preedit_xim,
         "tips.preedit_xim",
-        "Dùng cửa sổ gạch chân riêng cho app XIM như Java và JetBrains, vốn không nhận gạch chân của IBus."
+        "Dùng cửa sổ gạch chân riêng cho app XIM như Java và JetBrains, vốn không hiện gạch chân của IBus."
     );
     tip!(
         backspace_interval,
         "tips.backspace_interval",
-        "Nhịp gửi Backspace. Giảm nếu xoá chậm, tăng nếu app xử lý không kịp."
+        "Nhịp gửi phím Backspace. Giảm số mili giây nếu xoá chậm, tăng số mili giây nếu ứng dụng xử lý không kịp."
     );
     tip!(
         post_delay,
         "tips.post_delay",
-        "Chờ một chút sau khi viết lại cả từ, dành cho app xử lý phím chậm."
+        "Chờ thêm sau khi viết lại cả từ, dành cho ứng dụng xử lý phím chậm."
     );
     // Every "Thử nghiệm" row: the tooltip names the feature it belongs to.
     tip!(
@@ -664,7 +670,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         macro_valid_words,
         "tips.macro_valid_words",
-        "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản gõ. Bật thì gõ tắt thắng; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại."
+        "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản việc gõ. Bật thì gõ tắt được ưu tiên; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại khoá đó."
     );
     tip!(
         keep_repeats_raw,
@@ -674,12 +680,12 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         flow_atomic_rewrite,
         "tips.flow_atomic_rewrite",
-        "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng có báo vùng chữ quanh con trỏ; nơi khác tự dùng cách cũ. Mặc định tắt."
+        "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng gửi vùng chữ quanh con trỏ lên; ứng dụng khác dùng cách cũ. Mặc định tắt."
     );
     tip!(
         retone_choice,
         "tips.retone_committed",
-        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng có báo vùng chữ quanh con trỏ. Mặc định tắt."
+        "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng gửi vùng chữ quanh con trỏ lên. Mặc định tắt."
     );
     tip!(
         suggest_words,
@@ -709,18 +715,18 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         echo_stale_switch,
         "tips.echo_stale",
-        "Chờ các phím Backspace ảo quay về trước khi đổ chữ đã commit, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
+        "Chờ các phím Backspace ảo quay về trước khi hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
     );
     tip!(
         idle_commit_switch,
         "tips.idle_commit",
-        "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự commit như bấm dấu cách. Số ms là ngưỡng nghỉ tay."
+        "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
     );
     // The two Flow tips sit on their spins now: one row carries both knobs.
     tip!(
         flow_per_key_spin,
         "tips.flow_per_key",
-        "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ đổ chữ vào app, thấp thì dấu hiện sớm hơn."
+        "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
     );
     tip!(
         flow_backspace_restore_spin,
@@ -730,7 +736,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         nav_key_while_preedit,
         "tips.nav_key_while_preedit",
-        "Khi còn từ gạch chân, phím mũi tên vẫn chạy ngay như ibus-bamboo. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ commit từ."
+        "Khi còn từ gạch chân, phím mũi tên di chuyển con trỏ ngay. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ chốt từ."
     );
 
     Rc::new(Ui {

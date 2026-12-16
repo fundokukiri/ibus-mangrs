@@ -89,7 +89,6 @@ debug_filter_placeholder = "Filter lines"
 debug_pause = "Pause scrolling"
 debug_log_missing = "No log path"
 debug_log_absent = "not written yet"
-debug_kind = "Shows one kind of line at a time. Anything else only appears under Every kind."
 debug_try_placeholder = "Type here to watch the log on the left"
 section_system = "System"
 section_insert = "Insertion"
@@ -101,15 +100,12 @@ status_unknown = "Engine unknown"
 status_running = "Engine is running"
 status_stopped = "Engine is not running"
 status_stopped_hint = "IBus starts the engine on the first keystroke"
-metric_avg = "Average delay"
-metric_max = "Max"
-metric_log = "Log"
 debug_hide_text = "Hide what I typed and my macros when copying"
 chip_all = "Every kind"
 chip_key = "Key presses"
-chip_delete = "Deleting text"
+chip_delete = "Delete lines"
 tune = "Customize timings…"
-chip_insert = "Inserting text"
+chip_insert = "Insert lines"
 chip_flush = "Buffer events"
 chip_error = "Error lines"
 chip_other = "Other kind"
@@ -128,7 +124,7 @@ json_filter = "JSON file"
 unassigned = "Unassigned"
 a11y_unassigned = "unassigned"
 capture_waiting = "Waiting for keys…"
-capture_body = "Press a new key combination. Esc to cancel, Backspace to clear."
+capture_body = "Press a new key combination. Esc to cancel, Backspace to clear the combination you just pressed."
 capture_add_body = "Pick a function, then press a key combination. Esc to cancel."
 capture_bad_key = "This key cannot be used, try another"
 conflict_used = "Already used for: {f}"
@@ -147,7 +143,7 @@ extension_enable_button = "Turn on"
 other_icon_toast_hidden = "Hidden from the app menu"
 other_icon_toast_shown = "Shown in the app menu again"
 dbus_error = "Could not connect to D-Bus: {e}"
-focus_ext_error = "Could not query the MăngRS Focus extension (data/extension)"
+focus_ext_error = "Could not reach the MăngRS Focus extension"
 focus_none = "No window has focus"
 logout_button = "Log out"
 
@@ -188,7 +184,7 @@ subtitle = "How typed text reaches the app"
 
 [rows.charset]
 title = "Character set"
-subtitle = "Unicode daily, 10 legacy tables"
+subtitle = "Unicode daily, plus 10 legacy tables"
 
 [rows.hotkey_mode]
 title = "Display-mode shortcut"
@@ -196,11 +192,11 @@ subtitle = "Assign a combo to cycle modes"
 
 [rows.hotkey_enabled]
 title = "Vietnamese on/off shortcut"
-subtitle = "Assign a combo to toggle it"
+subtitle = "Assign a combo to toggle Vietnamese"
 
 [rows.hotkey_app_rule]
 title = "Per-app rule shortcut"
-subtitle = "Opens the mode menu at the caret"
+subtitle = "Opens the mode menu at your caret"
 
 [rows.hide_underline]
 title = "Hide underline"
@@ -230,11 +226,11 @@ subtitle = "hòa (new standard), not hoà (old)"
 
 [rows.free]
 title = "Free tone placement"
-subtitle = "hoangf → hoàng, the mark goes anywhere"
+subtitle = "hoangf → hoàng, mark anywhere"
 
 [rows.auto_correct]
 title = "Restore non-Vietnamese words"
-subtitle = "Unknown syllables return raw keys"
+subtitle = "Unknown syllables keep the keys as typed"
 
 [rows.extended_finals]
 title = "Extended finals"
@@ -250,7 +246,7 @@ subtitle = "ddc, ddk still become đc, đk"
 
 [rows.bypass_url]
 title = "No tones after URLs"
-subtitle = "URLs stay raw up to a space"
+subtitle = "URLs stay unchanged up to a space"
 
 [rows.w2u]
 title = "W to ư"
@@ -270,11 +266,11 @@ subtitle = "After . ! ? and Enter"
 
 [rows.double_space]
 title = "Two spaces become a period"
-subtitle = "Saves typing the period"
+subtitle = "Saves typing a period yourself"
 
 [rows.flow_atomic_rewrite]
-title = "No flicker on a mark (Flow)"
-subtitle = "Text lands right, nothing deleted"
+title = "No flicker when a mark changes (Flow)"
+subtitle = "Word appears correct, nothing deleted"
 
 [rows.keep_repeats_raw]
 title = "Held keys repeat like a keyboard"
@@ -283,11 +279,11 @@ subtitle = "hold o → oooo, not ô"
 title = "Fix the mark of a typed word"
 
 [rows.retone_committed.sub]
-off = "keys type as usual"
-mark_end = "fix, at word end"
-mark_any = "fix inside the word"
-line_end = "fix, caret to line end"
-line_any = "inside too, line end"
+off = "Off"
+mark_end = "Fix at word end"
+mark_any = "Fix inside word"
+line_end = "Fix, caret to line end"
+line_any = "Fix inside word, caret to line end"
 
 [rows.suggest_words]
 title = "Word suggestions while typing"
@@ -295,14 +291,14 @@ subtitle = "A suggestion strip by the caret"
 
 [rows.suggest_language]
 title = "Suggestion language"
-subtitle = "Which language the strip draws on"
+subtitle = "Which language suggestions come from"
 
 [rows.dodge_fix]
 title = "Fix typing in the address bar"
-subtitle = "Used to type oỏ, now ỏ"
+subtitle = "Before: oỏ, now: ỏ"
 off = "Off"
 raw = "Delete directly"
-marker = "Insert the · marker"
+marker = "Insert the · character"
 [rows.suggest_learn]
 title = "Learn from picked suggestions"
 subtitle = "Favors the words you picked"
@@ -321,20 +317,20 @@ title = "Key injection"
 subtitle = "Automatic follows the session"
 
 [rows.macro_valid_words]
-title = "Shorthand beats real words"
-subtitle = "cam expands, it does not type the word"
+title = "Shorthand is used before real words"
+subtitle = "cam expands instead of typing the word"
 
 [rows.echo_stale]
-title = "Wait for virtual keys (ms)"
+title = "Wait for virtual keys"
 subtitle = "Waits longer on a slow machine"
 
 [rows.idle_commit]
-title = "Commit on pause (ms)"
+title = "Commit on pause"
 subtitle = "As if you had pressed Space"
 
 [rows.experimental_features]
 title = "Experimental features"
-subtitle = "On to use the rows below"
+subtitle = "Turn on to use the rows below"
 
 [groups.tune.advanced]
 title = "Advanced"
@@ -343,7 +339,7 @@ title = "Advanced"
 
 [groups.macros.settings]
 title = "Shorthand"
-description = "Expand abbreviations into full phrases"
+description = "Expand a shorthand key into its full phrase"
 
 [groups.macros.raw]
 title = "Shorthand table"
@@ -367,15 +363,15 @@ subtitle = "Vietnamese or English"
 
 [rows.backspace_tone]
 title = "Delete tones with Backspace"
-subtitle = "How one Backspace edits the word"
+subtitle = "How one Backspace will edit the word"
 
 [rows.backspace_tone.sub]
-first = "hạ + ⌫ → ha: the mark goes first, the letters stay"
-walk = "hạ + ⌫ → hã: one key back per press"
-one = "hạ + ⌫ → h: exactly one character per press"
-release = "tiếng + ⌫ → tiêng: the tone key typed last comes back"
-mark = "chào, f, ⌫ → chào: the mark taken off comes back"
-full = "tiếng + ⌫ → tiêng; chào, f, ⌫ → chào"
+first = "Typed hạ (h + a + f), press ⌫ → ha: the mark goes first, the letters stay"
+walk = "Typed hạ (h + a + f), press ⌫ → hã: one key back per press"
+one = "Typed hạ (h + a + f), press ⌫ → h: exactly one character per press"
+release = "Typed tiếng, press ⌫ → tiêng: the tone key typed last comes back"
+mark = "Typed chào then f, press ⌫ → chào: the mark taken off comes back"
+full = "Typed tiếng, press ⌫ → tiêng; typed chào then f, press ⌫ → chào"
 
 [rows.nav_key_while_preedit]
 title = "Arrow keys while typing a word"
@@ -383,27 +379,27 @@ subtitle = "An arrow key commits the word"
 
 [rows.flow_per_key_delay]
 title = "Flow: show the mark"
-subtitle = "Wait before re-inserting a word"
+subtitle = "Wait before writing the word again"
 
 [rows.flow_backspace_restore_delay]
 title = "Flow: restore after Backspace"
-subtitle = "Wait for the key, then redo it"
+subtitle = "Wait, then restore the mark"
 
 [rows.flow_delay]
-title = "Flow delays"
+title = "Flow: delays"
 subtitle = "Default: {n}"
 
 [rows.macro_enabled]
 title = "Enable shorthand"
-subtitle = "Keys expand into phrases at word end"
+subtitle = "Key expands into a phrase at word end"
 
 [rows.capitalize_macro]
 title = "Capitalize shorthand"
-subtitle = "An uppercase key capitalizes it too"
+subtitle = "Uppercase key capitalizes the expansion"
 
 [rows.macro_in_off_mode]
 title = "Shorthand while Vietnamese is off"
-subtitle = "Also expands while Vietnamese is off"
+subtitle = "Also expands when Vietnamese is off"
 
 [rows.emoji_enabled]
 title = "Emoji shorthand"
@@ -411,7 +407,7 @@ subtitle = ":cuoi: → 😄"
 
 [rows.hotkey_emoji]
 title = "Emoji picker shortcut"
-subtitle = "Assign a combo to open it"
+subtitle = "Assign a combo to open the picker"
 
 [groups.emoji.shortcut]
 subtitle = "Assign it on the Shortcuts page"
@@ -441,27 +437,27 @@ tooltip = "Delete this pair"
 
 [groups.rules.add]
 title = "Add a rule"
-description = "Switch to the target app and back — its name dims into the input field."
+description = "Switch to the app you want a rule for and back. Its name appears dimmed in the input field."
 
 [groups.rules.list]
 title = "Rule list"
-description = "The first rule wins; none = the app reports no name."
+description = "The first rule is used. none means the app sends no name."
 tooltip = "Only apps using the GTK IM module report their own name; Wayland apps appear as gnome-shell, X11 and other apps as none. Install the MăngRS Focus extension to get the real name of a Wayland app."
 
 [rows.rule_name]
 title = "App name"
-placeholder = "e.g.: firefox, org.gnome.Console"
+placeholder = "e.g. firefox, org.gnome.Console"
 tooltip = "App name: partial match, case-insensitive (e.g. firefox, sublime)"
 
 [rows.rule_combo]
-tooltip = "Pick from seen apps"
-label = "Pick from seen apps"
+tooltip = "Pick from apps already seen"
+label = "Pick from apps already seen"
 
 [rows.rule_copy]
-tooltip = "Copy the focused app"
+tooltip = "Copy the active app"
 
 [rows.rule_apply]
-tooltip = "Use the focused app"
+tooltip = "Use the active app"
 
 [rows.rule_mode]
 tooltip = "Display mode of the new rule"
@@ -484,7 +480,7 @@ title = "Customize for {app}"
 import.window = "Take settings from another app"
 import.into = "Apply to {app}"
 import.title = "Take settings from another app"
-import.subtitle = "Copy another app's own values onto this one"
+import.subtitle = "Copy another app's own settings onto this app"
 import.button = "Choose a source app…"
 import.search = "Find an app or a rule…"
 import.group = "{n} rules for one app"
@@ -501,7 +497,7 @@ table.new_key = "new key…"
 table.new_value = "value…"
 table.add = "Add"
 table.delete = "Delete this row"
-table.duplicate = "duplicate key — the lower row wins"
+table.duplicate = "duplicate key, the lower row is used"
 
 [rules]
 add_button = "Add a rule"
@@ -511,13 +507,13 @@ deleted_toast = "Rule deleted"
 empty = "No rules yet"
 mode_hidden = "(hidden)"
 pseudo_wayland = "gnome-shell (Wayland apps)"
-pseudo_none = "(app reports no name)"
+pseudo_none = "(app sends no name)"
 
 # --- page Panel menu ---------------------------------------------------------
 
 [groups.panel.menu]
 title = "Panel menu"
-description = "Customize the popup menu on the IBus panel."
+description = "Customize the IBus menu on the top bar."
 
 [panel]
 add_body = "Pick an item to add to the end of the menu."
@@ -533,8 +529,8 @@ move_down = "Down"
 move_out = "Move out of the folder"
 item_delete = "Delete"
 reset_heading = "Reset the menu?"
-reset_body = "All changes to the current design will be lost."
-reset_tooltip = "Reset the menu to the default design"
+reset_body = "All changes to the current arrangement will be lost."
+reset_tooltip = "Reset the menu to the default arrangement"
 rename_heading = "Rename folder"
 rename_body = "Type a new name for the selected folder"
 rename_cancel = "Cancel"
@@ -560,37 +556,37 @@ kind_entry = "Entry"
 # --- page Tuning -------------------------------------------------------------
 
 [groups.tune.marks]
-title = "Marks & navigation"
+title = "Mark and caret timing"
 
 [groups.tune.pacing]
-title = "Key pace & virtual keys"
-description = "Flow only, in milliseconds."
+title = "Virtual-key timing"
+description = "Applies only to Flow. Values are in milliseconds."
 
 [groups.tune.nhip]
 title = "Key pace"
-description = "Park times of all four modes, in milliseconds. P: Preedit · S: Surrounding · F: Flow · FB: ForwardBackspace."
+description = "Wait times of all four modes, in milliseconds. P: Preedit · S: Surrounding · F: Flow · FB: ForwardBackspace."
 
 [rows.echo_apply_grace]
-title = "Wait after the delete"
+title = "Wait after deleting"
 subtitle = "Too short shows the word first"
 
 [rows.key_delete_grace]
-title = "Wait after a real-key delete"
-subtitle = "For apps not reporting our text"
+title = "Wait after a real Backspace delete"
+subtitle = "For apps that send no text"
 
 [rows.focus_bounce]
-title = "Hold the reset on focus loss"
-subtitle = "A focus flicker keeps the word"
+title = "Delay the reset when focus is lost"
+subtitle = "A brief focus loss keeps the word"
 
 [rows.marker_wait]
 title = "Wait after the · marker"
-subtitle = "Only with the · marker fix"
+subtitle = "Only when inserting the · character"
 
 [rows.nhip]
 reset = "Restore defaults"
-reset_tooltip = "Put the whole table back to the shipped values"
-reset_one = "Back to the shipped value"
-default_tooltip = "The shipped value of this row"
+reset_tooltip = "Restore every value in the table"
+reset_one = "Back to the default value"
+default_tooltip = "The default value of this row"
 scope = "Applies to"
 reset_confirm_title = "Restore defaults?"
 reset_confirm_body = "Every value in the table goes back to what it was when the app was installed."
@@ -600,7 +596,7 @@ title = "How text reaches the app"
 
 [groups.tune.held]
 title = "Held Backspace"
-description = "A window the compositor relays (a terminal, Firefox) drops the repeat presses of a held Backspace. Off leaves the repeats to the session, as before."
+description = "A terminal or Firefox drops the repeat presses of a held Backspace. With this off, holding Backspace deletes only one character."
 
 [rows.forward_repeat]
 title = "Send the repeat of a held Backspace"
@@ -608,7 +604,7 @@ subtitle = "For terminals and Firefox"
 
 [groups.tune.xim]
 title = "X11/XIM compatibility"
-description = "For direct X11 apps and XIM apps (Java/JetBrains)."
+description = "For X11 apps and XIM apps (Java/JetBrains)."
 
 [groups.experimental.typing]
 title = "Tones &amp; shorthand"
@@ -618,7 +614,7 @@ title = "Key insertion"
 
 [groups.tune.adaptive]
 title = "Adaptive mode"
-description = "A slow machine or an app that echoes keys late gets a slightly longer wait, up to 30 ms. The numbers in the table stay the floor."
+description = "A slow machine or an app that responds to keys late gets a slightly longer wait, up to 30 ms. The numbers in the table remain the minimum."
 
 [groups.other.backup]
 title = "Backup &amp; restore"
@@ -626,7 +622,7 @@ description = "One JSON file holding the configuration and shorthand."
 
 [rows.export]
 title = "Export configuration to JSON"
-subtitle = "Save to a file to carry or back up"
+subtitle = "Save a file to copy to another machine"
 
 [rows.import]
 title = "Import configuration from JSON"
@@ -661,8 +657,8 @@ reset_heading = "Restore defaults?"
 reset_apply = "Restore"
 reset_body = "The configuration returns to defaults. Shorthand is kept."
 debug_heading = "Turn debug mode on?"
-debug_body = "The engine logs its decisions to ~/.cache/ibus-mangrs/debug.log. The two options also log private text, so read the log before attaching it to an issue."
-debug_text_check = "Log the text"
+debug_body = "The engine logs its decisions to ~/.cache/ibus-mangrs/debug.log. The two options also log the text you type, so read the log before attaching it to a bug report."
+debug_text_check = "Log the text you type"
 debug_keys_check = "Log every key"
 debug_apply = "Turn on"
 
@@ -671,7 +667,7 @@ title = "Advanced"
 
 [rows.show_toasts]
 title = "Quick notifications"
-subtitle = "Bubbles for actions"
+subtitle = "Small popups when an action finishes"
 
 [rows.desktop_icon]
 title = "Show in the app menu"
@@ -687,19 +683,19 @@ subtitle_running = "Running"
 
 [rows.reset_defaults]
 title = "Restore defaults"
-subtitle = "Back to defaults, shorthand kept"
+subtitle = "Back to defaults, shorthand stays"
 
 [rows.debug_log]
 title = "Debug mode"
 subtitle_markup = "Logs the engine's decisions to <tt>~/.cache/ibus-mangrs/debug.log</tt>"
 subtitle_on_markup = "On{tiers} → <tt>~/.cache/ibus-mangrs/debug.log</tt>"
-tiers_text = ": in-flight text"
+tiers_text = ": text being typed"
 tiers_keys = ": every key"
-tiers_both = ": in-flight text + every key"
+tiers_both = ": text being typed + every key"
 
 [rows.x11_delete]
-title = "Delete word tails on X11 apps"
-subtitle = "For apps that report no text"
+title = "Delete word ends in X11 apps"
+subtitle = "For apps that send no text"
 
 [rows.preedit_xim]
 title = "Preedit for XIM apps"
@@ -711,7 +707,7 @@ subtitle = "Default: {n}"
 
 [rows.backspace_interval]
 title = "Backspace pace"
-subtitle = "Lower it if deletion lags"
+subtitle = "Lower the number if deletion lags"
 
 [rows.post_delay]
 title = "Wait after rewriting"
@@ -751,49 +747,49 @@ hotkey_mode = "Switch display mode"
 hotkey_emoji = "Opens the emoji menu at the caret: 1-9/0 pick, type to search. Assign the combo on the Shortcuts page."
 hotkey_charset = "Cycle the charset"
 hotkey_method = "Cycle the typing method"
-hotkey_auto_capitalize = "Auto-capitalize"
+hotkey_auto_capitalize = "Capitalize sentence start"
 hotkey_abbrev = "Keep đ in abbreviations"
 hotkey_auto_correct = "Invalid words return raw keys"
 hotkey_bypass_url = "No tones after URLs"
-hotkey_double_space = "2 spaces = period"
+hotkey_double_space = "Two spaces become a period"
 hotkey_em_dash = "Em dash"
 hotkey_free_tone = "Free tone placement"
-hotkey_modern_tone = "New tone style"
+hotkey_modern_tone = "New tone placement"
 hotkey_hide_underline = "Hide underline"
 hotkey_macro = "Shorthand"
 hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
-adaptive_wait = "When an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and give it back once things are calm. The number you set in Typing tuning stays the floor."
-debug_buffer = "The text currently in the test box, read from the box itself rather than from the IME."
+adaptive_wait = "When an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and reduce it again once the machine is less busy. The number you set in Typing tuning remains the minimum."
+debug_buffer = "The text currently in the test box, read from the box itself rather than from the engine."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
-debug_hide = "On: the report replaces what was typed with *** and keeps only the macro count. Off: it carries both."
+debug_hide = "On: the report replaces what was typed with *** and keeps only the shorthand count. Off: it carries typed text and shorthand."
 debug_filter = "Type part of a line to filter it, case does not matter."
-debug_kind = "Shows one kind of line at a time. Anything else only appears under All."
-debug_try = "Typing here shows whether the IME sees your keys: a new line on the left means the key went through IBus."
+debug_kind = "Shows one kind of line at a time. Anything else only appears under Every kind."
+debug_try = "Typing here shows whether the engine sees your keys: a new line on the left means the key reached IBus."
 hotkey_emoji = "Opens the emoji menu at the caret. Assign the combo on the Shortcuts page."
-enabled = "Turns the whole IME on or off. Off sends keys straight to the app as if MăngRS were not installed."
-method = "The typing method decides how accented letters are built, e.g. Telex types ss for á and VNI types a1 for á."
+enabled = "Turns the whole engine on or off. Off sends keys straight to the app as if MăngRS were not installed."
+method = "The typing method decides how accented letters are formed, e.g. Telex types ss for á and VNI types a1 for á."
 mode = "Underline shows the word in the app and needs preedit support. Surrounding repairs the word tail from the app's own text reports. Flow injects every key. Forward Backspace works in every app. OFF turns Vietnamese typing off."
-charset = "The character table. Unicode covers everyday use, VNI and TCVN3 are only for reading old files."
-hide_underline = "Hides the underline in apps that draw it wrong, such as some games and terminals."
+charset = "The character set. Unicode covers everyday use, VNI and TCVN3 are only for reading old files."
+hide_underline = "Hides the underline in apps that draw it incorrectly, such as some games and terminals."
 dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. On by default (Delete directly style)."
 modern = "New tone placement from the Ministry of Education: hòa instead of hoà."
-free = "Lets the tone sit anywhere in the word instead of always on the nearest vowel."
+free = "Lets the tone sit on any vowel in the word instead of always on the nearest vowel."
 auto_correct = 'A word that is not Vietnamese comes back exactly as typed: street stays street, hello stays hello. A word in "Từ điển của tôi" keeps the composed form.'
-extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone lands right either way. Off by default."
-extended_onsets = "Which rare onsets compose Vietnamese: off returns z, p, f, j and w to their raw keys, z & p lets zông and pún compose, f, j & w lets fuwng and juans compose, all four turns both on."
-retone_committed = "Put the caret in or after a typed word, then press a tone key: chao + f gives chào. Repeating the mark's key drops it and keeps the letter; z removes a mark. One list picks both the scope (word end or inside the word) and where the caret lands. Needs an app that reports the text around the caret."
-flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in one dispatch, so the app draws the finished word instead of showing it deleted first. Only apps that report the text around the caret can take it; others keep the old path. Off by default."
-keep_repeats_raw = "Holding a key streams the letters the way a plain keyboard does (hold o → oooo) instead of composing them into ô. For Flow. Off by default."
+extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone is placed correctly either way. Off by default."
+extended_onsets = "Off returns z, p, f, j and w to the keys as typed. With only z and p on, zông and pún can take marks. With only f, j and w on, fuwng and juans can take marks. With both groups on, both sets can take marks."
+retone_committed = "Put the caret in or after a typed word, then press a tone key: chao + f gives chào. Pressing the same tone key again drops the mark and keeps the letter; z removes every mark. The list picks the scope and where the caret lands. The app must send the text around the caret."
+flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in one dispatch, so the app draws the finished word instead of showing it deleted first. Only apps that send the text around the caret can take it; other apps keep the old way. Off by default."
+keep_repeats_raw = "Holding a key repeats the letter as a plain keyboard does (hold o → oooo) instead of composing ô. For Flow. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
-suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first inside its own language only."
+suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first only within its own language."
 preferred_backend = "Chooses the preferred way to inject keys. Leave it on Automatic so the engine follows the session. Change it only when testing another path."
 abbrev = "Keeps đ in abbreviations: ddc becomes đc and ddk becomes đk instead of the raw keys."
-bypass_url = "Typing https:// or www. keeps the whole string raw, and punctuation after it still types Vietnamese."
+bypass_url = "Typing https:// or www. keeps the whole string unchanged, and punctuation after it still takes Vietnamese marks."
 w2u = "Typing w gives ư: w is ư, wa is ưa. Handy on keyboards without a ư key."
-bracket = "Typing [ and ] gives ơ and ư depending on the place in the word."
+bracket = "Typing [ and ] gives ơ and ư depending on the position in the word."
 em_dash = "Two hyphens in a row become one em dash."
 auto_capitalize = "Capitalizes the first letter after a period, exclamation mark, question mark or Enter."
 double_space = "Two spaces in a row become a period and a space."
@@ -801,33 +797,33 @@ macro_enabled = "Turns the shorthand table on: a key string expands when the wor
 capitalize_macro = "An uppercase key makes the expansion uppercase too."
 macro_in_off_mode = "Shorthand keeps working while Vietnamese typing is off."
 emoji_enabled = "Typing :smile: gives an emoji. A name that does not match stays as typed."
-debug_log = "The engine writes its decisions to ~/.cache/ibus-mangrs/debug.log. Turning it on asks whether to log the text and every key. The log rotates at 5 MB."
-x11_delete = "How words are deleted in direct X11 apps: erase the word tail, or only what the app itself reports."
-forward_repeat = "The engine sends the repeat presses of a held Backspace itself instead of leaving them to the session. A window forwarded by the compositor (a terminal, Firefox) drops those presses, so with this off a hold deletes one character. On by default."
+debug_log = "The engine writes its decisions to ~/.cache/ibus-mangrs/debug.log. Turning it on asks whether to log the text you are typing and every key. The log rotates at 5 MB."
+x11_delete = "How words are deleted in X11 apps: erase the end of the word, or only the part the app sends."
+forward_repeat = "The engine sends the repeat presses of a held Backspace itself instead of leaving them to the session. A terminal or Firefox drops those presses, so with this off a hold deletes one character. On by default."
 preedit_xim = "Uses a separate underline window for XIM apps such as Java and JetBrains, because they ignore the IBus preedit."
-backspace_interval = "The Backspace pace. Lower it if deletion lags, raise it if the app cannot keep up."
-post_delay = "A small wait after rewriting a whole word, for apps with slow key handling."
+backspace_interval = "The Backspace pace. Lower the number if deletion lags, raise it if the app cannot keep up."
+post_delay = "A wait after writing the word again, for apps with slow key handling."
 export = "Saves the configuration and shorthand to one JSON file for another machine."
 import = "Reads an exported JSON file and overwrites the configuration and shorthand."
-desktop_icon = "Shows or hides the MăngRS entry in the GNOME app grid. GNOME takes a few seconds to notice."
-focus_extension = "The extension reports the focused window to the engine, so per-app rules work with native Wayland apps such as Chrome and Firefox."
+desktop_icon = "Shows or hides the MăngRS entry in the GNOME app grid. GNOME takes a few seconds to notice the change."
+focus_extension = "The extension tells the engine which window is focused, so per-app rules work with Wayland apps such as Chrome and Firefox."
 extension_logout = "Log out and back in so GNOME loads the new extension."
 reset_defaults = "Overwrites config.toml with the defaults, including the panel menu, per-app rules and shortcuts. Shorthand stays."
-experimental_features = "The master switch of the Experimental tab. Off locks every row below and typing runs on defaults, your values stay saved."
-macro_valid_words = "A shortcut matching a real Vietnamese word, such as cam, does not expand, so normal typing is never blocked. On, shorthand wins; to type the word, press Backspace once and retype the key."
-echo_stale = "Waits for the virtual Backspace keys to come back before the committed word lands, so nothing is lost on Wayland. The number is the wait limit, default 150."
+experimental_features = "The main switch on the Experimental page. Off locks the controls below and typing uses the defaults. Values you changed stay saved."
+macro_valid_words = "A shortcut matching a real Vietnamese word, such as cam, does not expand, so normal typing is never blocked. On, shorthand is used first; to type the word, press Backspace once and type the key again."
+echo_stale = "Waits for the virtual Backspace keys to return before showing the committed word, so nothing is lost on Wayland. The number is the wait limit, default 150."
 idle_commit = "Pausing on an underlined word commits it, as if you had pressed Space. The number is the pause threshold."
 flow_per_key = "Flow shows the accented letter while you type. The number is the delay before the text lands; lower shows marks sooner."
-flow_backspace_retrack = "Erase one letter of a finished word and type a new mark: the word keeps changing instead of falling back to plain letters."
-flow_backspace_restore = "A new mark key removes the tone, Backspace brings it back. The number is the wait before the screen is rewritten, default 5."
+flow_backspace_retrack = "Erase one letter of a finished word and type a new mark: the word keeps changing instead of returning to letters without marks."
+flow_backspace_restore = "A new mark key removes the tone, Backspace brings it back. The number is the wait before the word is drawn again, default 5."
 nav_key_while_preedit = "With a word still underlined, the arrow key moves the caret right away. If text lands in the wrong place, choose Swallow so the first press only commits the word."
 hotkey_app_rule = "Opens the mode picker right at the caret. Assign the combo on the Shortcuts page."
 show_toasts = "Small bubbles on add, delete, export, import or extension install. Off stays silent, errors still show a dialog."
 learn_clear = "Only the suggestions you pick are recorded, never the keys you type. Erasing makes the engine learn from zero."
-backspace_tone = "How one Backspace edits the word you are typing. The six entries are six ways to handle the mark, and the line under the row shows the picked one's example. Default: Delete & restore the mark."
+backspace_tone = "This row picks how one Backspace edits the mark of the word being typed. The six entries are six ways to handle the mark. The line below the row shows an example of the entry you picked. Default: Delete and restore the mark."
 
 [groups.experimental.gate]
-title = "Turn on experimental"
+title = "Turn on experimental features"
 
 [learn_clear]
 heading = "Clear the learned data?"
@@ -840,14 +836,14 @@ title = "Engine"
 running = "running"
 not_running = "No process found"
 not_running_hint = "IBus starts the engine only while you type in an application. Type somewhere else, then reopen this page."
-binary = "Running from"
+binary = "Running binary"
 selected = "Engine"
 version = "MăngRS version"
 stale_hint = "The installed binary is newer than the running process. Restart IBus to use it."
 selected_hint = "IBus is running another engine. Pick MăngRS in the input method menu."
 
 [rows.debug_transport]
-title = "Backend in use"
+title = "Insertion in use"
 none = "not in the log yet"
 denied_note = "This machine cannot build the chosen insertion backend, using"
 denied_hint = "Pick Automatic to let the engine follow the session it runs in."
@@ -855,17 +851,17 @@ denied_hint = "Pick Automatic to let the engine follow the session it runs in."
 [rows.debug_machine]
 os = "Operating system"
 kernel = "Kernel"
-desktop = "DE/WM"
+desktop = "Desktop environment"
 ibus = "IBus version"
 
 [rows.debug_info]
-backend = "Backend"
+backend = "Insertion"
 version = "Version"
 session = "Session"
 mode = "Typing mode"
 insert = "Insertion"
 extension = "Extension"
-extension_hint = "The extension is not running, so the app name this window reports may be wrong. Turn it on under Advanced settings."
+extension_hint = "The extension is not running, so the app name this window sends may be wrong. Turn it on on the Advanced settings page."
 config = "Config"
 log = "Log"
 
@@ -883,47 +879,47 @@ macro_hidden = "entries, contents hidden"
 
 [debug_restart]
 heading = "Restart IBus?"
-body = "Typing stops for a moment in every application, and unsent composition is lost."
+body = "Typing stops for a moment in every application, and text you were typing is lost."
 running = "Restarting…"
 started = "Restarting IBus…"
 done = "IBus is back"
 timeout = "IBus has not come back yet"
-failed = "Could not run"
+failed = "Could not restart IBus"
 
 # Tooltip lines of the "Nhịp gõ" table, one table per config key.
 
 [nhip.backspace_interval_ms]
-purpose = "Gap between the injected Backspace presses; lower it when an app deletes slowly."
-scope = "the key-pressing modes: Flow, Surrounding, ForwardBackspace"
-effect = "Higher: slower but safer on a heavy app; lower: faster, and a slow app may lose characters."
+purpose = "Gap between the injected Backspace presses; lower the number when an app deletes slowly."
+scope = "Flow, Surrounding and ForwardBackspace"
+effect = "Higher: slower but safer in a slow app; lower: faster, and a slow app may lose characters."
 
 [nhip.post_delay_ms]
-purpose = "Pause after a screen rewrite before the next key is handled."
-scope = "the key-pressing modes: Flow, Surrounding, ForwardBackspace"
-effect = "Higher: the app keeps up but typing feels late; lower: smoother, and a slow app may merge words."
+purpose = "Pause after the word is drawn again before the next key is handled."
+scope = "Flow, Surrounding and ForwardBackspace"
+effect = "Higher: the app keeps up but typing feels late; lower: smoother, and a slow app may join words together."
 
 [nhip.echo_apply_grace_ms]
-purpose = "The commit waits for the delete to apply; too short shows the word before its marks, too long feels late."
+purpose = "The word waits for the delete to finish; too short shows the word before its marks, too long feels late."
 scope = "Surrounding, Flow, ForwardBackspace"
 effect = "Higher: the word surely lands after its deletes but typing drags; lower: smoother, and the word may land first."
 
 [nhip.key_delete_grace_ms]
-purpose = "The wait for apps that must be deleted with real keys because they never report the text, Docs in Chrome for one."
-scope = "Surrounding, when the app does not report the text"
+purpose = "The wait when deletion must use real Backspace keys because the app never sends the text being typed, Docs in Chrome for one."
+scope = "Surrounding, when the app does not send the text being typed"
 effect = "Higher: safe on a slow app but typing drags; lower: faster, and the word may show before the delete lands."
 
 [nhip.flow_per_key_delay_ms]
-purpose = "How long Flow waits before re-inserting the word after a mark change."
+purpose = "How long Flow waits before writing the word again after a mark change."
 scope = "Flow only"
-effect = "Higher: marks show late but right; lower: marks show at once and may flicker or mix."
+effect = "Higher: marks appear late but correct; lower: marks appear at once and may flicker or mix."
 
 [nhip.flow_backspace_restore_delay_ms]
-purpose = "Waits for your Backspace to land before restoring the mark."
+purpose = "Waits for your Backspace to finish before restoring the mark."
 scope = "Flow only"
-effect = "Higher: sure the key is gone, so the restore is right; lower: the Backspace deletes the restored mark."
+effect = "Higher: sure the Backspace has finished, so the restore is correct; lower: too early, and Backspace deletes the mark just restored."
 
 [nhip.focus_bounce_ms]
-purpose = "A focus loss inside this window counts as a flicker and the word being typed is kept."
+purpose = "A focus loss inside this window counts as brief, and the word being typed is kept."
 scope = "all modes"
 effect = "Higher: the word survives a longer focus loss; lower: the reset runs early and the word can be lost."
 
@@ -933,20 +929,20 @@ scope = "all modes, but only with the · marker picked"
 effect = "Higher: the browser has time to drop the suggestion; lower: the delete may hit the suggestion itself."
 
 [nhip.echo_stale_ms]
-purpose = "Past this window a missing echo counts as lost and the parked word is flushed, so nothing is dropped on Wayland."
-scope = "the key-pressing modes: Flow, Surrounding, ForwardBackspace"
-effect = "Higher: fewer lost characters but words appear late; lower: flushed early, and a slow echo loses the text."
+purpose = "Past this window with no echo, the waiting word is sent anyway, so nothing is dropped on Wayland."
+scope = "Flow, Surrounding and ForwardBackspace"
+effect = "Higher: fewer lost characters but words appear late; lower: sent early, and a slow echo loses the text."
 
 [nhip.idle_commit_ms]
 purpose = "Stopping for this long commits the underlined word, as if a space was pressed."
-scope = "modes that keep an underline while typing (Preedit)"
+scope = "Preedit, which underlines the word being typed"
 effect = "Higher: the underline lasts longer; lower: the word commits early and the next keys start a new word."
 
 [checks]
 group = "Quick check"
 engine_ok = "Engine is running"
 engine_missing = "Engine is not running"
-engine_missing_note = "IBus starts the engine only on a keystroke. Type a letter in the try box."
+engine_missing_note = "IBus starts the engine only when you type. Type a letter in the try box."
 extension_ok = "Extension is running"
 extension_ok_note = "GNOME Shell has loaded the extension."
 extension_missing = "Extension is not running"
@@ -978,7 +974,7 @@ done = "Prediction model installed:"
 failed = "Could not download the model:"
 error_no_tool = "this machine has neither curl nor wget."
 error_network = "the download from the model repository failed."
-error_size = "the downloaded file is short, try again later."
+error_size = "the downloaded file is smaller than expected, try again later."
 error_checksum = "the downloaded file failed its checksum, try again later."
 error_cancelled = "cancelled."
 error_cannot_write = "cannot write to the model folder — check the permissions of ~/.config/ibus-mangrs"
@@ -1006,15 +1002,15 @@ failed_body = "The update could not run because of an unexpected error. Try inst
 close = "Close"
 open_page = "Open the download page"
 check_title = "Check for a new version"
-check_subtitle = "Asks the MăngRS website whether a newer build exists."
+check_subtitle = "Check whether a newer build is available on the MăngRS site."
 check_button = "Check now"
 check_tooltip = "Check now instead of waiting for the hourly check"
 checking = "Checking…"
 up_to_date = "No update"
-up_to_date_body = "This build is the newest release, v{v}."
+up_to_date_body = "You are on the newest version, v{v}."
 check_failed = "Could not check. Try again when the network is back."
 dialog_title = "New version {v}"
-dialog_body = "This build is {v}. Press Update now to install the new version."
+dialog_body = "You are on version {v}. Press Update now to install the new version."
 later = "Later"
 now = "Update now"
 tooltip = "Version {v} is out, click to see it"

@@ -187,7 +187,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .title(t("groups.rules.list.title", "Danh sách luật"))
         .description(t(
             "groups.rules.list.description",
-            "Luật đầu tiên thắng; none = app không báo tên.",
+            "Luật đầu tiên được áp dụng. none là khi ứng dụng không cho biết tên.",
         ))
         .build();
     list_group.set_tooltip_text(Some(&t(

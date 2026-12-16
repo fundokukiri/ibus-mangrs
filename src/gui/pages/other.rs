@@ -66,7 +66,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .build();
     ui.desktop_icon.set_tooltip_text(Some(&t(
         "tips.desktop_icon",
-        "Ẩn hay hiện dòng MăngRS trong lưới ứng dụng GNOME. Cần vài giây để GNOME nhận.",
+        "Ẩn hay hiện dòng MăngRS trong lưới ứng dụng GNOME. GNOME cần vài giây để nhận thay đổi.",
     )));
     interface.add(&ui.desktop_icon);
     interface.add(&ui.show_toasts);
@@ -92,7 +92,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     );
     export_row.set_tooltip_text(Some(&t(
         "tips.export",
-        "Lưu cấu hình, gõ tắt và từ điển ra một file JSON để mang sang máy khác.",
+        "Lưu cấu hình, gõ tắt và từ điển ra một tệp JSON để chép sang máy khác.",
     )));
     let export_btn = action_button(
         Some("document-save-symbolic"),
@@ -107,7 +107,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     );
     import_row.set_tooltip_text(Some(&t(
         "tips.import",
-        "Đọc file JSON đã xuất và ghi đè cấu hình, gõ tắt, từ điển hiện tại.",
+        "Đọc tệp JSON đã xuất và ghi đè cấu hình cùng gõ tắt hiện tại.",
     )));
     let import_btn = action_button(
         Some("document-revert-symbolic"),
@@ -164,11 +164,14 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     advanced.add(&learn_clear_row);
     let reset_row = action_row(
         &t("rows.reset_defaults.title", "Khôi phục mặc định"),
-        &t("rows.reset_defaults.subtitle", "Về mặc định, giữ gõ tắt"),
+        &t(
+            "rows.reset_defaults.subtitle",
+            "Về mặc định, giữ nguyên gõ tắt",
+        ),
     );
     reset_row.set_tooltip_text(Some(&t(
         "tips.reset_defaults",
-        "Ghi đè config.toml bằng giá trị mặc định, kể cả menu panel, luật theo app và phím tắt. Gõ tắt và từ điển vẫn giữ.",
+        "Ghi đè config.toml bằng giá trị mặc định, kể cả menu IBus, luật theo ứng dụng và phím tắt. Gõ tắt vẫn giữ.",
     )));
     // Label only and no red: the reference keeps the reset quiet, the
     // destructive confirmation dialog carries the warning.
@@ -207,7 +210,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             .heading(t("other.restart_confirm_heading", "Khởi động lại IBus?"))
             .body(t(
                 "other.restart_confirm_body",
-                "Chữ đang gõ dở trong các cửa sổ sẽ mất. Dùng khi IBus bị treo hoặc sau khi cài lại engine.",
+                "Chữ bạn đang gõ còn dang dở trong các cửa sổ sẽ mất. Dùng khi IBus bị treo hoặc sau khi cài lại bộ gõ.",
             ))
             .build();
         dialog.add_response("cancel", &t("panel.rename_cancel", "Hủy"));

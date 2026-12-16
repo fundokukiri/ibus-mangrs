@@ -140,7 +140,7 @@ pub(crate) fn build() -> adw::PreferencesPage {
     // Last, under the credits: the dialog is the page's leaf, not a link
     // between two rows.
     let detail_row = action_row(
-        &t("about.detail_title", "Giới thiệu chi tiết"),
+        &t("about.detail_title", "Thông tin chi tiết"),
         &t(
             "about.detail_subtitle",
             "Tác giả, trang chủ, mã nguồn và ghi công",

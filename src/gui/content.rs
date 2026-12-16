@@ -1274,7 +1274,8 @@ pub(super) fn debug_choice(ui: &Rc<Ui>, text: bool, keys: bool) {
 /// The enable confirmation: what the log holds, plus the two tier
 /// checkboxes prefilled with the saved choice.
 fn ask_debug_mode(ui: &Rc<Ui>, window: &gtk4::Window) {
-    let text_check = gtk4::CheckButton::with_label(&t("other.debug_text_check", "Log nội dung"));
+    let text_check =
+        gtk4::CheckButton::with_label(&t("other.debug_text_check", "Ghi chữ đã gõ vào nhật ký"));
     let keys_check = gtk4::CheckButton::with_label(&t("other.debug_keys_check", "Keyloger"));
     let (text, keys) = *ui.debug_tiers.borrow();
     text_check.set_active(text);
@@ -1286,7 +1287,7 @@ fn ask_debug_mode(ui: &Rc<Ui>, window: &gtk4::Window) {
         .heading(t("other.debug_heading", "Bật chế độ gỡ lỗi?"))
         .body(t(
             "other.debug_body",
-            "Engine ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Hai mục tuỳ chọn ghi cả nội dung riêng tư, xem lại log trước khi đính kèm vào issue.",
+            "Bộ gõ ghi quyết định vào ~/.cache/ibus-mangrs/debug.log. Hai mục tùy chọn ghi cả chữ riêng tư của bạn, xem lại nhật ký trước khi đính kèm vào báo cáo lỗi.",
         ))
         .extra_child(&extra)
         .build();

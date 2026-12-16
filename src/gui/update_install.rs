@@ -486,7 +486,7 @@ fn prepare(
     if !sums_ok {
         return Err(t(
             "update.no_checksums",
-            "Bản phát hành này chưa có danh sách mã kiểm tra, nên không cài tự động.",
+            "Bản phát hành này chưa có danh sách mã đối chiếu, nên không cài tự động.",
         ));
     }
     let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
@@ -532,7 +532,7 @@ fn prepare(
         let _ = std::fs::remove_file(&package);
         return Err(t(
             "update.bad_checksum",
-            "Gói tải về không khớp mã kiểm tra — đã xoá, không cài.",
+            "Gói tải về không khớp mã đối chiếu — đã xoá, không cài.",
         ));
     }
     Ok(package)
@@ -666,7 +666,7 @@ fn handed_to_installer(window: &adw::ApplicationWindow, path: &str) {
         "{} {}",
         t(
             "update.handed_to_installer_body",
-            "MăngRS chưa cài gì. Xác nhận cài trong cửa sổ vừa mở. Nếu cửa sổ đó không hiện, gói nằm ở:"
+            "MăngRS chưa cài đặt gì. Hãy xác nhận trong cửa sổ vừa mở. Nếu cửa sổ không hiện, đường dẫn gói cài đặt là:"
         ),
         path
     );

@@ -18,7 +18,7 @@ fn menu_row(node: &MenuNode) -> (String, String, String, String) {
             "radios".into(),
             group.clone(),
             menu_radios_label(group),
-            t("menu.kind_radios", "Nhóm chọn"),
+            t("menu.kind_radios", "Nhóm chọn duy nhất"),
         ),
         MenuNode::Action { key } => (
             "action".into(),
@@ -289,7 +289,7 @@ impl Ui {
                         child_path,
                         "entry",
                         &menu_entry_label(group, key),
-                        &t("menu.kind_entry", "Mục chọn"),
+                        &t("menu.kind_entry", "Một lựa chọn"),
                         false,
                         false,
                     );
@@ -804,7 +804,7 @@ fn add_sections(group: Option<&str>) -> Vec<PickSection> {
         );
     }
     out.push(PickSection {
-        title: t("menu.add_groups", "Nhóm chọn"),
+        title: t("menu.add_groups", "Nhóm lựa chọn"),
         items: groups,
     });
     out.push(PickSection {
@@ -817,7 +817,7 @@ fn add_sections(group: Option<&str>) -> Vec<PickSection> {
     out.push(PickSection {
         title: t("menu.add_other", "Khác"),
         items: vec![
-            ("sep:".to_string(), t("menu.sep", "Gạch ngang phân cách")),
+            ("sep:".to_string(), t("menu.sep", "Gạch ngang")),
             // Last of the section, so the frequently used kinds keep their
             // default (first) spot like the old picker.
             ("folder:".to_string(), t("menu.folder", "Thư mục mới")),
@@ -1055,7 +1055,7 @@ mod tests {
         gate_shut.save().expect("gate off");
         let sections = add_sections(None);
         let titles: Vec<&str> = sections.iter().map(|s| s.title.as_str()).collect();
-        assert_eq!(titles, ["Bật/tắt", "Nhóm chọn", "Hành động", "Khác"]);
+        assert_eq!(titles, ["Bật/tắt", "Nhóm lựa chọn", "Hành động", "Khác"]);
         let mut ids: Vec<String> = Vec::new();
         for section in &sections {
             assert!(!section.items.is_empty(), "{} is empty", section.title);

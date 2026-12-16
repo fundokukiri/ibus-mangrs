@@ -33,7 +33,10 @@ impl Ui {
             ),
             (
                 self.app_rule_hotkey_value.borrow().clone(),
-                t("rows.hotkey_app_rule.title", "Phím tắt chọn luật theo app"),
+                t(
+                    "rows.hotkey_app_rule.title",
+                    "Phím tắt chọn luật theo ứng dụng",
+                ),
             ),
             (
                 self.emoji_hotkey_value.borrow().clone(),
@@ -442,14 +445,17 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     ));
     group.add(&default_row(
         ui,
-        &t("rows.hotkey_app_rule.title", "Phím tắt chọn luật theo app"),
+        &t(
+            "rows.hotkey_app_rule.title",
+            "Phím tắt chọn luật theo ứng dụng",
+        ),
         &t(
             "rows.hotkey_app_rule.subtitle",
-            "Mở menu chế độ tại con trỏ",
+            "Mở menu chế độ ngay ở vị trí con trỏ",
         ),
         Some((
             "tips.hotkey_app_rule",
-            "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt.",
+            "Mở bảng chọn chế độ gõ ngay ở vị trí con trỏ. Gán tổ hợp ở trang Phím tắt.",
         )),
         &ui.app_rule_hotkey_value,
         ui.app_rule_hotkey_display.clone(),
@@ -457,10 +463,13 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     group.add(&default_row(
         ui,
         &t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"),
-        &t("rows.hotkey_emoji.subtitle", "Mở menu emoji tại con trỏ"),
+        &t(
+            "rows.hotkey_emoji.subtitle",
+            "Mở menu emoji ngay ở vị trí con trỏ",
+        ),
         Some((
             "tips.hotkey_emoji",
-            "Mở menu emoji tại con trỏ. Gán tổ hợp ở trang Phím tắt.",
+            "Mở menu emoji ngay ở vị trí con trỏ. Gán tổ hợp ở trang Phím tắt.",
         )),
         &ui.emoji_hotkey_value,
         ui.emoji_hotkey_display.clone(),

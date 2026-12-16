@@ -142,7 +142,7 @@ pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
     assert!(
         ui.retone_choice
             .subtitle()
-            .is_some_and(|line| line.contains("bình thường")),
+            .is_some_and(|line| line.contains("Không sửa")),
         "and the row says the keys type as usual"
     );
 
@@ -416,7 +416,7 @@ pub(super) fn debug_mode_switch_keeps_the_dialog_choice() {
     assert!(
         ui.debug_log
             .subtitle()
-            .is_some_and(|s| s.contains("nội dung đang gõ + từng phím")),
+            .is_some_and(|s| s.contains("chữ bạn đang gõ + từng phím")),
         "the row reports the tiers: {:?}",
         ui.debug_log.subtitle()
     );

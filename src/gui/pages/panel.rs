@@ -53,7 +53,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .title(t("groups.panel.menu.title", "Menu trên panel"))
         .description(t(
             "groups.panel.menu.description",
-            "Tùy chỉnh menu popup trên panel IBus.",
+            "Tùy chỉnh menu IBus trên thanh trên cùng.",
         ))
         .build();
 
@@ -72,11 +72,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     reset_btn.add_css_class("flat");
     reset_btn.set_tooltip_text(Some(&t(
         "panel.reset_tooltip",
-        "Đặt lại menu về thiết kế mặc định",
+        "Đặt lại menu về sắp xếp mặc định",
     )));
     reset_btn.update_property(&[gtk4::accessible::Property::Label(&t(
         "panel.reset_tooltip",
-        "Đặt lại menu về thiết kế mặc định",
+        "Đặt lại menu về sắp xếp mặc định",
     ))]);
     let header = gtk4::Box::new(Orientation::Horizontal, 6);
     header.set_valign(gtk4::Align::Center);
@@ -93,10 +93,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         reset_btn.connect_clicked(move |btn| {
             let dialog = adw::AlertDialog::builder()
                 .heading(t("panel.reset_heading", "Đặt lại menu?"))
-                .body(t(
-                    "panel.reset_body",
-                    "Mọi thay đổi thiết kế hiện tại sẽ mất.",
-                ))
+                .body(t("panel.reset_body", "Mọi thay đổi menu hiện tại sẽ mất."))
                 .build();
             dialog.add_response("cancel", &t("panel.rename_cancel", "Hủy"));
             dialog.add_response("apply", &t("panel.reset_button", "Đặt lại"));

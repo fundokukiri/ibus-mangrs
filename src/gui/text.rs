@@ -243,6 +243,9 @@ mod language_env_tests {
     /// labels are drawn by libadwaita, which reads LANGUAGE, not our table.
     #[test]
     fn the_window_language_reaches_gettext() {
+        let _g = super::LANG_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         super::set_language("vi");
         assert_eq!(std::env::var("LANGUAGE").as_deref(), Ok("vi"));
         super::set_language("en");

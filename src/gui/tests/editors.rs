@@ -149,7 +149,7 @@ pub(super) fn a_duplicate_key_is_refused_out_loud() {
     let label = find_widget_named(dialog.upcast_ref(), "add-error")
         .and_downcast::<gtk4::Label>()
         .expect("the complaint line");
-    assert_eq!(label.text(), "Khoá này đã có rồi", "it says why");
+    assert_eq!(label.text(), "Khoá này đã tồn tại", "it says why");
     dialog.close();
 }
 
@@ -188,7 +188,7 @@ pub(super) fn the_table_draws_a_key_and_a_value_column() {
         "a caption names the key column"
     );
     assert_eq!(
-        labels_with_text(&page, &"Nội dung".to_uppercase()),
+        labels_with_text(&page, &"Chuỗi thay thế".to_uppercase()),
         1,
         "and one names the value column"
     );
@@ -219,7 +219,7 @@ pub(super) fn the_table_draws_a_key_and_a_value_column() {
         .expect("the key caption");
     let caption_value = descendants::<gtk4::Label>(&page)
         .into_iter()
-        .find(|l| l.text() == "Nội dung".to_uppercase())
+        .find(|l| l.text() == "Chuỗi thay thế".to_uppercase())
         .expect("the value caption");
     for (caption, field, what) in [
         (&caption_key, &entries[0], "key"),

@@ -115,7 +115,7 @@ pub(super) fn build(
 
     // --- Thử gõ -----------------------------------------------------------
     let try_card = card();
-    try_card.append(&heading(&t("misc.section_try", "Thử gõ")));
+    try_card.append(&heading(&t("misc.section_try", "Gõ thử")));
     let entry = gtk4::Entry::new();
     entry.set_placeholder_text(Some(&t(
         "misc.debug_try_placeholder",

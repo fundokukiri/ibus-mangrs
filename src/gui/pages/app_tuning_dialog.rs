@@ -153,7 +153,7 @@ pub(crate) const GROUPS: &[Group] = &[
             Row::Bool {
                 key: "auto_correct",
                 text: "auto_correct",
-                title: "Từ sai trả phím gốc",
+                title: "Từ không phải tiếng Việt giữ nguyên ký tự đã gõ",
             },
         ],
     },
@@ -772,7 +772,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         row.set_title(&t("app_tuning.import.title", "Lấy bộ cài từ app khác"));
         row.set_subtitle(&t(
             "app_tuning.import.subtitle",
-            "Chép giá trị riêng của app khác vào app này",
+            "Sao chép giá trị riêng của ứng dụng khác vào ứng dụng này",
         ));
         let open = gtk4::Button::with_label(&t("app_tuning.import.button", "Chọn app nguồn…"));
         open.add_css_class("flat");

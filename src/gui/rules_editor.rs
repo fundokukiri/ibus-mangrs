@@ -73,7 +73,7 @@ impl Ui {
         let placeholder = if hint.is_empty() {
             t(
                 "rows.rule_name.placeholder",
-                "vd: firefox, org.gnome.Console",
+                "ví dụ: firefox, org.gnome.Console",
             )
         } else {
             hint

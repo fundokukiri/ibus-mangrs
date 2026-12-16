@@ -173,7 +173,7 @@ pub(crate) fn offer(
         return;
     };
     let dialog = adw::AlertDialog::builder()
-        .heading(t("model.ask_title", "Chưa có model gợi ý từ"))
+        .heading(t("model.ask_title", "Chưa có mô hình gợi ý từ"))
         .body(t(
             "model.ask_body",
             "Gợi ý từ cần một tệp model khoảng 100 MB, tải một lần từ kho của MăngRS.",
@@ -222,7 +222,7 @@ enum Msg {
 /// widgets are not `Send`, so the thread never touches one.
 fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<dyn Fn()>) {
     let dialog = adw::Dialog::builder()
-        .title(t("model.progress_title", "Đang tải model gợi ý từ"))
+        .title(t("model.progress_title", "Đang tải mô hình gợi ý từ"))
         .content_width(420)
         .build();
     let content = gtk4::Box::new(Orientation::Vertical, 12);
@@ -322,7 +322,7 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<
         let message = match outcome {
             Ok(path) => format!(
                 "{} {}",
-                t("model.done", "Đã cài model gợi ý từ:"),
+                t("model.done", "Đã cài mô hình gợi ý từ:"),
                 path.display()
             ),
             Err(why) => {
@@ -483,7 +483,7 @@ fn fetch(
         let _ = std::fs::remove_dir_all(&dir);
         return Err(t(
             "model.error_size",
-            "tệp tải về không đủ dung lượng, thử lại sau.",
+            "tệp tải về nhỏ hơn dung lượng dự kiến, thử lại sau.",
         ));
     }
     // Same-size damage (swapped or flipped parts) passes the size check
@@ -493,7 +493,7 @@ fn fetch(
         let _ = std::fs::remove_dir_all(&dir);
         return Err(t(
             "model.error_checksum",
-            "tệp tải về không khớp mã kiểm tra, thử lại sau.",
+            "tệp tải về không khớp mã đối chiếu, thử lại sau.",
         ));
     }
 

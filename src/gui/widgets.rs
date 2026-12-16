@@ -23,7 +23,8 @@ pub(super) fn focused_app_name() -> Result<(String, String), String> {
     let conn =
         gtk4::gio::bus_get_sync(gtk4::gio::BusType::Session, None::<&gtk4::gio::Cancellable>)
             .map_err(|e| {
-                t("misc.dbus_error", "Không nối được D-Bus: {e}").replace("{e}", &e.to_string())
+                t("misc.dbus_error", "Không kết nối được tới D-Bus: {e}")
+                    .replace("{e}", &e.to_string())
             })?;
     let reply = conn
         .call_sync(

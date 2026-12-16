@@ -106,9 +106,9 @@ pub(super) fn nhip_rows_name_their_modes() {
             .unwrap_or_default()
     };
     assert_eq!(badge_of("Flow: hiện dấu"), "[F]");
-    assert_eq!(badge_of("Chờ sau phím xoá thật"), "[S]");
-    assert_eq!(badge_of("Hoãn reset khi mất focus"), "[P,S,F,FB]");
-    assert_eq!(badge_of("Chờ sau phím xoá"), "[S,F,FB]");
+    assert_eq!(badge_of("Chờ sau phím Backspace thật"), "[S]");
+    assert_eq!(badge_of("Hoãn đặt lại khi mất lựa chọn"), "[P,S,F,FB]");
+    assert_eq!(badge_of("Chờ sau phím Backspace"), "[S,F,FB]");
 }
 
 /// The reset lives in the group header, right of the title: it acts on the
@@ -158,9 +158,9 @@ pub(super) fn nhip_rows_name_their_config_key() {
     };
     for (needle, key) in [
         ("Nhịp xoá bằng Backspace", "backspace_interval_ms"),
-        ("Chờ sau phím xoá thật", "key_delete_grace_ms"),
-        ("Chờ sau phím xoá", "echo_apply_grace_ms"),
-        ("Hoãn reset khi mất focus", "focus_bounce_ms"),
+        ("Chờ sau phím Backspace thật", "key_delete_grace_ms"),
+        ("Chờ sau phím Backspace", "echo_apply_grace_ms"),
+        ("Hoãn đặt lại khi mất lựa chọn", "focus_bounce_ms"),
         ("Chờ sau ký tự ·", "marker_wait_ms"),
     ] {
         let tip = tip_of(needle);

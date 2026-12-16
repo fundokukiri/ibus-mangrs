@@ -143,7 +143,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
             selected_status,
             &t(
                 "rows.debug_engine.selected_hint",
-                "IBus đang chạy engine khác. Chọn MăngRS trong menu bộ gõ.",
+                "IBus đang chạy bộ gõ khác. Chọn MăngRS trong menu bộ gõ.",
             ),
         )
         .report_only(),
@@ -196,7 +196,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
             Status::Warn,
             &t(
                 "rows.debug_info.extension_hint",
-                "Extension chưa chạy nên app tự báo tên ứng dụng có thể sai. Bật nó ở tab Cài đặt nâng cao.",
+                "Extension chưa chạy nên tên ứng dụng tự cho biết có thể sai. Bật nó ở trang Cài đặt nâng cao.",
             ),
         )
     });
@@ -218,7 +218,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
         (
             "desktop",
             "rows.debug_machine.desktop",
-            "DE/WM",
+            "Môi trường đồ họa",
             facts.machine.desktop.clone(),
         ),
     ] {
@@ -255,7 +255,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
     // thing twice and left the column ragged.
     let mut backend = Cell::info(
         "backend",
-        &t("rows.debug_info.backend", "Backend"),
+        &t("rows.debug_info.backend", "Cách chèn"),
         format!("{configured} → {shown}"),
     );
     if denied {
@@ -270,7 +270,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
                 facts.backend.unwrap_or("?"),
                 t(
                     "rows.debug_transport.denied_hint",
-                    "Chọn Tự động để bộ gõ tự đi theo phiên đang đăng nhập.",
+                    "Chọn Tự động để bộ gõ tự chọn theo phiên đang dùng.",
                 )
             ),
         );
@@ -315,7 +315,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
         None => files.push(Cell::info(
             "log",
             &t("rows.debug_info.log", "Nhật ký"),
-            t("misc.debug_log_missing", "Không có đường dẫn log"),
+            t("misc.debug_log_missing", "Không có đường dẫn nhật ký"),
         )),
     }
     out.push(Section {
@@ -438,7 +438,7 @@ pub(super) fn report(sections: &[Section], config: &[String], log: &[String]) ->
     if !log.is_empty() {
         out.push_str(&format!(
             "\n### {}\n\n```text\n{}\n```\n",
-            t("debug_report.log_section", "Dòng log cuối"),
+            t("debug_report.log_section", "Dòng nhật ký cuối"),
             log.join("\n")
         ));
     }
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn the_backend_is_one_row_not_a_pair() {
-        // Two rows ("Backend" and "Backend thực tế") said the same thing twice
+        // Two rows ("Cách chèn" and "Cách chèn thực tế đang dùng") said the same thing twice
         // and left the column ragged; the pill on the other tab already read
         // "auto → uinput", so the list reads that way too.
         let rows = flat(&sections(&facts(
@@ -569,11 +569,12 @@ mod tests {
             crate::config::PreferredBackendConfig::Auto,
         )));
         assert!(
-            rows.iter().all(|c| c.label != "Backend thực tế"),
+            rows.iter()
+                .all(|c| c.label != "Cách chèn thực tế đang dùng"),
             "the second backend row is back"
         );
         assert_eq!(
-            rows.iter().filter(|c| c.label == "Backend").count(),
+            rows.iter().filter(|c| c.label == "Cách chèn").count(),
             1,
             "exactly one backend row"
         );
@@ -584,7 +585,7 @@ mod tests {
         let missing = rows(None, None);
         let selected = missing
             .iter()
-            .find(|c| c.label == "Engine")
+            .find(|c| c.label == "Bộ gõ")
             .expect("a selection row");
         assert_eq!(selected.status, Status::Warn, "no engine is a warning");
 
@@ -640,7 +641,7 @@ mod tests {
             crate::config::PreferredBackendConfig::Auto,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend")
+        .find(|c| c.label == "Cách chèn")
         .expect("a backend row");
         assert_eq!(auto.value, "auto → uinput");
         assert_eq!(auto.status, Status::Info, "{auto:?}");
@@ -654,7 +655,7 @@ mod tests {
             crate::config::PreferredBackendConfig::Uinput,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend")
+        .find(|c| c.label == "Cách chèn")
         .expect("a backend row");
         assert_eq!(explicit.value, "uinput → uinput");
         assert_eq!(explicit.status, Status::Info, "{explicit:?}");
@@ -667,7 +668,7 @@ mod tests {
             crate::config::PreferredBackendConfig::Libei,
         )))
         .into_iter()
-        .find(|c| c.label == "Backend")
+        .find(|c| c.label == "Cách chèn")
         .expect("a backend row");
         assert_eq!(denied.status, Status::Warn, "{denied:?}");
         assert!(
@@ -766,10 +767,10 @@ mod tests {
         // Both rows the column hides still travel: an issue read on another
         // machine needs them.
         for present in [
-            "**Engine**",
+            "**Bộ gõ**",
             "Phiên bản MăngRS",
             "Kernel",
-            "DE/WM",
+            "Môi trường đồ họa",
             "Phiên bản IBus",
         ] {
             assert!(text.contains(present), "{present} travels: {text}");
@@ -805,7 +806,7 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.ends_with("### Dòng log cuối\n\n```text\na\nb\n```\n"),
+            text.ends_with("### Dòng nhật ký cuối\n\n```text\na\nb\n```\n"),
             "{text}"
         );
     }

@@ -16,7 +16,7 @@ pub(super) fn rules_add_group_merges_the_focus_chip() {
     assert!(!ui.rule_add_btn.is_sensitive());
     assert_eq!(
         ui.rule_name_entry.placeholder_text().as_deref(),
-        Some("vd: firefox, org.gnome.Console")
+        Some("ví dụ: firefox, org.gnome.Console")
     );
     // A detected app lights the form up even with the field empty: the
     // hint alone can be added, and detection never writes into the field.

@@ -51,7 +51,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     xim.add(&ui.preedit_xim);
     ui.x11_delete.set_subtitle(&t(
         "rows.x11_delete.subtitle",
-        "App X11 xoá đuôi từ mà không báo cáo, giống ibus-bamboo. Có thể xoá nhầm ký tự nếu con trỏ bị đổi chỗ.",
+        "App X11 xoá phần cuối từ mà không gửi lên, giống ibus-bamboo. Có thể xoá nhầm ký tự nếu con trỏ bị đổi chỗ.",
     ));
     ui.preedit_xim.set_subtitle(&t(
         "rows.preedit_xim.subtitle",
