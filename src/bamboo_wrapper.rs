@@ -1845,6 +1845,17 @@ pub(crate) fn standard_final_word(word: &str) -> String {
     format!("{stem}{standard}")
 }
 
+/// Whether a Microsoft-layout word ends on a digit that maps to a letter
+/// (`1`, `2`, `3`, `4`, `0` = ă, â, ê, ô, đ): that digit was a number, not a
+/// letter. Followed by a letter it stays a letter in the word (`0i`, `n1ng`,
+/// `ti3ng8`); the word ending on it is what gives the keys back (`3.14`,
+/// `x1`, `01.`).
+pub(crate) fn ms_digit_word_end(method: Method, word: &str, raw: &str) -> bool {
+    method == Method::MsLayout
+        && word != raw
+        && matches!(raw.chars().last(), Some('1' | '2' | '3' | '4' | '0'))
+}
+
 fn impossible_final(nucleus: &str, final_part: &str) -> bool {
     if final_part.is_empty() || FINALS.contains(&final_part) {
         return false;

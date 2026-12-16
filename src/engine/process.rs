@@ -812,6 +812,15 @@ impl Engine {
         if self.wrapper.hold_at_word_end() {
             return false;
         }
+        // Microsoft layout: a digit that types ă/â/ê/ô/đ is a letter only
+        // when the word continues past it (`0i`, `n1ng`). A word ending on
+        // the digit was a number (`3.14`, `x1`, `01.`), so its keys come back.
+        if at_word_end
+            && !self.wrapper.kept_composition()
+            && crate::bamboo_wrapper::ms_digit_word_end(self.wrapper.method(), word, raw)
+        {
+            return true;
+        }
         // A word built on an onset the syllable table has no entries for keeps
         // its syllable: the row says which onsets count, and nothing in the
         // table can speak for them (`pết`, `pắk`, `zông`).

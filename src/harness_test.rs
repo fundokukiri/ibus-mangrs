@@ -1740,5 +1740,6 @@ mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
 mod held_keys;
 mod mark_key_repeated_apart_from_its_twin;
+mod ms_layout_digit_types_a_letter;
 mod restored_word_word_end;
 mod whole_char_backspace;

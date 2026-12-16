@@ -12,6 +12,8 @@ sections are never edited.
 
 ### Fixed
 
+- The Microsoft layout keeps a digit that ends a word: typing 1. used to give ă., 3.14 gave ê.14 and
+  x1 gave xă; a digit now becomes a letter only inside a word, as in ti3ng8, 0i and n1ng.
 - Pressing Update now a second time installs the package already on disk, verified against the
   release's checksum list, instead of downloading it again; the folder goes once the install ends.
 - Narrowing the settings window and widening it again keeps the page you were on instead of

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
+//! Microsoft layout: a digit that ends a word stays a digit.
+//!
+//! The layout maps 1, 2, 3, 4 and 0 to ă, â, ê, ô and đ, so a digit typed
+//! alone used to become a letter (`1.` gave `ă.`, `3.14` gave `ê.14`). A
+//! digit is a letter only inside a word that continues past it (`ti3ng8`,
+//! `0i`, `n1ng`); a word ending on the digit keeps its keys.
+//! Run: cargo test --lib harness_test::ms_layout_digit_types_a_letter
+
+use super::*;
+
+/// Digits that end a word, and the numbers written with them.
+const LONE: [&str; 14] = [
+    "0. ",
+    "1. ",
+    "2. ",
+    "3. ",
+    "4. ",
+    "3.14 ",
+    "0.5 ",
+    "1,5 ",
+    "1) ",
+    "1/2 ",
+    "1:2 ",
+    "1. 2. 3. ",
+    "v1.2 ",
+    "x1 ",
+];
+
+#[test]
+fn a_digit_that_ends_a_word_stays_a_digit() {
+    for mode in MODES {
+        for text in LONE {
+            assert_eq!(
+                screen_in(Method::MsLayout, mode, text),
+                text,
+                "{text} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// Right today: a digit marks inside a word as FEATURES documents the layout
+/// (ti3ng8 gives tiếng), and VNI, documented the same way, keeps a digit
+/// that cannot mark.
+#[test]
+fn a_digit_mark_inside_a_word_still_marks() {
+    for mode in MODES {
+        assert_eq!(
+            screen_in(Method::MsLayout, mode, "ti3ng8 "),
+            "tiếng ",
+            "ti3ng8 in {mode:?}"
+        );
+        assert_eq!(screen_in(Method::MsLayout, mode, "2026 "), "2026 ");
+        assert_eq!(screen_in(Method::MsLayout, mode, "30 "), "30 ");
+        assert_eq!(screen_in(Method::Vni, mode, "1. "), "1. ", "1. in {mode:?}");
+        assert_eq!(
+            screen_in(Method::Vni, mode, "3.14 "),
+            "3.14 ",
+            "3.14 in {mode:?}"
+        );
+    }
+}
