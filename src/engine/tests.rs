@@ -5677,7 +5677,7 @@ fn backspace_whole_char_deletes_the_marked_letter() {
 fn backspace_taking_the_tone_key_back_keeps_the_v1_3_2_screens() {
     // The second dropdown's other answer, on the scripts the old behaviour was
     // reported for: the tone key goes first and the letter stays. Flow keeps its
-    // own coverage in `mode_audit` (that path needs the parked-batch walk).
+    // own coverage in `harness_test` (that path needs the parked-batch walk).
     for (keys, want) in [
         ("ues\u{8}", "ue"),
         ("tieengs\u{8}", "tiêng"),

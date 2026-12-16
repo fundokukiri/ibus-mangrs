@@ -3,9 +3,9 @@
 //! docs/audit/mark-key-repeated-apart-from-its-twin/README.md.
 //!
 //! A child of the engine audit harness: copy the file to
-//! src/engine/mode_audit/mark_key_repeated_apart_from_its_twin.rs, add
-//! `mod mark_key_repeated_apart_from_its_twin;` to src/engine/mode_audit.rs
-//! and run `cargo test --lib mode_audit::mark_key_repeated_apart_from_its_twin`.
+//! src/engine/harness_test/mark_key_repeated_apart_from_its_twin.rs, add
+//! `mod mark_key_repeated_apart_from_its_twin;` to src/engine/harness_test.rs
+//! and run `cargo test --lib harness_test::mark_key_repeated_apart_from_its_twin`.
 //! The first two tests are red until the defect is fixed; the third is green
 //! now and must stay green.
 

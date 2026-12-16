@@ -43,9 +43,9 @@ mod surrounding;
 #[cfg(test)]
 mod backspace_probe;
 #[cfg(test)]
-mod keys_workload_probe;
+mod harness_test;
 #[cfg(test)]
-mod mode_audit;
+mod keys_workload_probe;
 mod scoring;
 #[cfg(test)]
 pub(crate) mod tests;
