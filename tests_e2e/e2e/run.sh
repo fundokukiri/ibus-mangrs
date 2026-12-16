@@ -5,15 +5,15 @@
 #
 # Runs the real release binary on a private D-Bus session bus (dbus-run-session)
 # and drives it exactly the way ibus-daemon and a focused client would, through
-# the cargo integration tests in tests/e2e_<feature>.rs. Nothing here touches
+# the cargo integration tests in tests_e2e/e2e_<feature>.rs. Nothing here touches
 # the system IBus, the user's config, or the real desktop: every case gets a
 # temp XDG_CONFIG_HOME/XDG_CACHE_HOME, and no uinput key injection is ever
 # triggered (injected keys would land in whatever window has focus).
 #
 # usage:
-#   tests/e2e/run.sh              # all features
-#   tests/e2e/run.sh preedit      # one feature file (tests/e2e_preedit.rs)
-#   MANGRS_E2E_FILTER=word tests/e2e/run.sh   # substring filter inside the cases
+#   tests_e2e/e2e/run.sh              # all features
+#   tests_e2e/e2e/run.sh preedit      # one feature file (tests_e2e/e2e_preedit.rs)
+#   MANGRS_E2E_FILTER=word tests_e2e/e2e/run.sh   # substring filter inside the cases
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN="$REPO/target/release/ibus-engine-mangrs"

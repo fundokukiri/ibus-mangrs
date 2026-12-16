@@ -9,7 +9,7 @@ sổ cài đặt MăngRS (hoặc menu IBus); chữ đã gõ chỉ được ghi t
 ## Cách dùng nhanh nhất
 
 ```sh
-cd tests/typing-test
+cd tests_e2e/typing-test
 ./run.sh            # gõ text.txt, 60ms mỗi phím
 ./run.sh 120        # 120ms mỗi phím
 ./run.sh 120,60,20   # gõ lại ở 3 tốc độ

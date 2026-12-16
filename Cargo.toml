@@ -14,6 +14,63 @@ path = "src/lib.rs"
 name = "ibus-engine-mangrs"
 path = "src/main.rs"
 
+# The integration suites live outside Cargo's auto-discovered tests/ directory.
+[[test]]
+name = "e2e_charsets"
+path = "tests_e2e/e2e_charsets.rs"
+
+[[test]]
+name = "e2e_client_lifecycle"
+path = "tests_e2e/e2e_client_lifecycle.rs"
+
+[[test]]
+name = "e2e_config"
+path = "tests_e2e/e2e_config.rs"
+
+[[test]]
+name = "e2e_input_methods"
+path = "tests_e2e/e2e_input_methods.rs"
+
+[[test]]
+name = "e2e_macros"
+path = "tests_e2e/e2e_macros.rs"
+
+[[test]]
+name = "e2e_modes"
+path = "tests_e2e/e2e_modes.rs"
+
+[[test]]
+name = "e2e_nonpreedit"
+path = "tests_e2e/e2e_nonpreedit.rs"
+
+[[test]]
+name = "e2e_preedit"
+path = "tests_e2e/e2e_preedit.rs"
+
+[[test]]
+name = "e2e_safety"
+path = "tests_e2e/e2e_safety.rs"
+
+[[test]]
+name = "e2e_special_keys"
+path = "tests_e2e/e2e_special_keys.rs"
+
+[[test]]
+name = "e2e_surrounding"
+path = "tests_e2e/e2e_surrounding.rs"
+
+[[test]]
+name = "e2e_tone_style"
+path = "tests_e2e/e2e_tone_style.rs"
+
+[[test]]
+name = "e2e_typing_features"
+path = "tests_e2e/e2e_typing_features.rs"
+
+[[test]]
+name = "e2e_word_end"
+path = "tests_e2e/e2e_word_end.rs"
+
 [dependencies]
 # 0.6.1 keeps a completed syllable when a mark key is refused (the wrapper's
 # kept-composition guard now only covers the raw-revert shape) and accepts

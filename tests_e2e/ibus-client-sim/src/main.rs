@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! A headless IBus client: the counterpart to `tests/typing-test`.
+//! A headless IBus client: the counterpart to `tests_e2e/typing-test`.
 //!
 //! The typing tool needs a real window and the owner's keyboard seat. This one
 //! is instead a plain D-Bus peer: it asks the running ibus-daemon for an input

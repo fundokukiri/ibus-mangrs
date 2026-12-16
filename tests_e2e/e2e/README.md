@@ -12,16 +12,16 @@ across D-Bus.
 ## Run
 
 ```sh
-tests/e2e/run.sh                            # every feature file
-tests/e2e/run.sh preedit                    # one feature (tests/e2e_preedit.rs)
-MANGRS_E2E_FILTER=word tests/e2e/run.sh     # substring filter inside the cases
+tests_e2e/e2e/run.sh                            # every feature file
+tests_e2e/e2e/run.sh preedit                    # one feature (tests_e2e/e2e_preedit.rs)
+MANGRS_E2E_FILTER=word tests_e2e/e2e/run.sh     # substring filter inside the cases
 ```
 
-Each feature lives in its own `tests/e2e_<feature>.rs`, so a single feature is a single cargo
+Each feature lives in its own `tests_e2e/e2e_<feature>.rs`, so a single feature is a single cargo
 target: `run.sh <feature>` compiles and runs just that one. Feature files: preedit, nonpreedit,
 surrounding, input_methods, macros, word_end, tone_style, special_keys, typing_features, charsets,
 client_lifecycle, config, safety, modes. The shared harness (engine session, client simulation,
-signal parsing) lives in tests/common/mod.rs.
+signal parsing) lives in tests_e2e/common/mod.rs.
 
 The suites are #[ignore]d, so plain cargo test never runs them (CI/sandbox safe). run.sh builds
 target/release/ibus-engine-mangrs when missing, wraps everything in dbus-run-session, sets the

@@ -43,7 +43,7 @@ fn relay_no_delete(s: &mut common::Sess) {
 // NOTE: the old "smooth resolves to preedit on a relay" case is gone — the
 // 08/11 re-measurement refuted the belief it pinned, and smooth on a relay
 // now injects real keys, which this harness must never fire at the real
-// desktop (see tests/e2e/README.md).
+// desktop (see tests_e2e/e2e/README.md).
 
 #[test]
 #[ignore]

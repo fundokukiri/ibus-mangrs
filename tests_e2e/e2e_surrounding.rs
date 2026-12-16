@@ -106,7 +106,7 @@ fn stale_report(s: &mut common::Sess) {
 #[ignore = "harness cannot observe injected presses; see mode_audit swallower test"]
 fn e2e_surrounding_swallowing_client() {
     let Some(bin) = std::env::var_os("MANGRS_E2E_BIN").map(std::path::PathBuf::from) else {
-        println!("skip: MANGRS_E2E_BIN not set — run through tests/e2e/run.sh");
+        println!("skip: MANGRS_E2E_BIN not set — run through tests_e2e/e2e/run.sh");
         return;
     };
     if std::env::var_os("MANGRS_E2E").is_none() {
