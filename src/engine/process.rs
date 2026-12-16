@@ -1194,6 +1194,9 @@ impl Engine {
             return None;
         }
         self.per_key_park = None;
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
         self.tail = want.to_string();
         if let Some(c) = self.tail.chars().last() {
             self.note_char(c);
@@ -1274,8 +1277,12 @@ impl Engine {
             // The pending insert is fully retracted: cancel the park — the
             // deletes erase back to the common prefix on their own.
             self.per_key_park = None;
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
+            let after_delete: Option<String> = (d > 0).then(|| h.chars().take(common).collect());
             // A new batch resets the evidence: the old batch's report state
             // says nothing about this one.
             self.park_reported = false;
@@ -1298,7 +1305,15 @@ impl Engine {
                 slot @ None => {
                     *slot = Some((deadline, insert));
                     self.park_spans_word = false;
+                    self.park_after_delete = None;
+                    self.park_applied = false;
+                    self.park_grace_until = None;
                 }
+            }
+            if let Some(prefix) = after_delete {
+                self.park_after_delete = Some(prefix);
+                self.park_applied = false;
+                self.park_grace_until = None;
             }
         }
         self.tail = want;

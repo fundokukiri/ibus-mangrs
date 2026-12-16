@@ -336,6 +336,19 @@ pub struct Engine {
     park_reported: bool,
     park_lost: bool,
     park_echo_lost: bool,
+    /// What the screen tail should be once the parked batch's injected
+    /// Backspaces have landed. `Some` while the batch carries deletes; a
+    /// report ending with it confirms the deletes applied and lets the
+    /// commit go out before the echo-apply grace expires.
+    pub(crate) park_after_delete: Option<String>,
+    /// A report already showed the parked batch's deletes applied.
+    pub(crate) park_applied: bool,
+    /// The fallback wait after the parked batch's last injected echo; the
+    /// commit must not go out before this unless `park_applied` is set.
+    pub(crate) park_grace_until: Option<Instant>,
+    /// When the last injected-backspace echo was forwarded. Drives the
+    /// server's guard for commits emitted outside a tick.
+    last_echo_at: Option<Instant>,
     /// The parked correction above came from a Backspace that took a tone key
     /// back, so a second press is one more character off that word (the
     /// undone-mark correction is not: there a repeat means deleting).
@@ -797,6 +810,10 @@ impl Engine {
             park_reported: false,
             park_lost: false,
             park_echo_lost: false,
+            park_after_delete: None,
+            park_applied: false,
+            park_grace_until: None,
+            last_echo_at: None,
             fix_from_tone_key: false,
             park_spans_word: false,
             in_flight_batch: None,
@@ -1236,6 +1253,11 @@ impl Engine {
                 self.burst_start = Some(Instant::now());
                 self.burst_count = 0;
             }
+            self.last_echo_at = None;
+            if self.per_key_park.is_some() {
+                self.park_applied = false;
+                self.park_grace_until = None;
+            }
             self.pending_injected += n;
             self.burst_count += n;
             self.last_inject = Some(Instant::now());
@@ -1271,6 +1293,10 @@ impl Engine {
                     ));
                     self.pending_injected = 0;
                     self.last_inject = None;
+                    self.last_echo_at = None;
+                    if self.per_key_park.is_some() {
+                        self.park_grace_until = None;
+                    }
                     // The echo never came: not a calm rewrite, and the lag
                     // was not measurable — start over rather than learn.
                     self.burst_start = None;
@@ -1331,6 +1357,11 @@ impl Engine {
                     self.burst_count = 0;
                 }
             }
+            self.last_echo_at = Some(Instant::now());
+            if self.pending_injected == 0 && self.per_key_park.is_some() {
+                let grace = Duration::from_millis(self.echo_apply_grace_ms());
+                self.park_grace_until = Some(Instant::now() + grace);
+            }
             true
         } else {
             false
@@ -1340,6 +1371,23 @@ impl Engine {
     /// Injected backspace echoes still expected to come back.
     pub fn pending_echoes(&self) -> bool {
         self.pending_injected > 0
+    }
+
+    /// How many injected-backspace echoes are still owed.
+    pub fn pending_echo_count(&self) -> u32 {
+        self.pending_injected
+    }
+
+    /// How much of the echo-apply grace remains after the last forwarded
+    /// echo. `None` while echoes are still pending or once the grace is over.
+    pub fn echo_grace_remaining(&self) -> Option<Duration> {
+        if self.pending_injected > 0 {
+            return None;
+        }
+        let at = self.last_echo_at?;
+        let grace = Duration::from_millis(self.echo_apply_grace_ms());
+        let elapsed = at.elapsed();
+        (elapsed < grace).then(|| grace - elapsed)
     }
 
     /// Queue `text` to be committed only after `n` more injected-backspace
@@ -1404,6 +1452,10 @@ impl Engine {
         // contradicts.
         if !(self.per_key_park.is_some() && self.park_echo_lost) {
             if let Some((_, text)) = self.per_key_park.take() {
+                self.park_after_delete = None;
+                self.park_applied = false;
+                self.park_grace_until = None;
+                self.last_echo_at = None;
                 debug_log::log(&format!(
                     "buf commit=defer len={} how=per_key forced=1",
                     text.chars().count()
@@ -1488,6 +1540,9 @@ impl Engine {
     /// screen the batch was counted from, and the next report resyncs.
     fn drop_lost_park(&mut self) {
         let (_, text) = self.per_key_park.take().unwrap();
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
         debug_log::log(&format!(
             "buf flush=per_key ok=0 why=deletes_lost len={}",
             text.chars().count()
@@ -1506,20 +1561,21 @@ impl Engine {
         self.park_reported = false;
         self.park_lost = false;
         self.park_echo_lost = false;
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
     }
 
     /// The per-key batch's parked commit, past its deadline. Emitted as
-    /// `CommitNow`: the deferral counter counts this batch's own deletes,
-    /// whose echoes have long been forwarded.
+    /// `CommitNow` once a client report confirms the deletes landed, or
+    /// after the echo-apply grace expires when no report arrives: echoes
+    /// only prove the keys reached IBus, not that the application applied
+    /// them before a D-Bus commit overtakes the last one (owner's `chàao`).
     fn take_due_per_key_commit(&mut self) -> Option<Action> {
         let now = Instant::now();
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
-                // The deadline is a timer, and the timer cannot know whether
-                // the batch's Backspaces reached the screen. Echoes still
-                // owed mean they may not have (X11: the commit overtook the
-                // keys and typed `chaà` for `chào`); the wait is bounded by
-                // the stale pass, which rules lost echoes lost.
+                // Executed after the grace has already elapsed.
                 if self.pending_injected > 0 {
                     return None;
                 }
@@ -1530,7 +1586,24 @@ impl Engine {
                     self.drop_lost_park();
                     return None;
                 }
+                if self.park_after_delete.is_some() && !self.park_applied {
+                    if let Some(until) = self.park_grace_until {
+                        if now < until {
+                            return None;
+                        }
+                    }
+                }
+                let had_deletes = self.park_after_delete.is_some();
                 let (_, text) = self.per_key_park.take().unwrap();
+                self.park_after_delete = None;
+                self.park_applied = false;
+                self.park_grace_until = None;
+                // A report-confirmed commit goes out before the grace and
+                // the server's CommitNow guard must let it through; the
+                // fallback path has already waited the grace out.
+                if had_deletes {
+                    self.last_echo_at = None;
+                }
                 debug_log::log_text(&format!("buf flush=per_key text={:?}", text));
                 self.in_flight_batch = Some((Instant::now(), text.clone()));
                 Some(Action::CommitNow(text))
@@ -3539,9 +3612,15 @@ impl Engine {
             );
         }
         if let Some((deadline, _)) = &self.per_key_park {
+            let mut due = *deadline;
+            if self.pending_injected == 0 && !self.park_applied && self.park_after_delete.is_some()
+            {
+                if let Some(until) = self.park_grace_until {
+                    due = due.max(until);
+                }
+            }
             deadlines.push(
-                deadline
-                    .saturating_duration_since(Instant::now())
+                due.saturating_duration_since(Instant::now())
                     .as_millis()
                     .max(1) as u64,
             );

@@ -398,6 +398,10 @@ impl App {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;
             }
+            if let Some(at) = self.e.park_grace_until.as_mut() {
+                *at = Instant::now() - Duration::from_millis(1);
+                pending = true;
+            }
             if let Some((at, _)) = self.e.deferred_fix.as_mut() {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;

@@ -101,6 +101,7 @@ fn keys_during_a_burst_replay_in_order_after_it() {
     // The burst completes when the parked insert lands: the pass delivers
     // "đ" and the buffer replays in one sweep, in order.
     std::thread::sleep(e.per_key_delay() + Duration::from_millis(20));
+    expire_per_key_grace(&mut e);
     burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     assert!(buffer.keys.is_empty(), "the buffer cleared");
     assert_eq!(
@@ -113,6 +114,7 @@ fn keys_during_a_burst_replay_in_order_after_it() {
     // The final insert lands on the next pass: the word is complete and
     // the replay armed no new batch (u, o, c were plain appends).
     std::thread::sleep(e.per_key_delay() + Duration::from_millis(20));
+    expire_per_key_grace(&mut e);
     burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     assert!(
         !e.has_deferred(),
@@ -355,6 +357,7 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
                 &mut out
             ));
         }
+        expire_per_key_grace(&mut e);
         burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     }
     assert!(
@@ -422,6 +425,7 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
             &mut out
         ));
     }
+    expire_per_key_grace(&mut e);
     burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     assert!(buffer.keys.is_empty(), "Enter replayed after the rewrite");
     let members = member_names(&out);

@@ -12,6 +12,8 @@ sections are never edited.
 
 ### Fixed
 
+- Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives
+  chaof.
 - Flow keeps the mark when Enter, Tab or a delete key follows Backspace immediately: typing chaoff,
   Backspace, then Enter quickly leaves chào instead of chao.
 - Closing a Flow word with Enter or Tab no longer doubles the word: a.m. and tues appear once

@@ -139,16 +139,29 @@ impl Engine {
         // The previous report (only the inline-suggestion check below still
         // needs it); the incoming text is cloned once for the store.
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
+        let mut actions = Vec::new();
         // Evidence for the parked per-key batch: a report newer than it that
         // still holds its base (`in_flight_landed`) proves the deletes never
-        // applied there; any report at all is recorded either way.
+        // applied there; any report at all is recorded either way. A report
+        // ending with the prefix the deletes leave behind proves the opposite:
+        // the deletes landed, so the commit no longer waits for the grace.
         if self.per_key_park.is_some() {
             let prefix_end = text
                 .char_indices()
                 .nth(cursor)
                 .map_or(text.len(), |(byte, _)| byte);
+            let actual = &text[..prefix_end];
             self.park_reported = true;
-            self.park_lost = text[..prefix_end].ends_with(self.in_flight_landed.as_str());
+            self.park_lost = actual.ends_with(self.in_flight_landed.as_str());
+            if let Some(expected) = self.park_after_delete.clone() {
+                if !self.park_lost && actual.ends_with(&expected) {
+                    self.park_applied = true;
+                    if let Some(action) = self.take_due_per_key_commit() {
+                        debug_log::log("buf flush=per_key why=report");
+                        actions.push(action);
+                    }
+                }
+            }
         }
         // The experimental retone rides this report: the pending key's landing
         // is settled against it before anything else runs.
@@ -157,6 +170,7 @@ impl Engine {
         } else {
             Vec::new()
         };
+        actions.extend(settled);
         // Inline autocomplete: the app appends suggestion text after the
         // caret without the caret moving past it. Only the transition from
         // "caret at the end" counts — text after the caret is normal when
@@ -172,7 +186,7 @@ impl Engine {
                 }
             }
         }
-        settled
+        actions
     }
 
     /// Compare what the client reports before the cursor with what we believe

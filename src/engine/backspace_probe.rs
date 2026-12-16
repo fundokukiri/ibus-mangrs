@@ -203,6 +203,10 @@ impl Sim {
                 *deadline = Instant::now() - Duration::from_millis(1);
                 woke = true;
             }
+            if let Some(deadline) = self.e.park_grace_until.as_mut() {
+                *deadline = Instant::now() - Duration::from_millis(1);
+                woke = true;
+            }
             if let Some((deadline, _)) = self.e.deferred_fix.as_mut() {
                 *deadline = Instant::now() - Duration::from_millis(1);
                 woke = true;

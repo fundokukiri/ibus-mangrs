@@ -181,6 +181,7 @@ fn focus_bounce_within_the_window_continues_the_burst() {
         "the echo is forwarded to the application"
     );
     assert!(!burst.in_flight(), "the echo settled the burst");
+    expire_per_key_grace(&mut e);
     bounce_pass(
         &mut e,
         &mut injection,

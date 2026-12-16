@@ -106,6 +106,15 @@ pub(super) fn committed_text(m: &Message) -> Option<String> {
     text
 }
 
+/// Make the echo-apply grace due now, as the main loop's tick would after
+/// the wall-clock wait. Server tests that do not model a reporting client
+/// still land the parked per-key commit without sleeping out the grace.
+pub(super) fn expire_per_key_grace(e: &mut Engine) {
+    if let Some(at) = e.park_grace_until.as_mut() {
+        *at = Instant::now() - Duration::from_millis(1);
+    }
+}
+
 /// One run-loop pass over the burst state, mirroring `run`: the watchdog
 /// pass, the tick, the emit and the replay. The tests drive the same
 /// sequence the live loop executes (the loop itself needs a bus).

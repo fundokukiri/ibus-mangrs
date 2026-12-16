@@ -9,6 +9,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow không còn thỉnh thoảng ra chàao khi gõ dấu:** gõ chaoff rồi f tiếp theo luôn ra chaof,
+  không còn lúc ra chàao.
 - **Flow không còn mất dấu khi bấm Enter, Tab hoặc phím xoá ngay sau Backspace:** gõ chaoff,
   Backspace rồi Enter nhanh vẫn ra chào thay vì chao.
 - **Đóng từ trong Flow bằng Enter hoặc Tab không còn nhân đôi chữ:** a.m. và tues ra đúng một

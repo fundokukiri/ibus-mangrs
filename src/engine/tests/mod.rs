@@ -20,6 +20,7 @@ mod emoji;
 mod fallbacks;
 mod flow_atomic;
 mod flow_per_key;
+mod flow_per_key_commit_wait;
 mod forward_mode;
 mod keep_repeats_raw;
 mod macros;
