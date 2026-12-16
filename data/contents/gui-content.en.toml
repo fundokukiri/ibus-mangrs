@@ -636,7 +636,6 @@ description = "Click a row, then press a new key combination."
 title = "Interface"
 
 [groups.other.extension]
-title = "GNOME Shell extension"
 description = "Needed for per-app rules on Wayland."
 
 [other]

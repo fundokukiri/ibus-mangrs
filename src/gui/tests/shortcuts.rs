@@ -127,7 +127,7 @@ pub(super) fn the_extension_row_offers_one_action_per_state() {
         ExtensionRequest::Enable,
         ExtensionRequest::Logout,
     ] {
-        let (heading, body, apply) = crate::gui::pages::other::extension_dialog(request);
+        let (heading, body, apply) = crate::gui::pages::typing::extension_dialog(request);
         assert!(!heading.is_empty() && !body.is_empty() && !apply.is_empty());
         assert!(!headings.contains(&heading), "{request:?} reuses a heading");
         headings.push(heading);

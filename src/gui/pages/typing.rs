@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! Page "Chung": typing on/off, input style and the preedit underline —
-//! the things users touch every day. The keyboard shortcuts live on their
-//! own "Phím tắt" page (see hotkeys.rs). The rows come from `build`; this
-//! file groups them — no group repeats a row's title — and caps the combo
-//! subtitles at two lines so they can never squeeze the selected value.
+//! Page "Chung": typing on/off, input style, the preedit underline and the
+//! GNOME Shell focus extension — the things users touch every day. The
+//! keyboard shortcuts live on their own "Phím tắt" page (see hotkeys.rs).
+//! The rows come from `build`; this file groups them — no group repeats a
+//! row's title — and caps the combo subtitles at two lines so they can never
+//! squeeze the selected value.
 
 use super::*;
 
@@ -93,8 +94,159 @@ fn value_factory() -> gtk4::SignalListItemFactory {
     factory
 }
 
-pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
+/// Wire the extension button: confirm, run, then let the row read the disk
+/// and the shell again. The button always makes whatever request the current
+/// state asks for, so one button covers install, update, enable and logout.
+fn wire_extension_button(
+    btn: &gtk4::Button,
+    ui: &Rc<Ui>,
+    overlay_toasts: &adw::ToastOverlay,
+    row: &adw::ActionRow,
+) {
+    let ui = ui.clone();
+    let overlay_toasts = overlay_toasts.clone();
+    let row = row.clone();
+    let btn_handle = btn.clone();
+    btn.connect_clicked(move |btn| {
+        let request = match extension_row_for(extension_state()).button {
+            Some((_, request)) => request,
+            None => return,
+        };
+        let (heading, body, apply) = extension_dialog(request);
+        let destructive = matches!(request, ExtensionRequest::Logout);
+        let dialog = adw::AlertDialog::builder()
+            .heading(&heading)
+            .body(&body)
+            .build();
+        dialog.add_response("cancel", &t("panel.rename_cancel", "Hủy"));
+        dialog.add_response("apply", &apply);
+        dialog.set_response_appearance(
+            "apply",
+            if destructive {
+                adw::ResponseAppearance::Destructive
+            } else {
+                adw::ResponseAppearance::Suggested
+            },
+        );
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        {
+            let ui = ui.clone();
+            let overlay_toasts = overlay_toasts.clone();
+            let row = row.clone();
+            let primary = btn_handle.clone();
+            let btn = btn.clone();
+            dialog.connect_response(Some("apply"), move |_, _| {
+                match request {
+                    ExtensionRequest::Logout => {
+                        let _ = std::process::Command::new("gnome-session-quit")
+                            .args(["--logout", "--no-prompt"])
+                            .status();
+                    }
+                    ExtensionRequest::Enable => match enable_focus_extension() {
+                        Ok(()) => ui.fire_toast(
+                            &overlay_toasts,
+                            &t("other.extension_enabled_toast", "Đã bật extension"),
+                        ),
+                        Err(e) => {
+                            if let Some(window) = window_of(&btn) {
+                                alert(&window, &e);
+                            }
+                        }
+                    },
+                    ExtensionRequest::InstallNew | ExtensionRequest::Update => {
+                        match install_focus_extension() {
+                            Ok(msg) => ui.fire_toast(&overlay_toasts, &msg),
+                            Err(e) => {
+                                if let Some(window) = window_of(&btn) {
+                                    alert(&window, &e);
+                                }
+                            }
+                        }
+                    }
+                }
+                // The disk and the shell have moved: re-read both.
+                show_extension_row(&row, &primary);
+            });
+        }
+        dialog.present(btn.root().and_downcast::<gtk4::Window>().as_ref());
+    });
+}
+
+/// Put the current situation on the row: the subtitle names it and the one
+/// button offers the action that fixes it. A working extension shows no
+/// button at all.
+fn show_extension_row(row: &adw::ActionRow, primary: &gtk4::Button) {
+    let text = extension_row_for(extension_state());
+    row.set_subtitle(&t(text.subtitle.0, text.subtitle.1));
+    match text.button {
+        Some((label, _)) => {
+            primary.set_label(&t(label.0, label.1));
+            primary.set_visible(true);
+        }
+        None => primary.set_visible(false),
+    }
+}
+
+/// The confirmation for a request: heading, body and button label, so an
+/// update never says "install" and a removal warns about what it deletes.
+pub(crate) fn extension_dialog(request: ExtensionRequest) -> (String, String, String) {
+    match request {
+        ExtensionRequest::InstallNew => (
+            t("other.extension_confirm_heading", "Cài extension MăngRS Focus?"),
+            t(
+                "other.extension_confirm_body",
+                "Vài tệp sẽ được ghi vào ~/.local/share/gnome-shell/extensions và extension được bật. Cần cho luật theo app trên Wayland.",
+            ),
+            t("other.extension_apply", "Cài đặt"),
+        ),
+        ExtensionRequest::Update => (
+            t(
+                "other.extension_update_heading",
+                "Cập nhật extension MăngRS Focus?",
+            ),
+            t(
+                "other.extension_update_body",
+                "Bản trên máy cũ hơn bản trong app này. Ghi đè bằng bản mới rồi bật, sau đó cần đăng xuất để GNOME tải.",
+            ),
+            t("other.extension_update_apply", "Cập nhật"),
+        ),
+        ExtensionRequest::Enable => (
+            t(
+                "other.extension_enable_heading",
+                "Bật extension MăngRS Focus?",
+            ),
+            t(
+                "other.extension_enable_body",
+                "Extension đã cài nhưng đang tắt. Bật ngay, không phải đăng xuất.",
+            ),
+            t("other.extension_enable_apply", "Bật"),
+        ),
+        ExtensionRequest::Logout => (
+            t(
+                "other.extension_logout_heading",
+                "Đăng xuất để GNOME tải extension?",
+            ),
+            t(
+                "other.extension_logout_body",
+                "Chữ đang gõ dở trong các cửa sổ sẽ mất. Đăng nhập lại thì extension bắt đầu chạy.",
+            ),
+            t("other.extension_logout_apply", "Đăng xuất"),
+        ),
+    }
+}
+
+/// The window a dialog presents on: the button's own root.
+fn window_of(btn: &gtk4::Button) -> Option<gtk4::Window> {
+    btn.root().and_downcast::<gtk4::Window>()
+}
+
+pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let page = adw::PreferencesPage::new();
+    let toast_overlay = adw::ToastOverlay::new();
+
+    // One shared width for every action button on the page.
+    let sizes = gtk4::SizeGroup::new(gtk4::SizeGroupMode::Horizontal);
 
     // The on/off switch leads the page alone; a "Trạng thái / Bật tiếng
     // Việt" group header would repeat the row title.
@@ -123,9 +275,45 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         widen_value(row);
     }
 
+    // Focus extension: embedded, written into the user extension dir.
+    // The group hides on non-GNOME sessions — the extension cannot run
+    // anywhere else.
+    let extension = adw::PreferencesGroup::builder()
+        .description(t(
+            "groups.other.extension.description",
+            "Cần cho luật theo app trên Wayland.",
+        ))
+        .build();
+    let extension_row = adw::ActionRow::new();
+    extension_row.set_use_markup(false);
+    extension_row.set_title(&t("rows.focus_extension.title", "Extension MăngRS Focus"));
+    extension_row.set_tooltip_text(Some(&t(
+        "tips.focus_extension",
+        "Extension báo tên cửa sổ đang focus cho engine, để luật theo app chạy được với app Wayland như Chrome, Firefox.",
+    )));
+    let extension_btn = action_button(None, "");
+    sizes.add_widget(&extension_btn);
+    extension_row.add_suffix(&extension_btn);
+    show_extension_row(&extension_row, &extension_btn);
+    extension.add(&extension_row);
+    if session_is_gnome() {
+        // Re-read the situation each time the tab is opened: the extension
+        // may have been installed or switched on in the Extensions app since
+        // this window was built.
+        let row = extension_row.clone();
+        let btn = extension_btn.clone();
+        page.connect_map(move |_| show_extension_row(&row, &btn));
+        page.add(&extension);
+    }
+
     // The one place that asks the website on demand: the sidebar badge only
     // appears once a check found something.
     page.add(&super::update_check::check_group());
 
-    page
+    // Every action asks first: installing writes files and flips a GNOME
+    // setting, and a logout drops whatever is open.
+    wire_extension_button(&extension_btn, ui, &toast_overlay, &extension_row);
+
+    toast_overlay.set_child(Some(&page));
+    toast_overlay
 }

@@ -80,7 +80,7 @@ fn build_inner(
     // ===== Page 5: Luật — chip, quick-add, list editor, preview.
     let rules_page = pages::rules::build(&ui);
 
-    // ===== Page 6: Cài đặt nâng cao — icon, extension, backup, reset.
+    // ===== Page 6: Cài đặt nâng cao — icon, backup, reset.
     let other_page = pages::other::build(&ui);
 
     // ===== Page 7: Thử nghiệm — every gated feature on one tab.

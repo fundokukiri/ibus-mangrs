@@ -638,7 +638,6 @@ description = "Bấm vào một dòng rồi nhấn tổ hợp phím mới."
 title = "Giao diện"
 
 [groups.other.extension]
-title = "GNOME Shell extension"
 description = "Cần cho luật theo app trên Wayland."
 
 [other]
