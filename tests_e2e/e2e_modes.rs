@@ -117,33 +117,52 @@ fn forward_keyevent(s: &mut common::Sess) {
 
 fn flow_relayed(s: &mut common::Sess) {
     // Flow on a mutter-relayed client (the gnome-shell context): the per-key
-    // display and the word-end erase ride the injection backend, invisible to
-    // this harness, which sees neither DeleteSurroundingText nor forwarded
-    // key events. The rewritten tail (ê, ếng) waits for the echoes of those
-    // injected Backspaces, and this private bus has no application to echo
-    // them back, so the echo wait drops those batches instead of committing
-    // onto un-erased text. What the harness does see is the plain append
-    // commits growing the word; the rewrite itself is pinned by the engine
-    // tests.
+    // display and the word-end erase ride the injection backend when one is
+    // available, invisible to this harness, which sees neither
+    // DeleteSurroundingText nor forwarded key events. Without a backend (the
+    // CI runner has none) Flow falls back to forwarded Backspaces, so the
+    // same case sees the rewrite as Backspace press/release pairs. Accept
+    // either transport: the commits still grow the word from `tie`, and when
+    // the forwarded pairs are visible they must be Backspaces that leave the
+    // word on screen.
     s.focus(CAPS_BOTH, "gnome-shell");
     s.drain();
-    let (_buf, sigs) = s.type_buffered("tieengs ");
+    let (buf, sigs) = s.type_buffered("tieengs ");
     assert!(
         deletes(&sigs).is_empty(),
         "no DeleteSurroundingText in Flow mode: {sigs:?}"
     );
     assert!(preedits(&sigs).is_empty(), "no preedit: {sigs:?}");
-    assert!(
-        !sigs
-            .iter()
-            .any(|sig| matches!(sig, Sig::ForwardKeyEvent { .. })),
-        "no forwarded key events in Flow mode: {sigs:?}"
-    );
     let committed = commits(&sigs);
     assert!(
         committed.join("").starts_with("tie"),
         "the per-key display commits the word as it grows: {sigs:?}"
     );
+    let forwarded: Vec<(u32, u32)> = sigs
+        .iter()
+        .filter_map(|sig| match sig {
+            Sig::ForwardKeyEvent {
+                keyval, keycode, ..
+            } => Some((*keyval, *keycode)),
+            _ => None,
+        })
+        .collect();
+    if !forwarded.is_empty() {
+        assert!(
+            forwarded.len().is_multiple_of(2),
+            "forwarded keys come as press/release pairs: {sigs:?}"
+        );
+        assert!(
+            forwarded
+                .iter()
+                .all(|(k, c)| *k == BACKSPACE_KEYVAL && *c == BACKSPACE_KEYCODE),
+            "only Backspace may be forwarded in Flow mode: {sigs:?}"
+        );
+        assert_eq!(
+            buf, "tiếng ",
+            "the forwarded Backspaces and commits must land the word: {sigs:?}"
+        );
+    }
 }
 
 fn forward_backspace_xim(s: &mut common::Sess) {
