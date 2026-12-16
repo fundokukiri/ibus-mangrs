@@ -162,6 +162,7 @@ fn gtk_widget_scenarios() {
     the_function_picker_marks_a_selected_row();
     the_dodge_row_saves_the_style_it_shows();
     the_general_tab_offers_an_update_check();
+    the_extras_group_title_renders();
     close_test_windows();
     close_test_windows();
     every_switch_triggers_save();

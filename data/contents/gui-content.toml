@@ -162,7 +162,7 @@ title = "Cách gõ"
 title = "Hiển thị"
 
 [groups.typing.extras]
-title = "Cập nhật & tiện ích"
+title = "Cập nhật &amp; tiện ích"
 description = "Cần cho luật theo app trên Wayland."
 
 [groups.hotkeys.custom]

@@ -160,7 +160,7 @@ title = "Typing"
 title = "Display"
 
 [groups.typing.extras]
-title = "Updates & extras"
+title = "Updates &amp; extras"
 description = "Needed for per-app rules on Wayland."
 
 [groups.hotkeys.custom]

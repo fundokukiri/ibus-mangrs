@@ -279,7 +279,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // The extension row hides on non-GNOME sessions — it cannot run anywhere
     // else.
     let extras = adw::PreferencesGroup::builder()
-        .title(t("groups.typing.extras.title", "Cập nhật & tiện ích"))
+        .title(t("groups.typing.extras.title", "Cập nhật &amp; tiện ích"))
         .description(t(
             "groups.typing.extras.description",
             "Cần cho luật theo app trên Wayland.",

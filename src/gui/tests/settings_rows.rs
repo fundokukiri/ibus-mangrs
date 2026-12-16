@@ -715,6 +715,21 @@ pub(super) fn the_retone_switch_saves_its_key() {
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }
 
+/// The extras group title carries an ampersand; AdwPreferencesGroup parses
+/// markup, so an unescaped one makes GTK drop the whole title.
+pub(super) fn the_extras_group_title_renders() {
+    let ui = widgets();
+    let page = crate::gui::pages::typing::build(&ui);
+    let title = "Cập nhật & tiện ích";
+    let found = descendants::<gtk4::Label>(page.upcast_ref())
+        .into_iter()
+        .any(|label| label.text() == title);
+    assert!(
+        found,
+        "the extras group title must render, ampersand and all"
+    );
+}
+
 /// "Kiểm tra ngay" with nothing to install has to answer in a dialog: the toast
 /// it used to add landed on the rules page's overlay, which is not the page on
 /// screen, so the button looked dead.
