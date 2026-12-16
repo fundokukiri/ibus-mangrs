@@ -116,13 +116,15 @@ fn forward_keyevent(s: &mut common::Sess) {
 }
 
 fn flow_relayed(s: &mut common::Sess) {
-    // Flow on a mutter-relayed client (the gnome-shell context): the raw
-    // keys pass through unconsumed, and both the per-key display and the
-    // word-end erase ride the injection backend — invisible to this
-    // harness, which sees neither DeleteSurroundingText nor forwarded key
-    // events. What the harness does see is the per-key display's commits:
-    // the word grows step by step, and the mark step lands the accented
-    // tail, with the terminator closing the word.
+    // Flow on a mutter-relayed client (the gnome-shell context): the per-key
+    // display and the word-end erase ride the injection backend, invisible to
+    // this harness, which sees neither DeleteSurroundingText nor forwarded
+    // key events. The rewritten tail (ê, ếng) waits for the echoes of those
+    // injected Backspaces, and this private bus has no application to echo
+    // them back, so the echo wait drops those batches instead of committing
+    // onto un-erased text. What the harness does see is the plain append
+    // commits growing the word; the rewrite itself is pinned by the engine
+    // tests.
     s.focus(CAPS_BOTH, "gnome-shell");
     s.drain();
     let (_buf, sigs) = s.type_buffered("tieengs ");
@@ -131,14 +133,16 @@ fn flow_relayed(s: &mut common::Sess) {
         "no DeleteSurroundingText in Flow mode: {sigs:?}"
     );
     assert!(preedits(&sigs).is_empty(), "no preedit: {sigs:?}");
+    assert!(
+        !sigs
+            .iter()
+            .any(|sig| matches!(sig, Sig::ForwardKeyEvent { .. })),
+        "no forwarded key events in Flow mode: {sigs:?}"
+    );
     let committed = commits(&sigs);
     assert!(
-        !committed.is_empty(),
+        committed.join("").starts_with("tie"),
         "the per-key display commits the word as it grows: {sigs:?}"
-    );
-    assert!(
-        committed.contains(&"ếng"),
-        "the mark step must land the accented tail: {sigs:?}"
     );
 }
 
