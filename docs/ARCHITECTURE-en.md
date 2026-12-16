@@ -10,59 +10,57 @@ to send a change in [CONTRIBUTING-en.md](CONTRIBUTING-en.md).
 ## How it works at a glance
 
 ```
-+-------------------------------------------------------------------------------------------+
-| application (editor, browser, terminal, XIM client)                                       |
-|   key events  ──►                                      ◄──  CommitText, preedit, keys      |
-|   FocusInId, SetSurroundingText reports                                                   |
-+------------------------------------+------------------------------------------------------+
-                                     | key event
-                                     v
-+------------------------------------+------------------------------------------------------+
-| ibus-daemon: private bus, engine proxy, panel menu relay, PropertyActivate               |
-+------------------------------------+------------------------------------------------------+
-                                     | ProcessKeyEvent
-                                     v
-+-------------------------------------------------------------------------------------------+
-| ibus-engine-mangrs                                                                        |
-|                                                                                           |
-|   inputs: focused app name (GNOME Shell extension, then xprop)                            |
-|           config.toml reload (key path, idle poll, FocusIn)                               |
-|           display mode for the word (global mode or App Rule), locked for the word        |
-|           surrounding-text report and echo of injected keys                               |
-|                                                                                           |
-|   src/server/    message filter, hotkeys, panel menu, app and emoji pickers,              |
-|                  burst machinery (echo watchdog, typed-key buffer and replay,             |
-|                  focus bounce, stashed rewrite), injection holder                         |
-|        |                                                                                  |
-|        v                                                                                  |
-|   src/engine/    protocol-free state machine: mode resolution, key path, word state,      |
-|                  surrounding verify and repair, backspace, retone, adaptive wait,         |
-|                  scoring, macro and word-end rules                                        |
-|        |                                                                                  |
-|        v                                                                                  |
-|   bamboo_wrapper.rs ──► bamboo-core ──► Outcome (Edit / Finish / PassThrough)             |
-|        |                                                                                  |
-|        v                                                                                  |
-|   Action ──► server emits one of:                                                         |
-|     text signals: CommitText, UpdatePreeditText, HidePreedit                              |
-|     protocol delete: DeleteSurroundingText                                                |
-|     injected keys: Backspace or Delete through uinput, XTest, wlr-virtual-keyboard, libei |
-|     forwarded keys: ForwardKeyEvent, ForwardBackspaces through ibus-daemon                |
-+-----------------+------------------------------+------------------------------+-----------+
-                  |                              |                              |
-                  v                              v                              v
-       text signals to application   injected keys through the       forwarded keys through
-                                     compositor or kernel device     ibus-daemon to app
-
-+-------------------------------------+        +----------------------------------------------+
-| settings window (GTK4, -gui)        |        | debug log ~/.cache/ibus-mangrs/debug.log     |
-| 13 pages, menu and rule editors,    |        |   decisions, typed text and key events       |
-| backup, debug viewer, model         |        |   written by engine and server; read by the  |
-| downloader, update check and update |        |   debug page and the latency report          |
-+------------------+------------------+        +----------------------------------------------+
-                   | writes config.toml (no D-Bus channel)
-                   v
-          src/server/ reloads config within about a second on key, idle poll or FocusIn
++----------------------------------------------------------------------------------+
+| application: editor, browser, terminal, XIM client                               |
+| sends keys and FocusInId / SetSurroundingText reports; receives signals and keys |
++---------------------+----------+------------------------------------+------------+
+                      |  key event                                    ^ text/keys
+                      v                                               |
+                 +--------------------+
+                 | ibus-daemon        |
+                 | private bus        |
+                 +----+----------+----+
+                      |          ^                                    |
+      ProcessKeyEvent |          | emitted IBus signals               |
+                      v          |                                    |
++---------------------+----------+------------------------------------+------------+
+| ibus-engine-mangrs                                                  |            |
+| +-- src/server/ --------------------------------------------------+ |            |
+| | message filter: ProcessKeyEvent, FocusInId, SetSurroundingText  | |            |
+| |   -> config reload gate (key / idle poll / FocusIn)             | |            |
+| |   -> hotkeys, panel menu, app and emoji pickers                 | |            |
+| |   -> focus and app name (Shell extension, then xprop)           | |            |
+| |   -> burst machinery: echo watchdog, typed-key buffer,          | |            |
+| |      replay, focus bounce, stashed rewrite, injection holder    | |            |
+| |     |                                                           | |            |
+| |     v                                                           | |            |
+| | src/engine/ (no D-Bus): mode resolution and word lock, key      | |            |
+| |   path, surrounding verify and repair, backspace, retone,       | |            |
+| |   adaptive wait, scoring, macro and word-end rules              | |            |
+| |     |                                                           | |            |
+| |     v                                                           | |            |
+| | bamboo_wrapper.rs --> bamboo-core --> Outcome (Edit/Finish/Pass)| |            |
+| |     |                                                           | |            |
+| |     v                                                           | |            |
+| | Action -------------------------------------------------------->| |            |
+| +-- emit Actions -------------------------------------------------+ |            |
++-------+-------------+---------------------+-------------------+------------------+
+        |             |                     |                   |
+        v             v                     v                   v
+  CommitText /  Delete-            injected Backspace    ForwardKeyEvent /
+  UpdatePreedit SurroundingText    (uinput, XTest,       ForwardBackspaces
+  / HidePreedit                    wlr-vk, libei)        via IBus
+        |             |                     v                   |
+        |             |          +----------+----------+        |
+        |             |          | compositor or       |        |
+        |             |          | kernel device       |        |
+        |             |          +----------+----------+        |
+        |             |                     |                   |
+        |             |                     v                   |
+        |             |         Backspace/Delete keys           |
+        |             |                     |                   |
+        +-------------+---------------------+-------------------+
+                      signals and keys reach application
 ```
 
 The five display modes select what the Action stream means for a word:
