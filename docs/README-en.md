@@ -53,8 +53,6 @@ It needs sudo; the script grants /dev/uinput through the session's ACL (nobody j
 removes the packages it only needed for building. Piping a script from the network runs someone
 else's code, so read it first if that matters to you.
 
-Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
-
 ### Prebuilt packages
 
 | Package | For |
@@ -162,11 +160,12 @@ join the input group, leave it. That group can read every keyboard on the machin
 3. Super+Space switches input sources (a GNOME shortcut); the gear next to the input method opens
    the settings window.
 
-Uninstall:
+## Uninstall
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
 ```
+Prefix with PURGE_CONFIG=1 to delete ~/.config/ibus-mangrs as well.
 
 ## Configuration files
 

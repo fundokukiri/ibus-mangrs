@@ -51,8 +51,6 @@ Cần sudo; script cấp quyền /dev/uinput bằng ACL của phiên (không th�
 gói chỉ dùng để biên dịch. Script chạy thẳng từ mạng, tức là chạy code của người khác. Không yên tâm
 thì tải về đọc trước.
 
-Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
-
 ### Gói cài sẵn
 
 | Gói | Dùng cho |
@@ -154,11 +152,12 @@ input thì ra khỏi nhóm đó. Nhóm này đọc được mọi bàn phím c�
    ibus-mangrs.
 3. Super+Space đổi nguồn nhập (phím của GNOME); bánh răng cạnh tên bộ gõ mở cửa sổ cài đặt.
 
-Gỡ:
+## Gỡ cài đặt
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/fundokukiri/ibus-mangrs/master/scripts/uninstall.sh | sh
 ```
+Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
 
 ## Tệp cấu hình
 
