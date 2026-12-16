@@ -12,8 +12,9 @@ sections are never edited.
 
 ### Fixed
 
-- The Microsoft layout keeps a digit that ends a word: typing 1. used to give ă., 3.14 gave ê.14 and
-  x1 gave xă; a digit now becomes a letter only inside a word, as in ti3ng8, 0i and n1ng.
+- The Microsoft layout keeps a digit that ends a word, and the shifted keys type the capitals:
+  typing 1. used to give ă., 3.14 gave ê.14, x1 gave xă and N!NG gave N!NG; digits now become
+  letters only inside a word (ti3ng8, 0i, n1ng) and ! @ # $ ) give Ă Â Ê Ô Đ there (N!NG gives NĂNG).
 - Pressing Update now a second time installs the package already on disk, verified against the
   release's checksum list, instead of downloading it again; the folder goes once the install ends.
 - Narrowing the settings window and widening it again keeps the page you were on instead of

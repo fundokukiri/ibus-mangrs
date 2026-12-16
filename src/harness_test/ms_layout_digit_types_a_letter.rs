@@ -11,7 +11,7 @@
 use super::*;
 
 /// Digits that end a word, and the numbers written with them.
-const LONE: [&str; 14] = [
+const LONE: [&str; 24] = [
     "0. ",
     "1. ",
     "2. ",
@@ -26,6 +26,16 @@ const LONE: [&str; 14] = [
     "1. 2. 3. ",
     "v1.2 ",
     "x1 ",
+    "! ",
+    "@ ",
+    "# ",
+    "$ ",
+    ") ",
+    "a! ",
+    "a) ",
+    "hello! ",
+    "x! ",
+    "N!N! ",
 ];
 
 #[test]
@@ -36,6 +46,31 @@ fn a_digit_that_ends_a_word_stays_a_digit() {
                 screen_in(Method::MsLayout, mode, text),
                 text,
                 "{text} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// The shifted digit row types the capitals: ! @ # $ ) are Ă Â Ê Ô Đ inside
+/// a word (`N!NG` gives `NĂNG`, `V#T9` gives `VỆT`), and their punctuation
+/// stays literal when the word lands on them.
+#[test]
+fn a_shifted_digit_capitalizes_inside_a_word() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("N!NG ", "NĂNG "),
+            ("T!NG8 ", "TẮNG "),
+            ("!N ", "ĂN "),
+            ("M@M ", "MÂM "),
+            ("#M ", "ÊM "),
+            ("B$NG ", "BÔNG "),
+            (")I ", "ĐI "),
+            ("V#T9 ", "VỆT "),
+        ] {
+            assert_eq!(
+                screen_in(Method::MsLayout, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
             );
         }
     }

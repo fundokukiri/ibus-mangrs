@@ -708,12 +708,18 @@ impl BambooWrapper {
         // they must reach bamboo-core for this method regardless of the
         // bracket option.
         let ms_bracket_key = self.method == Method::MsLayout && matches!(c, '[' | ']' | '{' | '}');
+        // Its digit row types ă/â/ê/ô/đ and the shifted row the capitals: those
+        // keys reach bamboo-core inside a word instead of ending it, and the
+        // word end gives the keys back when the word lands on one.
+        let ms_digit_key = self.method == Method::MsLayout
+            && matches!(c, '1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')');
         // Telex 2 is the same idea with only `[`/`]` (its `}` stays a brace).
         let telex2_bracket_key = self.method == Method::Telex2 && matches!(c, '[' | ']');
         if (is_word_terminator(c) || digit_key)
             && !bracket_key
             && !viqr_mark_key
             && !ms_bracket_key
+            && !ms_digit_key
             && !telex2_bracket_key
         {
             // The visible composition, not bamboo's internal string: after an
@@ -1845,15 +1851,19 @@ pub(crate) fn standard_final_word(word: &str) -> String {
     format!("{stem}{standard}")
 }
 
-/// Whether a Microsoft-layout word ends on a digit that maps to a letter
-/// (`1`, `2`, `3`, `4`, `0` = ă, â, ê, ô, đ): that digit was a number, not a
-/// letter. Followed by a letter it stays a letter in the word (`0i`, `n1ng`,
-/// `ti3ng8`); the word ending on it is what gives the keys back (`3.14`,
-/// `x1`, `01.`).
+/// Whether a Microsoft-layout word ends on a digit row key that maps to a
+/// letter (`1`, `2`, `3`, `4`, `0` = ă, â, ê, ô, đ, and their shifted
+/// capitals `!`, `@`, `#`, `$`, `)`): that key was a number or punctuation,
+/// not a letter. Followed by the rest of the word it stays a letter (`0i`,
+/// `n1ng`, `ti3ng8`); the word ending on it is what gives the keys back
+/// (`3.14`, `x1`, `01.`, `hello!`).
 pub(crate) fn ms_digit_word_end(method: Method, word: &str, raw: &str) -> bool {
     method == Method::MsLayout
         && word != raw
-        && matches!(raw.chars().last(), Some('1' | '2' | '3' | '4' | '0'))
+        && matches!(
+            raw.chars().last(),
+            Some('1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')')
+        )
 }
 
 fn impossible_final(nucleus: &str, final_part: &str) -> bool {

@@ -9,8 +9,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
-- **Bố cục Microsoft giữ số khi số đứng cuối từ:** trước đây gõ 1. ra ă., 3.14 ra ê.14, x1 ra xă;
-  giờ số chỉ thành chữ khi đứng trong từ như ti3ng8, 0i, n1ng.
+- **Bố cục Microsoft giữ số khi số đứng cuối từ, phím Shift ghép được chữ hoa:** trước đây gõ 1.
+  ra ă., 3.14 ra ê.14, x1 ra xă, N!NG ra N!NG; giờ số chỉ thành chữ khi đứng trong từ (ti3ng8,
+  0i, n1ng), ! @ # $ ) ra Ă Â Ê Ô Đ trong từ (N!NG ra NĂNG, V#T9 ra VỆT).
 - **Bấm Cập nhật ngay lần hai không tải lại gói:** gói đã tải nằm trong /tmp/mangrs-updater, khớp mã
   kiểm tra thì cài luôn, cài xong thư mục bị xoá.
 - **Thu nhỏ rồi mở rộng cửa sổ không đưa về trang Chung:** cửa sổ giữ đúng trang đang mở.
