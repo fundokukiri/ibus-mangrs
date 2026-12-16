@@ -389,3 +389,67 @@ fn the_rare_onsets_keep_the_words_no_english_word_collides_with() {
         assert_eq!(screen(mode, O::Zp, "zoong "), "zông ", "{mode:?}");
     }
 }
+
+/// The shape checks read letters, not case: `LIFE` leaves `LÌE`, the same
+/// misplaced mark as `lìe`, so the keys come back while typing in either case,
+/// and a Vietnamese word in capitals stays composed.
+#[test]
+fn an_uppercase_word_gets_the_same_verdict_as_a_lowercase_one() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("LIFE", "LIFE"),
+            ("Life", "Life"),
+            ("lIfe", "lIfe"),
+            ("YES", "YES"),
+            ("TIEENGS", "TIẾNG"),
+            ("Tieengs", "Tiếng"),
+            ("GUEST", "GUEST"),
+            ("PEREST", "PEREST"),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, keys),
+                want,
+                "{keys} in {mode:?}"
+            );
+        }
+    }
+    // A rare onset word in capitals composes like the lowercase one.
+    use crate::config::ExtendedOnsetsConfig as O;
+    let screen = |mode: Mode, onsets: O, keys: &str| {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            backspace_tone: BackspaceToneConfig::WholeChar,
+            extended_onsets: onsets,
+            ..Config::default()
+        });
+        e.set_client(Some("gtk4-im:test".into()));
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_uinput_available(true);
+        let mut app = App {
+            e,
+            buf: Vec::new(),
+            cursor: 0,
+            preedit: String::new(),
+            dropped: 0,
+            stuck: false,
+            swallow: false,
+            log: Vec::new(),
+            rewrites: Vec::new(),
+            swallowed: 0,
+        };
+        for c in keys.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in MODES {
+        for (keys, want) in [("PEETS", "PẾT"), ("PAWSK", "PẮK"), ("ZOONG", "ZÔNG")] {
+            assert_eq!(screen(mode, O::Zp, keys), want, "{keys} in {mode:?}");
+        }
+        assert_eq!(screen(mode, O::Off, "PEETS"), "PEETS", "{mode:?}");
+    }
+}

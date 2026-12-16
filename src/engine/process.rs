@@ -780,7 +780,11 @@ impl Engine {
     /// word that also lost letters (`perest` -> `pết`) is not the user
     /// building a syllable.
     fn extended_onset_word(&self, word: &str, raw: &str) -> bool {
-        let Some(first) = word.chars().next() else {
+        let Some(first) = word
+            .chars()
+            .next()
+            .map(|c| c.to_lowercase().next().unwrap_or(c))
+        else {
             return false;
         };
         let limit = match first {

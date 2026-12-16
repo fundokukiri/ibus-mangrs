@@ -1900,15 +1900,19 @@ fn tone_cluster(word: &str) -> Option<String> {
             i += 1;
         }
         let cluster = &chars[start..i];
-        let first = strip_tone_char(cluster[0]);
+        // Lowercased: `LIFE` leaves `LÌE`, the same misplaced mark as `lìe`.
+        let plain = |c: char| strip_tone_char(c).to_lowercase().next().unwrap_or(c);
+        let first = plain(cluster[0]);
         // The tone must sit on the first vowel, and that vowel must be the
         // plain letter: a modified one (`ư`) is a real partial state.
         // `y` counts as well: `ýe` from `yes` is the same misplaced mark, and no
         // Vietnamese word starts a `ye` cluster with a tone on the `y`.
-        if first == cluster[0] || !matches!(first, 'u' | 'i' | 'y') {
+        if first == cluster[0].to_lowercase().next().unwrap_or(cluster[0])
+            || !matches!(first, 'u' | 'i' | 'y')
+        {
             continue;
         }
-        let letters: String = cluster.iter().map(|c| strip_tone_char(*c)).collect();
+        let letters: String = cluster.iter().map(|c| plain(*c)).collect();
         if matches!(letters.as_str(), "uo" | "ue" | "ie" | "ye") {
             return Some(letters);
         }

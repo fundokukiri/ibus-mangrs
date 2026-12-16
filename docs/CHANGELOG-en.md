@@ -22,6 +22,8 @@ sections are never edited.
   full stop and a space leaves the whole word intact.
 - Em dash works in Flow too: two hyphens stayed two hyphens there and now give one em dash,
   as in the other modes.
+- An uppercase English word gives its keys back while typing like a lowercase one: LIFE used to
+  wait for a space and now returns at once; uppercase PẾT composes like pết.
 - Auto-capitalize now capitalizes after Enter: the sentence after the newline used to start
   lowercase. In Flow the capital also shows while typing, a word closed by Enter included.
 - Double space becomes a period in all four modes now: Flow kept the two spaces and Preedit
