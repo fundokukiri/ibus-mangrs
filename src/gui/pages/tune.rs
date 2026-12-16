@@ -33,7 +33,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .title(t("groups.tune.adaptive.title", "Chế độ thích ứng"))
         .description(t(
             "groups.tune.adaptive.description",
-            "Máy chậm hoặc app dội phím về muộn thì tự chờ thêm, tối đa 30 ms. Số trong bảng vẫn là mức tối thiểu.",
+            "Máy chậm hoặc ứng dụng phản hồi phím muộn thì tự chờ thêm, tối đa 30 ms. Số trong bảng vẫn là mức tối thiểu.",
         ))
         .build();
     adaptive.add(&ui.adaptive_wait);
@@ -65,7 +65,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .title(t("groups.tune.held.title", "Giữ phím Backspace"))
         .description(t(
             "groups.tune.held.description",
-            "Cửa sổ do compositor chuyển tiếp (terminal, Firefox) bỏ phím lặp khi giữ Backspace. Tắt thì phím lặp do phiên tự chuyển, như trước.",
+            "Terminal và Firefox bỏ qua phím lặp khi bạn giữ Backspace. Tắt mục này thì giữ Backspace chỉ xoá được một ký tự.",
         ))
         .build();
     held.add(&ui.forward_repeat);

@@ -204,7 +204,7 @@ subtitle = "Opens the mode menu at the caret"
 
 [rows.hide_underline]
 title = "Hide underline"
-subtitle = "No underline on the in-flight text"
+subtitle = "No underline on the word being typed"
 
 # --- page Tones & automation -------------------------------------------------
 
@@ -318,7 +318,7 @@ subtitle = "A slow machine adds a little wait"
 
 [rows.preferred_backend]
 title = "Key injection"
-subtitle = "Automatic is the best default"
+subtitle = "Automatic follows the session"
 
 [rows.macro_valid_words]
 title = "Shorthand beats real words"
@@ -446,7 +446,7 @@ description = "Switch to the target app and back — its name dims into the inpu
 [groups.rules.list]
 title = "Rule list"
 description = "The first rule wins; none = the app reports no name."
-tooltip = "Only apps using the GTK IM module report their own name; Wayland apps appear as gnome-shell, X11/others as none. Install the MăngRS Focus extension (data/extension) to get native Wayland app names."
+tooltip = "Only apps using the GTK IM module report their own name; Wayland apps appear as gnome-shell, X11 and other apps as none. Install the MăngRS Focus extension to get the real name of a Wayland app."
 
 [rows.rule_name]
 title = "App name"
@@ -479,7 +479,7 @@ down = "Down"
 delete = "Delete"
 
 [app_tuning]
-overridden = "Modify"
+overridden = "Modified"
 title = "Customize for {app}"
 import.window = "Take settings from another app"
 import.into = "Apply to {app}"
@@ -594,9 +594,9 @@ default_tooltip = "The shipped value of this row"
 scope = "Applies to"
 reset_confirm_title = "Restore defaults?"
 reset_confirm_body = "Every value in the table goes back to what it was when the app was installed."
-effect = "Adjusting"
+effect = "Effect"
 [groups.tune.channel]
-title = "Text channel"
+title = "How text reaches the app"
 
 [groups.tune.held]
 title = "Held Backspace"
@@ -710,7 +710,7 @@ title = "Virtual key pace"
 subtitle = "Default: {n}"
 
 [rows.backspace_interval]
-title = "Eraser pace"
+title = "Backspace pace"
 subtitle = "Lower it if deletion lags"
 
 [rows.post_delay]
@@ -752,7 +752,7 @@ hotkey_emoji = "Opens the emoji menu at the caret: 1-9/0 pick, type to search. A
 hotkey_charset = "Cycle the charset"
 hotkey_method = "Cycle the typing method"
 hotkey_auto_capitalize = "Auto-capitalize"
-hotkey_abbrev = "Shorthand"
+hotkey_abbrev = "Keep đ in abbreviations"
 hotkey_auto_correct = "Invalid words return raw keys"
 hotkey_bypass_url = "No tones after URLs"
 hotkey_double_space = "2 spaces = period"
@@ -778,7 +778,7 @@ method = "The typing method decides how accented letters are built, e.g. Telex t
 mode = "Underline shows the word in the app and needs preedit support. Surrounding repairs the word tail from the app's own text reports. Flow injects every key. Forward Backspace works in every app. OFF turns Vietnamese typing off."
 charset = "The character table. Unicode covers everyday use, VNI and TCVN3 are only for reading old files."
 hide_underline = "Hides the underline in apps that draw it wrong, such as some games and terminals."
-dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. On by default (Xoá thẳng style)."
+dodge_inline_autocomplete = "While a browser shows a suggestion in its address bar, the word keeps its marks instead of coming out garbled. On by default (Delete directly style)."
 modern = "New tone placement from the Ministry of Education: hòa instead of hoà."
 free = "Lets the tone sit anywhere in the word instead of always on the nearest vowel."
 auto_correct = 'A word that is not Vietnamese comes back exactly as typed: street stays street, hello stays hello. A word in "Từ điển của tôi" keeps the composed form.'
@@ -789,7 +789,7 @@ flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in 
 keep_repeats_raw = "Holding a key streams the letters the way a plain keyboard does (hold o → oooo) instead of composing them into ô. For Flow. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first inside its own language only."
-preferred_backend = "Chooses the preferred way to inject keys. Automatic is the best default, change it only when testing."
+preferred_backend = "Chooses the preferred way to inject keys. Leave it on Automatic so the engine follows the session. Change it only when testing another path."
 abbrev = "Keeps đ in abbreviations: ddc becomes đc and ddk becomes đk instead of the raw keys."
 bypass_url = "Typing https:// or www. keeps the whole string raw, and punctuation after it still types Vietnamese."
 w2u = "Typing w gives ư: w is ư, wa is ưa. Handy on keyboards without a ư key."
@@ -999,10 +999,10 @@ unpack_failed = "The archive could not be unpacked."
 install_failed = "The installer did not finish. Try again from the release page."
 no_installer = "This machine has no installer for this package."
 installed_title = "Update complete"
-installed_body = "Version {v} is installed. Restart ibus to carry on."
+installed_body = "Version {v} is installed. Restart IBus to continue."
 restart = "Restart MăngRS"
 failed_title = "The update did not run"
-failed_body = "The update could not run because of an unexpected error. Try installing from the MăngRS source instead."
+failed_body = "The update could not run because of an unexpected error. Try installing from the release page instead."
 close = "Close"
 open_page = "Open the download page"
 check_title = "Check for a new version"

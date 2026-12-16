@@ -40,7 +40,7 @@ pub(super) fn focused_app_name() -> Result<(String, String), String> {
         .map_err(|_| {
             t(
                 "misc.focus_ext_error",
-                "Không hỏi được extension MăngRS Focus (data/extension)",
+                "Không liên lạc được với extension MăngRS Focus",
             )
         })?;
     let (class, title) = reply

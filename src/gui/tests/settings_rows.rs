@@ -611,7 +611,7 @@ pub(super) fn every_switch_on_a_page_lands_on_the_same_edge() {
             .find(|r| r.title().contains(needle))
             .and_then(right_edge)
     };
-    let first = pick("Xoá đuôi từ").expect("the X11 delete row");
+    let first = pick("Xoá phần cuối từ").expect("the X11 delete row");
     let second = pick("Preedit cho ứng dụng XIM").expect("the XIM row");
     assert_eq!(
         first, second,

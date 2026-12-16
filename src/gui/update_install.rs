@@ -571,7 +571,7 @@ fn hand_off(path: &Path) -> Result<HandOff, String> {
         let manager = package_manager(tools).ok_or_else(|| {
             t(
                 "update.no_installer",
-                "Không có ứng dụng hay trình cài gói nào trên máy cho gói này.",
+                "Máy không có công cụ nào cài được gói này.",
             )
         })?;
         // install -y reads the same on apt-get, dnf, yum and zypper.
@@ -712,7 +712,7 @@ fn failed(window: &adw::ApplicationWindow, _why: &str, page: &str) {
         .heading(t("update.failed_title", "Không cập nhật được"))
         .body(t(
             "update.failed_body",
-            "Không thể cập nhật do lỗi bất định, vui lòng thử cài đặt từ mã nguồn MăngRS.",
+            "Không cập nhật được vì lỗi ngoài dự kiến. Hãy thử cài lại từ trang phát hành.",
         ))
         .build();
     dialog.add_response("close", &t("update.close", "Đóng"));

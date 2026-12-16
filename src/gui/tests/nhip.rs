@@ -157,11 +157,11 @@ pub(super) fn nhip_rows_name_their_config_key() {
             .unwrap_or_default()
     };
     for (needle, key) in [
-        ("Xoá lùi", "backspace_interval_ms"),
+        ("Nhịp xoá bằng Backspace", "backspace_interval_ms"),
         ("Chờ sau phím xoá thật", "key_delete_grace_ms"),
         ("Chờ sau phím xoá", "echo_apply_grace_ms"),
         ("Hoãn reset khi mất focus", "focus_bounce_ms"),
-        ("Chờ sau dấu ·", "marker_wait_ms"),
+        ("Chờ sau ký tự ·", "marker_wait_ms"),
     ] {
         let tip = tip_of(needle);
         assert!(
@@ -173,7 +173,7 @@ pub(super) fn nhip_rows_name_their_config_key() {
             "{needle}: the tooltip must say which modes the value reaches, got {tip:?}"
         );
         assert!(
-            tip.contains("Chỉnh:") && tip.contains("Tăng:") && tip.contains("giảm:"),
+            tip.contains("Hiệu quả:") && tip.contains("Tăng:") && tip.contains("giảm:"),
             "{needle}: the tooltip must say what raising and lowering does, got {tip:?}"
         );
         assert!(

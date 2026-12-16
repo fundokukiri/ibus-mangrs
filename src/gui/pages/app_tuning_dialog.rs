@@ -300,7 +300,7 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
     ui.fire_save();
 }
 
-/// One switch row: the window's shape (title, subtitle, a "Modify" badge and
+/// One switch row: the window's shape (title, subtitle, an overridden badge and
 /// the switch), writing the per-app override and clearing it again when the
 /// answer matches the shared one. Used by the switch groups and by the two
 /// timings that carry an on/off switch in the window.
@@ -325,7 +325,7 @@ fn bool_row(
     }
     let set = current.bool_of(key);
     let global = globals.bool_of(key).unwrap_or(false);
-    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Đã chỉnh riêng")));
     badge.add_css_class("accent");
     badge.add_css_class("caption");
     badge.set_visible(set.is_some());
@@ -384,7 +384,7 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
 /// The row's "this app answers differently" marker: one word in the reading
 /// language, shown only while the row really differs from the shared answer.
 fn modify_badge() -> gtk4::Label {
-    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Modify")));
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Đã chỉnh riêng")));
     badge.add_css_class("accent");
     badge.add_css_class("caption");
     badge.set_visible(false);

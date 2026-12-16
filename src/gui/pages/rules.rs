@@ -192,7 +192,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .build();
     list_group.set_tooltip_text(Some(&t(
         "groups.rules.list.tooltip",
-        "Chỉ app dùng GTK IM module mới báo tên riêng; app Wayland hiện là gnome-shell, app X11/khác là none. Cài extension MăngRS Focus (data/extension) để nhận tên app Wayland-native.",
+        "Chỉ ứng dụng dùng mô-đun gõ của GTK mới cho biết tên riêng. Ứng dụng Wayland hiện tên là gnome-shell, ứng dụng X11 và trường hợp khác hiện là none. Hãy cài extension MăngRS Focus để nhận tên thật của ứng dụng Wayland.",
     )));
     list_group.add(&ui.rules_box);
     page.add(&list_group);

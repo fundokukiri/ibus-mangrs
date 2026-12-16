@@ -438,7 +438,10 @@ pub(super) fn widgets() -> Rc<Ui> {
     );
     let show_toasts = switch_row(
         &t("rows.show_toasts.title", "Thông báo nhanh"),
-        &t("rows.show_toasts.subtitle", "Bong bóng báo thao tác"),
+        &t(
+            "rows.show_toasts.subtitle",
+            "Thông báo ngắn khi thao tác xong",
+        ),
     );
     let desktop_icon_loading = Rc::new(RefCell::new(false));
     let save_cb: SharedSave = Rc::new(RefCell::new(None));
@@ -462,7 +465,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ghi quyết định của engine vào <tt>~/.cache/ibus-mangrs/debug.log</tt>",
     ));
     let x11_delete = switch_row(
-        &t("rows.x11_delete.title", "Xoá đuôi từ ở app X11"),
+        &t("rows.x11_delete.title", "Xoá phần cuối từ ở app X11"),
         &t("rows.x11_delete.subtitle", "Cách xoá từ ở app X11"),
     );
     let preedit_xim = switch_row(
@@ -529,7 +532,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         mode,
         "tips.mode",
-        "Cách đưa chữ vào app. Gạch chân hiện chữ ngay trong app, cần app hỗ trợ. Surrounding sửa đuôi từ dựa vào báo cáo của chính app. Flow chèn từng phím, cần backend chèn phím. Forward Backspace chạy được ở mọi app. OFF tắt tiếng Việt."
+        "Cách đưa chữ vào app. Gạch chân hiện chữ ngay trong app, cần app hỗ trợ. Surrounding sửa phần cuối từ theo vùng chữ quanh con trỏ mà ứng dụng gửi lên. Flow chèn từng phím, cần backend chèn phím. Forward Backspace chạy được ở mọi app. OFF tắt tiếng Việt."
     );
     tip!(
         charset,
@@ -559,7 +562,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         extended_onsets,
         "tips.extended_onsets",
-        "Chọn âm đầu nào được ghép tiếng Việt: tắt thì z, p, f, j, w đều về phím thô, chỉ z & p thì zông, pún ghép được, chỉ f, j & w thì fuwng, juans ghép được, cả bốn thì cả hai."
+        "Tắt thì z, p, f, j, w đều giữ nguyên phím đã gõ. Chỉ bật z và p thì zông, pún gõ được dấu. Chỉ bật f, j và w thì fuwng, juans gõ được dấu. Bật cả z, p và f, j, w thì cả hai nhóm đều gõ được dấu."
     );
     tip!(
         abbrev,
@@ -581,11 +584,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "tips.bracket",
         "Gõ [ và ] ra ơ và ư tuỳ vị trí trong từ."
     );
-    tip!(show_toasts, "tips.show_toasts", "Bong bóng nhỏ khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại.");
+    tip!(show_toasts, "tips.show_toasts", "Thông báo ngắn khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại.");
     tip!(
         backspace_tone_row,
         "tips.backspace_tone",
-        "Cách một phím Backspace sửa chữ đang gõ. Sáu mục là sáu cách xử lý dấu; dòng phụ đề dưới đây hiện ví dụ của mục đang chọn. Mặc định: Xóa & hoàn dấu."
+        "Mục này chọn cách một phím Backspace sửa dấu của từ đang gõ. Sáu mục là sáu cách xử lý dấu; dòng mô tả bên dưới hiện ví dụ của mục đang chọn. Mặc định: Xoá & hoàn dấu."
     );
     tip!(
         em_dash,
@@ -605,7 +608,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         macro_enabled,
         "tips.macro_enabled",
-        "Bật gõ tắt: gõ xong khoá thì nội dung tắt được thay vào."
+        "Bật gõ tắt: khi gõ xong khoá, cụm từ thay thế sẽ thay vào vị trí của khoá."
     );
     tip!(
         capitalize_macro,
@@ -635,7 +638,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         x11_delete,
         "tips.x11_delete",
-        "Cách xoá từ ở app X11: xoá đuôi từ như ibus-bamboo, hoặc chỉ xoá theo báo cáo của app."
+        "Cách xoá từ ở app X11: xoá phần cuối từ, hoặc chỉ xoá phần ứng dụng gửi lên."
     );
     tip!(
         preedit_xim,
@@ -656,7 +659,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         experimental_features,
         "tips.experimental_features",
-        "Công tắc chính của tab Thử nghiệm. Tắt thì mọi hàng bên dưới bị khoá và bộ gõ chạy theo mặc định, giá trị đã chỉnh vẫn được lưu."
+        "Đây là công tắc chính của trang Thử nghiệm. Tắt thì các mục bên dưới không đổi được, bộ gõ dùng giá trị mặc định, còn giá trị bạn đã đặt vẫn được lưu."
     );
     tip!(
         macro_valid_words,
@@ -686,22 +689,22 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         forward_repeat,
         "tips.forward_repeat",
-        "Gửi phím lặp của lần giữ Backspace do engine phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt đi thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
+        "Gửi phím lặp của lần giữ Backspace do bộ gõ phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt mục này thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
     );
     tip!(
         dodge_fix,
         "tips.dodge_inline_autocomplete",
-        "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành `oỏ`. Chọn `Dấu chấm` nếu cách hiện tại vẫn lỗi. Mặc định tắt."
+        "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành oỏ. Chọn `Dấu chấm` nếu cách hiện tại vẫn lỗi. Mặc định tắt."
     );
     tip!(
         preferred_backend,
         "tips.preferred_backend",
-        "Chọn cách chèn phím được ưu tiên. Để tự động là tốt nhất, chỉ đổi khi cần thử nghiệm."
+        "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
     );
     tip!(
         adaptive_wait,
         "tips.adaptive_wait",
-        "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy êm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
+        "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy bớt chậm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
     );
     tip!(
         echo_stale_switch,
@@ -722,7 +725,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         flow_backspace_restore_spin,
         "tips.flow_backspace_restore",
-        "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi sửa màn hình, mặc định 150."
+        "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi vẽ lại từ, mặc định 150."
     );
     tip!(
         nav_key_while_preedit,

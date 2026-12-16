@@ -141,7 +141,7 @@ pub(super) fn a_rule_row_offers_per_app_tuning() {
 }
 
 /// A row that answers differently from the shared setting says so: the
-/// "Modify" marker is on for that row and off for the rest, and a row with no
+/// The overridden marker is on for that row and off for the rest, and a row with no
 /// override shows the value in force, not the shipped default.
 pub(super) fn the_app_dialog_marks_only_the_rows_that_differ() {
     use crate::config::{Config, MethodConfig};
@@ -159,7 +159,7 @@ pub(super) fn the_app_dialog_marks_only_the_rows_that_differ() {
     let count_badges = |win: &adw::Window| {
         descendants::<gtk4::Label>(win.upcast_ref())
             .iter()
-            .filter(|l| l.text() == "Modify" && l.is_visible())
+            .filter(|l| l.text() == "Đã chỉnh riêng" && l.is_visible())
             .count()
     };
     let (win, _rows, _choices, _resets) =
