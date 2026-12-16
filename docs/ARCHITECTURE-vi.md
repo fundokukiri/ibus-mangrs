@@ -10,35 +10,75 @@ tin cậy ở [SECURITY.md](../SECURITY.md), cách gửi thay đổi ở
 ## Cách hoạt động trong một cái nhìn
 
 ```
-ứng dụng (trình soạn, trình duyệt, terminal)
-  |  sự kiện phím                              ^  CommitText, UpdatePreeditText,
-  |                                             |  DeleteSurroundingText, phím chèn
-  v                                             |
-ibus-daemon (bus riêng)                         |
-  |  ProcessKeyEvent                            |
-  v                                             |
-ibus-engine-mangrs                              |
-  +-- src/server/ ------------------------------+----------------------------+
-  |     lọc -> nạp cấu hình -> phím tắt -> focus/tên app -> phát signal      |
-  |        |                                                       ^         |
-  |        v                                                       | Action  |
-  |   src/engine/ (không biết giao thức)                          |         |
-  |     chọn chế độ -> trạng thái từ -> đối chiếu chữ -> luật                |
-  |        |                                                       |         |
-  |        v                                                       |         |
-  |   bamboo_wrapper.rs --> bamboo-core --> Outcome ---------------+---------+
-  +--------------------------------------------------------------------------+
-        ^
-        |  phím, vòng chờ rảnh, FocusIn
-        |
-  cửa sổ cài đặt (GTK4, cùng tệp thực thi) ghi config.toml
++-------------------------------------------------------------------------------------------+
+| ứng dụng (trình soạn, trình duyệt, terminal, client XIM)                                  |
+|   sự kiện phím  ──►                                    ◄──  CommitText, preedit, phím       |
+|   FocusInId, báo cáo SetSurroundingText                                                   |
++------------------------------------+------------------------------------------------------+
+                                     | sự kiện phím
+                                     v
++------------------------------------+------------------------------------------------------+
+| ibus-daemon: bus riêng, proxy bộ gõ, chuyển tiếp menu panel, PropertyActivate            |
++------------------------------------+------------------------------------------------------+
+                                     | ProcessKeyEvent
+                                     v
++-------------------------------------------------------------------------------------------+
+| ibus-engine-mangrs                                                                        |
+|                                                                                           |
+|   đầu vào: tên ứng dụng đang focus (tiện ích GNOME Shell trước, rồi xprop)                |
+|            nạp lại config.toml (đường phím, vòng chờ rảnh, FocusIn)                      |
+|            chế độ hiển thị của từ (chế độ chung hoặc App Rule), giữ cố định cho cả từ     |
+|            báo cáo chữ quanh con trỏ và echo của phím chèn                               |
+|                                                                                           |
+|   src/server/    lọc thông điệp, phím tắt, menu panel, bảng chọn app và emoji,            |
+|                  bộ máy cụm (watchdog echo, đệm phím gõ và phát lại, hoãn theo focus,    |
+|                  kho tạm phần viết lại), nơi giữ đường chèn phím                         |
+|        |                                                                                  |
+|        v                                                                                  |
+|   src/engine/    máy trạng thái không biết giao thức: chọn chế độ, đường phím, trạng     |
+|                  thái từ, đối chiếu và sửa chữ quanh con trỏ, Backspace, retone, chờ      |
+|                  thích ứng, xếp hạng, luật macro và cuối từ                              |
+|        |                                                                                  |
+|        v                                                                                  |
+|   bamboo_wrapper.rs ──► bamboo-core ──► Outcome (Edit / Finish / PassThrough)             |
+|        |                                                                                  |
+|        v                                                                                  |
+|   Action ──► server phát một trong các loại:                                             |
+|     signal chữ: CommitText, UpdatePreeditText, HidePreedit                                |
+|     xoá giao thức: DeleteSurroundingText                                                  |
+|     phím chèn: Backspace hoặc Delete qua uinput, XTest, wlr-virtual-keyboard, libei       |
+|     phím chuyển tiếp: ForwardKeyEvent, ForwardBackspaces qua ibus-daemon                  |
++-----------------+------------------------------+------------------------------+-----------+
+                  |                              |                              |
+                  v                              v                              v
+       signal chữ tới ứng dụng       phím chèn qua compositor hoặc    phím chuyển tiếp qua
+                                     thiết bị hạt nhân                ibus-daemon tới ứng dụng
+
++-------------------------------------+        +----------------------------------------------+
+| cửa sổ cài đặt (GTK4, -gui)         |        | nhật ký ~/.cache/ibus-mangrs/debug.log       |
+| 13 trang, trình sửa menu và luật,   |        |   quyết định, chữ đã gõ và sự kiện phím      |
+| sao lưu, xem nhật ký, tải mô hình,  |        |   do bộ gõ và server ghi; trang gỡ lỗi và    |
+| kiểm tra và cài cập nhật            |        |   báo cáo độ trễ đọc lại                     |
++------------------+------------------+        +----------------------------------------------+
+                   | ghi config.toml (không có kênh D-Bus)
+                   v
+          src/server/ nạp lại cấu hình trong khoảng một giây ở đường phím, vòng chờ rảnh hoặc FocusIn
 ```
 
+Năm chế độ hiển thị quyết định dòng Action có nghĩa gì với một từ:
+
+| Chế độ | Dòng Action |
+|---|---|
+| preedit | UpdatePreeditText khi đang gõ, CommitText ở cuối từ |
+| surrounding | CommitText mỗi phím, viết lại phần đuôi từ bằng DeleteSurroundingText |
+| flow | phím thêm chữ được chuyển tiếp, phím đổi dấu chèn thành một cụm phím ngắn, chốt ở cuối từ |
+| forwardbackspace | CommitText mỗi phím, phần xoá là ForwardBackspaces qua IBus |
+| off | không xử lý tiếng Việt; macro vẫn chạy |
+
 Báo cáo chữ quanh con trỏ của ứng dụng đi từ client qua ibus-daemon vào src/server/ rồi tới bước
-đối chiếu của tầng xử lý. Mọi Action tầng xử lý trả về thành một trong bốn đầu ra: CommitText
-hay UpdatePreeditText và HidePreedit; DeleteSurroundingText giao thức; Backspace chèn qua uinput,
-XTest, wlr-virtual-keyboard hoặc libei; hoặc sự kiện Backspace chuyển tiếp qua IBus. Chế độ được
-chọn cho từ quyết định đường nào được dùng.
+đối chiếu của tầng xử lý. Tên ứng dụng đang focus lấy từ tiện ích Shell trước và xprop sau, rồi
+dùng cho App Rules. Cửa sổ cài đặt và bộ gõ chỉ dùng chung config.toml, nên mọi thay đổi trong cửa
+sổ đều qua cổng nạp lại cấu hình.
 
 ## Một bộ gõ IBus là gì
 
