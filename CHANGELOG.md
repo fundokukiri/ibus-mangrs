@@ -7,6 +7,13 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- **Flow không còn mất dấu khi bấm Enter, Tab hoặc phím xoá ngay sau Backspace:** gõ chaoff,
+  Backspace rồi Enter nhanh vẫn ra chào thay vì chao.
+- **Đóng từ trong Flow bằng Enter hoặc Tab không còn nhân đôi chữ:** a.m. và tues ra đúng một
+  lần thay vì a.m.a.m. hay tuestues.
+
 ## [v1.3.9] - 16/12/2026
 
 Gõ tiếng Anh không còn mất hay sai chữ ở cả bốn chế độ, nhiều lỗi dấu và Backspace trong Flow

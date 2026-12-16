@@ -2589,8 +2589,19 @@ impl Engine {
     pub fn reset(&mut self) -> Vec<Action> {
         // Decide before hiding: a visible preedit must be committed even when
         // a capability flip resolves the mode to non-preedit now.
-        let commit_preedit = self.preedit_visible || self.effective_mode() == Mode::Preedit;
-        let pending = self.wrapper.output().to_string();
+        let mode = self.effective_mode();
+        let commit_preedit = self.preedit_visible || mode == Mode::Preedit;
+        // A Flow Backspace correction is still waiting for its delay: the
+        // editing key ends the word now, so the corrected form is the word
+        // to finish, not the pre-correction text on screen.
+        let pending = if mode == Mode::Flow {
+            self.deferred_fix
+                .take()
+                .map(|(_, fix)| fix)
+                .unwrap_or_else(|| self.wrapper.output().to_string())
+        } else {
+            self.wrapper.output().to_string()
+        };
         debug_log::log(&format!(
             "ctx reset preedit={} pending={} commit_preedit={commit_preedit}",
             self.preedit_visible,
@@ -2630,7 +2641,6 @@ impl Engine {
             // would have given the keys back: `yes` then Enter stayed `ýe`.
             // The word end answers the same question here, and a word that
             // needs no rewrite emits nothing.
-            let mode = self.effective_mode();
             if mode != Mode::Off {
                 let keys = crate::bamboo_wrapper::WordKeys {
                     raw: self.wrapper.raw().to_string(),
@@ -2638,13 +2648,21 @@ impl Engine {
                 };
                 let valid = self.wrapper.is_valid();
                 let valid_prefix = self.wrapper.is_valid_prefix();
-                let candidate = if self.emoji_word {
-                    CandidateEnd::Word
+                let mut finished = if mode == Mode::Flow {
+                    // Flow has already written the word through its per-key
+                    // batch; ending on an editing key goes through the same
+                    // coalesce as a space, without the terminator, so a
+                    // pending correction or auto-restore rewrites the screen
+                    // instead of appending the word a second time.
+                    self.on_finish_uinput(mode, pending.clone(), keys, valid, valid_prefix, None)
                 } else {
-                    CandidateEnd::None
+                    let candidate = if self.emoji_word {
+                        CandidateEnd::Word
+                    } else {
+                        CandidateEnd::None
+                    };
+                    self.on_finish(mode, pending.clone(), keys, valid, valid_prefix, candidate)
                 };
-                let mut finished =
-                    self.on_finish(mode, pending.clone(), keys, valid, valid_prefix, candidate);
                 finished.retain(|a| !matches!(a, Action::Forward));
                 actions.extend(finished);
             }

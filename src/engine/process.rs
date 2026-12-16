@@ -1089,7 +1089,14 @@ impl Engine {
                 // `on_finish`: the strip's landed-word gate is set the same
                 // way — only a space keeps the next-word list.
                 self.strip_landing = !word.is_empty() && self.strip_key == Some(' ');
-                actions.extend(self.on_finish_uinput(mode, word, keys, valid, valid_prefix, c));
+                actions.extend(self.on_finish_uinput(
+                    mode,
+                    word,
+                    keys,
+                    valid,
+                    valid_prefix,
+                    Some(c),
+                ));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
                 actions.extend(self.suggest_step());
@@ -1732,17 +1739,19 @@ impl Engine {
     }
 
     /// Word end in the uinput mode: coalesce the Vietnamese word plus the
-    /// terminator into the per-key batch (the screen diff lands it). When
-    /// the word equals the raw keys (English text, auto-restored words)
-    /// nothing is transformed — the batch only appends the terminator.
-    fn on_finish_uinput(
+    /// optional terminator into the per-key batch (the screen diff lands it).
+    /// The editing-key reset passes `None`, finishing the word without a
+    /// forwarded terminator. When the word equals the raw keys (English text,
+    /// auto-restored words) nothing is transformed — the batch only appends
+    /// the terminator when one is present.
+    pub(super) fn on_finish_uinput(
         &mut self,
         mode: Mode,
         word: String,
         keys: crate::bamboo_wrapper::WordKeys,
         valid: bool,
         valid_prefix: bool,
-        c: char,
+        c: Option<char>,
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
@@ -1764,7 +1773,7 @@ impl Engine {
         // must survive.
         let candidate = self.emoji_word;
         self.emoji_word = false;
-        if candidate && c == ':' {
+        if candidate && c == Some(':') {
             // The closing ':' of a shortcode: the rewrite erases the shown
             // name plus the committed ':' before it, and no URL evidence is
             // recorded — a shortcode context is not prose.
@@ -1773,22 +1782,26 @@ impl Engine {
             }
             // Miss: the shortcode stays as typed — the composed name is on
             // screen, so the raw keys + ':' go through the batch.
-            return self.uinput_rewrite(&raw, Some(c), 0);
+            return self.uinput_rewrite(&raw, c, 0);
         }
         // The word just ended on this terminator: record URL evidence
         // (`://` scheme, `www.`) before the state is cleared.
-        self.note_url_pending(&raw, c);
+        if let Some(c) = c {
+            self.note_url_pending(&raw, c);
+        }
         // Taken before `note_char` below updates the flag for the next word.
         let cap = std::mem::take(&mut self.cap_word);
         self.release_word_mode();
-        self.note_char(c);
+        if let Some(c) = c {
+            self.note_char(c);
+        }
 
         // Macros win, as in every mode: the expansion replaces the raw keys.
         // A shortcode candidate word never word-macro-expands — the ':name:'
         // key is the emoji path's own lookup.
         if !raw.is_empty() && !candidate {
             if let Some(exp) = self.expand_macro(&raw, valid) {
-                return self.uinput_rewrite(&exp, Some(c), word.chars().count());
+                return self.uinput_rewrite(&exp, c, word.chars().count());
             }
         }
 
@@ -1810,33 +1823,35 @@ impl Engine {
         // `—`, a second space -> `. `. The character the key replaces is
         // either still in the in-flight word or in the landed region before
         // it.
-        if word.is_empty()
-            && (self.deletes_allowed() || forwards_delete(mode))
-            && ((self.em_dash && c == '-')
-                || (self.double_space_period && c == ' ' && !self.sentence_end))
-        {
-            let base = if self.tail.ends_with(c) {
-                self.tail.clone()
-            } else if self.landed_region.ends_with(c) {
-                std::mem::take(&mut self.landed_region)
-            } else {
-                String::new()
-            };
-            if base.ends_with(c) {
-                let (want, why) = if c == '-' {
-                    (replace_tail(&base, 1, "—"), "em_dash")
+        if let Some(c) = c {
+            if word.is_empty()
+                && (self.deletes_allowed() || forwards_delete(mode))
+                && ((self.em_dash && c == '-')
+                    || (self.double_space_period && c == ' ' && !self.sentence_end))
+            {
+                let base = if self.tail.ends_with(c) {
+                    self.tail.clone()
+                } else if self.landed_region.ends_with(c) {
+                    std::mem::take(&mut self.landed_region)
                 } else {
-                    (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
+                    String::new()
                 };
-                // The period starts a sentence: the next word is capitalized
-                // like after a typed `. `.
-                if c == ' ' {
-                    self.note_char('.');
-                    self.note_char(' ');
+                if base.ends_with(c) {
+                    let (want, why) = if c == '-' {
+                        (replace_tail(&base, 1, "—"), "em_dash")
+                    } else {
+                        (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
+                    };
+                    // The period starts a sentence: the next word is capitalized
+                    // like after a typed `. `.
+                    if c == ' ' {
+                        self.note_char('.');
+                        self.note_char(' ');
+                    }
+                    self.tail = base;
+                    debug_log::log(&format!("key rewrite={why}"));
+                    return self.per_key_coalesce(want);
                 }
-                self.tail = base;
-                debug_log::log(&format!("key rewrite={why}"));
-                return self.per_key_coalesce(want);
             }
         }
         // A key that ends no word of its own (a terminator arriving before the
@@ -1845,10 +1860,14 @@ impl Engine {
         // keys already on screen and erased the whole word: `chao` with `.`
         // and a space inside one park window came out as a space.
         if word.is_empty() {
-            if let Some((_, parked)) = &mut self.per_key_park {
-                parked.push(c);
-                self.tail.push(c);
-                self.note_char(c);
+            if let Some(c) = c {
+                if let Some((_, parked)) = &mut self.per_key_park {
+                    parked.push(c);
+                    self.tail.push(c);
+                    self.note_char(c);
+                    return Vec::new();
+                }
+            } else {
                 return Vec::new();
             }
         }
@@ -1856,7 +1875,7 @@ impl Engine {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
             // the pending commit.
-            return self.uinput_rewrite(&word, Some(c), word.chars().count());
+            return self.uinput_rewrite(&word, c, word.chars().count());
         }
 
         // A Backspace left the keys in the application and no key composed
@@ -1866,7 +1885,7 @@ impl Engine {
         if self.word_keys_on_screen && !self.tail.is_empty() {
             let keys = self.tail.clone();
             let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, Some(c), n);
+            return self.uinput_rewrite(&keys, c, n);
         }
 
         // A mid-word restore also wrote this word's keys over the
@@ -1880,7 +1899,7 @@ impl Engine {
         {
             let keys = self.tail.clone();
             let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, Some(c), n);
+            return self.uinput_rewrite(&keys, c, n);
         }
 
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
@@ -1904,13 +1923,13 @@ impl Engine {
             } else {
                 restore
             };
-            return self.uinput_rewrite(&text, Some(c), word.chars().count());
+            return self.uinput_rewrite(&text, c, word.chars().count());
         }
 
         // No app-autofill hold-back here: the per-key rewrites are
         // backward-only (the suggestion sits after the caret), so a rewrite
         // cannot eat the text the app appended.
-        self.uinput_rewrite(&word, Some(c), word.chars().count())
+        self.uinput_rewrite(&word, c, word.chars().count())
     }
 
     /// The word-end delivery: coalesce `text` plus `terminator` (the key

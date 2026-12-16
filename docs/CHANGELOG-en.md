@@ -10,6 +10,13 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Fixed
+
+- Flow keeps the mark when Enter, Tab or a delete key follows Backspace immediately: typing chaoff,
+  Backspace, then Enter quickly leaves chào instead of chao.
+- Closing a Flow word with Enter or Tab no longer doubles the word: a.m. and tues appear once
+  instead of a.m.a.m. or tuestues.
+
 ## [v1.3.9] - 16/12/2026
 
 English typing no longer loses or mangles words in any mode, several mark and Flow Backspace bugs

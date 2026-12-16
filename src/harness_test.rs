@@ -476,6 +476,11 @@ impl App {
                     self.e.note_enter();
                 }
                 self.emit(&actions);
+                // The server holds an editing key while the reset's rewrite
+                // is still parked; the tick settles it before the key lands.
+                if self.e.has_deferred() {
+                    self.settle();
+                }
                 match key {
                     Key::Enter => self.insert("\n"),
                     Key::Tab => self.insert("\t"),
@@ -1739,6 +1744,7 @@ mod english_word_end;
 mod extended_finals;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
+mod flow_reset_pending;
 mod held_keys;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_digit_types_a_letter;

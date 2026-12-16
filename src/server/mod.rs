@@ -1239,6 +1239,15 @@ fn process_key(
         }
         let injected = emit_key(engine, injection, &actions, out, conn);
         add_injected_batch(engine, burst, injected);
+        // Ending the word on an editing key can still need a Flow rewrite
+        // (a deferred Backspace correction or an auto-restore). Forwarding
+        // the key now would put the newline or Tab ahead of that rewrite,
+        // and the parked commit would land on the other side of it. Hold the
+        // key until the batch settles, then replay it in order.
+        if injected > 0 || engine.has_deferred() {
+            buffer.push(keyval, keycode, state);
+            return true;
+        }
         if nav_pending {
             match nav_behavior {
                 NavKeyWhilePreedit::Forward => {
