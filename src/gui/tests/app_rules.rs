@@ -264,6 +264,7 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "suggest_words",
         "suggest_language",
         "flow_atomic_rewrite",
+        "flow_report_wait",
         "retone_committed",
         "retone_scope",
         "method",

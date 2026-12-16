@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thêm
+
+- **Có thêm tùy chọn thử nghiệm Chờ ứng dụng xoá xong (Flow):** bật trong Thử nghiệm để lần
+  ghi lại chờ ứng dụng báo đã xoá xong, tránh ra chàao; mặc định tắt.
+
 ### Sửa lỗi
 
 - **Flow không còn thỉnh thoảng ra chàao khi gõ dấu:** gõ chaoff rồi f tiếp theo luôn ra chaof,

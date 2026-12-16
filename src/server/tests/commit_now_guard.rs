@@ -15,6 +15,7 @@ fn flow_engine() -> Engine {
     e.apply_config(&Config {
         mode: Mode::Flow.into(),
         experimental_features: true,
+        flow_report_wait: true,
         flow_per_key_delay_ms: 0,
         echo_apply_grace_ms: 5,
         adaptive_wait_enabled: false,
@@ -121,4 +122,32 @@ fn commit_now_on_a_text_typing_transport_uses_its_channel() {
     assert_eq!(injected, 1);
     assert_eq!(typed.borrow().clone(), vec!["z".to_string()]);
     assert!(member_names(&out).iter().all(|m| m != "CommitText"));
+}
+
+#[test]
+fn commit_now_goes_straight_out_when_the_wait_is_off() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.apply_config(&Config {
+        mode: Mode::Flow.into(),
+        experimental_features: true,
+        flow_report_wait: false,
+        flow_per_key_delay_ms: 0,
+        echo_apply_grace_ms: 60,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(32);
+    e.set_uinput_available(true);
+    assert!(!e.flow_report_wait());
+    e.add_injected(2);
+    let mut out = Vec::new();
+    emit_with(
+        &mut e,
+        &[Action::CommitNow("x".into())],
+        &mut out,
+        &fake_transports(&|_, _| true),
+    );
+    assert_eq!(member_names(&out), vec!["CommitText".to_string()]);
+    assert!(!e.has_deferred());
+    assert!(e.timed_commits.is_empty());
 }

@@ -72,6 +72,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     typing.add(&ui.macro_valid_words);
     typing.add(&ui.keep_repeats_raw);
     typing.add(&ui.flow_atomic_rewrite);
+    typing.add(&ui.flow_report_wait);
     typing.add(&ui.suggest_words);
     typing.add(&ui.suggest_language);
     typing.add(&ui.retone_choice);
@@ -88,6 +89,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     decorate_experimental(&ui.macro_valid_words);
     decorate_experimental(&ui.keep_repeats_raw);
     decorate_experimental(&ui.flow_atomic_rewrite);
+    decorate_experimental(&ui.flow_report_wait);
     decorate_experimental(&ui.retone_choice);
     decorate_experimental(&ui.suggest_words);
     decorate_experimental(&ui.preferred_backend);

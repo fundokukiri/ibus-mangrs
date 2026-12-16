@@ -122,22 +122,30 @@ pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
     let saved = Config {
         experimental_features: true,
         flow_atomic_rewrite: true,
+        flow_report_wait: true,
         ..Config::default()
     };
     saved.save().expect("seed config");
     ui.refresh(&Config::load(), &macros);
     assert!(ui.flow_atomic_rewrite.is_sensitive());
+    assert!(ui.flow_report_wait.is_sensitive());
     assert!(
         ui.flow_atomic_rewrite.is_active(),
         "the saved value is shown"
     );
+    assert!(
+        ui.flow_report_wait.is_active(),
+        "the saved report wait is shown"
+    );
     let written = ui.read();
     assert!(written.flow_atomic_rewrite, "save keeps it on");
+    assert!(written.flow_report_wait, "save keeps the report wait on");
     let mut off = Config::load();
     off.experimental_features = false;
     off.save().expect("seed off");
     ui.refresh(&Config::load(), &macros);
     assert!(!ui.flow_atomic_rewrite.is_sensitive());
+    assert!(!ui.flow_report_wait.is_sensitive());
     // Leave the sandbox on the shipped defaults: a later scenario refreshes
     // with a default Config and `read()` starts from the file.
     Config::default().save().expect("reset sandbox config");
@@ -161,6 +169,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
         suggest_words: true,
         keep_repeats_raw: true,
         retone_committed: RetoneMode::Mark,
+        flow_report_wait: true,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
         ..Config::default()
@@ -185,6 +194,10 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
         RetoneMode::Mark,
         "off must not wipe retone_committed"
     );
+    assert!(
+        closed.flow_report_wait,
+        "off must not wipe flow_report_wait"
+    );
     assert_eq!(closed.echo_stale_ms, 250, "off must not wipe the ms");
 
     // Gate on again: the saved values come back on the rows and in the file.
@@ -201,6 +214,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
         "reopen restores the retone row"
     );
     assert_eq!(reopened.echo_stale_ms, 250);
+    assert!(reopened.flow_report_wait);
     Config::default().save().expect("reset sandbox config");
 }
 

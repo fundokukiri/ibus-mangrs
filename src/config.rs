@@ -56,6 +56,12 @@ pub struct Config {
     /// Off by default: the per-key route is the one every transport is tested
     /// with, and a client without surrounding reports keeps it either way.
     pub flow_atomic_rewrite: bool,
+    /// Experimental: Flow's per-key commit waits until the app's report
+    /// confirms the injected Backspaces landed, with the echo-apply grace as
+    /// the fallback when the app sends no report. Off by default: the commit
+    /// goes out once the echoes arrive, which can overtake the last
+    /// Backspace (`chaoff` -> `chàao`).
+    pub flow_report_wait: bool,
     /// Experimental: a tone key repairs a word that is already committed.
     /// Move the caret to the end of the word (an arrow key or a click) and
     /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
@@ -1208,6 +1214,7 @@ impl Default for Config {
             extended_onsets: ExtendedOnsetsConfig::Off,
             keep_repeats_raw: false,
             flow_atomic_rewrite: false,
+            flow_report_wait: false,
             retone_committed: RetoneMode::Off,
             retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
@@ -2365,6 +2372,13 @@ children = ["preedit", "flow"]
         assert!(!Config::default().flow_atomic_rewrite);
         let c: Config = toml::from_str("flow_atomic_rewrite = true").unwrap();
         assert!(c.flow_atomic_rewrite);
+    }
+
+    #[test]
+    fn flow_report_wait_defaults_off_and_round_trips() {
+        assert!(!Config::default().flow_report_wait);
+        let c: Config = toml::from_str("flow_report_wait = true").unwrap();
+        assert!(c.flow_report_wait);
     }
 
     #[test]

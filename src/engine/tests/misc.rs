@@ -387,6 +387,8 @@ fn a_parked_insert_waits_for_its_deletes() {
     let mut e = engine(
         Mode::Flow,
         Config {
+            experimental_features: true,
+            flow_report_wait: true,
             flow_per_key_delay_ms: 0,
             ..Config::default()
         },

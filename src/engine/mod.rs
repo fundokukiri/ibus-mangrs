@@ -377,6 +377,10 @@ pub struct Engine {
     /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
+    /// Experimental `flow_report_wait`: Flow waits for the client's report
+    /// to confirm the injected deletes landed, with the echo grace as the
+    /// fallback; off restores the immediate commit.
+    flow_report_wait: bool,
     em_dash: bool,
     auto_capitalize: bool,
     double_space_period: bool,
@@ -769,6 +773,7 @@ impl Engine {
             auto_restore: true,
             extended_onsets: ExtendedOnsetsConfig::Off,
             flow_atomic_rewrite: false,
+            flow_report_wait: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
@@ -957,6 +962,7 @@ impl Engine {
         self.auto_restore = config.auto_correct;
         self.extended_onsets = config.extended_onsets;
         self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
+        self.set_flow_report_wait(experimental && config.flow_report_wait);
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -1253,10 +1259,12 @@ impl Engine {
                 self.burst_start = Some(Instant::now());
                 self.burst_count = 0;
             }
-            self.last_echo_at = None;
-            if self.per_key_park.is_some() {
-                self.park_applied = false;
-                self.park_grace_until = None;
+            if self.flow_report_wait {
+                self.last_echo_at = None;
+                if self.per_key_park.is_some() {
+                    self.park_applied = false;
+                    self.park_grace_until = None;
+                }
             }
             self.pending_injected += n;
             self.burst_count += n;
@@ -1293,9 +1301,11 @@ impl Engine {
                     ));
                     self.pending_injected = 0;
                     self.last_inject = None;
-                    self.last_echo_at = None;
-                    if self.per_key_park.is_some() {
-                        self.park_grace_until = None;
+                    if self.flow_report_wait {
+                        self.last_echo_at = None;
+                        if self.per_key_park.is_some() {
+                            self.park_grace_until = None;
+                        }
                     }
                     // The echo never came: not a calm rewrite, and the lag
                     // was not measurable — start over rather than learn.
@@ -1357,10 +1367,12 @@ impl Engine {
                     self.burst_count = 0;
                 }
             }
-            self.last_echo_at = Some(Instant::now());
-            if self.pending_injected == 0 && self.per_key_park.is_some() {
-                let grace = Duration::from_millis(self.echo_apply_grace_ms());
-                self.park_grace_until = Some(Instant::now() + grace);
+            if self.flow_report_wait {
+                self.last_echo_at = Some(Instant::now());
+                if self.pending_injected == 0 && self.per_key_park.is_some() {
+                    let grace = Duration::from_millis(self.echo_apply_grace_ms());
+                    self.park_grace_until = Some(Instant::now() + grace);
+                }
             }
             true
         } else {
@@ -1378,10 +1390,15 @@ impl Engine {
         self.pending_injected
     }
 
+    /// Whether the experimental Flow report wait is active for this word.
+    pub fn flow_report_wait(&self) -> bool {
+        self.flow_report_wait
+    }
+
     /// How much of the echo-apply grace remains after the last forwarded
     /// echo. `None` while echoes are still pending or once the grace is over.
     pub fn echo_grace_remaining(&self) -> Option<Duration> {
-        if self.pending_injected > 0 {
+        if !self.flow_report_wait || self.pending_injected > 0 {
             return None;
         }
         let at = self.last_echo_at?;
@@ -1586,14 +1603,14 @@ impl Engine {
                     self.drop_lost_park();
                     return None;
                 }
-                if self.park_after_delete.is_some() && !self.park_applied {
+                if self.flow_report_wait && self.park_after_delete.is_some() && !self.park_applied {
                     if let Some(until) = self.park_grace_until {
                         if now < until {
                             return None;
                         }
                     }
                 }
-                let had_deletes = self.park_after_delete.is_some();
+                let had_deletes = self.flow_report_wait && self.park_after_delete.is_some();
                 let (_, text) = self.per_key_park.take().unwrap();
                 self.park_after_delete = None;
                 self.park_applied = false;
@@ -1935,6 +1952,18 @@ impl Engine {
         mode
     }
 
+    /// Set the report-wait flag and drop any evidence from the old route so
+    /// toggling it mid-word cannot hold or release a commit on stale state.
+    fn set_flow_report_wait(&mut self, on: bool) {
+        self.flow_report_wait = on;
+        if !on {
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
+            self.last_echo_at = None;
+        }
+    }
+
     /// Lay the focused rule's overrides over the global config and put the
     /// result in force. One pass per rule change — the wrapper, the flags and
     /// the parser's settings all come from the same overlaid config, so a
@@ -1963,6 +1992,13 @@ impl Engine {
         self.auto_restore = effective.auto_correct;
         self.extended_onsets = effective.extended_onsets;
         self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
+        self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
+        if !self.flow_report_wait {
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
+            self.last_echo_at = None;
+        }
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
         self.double_space_period = effective.double_space_period;
@@ -3613,7 +3649,10 @@ impl Engine {
         }
         if let Some((deadline, _)) = &self.per_key_park {
             let mut due = *deadline;
-            if self.pending_injected == 0 && !self.park_applied && self.park_after_delete.is_some()
+            if self.flow_report_wait
+                && self.pending_injected == 0
+                && !self.park_applied
+                && self.park_after_delete.is_some()
             {
                 if let Some(until) = self.park_grace_until {
                     due = due.max(until);

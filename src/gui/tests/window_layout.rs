@@ -34,6 +34,7 @@ pub(super) fn refresh_round_trips_every_widget() {
         keep_repeats_raw: true,
         backspace_tone_follow_style: true,
         flow_atomic_rewrite: false,
+        flow_report_wait: true,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,

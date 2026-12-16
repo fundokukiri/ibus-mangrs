@@ -272,6 +272,10 @@ subtitle = "Saves typing a period yourself"
 title = "No flicker when a mark changes (Flow)"
 subtitle = "Word appears correct, nothing deleted"
 
+[rows.flow_report_wait]
+title = "Wait for the app to delete (Flow)"
+subtitle = "Waits for deletes to land; off is old"
+
 [rows.keep_repeats_raw]
 title = "Held keys repeat like a keyboard"
 subtitle = "hold o → oooo, not ô"
@@ -782,6 +786,7 @@ extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone is placed co
 extended_onsets = "Off returns z, p, f, j and w to the keys as typed. With only z and p on, zông and pún can take marks. With only f, j and w on, fuwng and juans can take marks. With both groups on, both sets can take marks."
 retone_committed = "Put the caret in or after a typed word, then press a tone key: chao + f gives chào. Pressing the same tone key again drops the mark and keeps the letter; z removes every mark. The list picks the scope and where the caret lands. The app must send the text around the caret."
 flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in one dispatch, so the app draws the finished word instead of showing it deleted first. Only apps that send the text around the caret can take it; other apps keep the old way. Off by default."
+flow_report_wait = "In Flow a rewrite waits until the app reports the deletes landed, or a short grace when the app reports nothing, so a word no longer comes out as chàao. Off sends the text at once as before. Off by default."
 keep_repeats_raw = "Holding a key repeats the letter as a plain keyboard does (hold o → oooo) instead of composing ô. For Flow. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first only within its own language."

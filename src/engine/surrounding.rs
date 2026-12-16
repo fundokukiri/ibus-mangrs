@@ -153,12 +153,14 @@ impl Engine {
             let actual = &text[..prefix_end];
             self.park_reported = true;
             self.park_lost = actual.ends_with(self.in_flight_landed.as_str());
-            if let Some(expected) = self.park_after_delete.clone() {
-                if !self.park_lost && actual.ends_with(&expected) {
-                    self.park_applied = true;
-                    if let Some(action) = self.take_due_per_key_commit() {
-                        debug_log::log("buf flush=per_key why=report");
-                        actions.push(action);
+            if self.flow_report_wait {
+                if let Some(expected) = self.park_after_delete.clone() {
+                    if !self.park_lost && actual.ends_with(&expected) {
+                        self.park_applied = true;
+                        if let Some(action) = self.take_due_per_key_commit() {
+                            debug_log::log("buf flush=per_key why=report");
+                            actions.push(action);
+                        }
                     }
                 }
             }

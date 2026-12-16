@@ -228,6 +228,16 @@ pub(super) fn widgets() -> Rc<Ui> {
             "gửi một lượt, không thấy chữ bị xoá dở",
         ),
     );
+    let flow_report_wait = switch_row(
+        &t(
+            "rows.flow_report_wait.title",
+            "Chờ ứng dụng xoá xong (Flow)",
+        ),
+        &t(
+            "rows.flow_report_wait.subtitle",
+            "Chờ báo cáo đã xoá; tắt là như cũ",
+        ),
+    );
     // One row, one choice: each entry pairs a fix mode with its scope, so the
     // row reads as one answer instead of two controls to combine. A combo row
     // like every other choice in the window, so the picked value sits where
@@ -683,6 +693,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng gửi vùng chữ quanh con trỏ lên; ứng dụng khác dùng cách cũ. Mặc định tắt."
     );
     tip!(
+        flow_report_wait,
+        "tips.flow_report_wait",
+        "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
+    );
+    tip!(
         retone_choice,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng gửi vùng chữ quanh con trỏ lên. Mặc định tắt."
@@ -772,6 +787,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         macro_valid_words,
         keep_repeats_raw,
         flow_atomic_rewrite,
+        flow_report_wait,
         retone_choice,
         suggest_words,
         suggest_language,

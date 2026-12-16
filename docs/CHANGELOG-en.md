@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Added
+
+- **New experimental Wait for the app to delete (Flow) option:** turn it on under Experimental
+  so a rewrite waits for the app to confirm deletes, avoiding chàao; off by default.
+
 ### Fixed
 
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives

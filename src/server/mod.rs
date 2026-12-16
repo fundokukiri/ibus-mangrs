@@ -2165,7 +2165,7 @@ fn emit_with(
                         let n = std::mem::take(&mut injected_since_commit);
                         engine.defer_commit(n, text.clone());
                     }
-                } else if engine.pending_echoes() {
+                } else if engine.flow_report_wait() && engine.pending_echoes() {
                     let n = engine.pending_echo_count();
                     engine.defer_commit(n, text.clone());
                 } else if let Some(remaining) = engine.echo_grace_remaining() {
@@ -2405,7 +2405,7 @@ fn push_commit(
         // deletes the freshly committed word.
         engine.defer_commit(*injected_since_commit, text);
         *injected_since_commit = 0;
-    } else if engine.pending_echoes() {
+    } else if engine.flow_report_wait() && engine.pending_echoes() {
         let n = engine.pending_echo_count();
         engine.defer_commit(n, text);
     } else if let Some(remaining) = engine.echo_grace_remaining() {

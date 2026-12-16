@@ -251,6 +251,11 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "flow_atomic_rewrite",
                 title: "Đổi dấu không nháy (Flow)",
             },
+            Row::Bool {
+                key: "flow_report_wait",
+                text: "flow_report_wait",
+                title: "Chờ ứng dụng xoá xong (Flow)",
+            },
             Row::PickPair {
                 keys: ("retone_committed", "retone_scope"),
                 title: "Sửa dấu từ đã gõ",

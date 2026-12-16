@@ -275,6 +275,7 @@ pub(super) fn per_key_engine(mode: Mode) -> Engine {
         mode,
         Config {
             experimental_features: true,
+            flow_report_wait: true,
             ..Config::default()
         },
     );
@@ -289,6 +290,7 @@ pub(super) fn per_key_engine_taking_the_key_back(mode: Mode) -> Engine {
         mode,
         Config {
             experimental_features: true,
+            flow_report_wait: true,
             backspace_tone_follow_style: false,
             ..Config::default()
         },

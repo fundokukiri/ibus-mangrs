@@ -1282,7 +1282,8 @@ impl Engine {
             self.park_grace_until = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
-            let after_delete: Option<String> = (d > 0).then(|| h.chars().take(common).collect());
+            let after_delete: Option<String> =
+                (self.flow_report_wait && d > 0).then(|| h.chars().take(common).collect());
             // A new batch resets the evidence: the old batch's report state
             // says nothing about this one.
             self.park_reported = false;

@@ -14,6 +14,7 @@ fn flow_engine() -> Engine {
         Mode::Flow,
         Config {
             experimental_features: true,
+            flow_report_wait: true,
             flow_per_key_delay_ms: 0,
             echo_apply_grace_ms: 60,
             adaptive_wait_enabled: false,
@@ -200,4 +201,51 @@ fn a_delayed_last_backspace_cannot_corrupt_the_word() {
     assert_eq!(actions, vec![Action::CommitNow("aof".into())]);
     apply_screen(&mut screen, &actions);
     assert_eq!(screen, "chaof");
+}
+
+#[test]
+fn turning_the_report_wait_off_commits_without_the_grace() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: true,
+            flow_report_wait: false,
+            flow_per_key_delay_ms: 0,
+            echo_apply_grace_ms: 60,
+            adaptive_wait_enabled: false,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    e.set_surrounding(String::new(), 0);
+    assert!(!e.flow_report_wait());
+    assert_eq!(type_landed(&mut e, "chao"), "chao");
+    let actions = e.process_char('f');
+    assert!(
+        actions.contains(&Action::InjectBackspaces(2)),
+        "{actions:?}"
+    );
+    assert!(
+        e.park_after_delete.is_none(),
+        "the old route records no post-delete prefix"
+    );
+    e.add_injected(2);
+    assert!(e.tick().is_empty(), "the pending echo still holds it");
+    assert!(e.take_injected_echo() && e.take_injected_echo());
+    assert_eq!(e.tick(), vec![Action::CommitNow("ào".into())]);
+}
+
+#[test]
+fn the_experimental_gate_locks_the_report_wait_off() {
+    let e = engine(
+        Mode::Flow,
+        Config {
+            experimental_features: false,
+            flow_report_wait: true,
+            ..Config::default()
+        },
+    );
+    assert!(!e.flow_report_wait());
 }
