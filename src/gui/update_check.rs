@@ -332,7 +332,7 @@ fn say(anchor: &impl IsA<gtk4::Widget>, heading: &str, body: &str) {
 
 /// The button at the foot of the general tab: check now, then either the release
 /// popup or a dialog that says there is nothing to install.
-pub(crate) fn check_group() -> adw::PreferencesGroup {
+pub(crate) fn check_row() -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(t("update.check_title", "Kiểm tra phiên bản mới"))
         .subtitle(t(
@@ -398,9 +398,7 @@ pub(crate) fn check_group() -> adw::PreferencesGroup {
     });
     // The label is only here so the idle poll above can outlive its closure.
     let _ = idle;
-    let group = adw::PreferencesGroup::new();
-    group.add(&row);
-    group
+    row
 }
 
 /// Fill the sidebar badge once the answer arrives. It stays hidden when there

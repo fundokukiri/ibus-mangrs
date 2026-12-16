@@ -159,6 +159,10 @@ title = "Typing"
 [groups.typing.display]
 title = "Display"
 
+[groups.typing.extras]
+title = "Updates & extras"
+description = "Needed for per-app rules on Wayland."
+
 [groups.hotkeys.custom]
 title = "Custom shortcuts"
 description = "Assign extra keys to the same functions as the defaults."
@@ -634,9 +638,6 @@ description = "Click a row, then press a new key combination."
 
 [groups.other.interface]
 title = "Interface"
-
-[groups.other.extension]
-description = "Needed for per-app rules on Wayland."
 
 [other]
 restart_confirm_heading = "Restart IBus?"

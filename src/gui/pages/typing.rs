@@ -275,12 +275,13 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         widen_value(row);
     }
 
-    // Focus extension: embedded, written into the user extension dir.
-    // The group hides on non-GNOME sessions — the extension cannot run
-    // anywhere else.
-    let extension = adw::PreferencesGroup::builder()
+    // Extras: the focus extension and the on-demand update check sit together.
+    // The extension row hides on non-GNOME sessions — it cannot run anywhere
+    // else.
+    let extras = adw::PreferencesGroup::builder()
+        .title(t("groups.typing.extras.title", "Cập nhật & tiện ích"))
         .description(t(
-            "groups.other.extension.description",
+            "groups.typing.extras.description",
             "Cần cho luật theo app trên Wayland.",
         ))
         .build();
@@ -295,7 +296,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     sizes.add_widget(&extension_btn);
     extension_row.add_suffix(&extension_btn);
     show_extension_row(&extension_row, &extension_btn);
-    extension.add(&extension_row);
     if session_is_gnome() {
         // Re-read the situation each time the tab is opened: the extension
         // may have been installed or switched on in the Extensions app since
@@ -303,12 +303,13 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let row = extension_row.clone();
         let btn = extension_btn.clone();
         page.connect_map(move |_| show_extension_row(&row, &btn));
-        page.add(&extension);
+        extras.add(&extension_row);
     }
 
     // The one place that asks the website on demand: the sidebar badge only
     // appears once a check found something.
-    page.add(&super::update_check::check_group());
+    extras.add(&super::update_check::check_row());
+    page.add(&extras);
 
     // Every action asks first: installing writes files and flips a GNOME
     // setting, and a logout drops whatever is open.

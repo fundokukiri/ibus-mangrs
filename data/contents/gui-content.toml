@@ -161,6 +161,10 @@ title = "Cách gõ"
 [groups.typing.display]
 title = "Hiển thị"
 
+[groups.typing.extras]
+title = "Cập nhật & tiện ích"
+description = "Cần cho luật theo app trên Wayland."
+
 [groups.hotkeys.custom]
 title = "Phím tắt riêng"
 description = "Gán thêm phím cho cùng chức năng với phím mặc định."
@@ -636,9 +640,6 @@ description = "Bấm vào một dòng rồi nhấn tổ hợp phím mới."
 
 [groups.other.interface]
 title = "Giao diện"
-
-[groups.other.extension]
-description = "Cần cho luật theo app trên Wayland."
 
 [other]
 restart_confirm_heading = "Khởi động lại IBus?"
