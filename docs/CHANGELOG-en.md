@@ -15,6 +15,11 @@ sections are never edited.
 - **New experimental Wait for the app to delete (Flow) option:** turn it on under Experimental
   so a rewrite waits for the app to confirm deletes, avoiding chàao; off by default.
 
+### Changed
+
+- **Mark restore after Backspace in Flow is immediate with No flicker when a mark changes on:**
+  the mark returns in one dispatch instead of waiting for the key release.
+
 ### Fixed
 
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives

@@ -12,6 +12,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Có thêm tùy chọn thử nghiệm Chờ ứng dụng xoá xong (Flow):** bật trong Thử nghiệm để lần
   ghi lại chờ ứng dụng báo đã xoá xong, tránh ra chàao; mặc định tắt.
 
+### Thay đổi
+
+- **Hoàn dấu sau Backspace trong Flow nhanh hơn khi bật Đổi dấu không nhấp nháy:** từ bị xoá dở
+  xong dấu trở lại ngay, không chờ nhả phím.
+
 ### Sửa lỗi
 
 - **Flow không còn thỉnh thoảng ra chàao khi gõ dấu:** gõ chaoff rồi f tiếp theo luôn ra chaof,

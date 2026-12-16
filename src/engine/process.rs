@@ -1105,13 +1105,14 @@ impl Engine {
         }
     }
 
-    /// The per-key display's single in-flight batch: `want` is the text the
-    /// screen must hold once the batch lands. The diff against what the
-    /// application certainly holds (the tail minus the pending insert)
-    /// becomes extra injected Backspaces, and the pending commit's text is
-    /// REPLACED — one commit per batch, emitted by the main-loop tick past
-    /// the deadline, so deletes can never overtake it and fast typing
-    /// coalesces instead of mis-ordering. An empty diff cancels the park.
+    /// Whether the screen report still holds `base` with no batch in flight.
+    fn flow_restore_base_on_screen(&self, base: &str) -> bool {
+        self.pending_injected == 0
+            && !self
+                .reported_base(base)
+                .is_some_and(|reported| self.batch_still_in_flight(&reported, base))
+    }
+
     /// The atomic rewrite: one protocol delete plus the commit that replaces
     /// it, in a single action list, so the application draws one frame instead
     /// of the half-deleted word. `base` is what the screen holds right now (the
@@ -1187,16 +1188,19 @@ impl Engine {
         if d == 0 {
             return None;
         }
-        self.atomic_word = Some(true);
+        let had_completion_selection = self.completion_selection;
         let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
         if matches!(delete, Action::ForwardBackspaces(_)) {
             // The browser-marker transport presses keys: not atomic.
+            self.completion_selection = had_completion_selection;
             return None;
         }
+        self.atomic_word = Some(true);
         self.per_key_park = None;
         self.park_after_delete = None;
         self.park_applied = false;
         self.park_grace_until = None;
+        self.last_echo_at = None;
         self.tail = want.to_string();
         if let Some(c) = self.tail.chars().last() {
             self.note_char(c);
@@ -1205,6 +1209,13 @@ impl Engine {
         Some(vec![delete, Action::Commit(insert)])
     }
 
+    /// The per-key display's single in-flight batch: `want` is the text the
+    /// screen must hold once the batch lands. The diff against what the
+    /// application certainly holds (the tail minus the pending insert)
+    /// becomes extra injected Backspaces, and the pending commit's text is
+    /// REPLACED — one commit per batch, emitted by the main-loop tick past
+    /// the deadline, so deletes can never overtake it and fast typing
+    /// coalesces instead of mis-ordering. An empty diff cancels the park.
     pub(super) fn per_key_coalesce(&mut self, want: String) -> Vec<Action> {
         let pending_len = self
             .per_key_park
@@ -1397,9 +1408,7 @@ impl Engine {
                 // form (see `atomic_rewrite_to`).
                 let want = encode(self.charset, &self.wrapper.output());
                 let base = self.tail.clone();
-                let on_screen = !self
-                    .reported_base(&base)
-                    .is_some_and(|reported| self.batch_still_in_flight(&reported, &base));
+                let on_screen = self.flow_restore_base_on_screen(&base);
                 if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
                     self.undo_key_at = None;
                     if restore_by_flag
@@ -1519,11 +1528,23 @@ impl Engine {
             if in_sync {
                 self.wrapper.set_backspace_tone(self.backspace_tone);
                 if self.wrapper.backspace().is_some() {
+                    let want = encode(self.charset, &self.wrapper.output());
+                    let differs = want != target;
+                    if differs {
+                        let base = self.tail.clone();
+                        let on_screen = self.flow_restore_base_on_screen(&base);
+                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                            debug_log::log("del mode=per_key fix=tone_first atomic=1");
+                            if !self.wrapper.has_composition() {
+                                self.release_word_mode();
+                            }
+                            self.note_backspace_forwarded();
+                            return atomic;
+                        }
+                    }
                     if let Some((_, text)) = self.per_key_park.take() {
                         actions.push(Action::CommitNow(text));
                     }
-                    let want = encode(self.charset, &self.wrapper.output());
-                    let differs = want != target;
                     self.tail = target;
                     if differs {
                         self.deferred_fix = Some((
@@ -1558,10 +1579,22 @@ impl Engine {
             let target = replace_tail(&self.tail, 1, "");
             let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
             if in_sync && self.wrapper.backspace().is_some() {
+                let want = encode(self.charset, &self.wrapper.output());
+                if want != target {
+                    let base = self.tail.clone();
+                    let on_screen = self.flow_restore_base_on_screen(&base);
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                        debug_log::log("del mode=per_key fix=reverted atomic=1");
+                        if !self.wrapper.has_composition() {
+                            self.release_word_mode();
+                        }
+                        self.note_backspace_forwarded();
+                        return atomic;
+                    }
+                }
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
                 }
-                let want = encode(self.charset, &self.wrapper.output());
                 self.tail = target;
                 if want != self.tail {
                     self.deferred_fix = Some((
@@ -1610,6 +1643,15 @@ impl Engine {
                     // An ordinary letter: the plain path below pops it again.
                     self.wrapper.replay_raw(&raw_now);
                 } else {
+                    let base = self.tail.clone();
+                    let on_screen = self.flow_restore_base_on_screen(&base);
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                        debug_log::log("del mode=per_key fix=mark atomic=1");
+                        if !self.wrapper.has_composition() {
+                            self.release_word_mode();
+                        }
+                        return atomic;
+                    }
                     if let Some((_, text)) = self.per_key_park.take() {
                         actions.push(Action::CommitNow(text));
                     }
@@ -1728,6 +1770,16 @@ impl Engine {
                     return actions;
                 }
             };
+            let base = self.tail.clone();
+            let on_screen = self.flow_restore_base_on_screen(&base);
+            if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                debug_log::log("del mode=per_key fix=recompose atomic=1");
+                if !self.wrapper.has_composition() {
+                    self.release_word_mode();
+                }
+                self.note_backspace_forwarded();
+                return atomic;
+            }
             self.tail = target;
             self.deferred_fix = Some((
                 Instant::now()

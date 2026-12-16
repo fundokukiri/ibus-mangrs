@@ -125,6 +125,50 @@ fn commit_now_on_a_text_typing_transport_uses_its_channel() {
 }
 
 #[test]
+fn an_atomic_restore_commit_goes_out_without_the_echo_grace() {
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.apply_config(&Config {
+        mode: Mode::Flow.into(),
+        experimental_features: true,
+        flow_atomic_rewrite: true,
+        flow_report_wait: true,
+        backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+        flow_per_key_delay_ms: 0,
+        echo_apply_grace_ms: 60,
+        adaptive_wait_enabled: false,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(32);
+    e.set_uinput_available(true);
+    e.set_surrounding(String::new(), 0);
+    for c in "chaoff".chars() {
+        let _ = e.process_char(c);
+        let seen = e.tail.clone();
+        e.set_surrounding(seen.clone(), seen.chars().count() as u32);
+    }
+    e.add_injected(1);
+    assert!(e.take_injected_echo(), "one echo arrived");
+    assert!(e.echo_grace_remaining().is_some(), "the grace is armed");
+    let actions = e.backspace().expect("the restore belongs to us");
+    assert!(
+        e.echo_grace_remaining().is_none(),
+        "the atomic restore clears the earlier grace"
+    );
+    let mut out = Vec::new();
+    let injected = emit_with(&mut e, &actions, &mut out, &fake_transports(&|_, _| true));
+    assert_eq!(injected, 0);
+    assert!(!e.has_deferred(), "the commit must not wait for echoes");
+    assert!(e.timed_commits.is_empty(), "the commit must not park");
+    let names = member_names(&out);
+    assert!(
+        names.contains(&"DeleteSurroundingText".to_string()),
+        "{names:?}"
+    );
+    assert!(names.contains(&"CommitText".to_string()), "{names:?}");
+}
+
+#[test]
 fn commit_now_goes_straight_out_when_the_wait_is_off() {
     let mut e = Engine::new(Method::Telex, Mode::Flow);
     e.apply_config(&Config {
