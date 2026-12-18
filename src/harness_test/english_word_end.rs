@@ -438,6 +438,7 @@ fn an_uppercase_word_gets_the_same_verdict_as_a_lowercase_one() {
             log: Vec::new(),
             rewrites: Vec::new(),
             swallowed: 0,
+            forwarded_backspaces: 0,
         };
         for c in keys.chars() {
             app.key(script_key(c));
