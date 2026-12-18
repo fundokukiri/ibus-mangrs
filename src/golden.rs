@@ -646,14 +646,12 @@ impl FakeClient {
             current.clone()
         };
         self.last_report = Some(current.clone());
-        let released = e.set_surrounding(text.clone(), cursor);
-        self.apply(&released, None);
+        e.set_surrounding(text.clone(), cursor);
         if self.faults.drop_delete && self.deletes_swallowed > 0 {
             // A client that swallows the delete keeps the same text, and the
             // engine needs to see that shape twice before it calls this
             // context delete-dropped (one report can be a frame of latency).
-            let released = e.set_surrounding(text, cursor);
-            self.apply(&released, None);
+            e.set_surrounding(text, cursor);
         }
     }
 

@@ -83,15 +83,6 @@ impl Engine {
         }
         let cursor = cursor as usize;
         let len = text.chars().count();
-        let forward_actions = if self.forward_commits.is_empty() {
-            Vec::new()
-        } else {
-            let prefix_end = text
-                .char_indices()
-                .nth(cursor)
-                .map_or(text.len(), |(byte, _)| byte);
-            self.release_forward_commits(&text[..prefix_end])
-        };
         // Cursor and length only — never the text. Per-report site: gate the
         // format so clients that report on every keystroke do not allocate
         // while the log is off.
@@ -148,7 +139,7 @@ impl Engine {
         // The previous report (only the inline-suggestion check below still
         // needs it); the incoming text is cloned once for the store.
         let pre_click = self.surrounding.replace((text.clone(), cursor as u32));
-        let mut actions = forward_actions;
+        let mut actions = Vec::new();
         // Evidence for the parked per-key batch: a report newer than it that
         // still holds its base (`in_flight_landed`) proves the deletes never
         // applied there; any report at all is recorded either way. A report

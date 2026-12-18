@@ -33,10 +33,6 @@ use crate::debug_log::{self, brief};
 use crate::emoji::UserEmoji;
 use crate::macros::Macros;
 
-/// ForwardBackspace's commit waits this long for a report when the client
-/// does not send one; see `park_forward_commit`.
-const FORWARD_COMMIT_FALLBACK_MS: u64 = 50;
-
 mod adaptive;
 mod helpers;
 mod process;
@@ -327,9 +323,6 @@ pub struct Engine {
     /// batch even though every echo has already been forwarded; the
     /// server parks them here and the main-loop tick emits them.
     pub(crate) timed_commits: Vec<(Instant, String)>,
-    /// ForwardBackspace's commit held behind its forwarded deletes:
-    /// `(deadline, text, expected screen prefix after the deletes)`.
-    forward_commits: Vec<(Instant, String, String)>,
     /// The per-key display's single in-flight batch: the parked commit
     /// whose text each new key REPLACES (coalescing). Kept apart from
     /// `timed_commits` so a macro/emoji park from another producer can
@@ -819,7 +812,6 @@ impl Engine {
             echoes_forwarded: 0,
             last_inject: None,
             timed_commits: Vec::new(),
-            forward_commits: Vec::new(),
             per_key_park: None,
             park_reported: false,
             park_lost: false,
@@ -1472,13 +1464,6 @@ impl Engine {
             ));
             text
         }));
-        all.extend(self.forward_commits.drain(..).map(|(_, text, _)| {
-            debug_log::log(&format!(
-                "buf commit=forward len={} how=forced",
-                text.chars().count()
-            ));
-            text
-        }));
         // A batch whose echoes were ruled lost must not be forced out:
         // its insert assumes deletes that the evidence says never applied.
         // The gate decides it — drop, or flush when no report channel
@@ -1500,10 +1485,7 @@ impl Engine {
     }
 
     pub fn has_deferred(&self) -> bool {
-        !self.deferred.is_empty()
-            || !self.timed_commits.is_empty()
-            || !self.forward_commits.is_empty()
-            || self.per_key_park.is_some()
+        !self.deferred.is_empty() || !self.timed_commits.is_empty() || self.per_key_park.is_some()
     }
 
     /// The commit texts still parked (deferred behind echoes, timed parks,
@@ -1512,7 +1494,6 @@ impl Engine {
     pub fn parked_commits(&self) -> Vec<&str> {
         let mut texts: Vec<&str> = self.deferred.iter().map(|(_, t)| t.as_str()).collect();
         texts.extend(self.timed_commits.iter().map(|(_, t)| t.as_str()));
-        texts.extend(self.forward_commits.iter().map(|(_, t, _)| t.as_str()));
         if let Some((_, t)) = &self.per_key_park {
             texts.push(t);
         }
@@ -1557,37 +1538,6 @@ impl Engine {
             .partition(|(deadline, _)| *deadline <= now);
         self.timed_commits = later;
         due.into_iter().map(|(_, text)| text).collect()
-    }
-
-    fn take_due_forward_commits(&mut self) -> Vec<String> {
-        let now = Instant::now();
-        let (due, later): (Vec<_>, Vec<_>) = self
-            .forward_commits
-            .drain(..)
-            .partition(|(deadline, _, _)| *deadline <= now);
-        self.forward_commits = later;
-        due.into_iter().map(|(_, text, _)| text).collect()
-    }
-
-    /// Release a held ForwardBackspace commit when the report shows the
-    /// forwarded deletes landed. The expected prefix is the screen before
-    /// the delete minus the keys just pressed; a stale report that still
-    /// shows that text does not end with it, so it cannot release early.
-    fn release_forward_commits(&mut self, actual: &str) -> Vec<Action> {
-        let mut released = Vec::new();
-        self.forward_commits.retain(|(_, text, expect)| {
-            if actual.ends_with(expect.as_str()) {
-                debug_log::log(&format!(
-                    "buf forward=commit len={} why=report",
-                    text.chars().count()
-                ));
-                released.push(Action::Commit(text.clone()));
-                false
-            } else {
-                true
-            }
-        });
-        released
     }
 
     /// The parked batch's deletes were ruled lost and the evidence agrees:
@@ -3584,10 +3534,6 @@ impl Engine {
             debug_log::log_text(&format!("buf flush=timed text={:?}", text));
             actions.push(Action::Commit(text));
         }
-        for text in self.take_due_forward_commits() {
-            debug_log::log(&format!("buf flush=forward len={}", text.chars().count()));
-            actions.push(Action::Commit(text));
-        }
         if let Some(action) = self.take_due_per_key_commit() {
             debug_log::log("buf flush=per_key");
             actions.push(action);
@@ -3695,14 +3641,6 @@ impl Engine {
         // The earliest parked-commit deadline must wake the loop for its
         // timed flush.
         if let Some((deadline, _)) = self.timed_commits.iter().min_by_key(|(d, _)| *d) {
-            deadlines.push(
-                deadline
-                    .saturating_duration_since(Instant::now())
-                    .as_millis()
-                    .max(1) as u64,
-            );
-        }
-        if let Some((deadline, _, _)) = self.forward_commits.iter().min_by_key(|(d, _, _)| *d) {
             deadlines.push(
                 deadline
                     .saturating_duration_since(Instant::now())

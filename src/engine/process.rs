@@ -62,63 +62,9 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
-        let before = self.tail.clone();
         let mut actions = self.process_char_inner(c);
         fold_repair_overlapped_delete(&mut actions);
-        self.park_forward_commit(&before, &mut actions);
         actions
-    }
-
-    /// ForwardBackspace sends its Backspaces as key events, which a browser
-    /// applies asynchronously; a CommitText in the same reply overtakes them
-    /// and the marked word is dropped. Hold that commit until the next
-    /// surrounding-text report shows the deletes landed, or until the
-    /// fallback deadline for clients that never report.
-    fn park_forward_commit(&mut self, before: &str, actions: &mut Vec<Action>) {
-        let has_report = self
-            .surrounding
-            .as_ref()
-            .is_some_and(|(text, _)| !text.is_empty());
-        if self.word_mode.unwrap_or(self.mode) != Mode::ForwardBackspace
-            || self.autocomplete_selection()
-            || !(has_report || self.client_cannot_delete_surrounding())
-        {
-            return;
-        }
-        let Some(start) = actions
-            .iter()
-            .position(|a| matches!(a, Action::ForwardBackspaces(_)))
-        else {
-            return;
-        };
-        let Some(offset) = actions
-            .iter()
-            .skip(start + 1)
-            .position(|a| matches!(a, Action::Commit(_)))
-        else {
-            return;
-        };
-        let commit_at = start + 1 + offset;
-        let Action::ForwardBackspaces(n) = actions[start] else {
-            return;
-        };
-        if n == 0 {
-            return;
-        }
-        let Action::Commit(text) = actions.remove(commit_at) else {
-            return;
-        };
-        let keep = before.chars().count().saturating_sub(n as usize);
-        let expect: String = before.chars().take(keep).collect();
-        debug_log::log(&format!(
-            "buf forward=park n={n} expect_len={}",
-            expect.chars().count()
-        ));
-        self.forward_commits.push((
-            Instant::now() + Duration::from_millis(FORWARD_COMMIT_FALLBACK_MS),
-            text,
-            expect,
-        ));
     }
 
     fn process_char_inner(&mut self, c: char) -> Vec<Action> {
