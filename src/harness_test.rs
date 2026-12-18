@@ -1746,6 +1746,7 @@ mod double_space;
 mod em_dash;
 mod english_word_end;
 mod extended_finals;
+mod flow_atomic_first_word;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
 mod flow_reset_pending;

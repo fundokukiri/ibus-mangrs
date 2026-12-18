@@ -1142,10 +1142,11 @@ impl Engine {
             && !self.key_delete_only()
             && !self.drops_deletes();
         if !reachable {
-            // Only a client fact locks the word onto the per-key route; a
-            // report that has not arrived yet is no verdict, or every word
-            // typed before the first report would never take the switch.
-            if self.key_delete_only() || self.drops_deletes() {
+            // Only a measured client fact locks the word onto the per-key
+            // route; `key_delete_only` can be true merely because the first
+            // report has not arrived yet, or does not describe our word yet.
+            // The per-key arm locks the route when a rewrite actually uses it.
+            if self.drops_deletes() {
                 self.atomic_word = Some(false);
             }
             return None;

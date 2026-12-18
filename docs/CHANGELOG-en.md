@@ -22,6 +22,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow no longer loses the first word after focusing Chrome or a web app:** once the app
+  reports the typed letter, marks use its delete route, so aa and as land from the first word.
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives
   chaof.
 - Flow keeps the mark when Enter, Tab or a delete key follows Backspace immediately: typing chaoff,
