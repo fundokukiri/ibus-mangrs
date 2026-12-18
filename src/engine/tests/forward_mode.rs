@@ -421,3 +421,80 @@ fn the_adaptive_wait_logs_why_it_moved() {
         "{text}"
     );
 }
+
+#[test]
+fn the_forward_protocol_route_needs_the_switch_and_a_truthful_report() {
+    // The experimental switch is off by default and the master gate rules it.
+    // With both on, a browser report that describes our word lets the rewrite
+    // take the protocol delete; without either, Forward keeps its forwarded
+    // Backspaces.
+    for (gate, switch, want_forward) in [
+        (false, true, true),
+        (true, false, true),
+        (true, true, false),
+    ] {
+        let mut e = engine(
+            Mode::ForwardBackspace,
+            Config {
+                experimental_features: gate,
+                forward_report_delete: switch,
+                ..Config::default()
+            },
+        );
+        e.set_client(Some("gtk4-im:chrome".into()));
+        let actions = type_str(&mut e, "tieengs");
+        let forwarded = actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardBackspaces(_)));
+        let protocol = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
+            )
+        });
+        assert_eq!(
+            forwarded, want_forward,
+            "gate={gate} switch={switch}: forwarded transport {actions:?}"
+        );
+        assert_eq!(
+            protocol, !want_forward,
+            "gate={gate} switch={switch}: protocol transport {actions:?}"
+        );
+        assert_eq!(replay(&actions), "tiếng", "gate={gate} switch={switch}");
+    }
+}
+
+#[test]
+fn a_foreign_browser_report_keeps_the_forwarded_keys_with_the_switch_on() {
+    // Chrome Docs reports its tab-search box, not the canvas holding our
+    // word. The switch must not turn that report into proof.
+    let mut e = engine(
+        Mode::ForwardBackspace,
+        Config {
+            experimental_features: true,
+            forward_report_delete: true,
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut actions = Vec::new();
+    for c in "tieengs".chars() {
+        actions.extend(e.process_char(c));
+        e.set_surrounding("search".into(), 6);
+    }
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardBackspaces(_))),
+        "a foreign report keeps the forwarded transport: {actions:?}"
+    );
+    assert!(
+        !actions.iter().any(|a| matches!(
+            a,
+            Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
+        )),
+        "no protocol delete without our word: {actions:?}"
+    );
+    assert_eq!(replay(&actions), "tiếng");
+}

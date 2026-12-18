@@ -1185,6 +1185,7 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.keep_repeats_raw);
     on_change!(ui.flow_atomic_rewrite);
     on_change!(ui.flow_report_wait);
+    on_change!(ui.forward_report_delete);
     {
         // The subtitle is wired with the row itself (build.rs); this is only
         // the write.

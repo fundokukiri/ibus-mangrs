@@ -578,6 +578,9 @@ struct Ui {
     /// Experimental "Chờ ứng dụng xoá xong (Flow)": the per-key commit waits
     /// for the screen report/grace before going out.
     flow_report_wait: adw::SwitchRow,
+    /// Experimental "Forward xoá bằng lệnh": ForwardBackspace takes the
+    /// protocol delete when the app reports our own word.
+    forward_report_delete: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": one combo row whose entries pair the
     /// fix with its scope, chosen together (see `engine::retone`).
     retone_choice: adw::ComboRow,
@@ -1008,6 +1011,8 @@ impl Ui {
         self.flow_atomic_rewrite
             .set_active(config.flow_atomic_rewrite);
         self.flow_report_wait.set_active(config.flow_report_wait);
+        self.forward_report_delete
+            .set_active(config.forward_report_delete);
         let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
@@ -1208,6 +1213,7 @@ impl Ui {
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
+        config.forward_report_delete = self.forward_report_delete.is_active();
         let (mode, scope) = RETONE_CHOICE_VALUES
             [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
         config.retone_committed = match mode {
@@ -1282,6 +1288,7 @@ impl Ui {
             config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
             config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.flow_report_wait = saved_experimental.flow_report_wait;
+            config.forward_report_delete = saved_experimental.forward_report_delete;
             config.retone_committed = saved_experimental.retone_committed;
             config.retone_scope = saved_experimental.retone_scope;
             config.suggest_words = saved_experimental.suggest_words;
@@ -1341,11 +1348,12 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 8] = [
+        let rows: [&gtk4::Widget; 9] = [
             self.macro_valid_words.upcast_ref(),
             self.keep_repeats_raw.upcast_ref(),
             self.flow_atomic_rewrite.upcast_ref(),
             self.flow_report_wait.upcast_ref(),
+            self.forward_report_delete.upcast_ref(),
             self.retone_choice.upcast_ref(),
             self.suggest_words.upcast_ref(),
             self.suggest_language.upcast_ref(),
@@ -1369,6 +1377,8 @@ impl Ui {
         self.keep_repeats_raw.set_active(d.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
         self.flow_report_wait.set_active(d.flow_report_wait);
+        self.forward_report_delete
+            .set_active(d.forward_report_delete);
         let retone_choice = retone_choice_index(d.retone_committed, d.retone_scope);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
@@ -1394,6 +1404,8 @@ impl Ui {
         self.keep_repeats_raw.set_active(c.keep_repeats_raw);
         self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
         self.flow_report_wait.set_active(c.flow_report_wait);
+        self.forward_report_delete
+            .set_active(c.forward_report_delete);
         let retone_choice = retone_choice_index(c.retone_committed, c.retone_scope);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice

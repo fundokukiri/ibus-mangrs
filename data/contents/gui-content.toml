@@ -278,6 +278,10 @@ subtitle = "Chữ hiện đúng ngay, không xoá dở dang"
 title = "Chờ ứng dụng xoá xong (Flow)"
 subtitle = "Chờ báo cáo đã xoá; tắt là như cũ"
 
+[rows.forward_report_delete]
+title = "Forward xoá bằng lệnh"
+subtitle = "Ứng dụng báo đúng từ thì dùng lệnh xoá"
+
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp như bàn phím thường"
 subtitle = "giữ o → oooo, không ghép thành ô"
@@ -790,6 +794,7 @@ extended_onsets = "Tắt thì z, p, f, j, w đều giữ nguyên phím đã gõ.
 retone_committed = "Đặt con trỏ trong hoặc sau từ đã gõ rồi gõ phím dấu: chao + f cho chào. Gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ; phím z gỡ mọi dấu. Danh sách chọn gồm phạm vi sửa và vị trí con trỏ sau khi sửa. Cần ứng dụng gửi chữ quanh con trỏ lên."
 flow_atomic_rewrite = "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần, nên ứng dụng hiện đúng từ ngay và không thấy chữ bị xoá dở. Chỉ dùng được với ứng dụng gửi vùng chữ quanh con trỏ lên; ứng dụng khác dùng cách cũ. Mặc định tắt."
 flow_report_wait = "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
+forward_report_delete = "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
 keep_repeats_raw = "Khi bạn giữ một phím, phím cứ lặp lại như bàn phím thường (giữ o ra oooo) thay vì ghép thành ô. Dành cho Flow. Mặc định tắt."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
 suggest_learn = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Từ đã học chỉ được ưu tiên trong nhóm ngôn ngữ của từ đó."

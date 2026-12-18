@@ -630,7 +630,7 @@ pub(super) fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 21] = [
+    let rows: [&adw::SwitchRow; 22] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
@@ -647,6 +647,7 @@ pub(super) fn every_switch_triggers_save() {
         &ui.macro_in_off_mode,
         &ui.macro_valid_words,
         &ui.flow_report_wait,
+        &ui.forward_report_delete,
         &ui.emoji_enabled,
         &ui.forward_repeat,
         &ui.hide_underline,

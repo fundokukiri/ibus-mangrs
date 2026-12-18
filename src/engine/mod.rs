@@ -382,6 +382,9 @@ pub struct Engine {
     /// to confirm the injected deletes landed, with the echo grace as the
     /// fallback; off restores the immediate commit.
     flow_report_wait: bool,
+    /// Experimental `forward_report_delete`: ForwardBackspace takes the
+    /// protocol delete when the report describes our own word.
+    forward_report_delete: bool,
     em_dash: bool,
     auto_capitalize: bool,
     double_space_period: bool,
@@ -775,6 +778,7 @@ impl Engine {
             extended_onsets: ExtendedOnsetsConfig::Off,
             flow_atomic_rewrite: false,
             flow_report_wait: false,
+            forward_report_delete: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
@@ -964,6 +968,7 @@ impl Engine {
         self.extended_onsets = config.extended_onsets;
         self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
         self.set_flow_report_wait(experimental && config.flow_report_wait);
+        self.forward_report_delete = experimental && config.forward_report_delete;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -1994,6 +1999,8 @@ impl Engine {
         self.extended_onsets = effective.extended_onsets;
         self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
         self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
+        self.forward_report_delete =
+            gated("forward_report_delete", effective.forward_report_delete);
         if !self.flow_report_wait {
             self.park_after_delete = None;
             self.park_applied = false;

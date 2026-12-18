@@ -62,6 +62,12 @@ pub struct Config {
     /// goes out once the echoes arrive, which can overtake the last
     /// Backspace (`chaoff` -> `chàao`).
     pub flow_report_wait: bool,
+    /// Experimental: ForwardBackspace takes the protocol delete when the
+    /// client's report describes our own word, instead of forwarding the
+    /// Backspaces. Some browsers drop the commit sent after forwarded
+    /// Backspaces; this routes the rewrite the way that lands there. It can
+    /// make Forward feel like Flow, so it stays off by default.
+    pub forward_report_delete: bool,
     /// Experimental: a tone key repairs a word that is already committed.
     /// Move the caret to the end of the word (an arrow key or a click) and
     /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
@@ -1215,6 +1221,7 @@ impl Default for Config {
             keep_repeats_raw: false,
             flow_atomic_rewrite: false,
             flow_report_wait: false,
+            forward_report_delete: false,
             retone_committed: RetoneMode::Off,
             retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
@@ -2379,6 +2386,13 @@ children = ["preedit", "flow"]
         assert!(!Config::default().flow_report_wait);
         let c: Config = toml::from_str("flow_report_wait = true").unwrap();
         assert!(c.flow_report_wait);
+    }
+
+    #[test]
+    fn forward_report_delete_defaults_off_and_round_trips() {
+        assert!(!Config::default().forward_report_delete);
+        let c: Config = toml::from_str("forward_report_delete = true").unwrap();
+        assert!(c.forward_report_delete);
     }
 
     #[test]

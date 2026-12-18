@@ -12,6 +12,9 @@ sections are never edited.
 
 ### Added
 
+- **New experimental Forward deletes by protocol option:** turn it on under Experimental so
+  Forward Backspace uses the app's delete when it reports our word; off by default, and off is
+  the old behaviour.
 - **New experimental Wait for the app to delete (Flow) option:** turn it on under Experimental
   so a rewrite waits for the app to confirm deletes, avoiding chàao; off by default.
 

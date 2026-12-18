@@ -123,12 +123,14 @@ pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
         experimental_features: true,
         flow_atomic_rewrite: true,
         flow_report_wait: true,
+        forward_report_delete: true,
         ..Config::default()
     };
     saved.save().expect("seed config");
     ui.refresh(&Config::load(), &macros);
     assert!(ui.flow_atomic_rewrite.is_sensitive());
     assert!(ui.flow_report_wait.is_sensitive());
+    assert!(ui.forward_report_delete.is_sensitive());
     assert!(
         ui.flow_atomic_rewrite.is_active(),
         "the saved value is shown"
@@ -137,15 +139,24 @@ pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
         ui.flow_report_wait.is_active(),
         "the saved report wait is shown"
     );
+    assert!(
+        ui.forward_report_delete.is_active(),
+        "the saved Forward protocol route is shown"
+    );
     let written = ui.read();
     assert!(written.flow_atomic_rewrite, "save keeps it on");
     assert!(written.flow_report_wait, "save keeps the report wait on");
+    assert!(
+        written.forward_report_delete,
+        "save keeps the Forward protocol route on"
+    );
     let mut off = Config::load();
     off.experimental_features = false;
     off.save().expect("seed off");
     ui.refresh(&Config::load(), &macros);
     assert!(!ui.flow_atomic_rewrite.is_sensitive());
     assert!(!ui.flow_report_wait.is_sensitive());
+    assert!(!ui.forward_report_delete.is_sensitive());
     // Leave the sandbox on the shipped defaults: a later scenario refreshes
     // with a default Config and `read()` starts from the file.
     Config::default().save().expect("reset sandbox config");
@@ -170,6 +181,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
         keep_repeats_raw: true,
         retone_committed: RetoneMode::Mark,
         flow_report_wait: true,
+        forward_report_delete: true,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
         ..Config::default()
@@ -198,6 +210,10 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
         closed.flow_report_wait,
         "off must not wipe flow_report_wait"
     );
+    assert!(
+        closed.forward_report_delete,
+        "off must not wipe forward_report_delete"
+    );
     assert_eq!(closed.echo_stale_ms, 250, "off must not wipe the ms");
 
     // Gate on again: the saved values come back on the rows and in the file.
@@ -215,6 +231,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     );
     assert_eq!(reopened.echo_stale_ms, 250);
     assert!(reopened.flow_report_wait);
+    assert!(reopened.forward_report_delete);
     Config::default().save().expect("reset sandbox config");
 }
 

@@ -256,6 +256,11 @@ pub(crate) const GROUPS: &[Group] = &[
                 text: "flow_report_wait",
                 title: "Chờ ứng dụng xoá xong (Flow)",
             },
+            Row::Bool {
+                key: "forward_report_delete",
+                text: "forward_report_delete",
+                title: "Forward xoá bằng lệnh",
+            },
             Row::PickPair {
                 keys: ("retone_committed", "retone_scope"),
                 title: "Sửa dấu từ đã gõ",

@@ -238,6 +238,13 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Chờ báo cáo đã xoá; tắt là như cũ",
         ),
     );
+    let forward_report_delete = switch_row(
+        &t("rows.forward_report_delete.title", "Forward xoá bằng lệnh"),
+        &t(
+            "rows.forward_report_delete.subtitle",
+            "Ứng dụng báo đúng từ thì dùng lệnh xoá",
+        ),
+    );
     // One row, one choice: each entry pairs a fix mode with its scope, so the
     // row reads as one answer instead of two controls to combine. A combo row
     // like every other choice in the window, so the picked value sits where
@@ -698,6 +705,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
     );
     tip!(
+        forward_report_delete,
+        "tips.forward_report_delete",
+        "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
+    );
+    tip!(
         retone_choice,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng gửi vùng chữ quanh con trỏ lên. Mặc định tắt."
@@ -788,6 +800,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         flow_atomic_rewrite,
         flow_report_wait,
+        forward_report_delete,
         retone_choice,
         suggest_words,
         suggest_language,

@@ -9,6 +9,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thêm
 
+- **Có thêm tùy chọn thử nghiệm Forward xoá bằng lệnh:** bật trong Thử nghiệm để Forward
+  Backspace dùng lệnh xoá của ứng dụng khi nó báo đúng từ đang gõ; mặc định tắt, tắt là như cũ.
 - **Có thêm tùy chọn thử nghiệm Chờ ứng dụng xoá xong (Flow):** bật trong Thử nghiệm để lần
   ghi lại chờ ứng dụng báo đã xoá xong, tránh ra chàao; mặc định tắt.
 

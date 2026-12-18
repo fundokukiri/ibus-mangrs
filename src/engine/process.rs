@@ -523,12 +523,14 @@ impl Engine {
     /// gets the protocol delete: one message, no wait, and the only transport
     /// that reaches a client whose IM context discards forwarded key events
     /// (GTK4 on Ubuntu 26.04: the raw word stayed and the marked one was
-    /// appended, then erased by its own deletes).
+    /// appended, then erased by its own deletes). The experimental switch
+    /// lets that family take the protocol route when its report proves it
+    /// holds our own word; a foreign report keeps the forwarded keys.
     fn forward_by_keys(&self, mode: Mode) -> bool {
+        let browser_forward = self.client_cannot_delete_surrounding()
+            && !(self.forward_report_delete && self.report_describes_our_word());
         forwards_delete(mode)
-            && (self.report_prefix_len() == 0
-                || self.drops_deletes()
-                || self.client_cannot_delete_surrounding())
+            && (self.report_prefix_len() == 0 || self.drops_deletes() || browser_forward)
     }
 
     /// Delete count for this keystroke. The forward modes delete with real key
