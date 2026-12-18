@@ -27,7 +27,6 @@ fn app(mode: Mode, em_dash: bool) -> App {
         log: Vec::new(),
         rewrites: Vec::new(),
         swallowed: 0,
-        forwarded_backspaces: 0,
     }
 }
 

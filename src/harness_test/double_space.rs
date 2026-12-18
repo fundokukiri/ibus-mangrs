@@ -32,7 +32,6 @@ fn app_caps(mode: Mode, double_space: bool, auto_capitalize: bool) -> App {
         log: Vec::new(),
         rewrites: Vec::new(),
         swallowed: 0,
-        forwarded_backspaces: 0,
     }
 }
 

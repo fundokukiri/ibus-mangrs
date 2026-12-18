@@ -157,8 +157,6 @@ struct App {
     rewrites: Vec<String>,
     /// Protocol deletes the application swallowed so far.
     swallowed: u32,
-    /// Forwarded Backspaces delivered to the application so far.
-    forwarded_backspaces: u32,
 }
 
 /// Whether the stand-in keeps the action lists for the trace probe.
@@ -250,7 +248,6 @@ fn new_app_onsets(
         log: Vec::new(),
         rewrites: Vec::new(),
         swallowed: 0,
-        forwarded_backspaces: 0,
     }
 }
 
@@ -354,10 +351,7 @@ impl App {
                     self.backspaces(*n);
                     injected += *n;
                 }
-                Action::ForwardBackspaces(n) => {
-                    self.forwarded_backspaces += *n;
-                    self.backspaces(*n);
-                }
+                Action::ForwardBackspaces(n) => self.backspaces(*n),
                 Action::ForwardRight(n) => {
                     self.cursor = (self.cursor + *n as usize).min(self.buf.len())
                 }
@@ -1756,7 +1750,6 @@ mod flow_atomic_first_word;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
 mod flow_reset_pending;
-mod forward_mode_report_route;
 mod held_keys;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_digit_types_a_letter;

@@ -28,7 +28,6 @@ fn app(method: Method, mode: Mode, extended_finals: bool) -> App {
         log: Vec::new(),
         rewrites: Vec::new(),
         swallowed: 0,
-        forwarded_backspaces: 0,
     }
 }
 

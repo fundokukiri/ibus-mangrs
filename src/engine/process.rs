@@ -517,15 +517,18 @@ impl Engine {
 
     /// Whether this keystroke's delete rides forwarded key events. The forward
     /// mode presses keys only where a report is missing (terminal, XIM), where
-    /// the client already proved it drops protocol deletes, or when a browser
-    /// report does not describe our word (Chrome Docs reports its tab-search
-    /// box, so the protocol delete has no proven target). A browser whose
-    /// report tracks our word gets the protocol delete too: DeepSeek Harness
-    /// drops the commit sent after forwarded Backspaces, while its protocol
-    /// delete lands.
+    /// the client already proved it drops protocol deletes, or for the browser
+    /// and Electron family, which drops them by design (Google Docs in Chrome
+    /// doubled every word through the protocol). Every other reporting client
+    /// gets the protocol delete: one message, no wait, and the only transport
+    /// that reaches a client whose IM context discards forwarded key events
+    /// (GTK4 on Ubuntu 26.04: the raw word stayed and the marked one was
+    /// appended, then erased by its own deletes).
     fn forward_by_keys(&self, mode: Mode) -> bool {
         forwards_delete(mode)
-            && (self.report_prefix_len() == 0 || self.drops_deletes() || self.key_delete_only())
+            && (self.report_prefix_len() == 0
+                || self.drops_deletes()
+                || self.client_cannot_delete_surrounding())
     }
 
     /// Delete count for this keystroke. The forward modes delete with real key

@@ -286,30 +286,26 @@ fn forward_mode_presses_keys_for_a_client_that_never_reports() {
 
 #[test]
 fn forward_mode_presses_keys_for_a_browser_that_drops_protocol_deletes() {
-    // Google Docs in Chrome reports a foreign widget (its tab-search box),
-    // not the canvas holding our word, so the report never proves the
-    // protocol delete reaches our text. The browser and Electron family
-    // keeps the forwarded keys when the report does not describe our word.
+    // Google Docs in Chrome reports its buffer and then drops the protocol
+    // delete, which duplicated every word (`chao` + mark -> `chaoào`). The
+    // browser and Electron family keeps the forwarded keys; the list is the
+    // one the walk already uses for the same behaviour.
     let mut e = Engine::new(Method::Telex, Mode::ForwardBackspace);
     e.set_client(Some("gtk4-im:chrome".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
-    let mut actions = Vec::new();
-    for c in "tieengs".chars() {
-        actions.extend(e.process_char(c));
-        let _ = e.set_surrounding("search".into(), 6);
-    }
+    let actions = type_str(&mut e, "tieengs");
     assert!(
         actions
             .iter()
             .any(|a| matches!(a, Action::ForwardBackspaces(_))),
-        "a browser without a truthful report keeps the forwarded transport: {actions:?}"
+        "a browser keeps the forwarded transport: {actions:?}"
     );
     assert!(
         !actions.iter().any(|a| matches!(
             a,
             Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
         )),
-        "no protocol delete without a report describing our word: {actions:?}"
+        "no protocol delete for that family: {actions:?}"
     );
     assert_eq!(replay(&actions), "tiếng");
 }
@@ -317,19 +313,14 @@ fn forward_mode_presses_keys_for_a_browser_that_drops_protocol_deletes() {
 #[test]
 fn forward_mode_finds_a_relayed_browser_by_its_app_name() {
     // On Wayland the IBus client is `gnome-shell` for every app; only the focus
-    // extension names the browser. A relayed Chrome report that describes a
-    // foreign widget must still be recognised as the browser family and keep
-    // the forwarded transport, or Google Docs duplicates every word (`chao`
-    // plus a mark -> `chaoào`, measured on the owner's Arch log).
+    // extension names the browser. Chrome must still be recognised as a client
+    // that drops the protocol delete, or Google Docs duplicates every word
+    // (`chao` plus a mark -> `chaoào`, measured on the owner's Arch log).
     let mut e = Engine::new(Method::Telex, Mode::ForwardBackspace);
     e.set_client(Some("gnome-shell".into()));
     e.set_app_name(Some("wayland:google-chrome".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
-    let mut actions = Vec::new();
-    for c in "tieengs".chars() {
-        actions.extend(e.process_char(c));
-        let _ = e.set_surrounding("search".into(), 6);
-    }
+    let actions = type_str(&mut e, "tieengs");
     assert!(
         actions
             .iter()
@@ -341,7 +332,7 @@ fn forward_mode_finds_a_relayed_browser_by_its_app_name() {
             a,
             Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
         )),
-        "no protocol delete without a report describing our word: {actions:?}"
+        "no protocol delete for it: {actions:?}"
     );
     assert_eq!(replay(&actions), "tiếng");
 }

@@ -22,8 +22,6 @@ sections are never edited.
 
 ### Fixed
 
-- **ForwardBackspace no longer loses text in Chrome or a web app:** when the app reports the
-  typed text, marks delete through it, so aa and as land.
 - **Flow no longer loses the first word after focusing Chrome or a web app:** once the app
   reports the typed letter, marks use its delete route, so aa and as land from the first word.
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives
