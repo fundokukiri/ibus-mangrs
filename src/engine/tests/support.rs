@@ -30,14 +30,34 @@ pub(super) fn type_str(e: &mut Engine, s: &str) -> Vec<Action> {
                     let end = (start + *n as usize).min(buf.len());
                     buf.drain(start..end);
                 }
+                Action::ForwardBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize));
+                }
                 Action::Commit(t) => buf.extend(t.chars()),
                 Action::CommitNow(t) => buf.extend(t.chars()),
                 _ => {}
             }
         }
         let text: String = buf.iter().collect();
-        e.set_surrounding(text, buf.len() as u32);
+        let released = e.set_surrounding(text, buf.len() as u32);
+        for a in &released {
+            match a {
+                Action::DeleteBefore(n) => buf.truncate(buf.len().saturating_sub(*n as usize)),
+                Action::DeleteSurrounding { offset, n } => {
+                    let start = (buf.len() as i64 + *offset as i64).max(0) as usize;
+                    let end = (start + *n as usize).min(buf.len());
+                    buf.drain(start..end);
+                }
+                Action::ForwardBackspaces(n) => {
+                    buf.truncate(buf.len().saturating_sub(*n as usize));
+                }
+                Action::Commit(t) => buf.extend(t.chars()),
+                Action::CommitNow(t) => buf.extend(t.chars()),
+                _ => {}
+            }
+        }
         all.extend(actions);
+        all.extend(released);
     }
     all
 }
@@ -173,7 +193,22 @@ pub(super) fn type_replay_with_reports(e: &mut Engine, s: &str, reports: bool) -
         // Real clients report surrounding text after every change.
         if reports {
             let text: String = buf.iter().collect();
-            e.set_surrounding(text, buf.len() as u32);
+            let released = e.set_surrounding(text, buf.len() as u32);
+            for a in &released {
+                match a {
+                    Action::DeleteBefore(n) => buf.truncate(buf.len().saturating_sub(*n as usize)),
+                    Action::ForwardBackspaces(n) => {
+                        buf.truncate(buf.len().saturating_sub(*n as usize))
+                    }
+                    Action::DeleteSurrounding { offset, n } => {
+                        let start = (buf.len() as i64 + *offset as i64).max(0) as usize;
+                        let end = (start + *n as usize).min(buf.len());
+                        buf.drain(start..end);
+                    }
+                    Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+                    _ => {}
+                }
+            }
         }
     }
     buf.into_iter().collect()

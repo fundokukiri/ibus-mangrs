@@ -19,6 +19,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Forward Backspace không còn mất chữ có dấu sau xoá:** chữ được chốt sau khi ứng dụng xác nhận
+  các phím Backspace đã xoá xong, nên gõ tiếng Việt trong Chrome không còn thiếu chữ.
 - **Flow không còn mất chữ ở từ đầu sau khi focus vào Chrome hay ứng dụng web:** khi ứng dụng
   báo chữ vừa gõ, dấu được đặt qua đường xoá của ứng dụng, nên aa và as ra đúng từ chữ đầu tiên.
 - **Flow không còn thỉnh thoảng ra chàao khi gõ dấu:** gõ chaoff rồi f tiếp theo luôn ra chaof,

@@ -421,3 +421,84 @@ fn the_adaptive_wait_logs_why_it_moved() {
         "{text}"
     );
 }
+
+#[test]
+fn forward_commit_waits_for_the_surrounding_report() {
+    // A browser applies forwarded Backspaces asynchronously. Sending the
+    // paired CommitText in the same key lets it overtake them, and Chrome
+    // drops the marked word (`tung` + `f` left `t`). The commit has to wait
+    // until a report shows the deletes landed.
+    let mut e = engine(Mode::ForwardBackspace, Config::default());
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    assert_eq!(type_replay(&mut e, "tung"), "tung");
+    let actions = e.process_char('f');
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardBackspaces(_))),
+        "the transport stays forwarded: {actions:?}"
+    );
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::Commit(_))),
+        "the commit must wait for the report: {actions:?}"
+    );
+    let released = e.set_surrounding("t".into(), 1);
+    assert!(
+        released
+            .iter()
+            .any(|a| matches!(a, Action::Commit(t) if t == "ùng")),
+        "the report releases the commit: {released:?}"
+    );
+}
+
+#[test]
+fn forward_commit_leaves_after_the_fallback_without_a_report() {
+    // A client that never reports surrounding text (a terminal or XIM) still
+    // gets its word: the held commit is released by the fallback deadline.
+    let mut e = engine(Mode::ForwardBackspace, Config::default());
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    assert_eq!(type_replay(&mut e, "tung"), "tung");
+    let actions = e.process_char('f');
+    assert!(!actions.iter().any(|a| matches!(a, Action::Commit(_))));
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    let actions = e.tick();
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::Commit(t) if t == "ùng")),
+        "the fallback must release the commit: {actions:?}"
+    );
+}
+
+#[test]
+fn forward_commit_waits_for_the_first_word_before_any_report() {
+    // The first word after focus has an empty report. The browser family
+    // still holds its commit, so the same ordering protection covers it.
+    let mut e = engine(Mode::ForwardBackspace, Config::default());
+    e.set_client(Some("gtk4-im:chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_surrounding(String::new(), 0);
+    for c in "tung".chars() {
+        e.process_char(c);
+    }
+    let actions = e.process_char('f');
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardBackspaces(_))),
+        "the first word stays forwarded: {actions:?}"
+    );
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::Commit(_))),
+        "the first word's commit waits too: {actions:?}"
+    );
+    let released = e.set_surrounding("t".into(), 1);
+    assert!(
+        released
+            .iter()
+            .any(|a| matches!(a, Action::Commit(t) if t == "ùng")),
+        "the first report releases it: {released:?}"
+    );
+}

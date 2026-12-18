@@ -22,6 +22,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Forward Backspace no longer drops a marked word after deleting:** the word is committed once
+  the app confirms the Backspace keys landed, so typing Vietnamese in Chrome no longer loses text.
 - **Flow no longer loses the first word after focusing Chrome or a web app:** once the app
   reports the typed letter, marks use its delete route, so aa and as land from the first word.
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives
