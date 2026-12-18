@@ -69,7 +69,7 @@ The five display modes select what the Action stream means for a word:
 |---|---|
 | preedit | UpdatePreeditText while typing, CommitText at word end |
 | surrounding | CommitText per key, tail rewritten with DeleteSurroundingText |
-| flow | append keys forwarded, mark changes injected as mini-bursts, commit at word end |
+| flow | keys coalesce into one commit after a short delay; a mark change rewrites the tail with injected Backspaces, or a protocol delete plus a commit when the atomic rewrite switch is on |
 | forwardbackspace | CommitText per key, deletions as ForwardBackspaces through IBus |
 | off | no Vietnamese processing; macros still run |
 
@@ -136,7 +136,7 @@ pressed through the held backend, with CommitNow for a parked per-key commit), F
 |---|---|---|---|
 | Underline (preedit, default) | text shows inline with an underline, commits at word end | client preedit support | falls back to Surrounding |
 | Surrounding (surrounding) | every key commits at once, the tail is rewritten with DeleteSurroundingText and verified against the app's report | a working delete transport | the engine picks one: surrounding-text report, key injection, or forwarded Backspace |
-| Flow (flow) | keys that only add text are forwarded, a key that changes a mark applies immediately as a mini-burst, word end commits | a key-injection backend | falls back to Forward Backspace |
+| Flow (flow) | a burst of typed keys lands as one commit after a short delay; a key that changes a mark rewrites the tail with injected Backspaces, or one protocol delete plus a commit when the atomic rewrite switch is on; word end commits | a key-injection backend | falls back to Forward Backspace |
 | Forward Backspace (forwardbackspace) | every key commits at once, deletions are Backspace key events forwarded through IBus | only IBus | never falls back |
 | OFF (off) | Vietnamese processing off; macros still work | nothing | none |
 

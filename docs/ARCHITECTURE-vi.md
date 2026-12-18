@@ -70,7 +70,7 @@ Năm chế độ hiển thị quyết định dòng Action có nghĩa gì với 
 |---|---|
 | preedit | UpdatePreeditText khi đang gõ, CommitText ở cuối từ |
 | surrounding | CommitText mỗi phím, viết lại phần đuôi từ bằng DeleteSurroundingText |
-| flow | phím thêm chữ được chuyển tiếp, phím đổi dấu chèn thành một cụm phím ngắn, chốt ở cuối từ |
+| flow | các phím gom thành một lần chốt sau một khoảng ngắn; phím đổi dấu viết lại phần đuôi bằng Backspace chèn, hoặc một lần xoá theo giao thức kèm chốt khi bật Đổi dấu không nhấp nháy |
 | forwardbackspace | CommitText mỗi phím, phần xoá là ForwardBackspaces qua IBus |
 | off | không xử lý tiếng Việt; macro vẫn chạy |
 
@@ -136,7 +136,7 @@ Backspace chuyển tiếp qua IBus), và các signal về menu và bảng chọn
 |---|---|---|---|
 | Gạch chân (preedit, mặc định) | chữ hiện ngay tại con trỏ có gạch chân, hết từ thì vào văn bản | client nhận preedit | rơi về Surrounding |
 | Surrounding (surrounding) | mỗi phím vào ngay, phần đuôi từ viết lại bằng DeleteSurroundingText, đối chiếu với báo cáo của ứng dụng | một đường xoá chạy được | bộ gõ tự chọn: báo cáo chữ quanh con trỏ, chèn phím, hoặc Backspace chuyển tiếp |
-| Flow (flow) | phím chỉ thêm chữ được gửi thẳng, phím đổi dấu áp dụng ngay thành một cụm phím ngắn, hết từ thì chốt | một đường chèn phím | rơi về Forward Backspace |
+| Flow (flow) | các phím gõ nhanh gom thành một lần chốt sau một khoảng ngắn; phím đổi dấu viết lại phần đuôi bằng Backspace chèn, hoặc một lần xoá theo giao thức kèm chốt khi bật Đổi dấu không nhấp nháy; hết từ thì chốt | một đường chèn phím | rơi về Forward Backspace |
 | Forward Backspace (forwardbackspace) | mỗi phím vào ngay, phần xoá là sự kiện Backspace chuyển tiếp qua IBus | chỉ IBus | không rơi về đâu |
 | OFF (off) | tắt xử lý tiếng Việt; macro vẫn chạy | không cần gì | không có |
 

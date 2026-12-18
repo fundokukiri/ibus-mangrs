@@ -64,9 +64,10 @@ pub enum Mode {
     /// surrounding-text report the engine also verifies the report and
     /// repairs drift. The removed NonPreedit mode shared this arm.
     Surrounding,
-    /// Raw keys are forwarded while typing; the latin tail is erased with
-    /// real Backspaces at word end and the Vietnamese word is committed.
-    /// The removed Turbo mode (this without the app-autofill hold-back)
+    /// Typed keys coalesce into one short-lived batch, landed after
+    /// `flow_per_key_delay_ms`; a mark change rewrites the tail with injected
+    /// Backspaces, or one protocol delete plus a commit when the atomic
+    /// switch is on. The removed Turbo mode (this without the app-autofill hold-back)
     /// shared this arm, the removed Select mode (whose Shift+Left
     /// select-and-erase became this Backspace erase) too, and the removed
     /// SmoothForward mode (the same contract on the ordered forward
