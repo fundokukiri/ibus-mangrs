@@ -10,6 +10,10 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.4.1] - 20/12/2026
+
+A patch that raises several default waits to avoid lost or repeated text on slow machines.
+
 ### Changed
 
 - **Default waits are slightly longer to avoid lost or repeated text on slow machines:** the
