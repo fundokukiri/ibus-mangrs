@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+## [v1.4.0] - 20/12/2026
+
+Gõ nhanh trong Flow ổn định hơn, một số tính năng thử nghiệm đã thành chính thức và mặc định chờ
+ngắn hơn; lỗi phím dấu lặp và giữ phím cũng được sửa.
+
 ### Thêm
 
 - **Có thêm tùy chọn thử nghiệm Forward xoá bằng lệnh:** bật trong Thử nghiệm để Forward

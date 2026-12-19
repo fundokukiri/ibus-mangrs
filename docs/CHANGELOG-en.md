@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.4.0] - 20/12/2026
+
+Fast typing in Flow is steadier, several experimental features are now official with shorter
+default waits, and doubled tone keys and held keys are fixed.
+
 ### Added
 
 - **New experimental Forward deletes by protocol option:** turn it on under Experimental so
