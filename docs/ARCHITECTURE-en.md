@@ -370,7 +370,7 @@ a match repairs, a mismatch drops, and both are logged.
 
 Injected keys, echoes, deletes and commits all reach the relayed app, but the commit channel and
 the key events can arrive out of order. Two rules make the order safe by construction. First, the
-rewrite commit is parked for ECHO_APPLY_GRACE_MS (60 ms) after the last echo of its batch was
+rewrite commit is parked for ECHO_APPLY_GRACE_MS (20 ms) after the last echo of its batch was
 forwarded, and the main-loop tick emits it; a forced flush on focus change ignores the deadline.
 Second, the word-end terminator travels inside that parked commit. A forwarded terminator raced
 ahead of the Backspaces and the erase ate it; an injected terminator's echo press never returned
@@ -378,7 +378,7 @@ through the relay's ibus path and left phantom navigation echoes that deferred l
 the next space.
 
 Flow's per-key display uses the same park. Each key's diff (injected deletes plus one parked commit
-per in-flight batch) is emitted flow_per_key_delay_ms (default 20) after the last key, so marks
+per in-flight batch) is emitted flow_per_key_delay_ms (default 5) after the last key, so marks
 appear per keystroke instead of at word end. Backspace lands that batch first. The experimental
 atomic route (flow_atomic_rewrite, off by default) rewrites with one protocol delete plus one
 commit in the same dispatch, so it must not share a frame with any commit of ours. A flushed batch
@@ -708,7 +708,7 @@ A Backspace on a committed word re-tracks the shortened screen (retrack_from_scr
 mark key keeps editing the word. A key that undid a mark (chào + f gives chaof) is handled by the
 wrapper with the user's Backspace setting exactly like the inline modes: ToneFirst, UnikeyWalk and
 WholeCharRestore pop the key and the mark returns; WholeChar deletes a visible character. The
-screen correction is deferred by flow_backspace_restore_delay_ms (default 5 ms; 0 means the first
+screen correction is deferred by flow_backspace_restore_delay_ms (default 1 ms; 0 means the first
 main-loop wake): the user's own Backspace deletes, and the engine rewrites the region from the main
 loop. The correction cannot be emitted with the key because injected presses during key handling
 never reach the app; the server reports the Backspace key-up (note_backspace_released) and the tick

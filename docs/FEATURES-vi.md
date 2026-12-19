@@ -89,7 +89,7 @@ con trỏ.
 
 ### Chữ hiện từng phím ở Flow
 
-Luôn bật (không còn công tắc): gõ ee thấy ngay ê thay vì đợi hết từ; độ trễ chỉnh được ở hàng _Flow: hiện dấu_ (mặc định 20 ms). Click chuột hay đổi cửa sổ không mất chữ đang gõ dang dở. Preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa tắt như ddc → đc.
+Luôn bật (không còn công tắc): gõ ee thấy ngay ê thay vì đợi hết từ; độ trễ chỉnh được ở hàng _Flow: hiện dấu_ (mặc định 5 ms). Click chuột hay đổi cửa sổ không mất chữ đang gõ dang dở. Preedit vào văn bản đúng như đang hiện, kể cả chỗ sửa tắt như ddc → đc.
 
 ## Tuỳ biến
 

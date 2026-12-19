@@ -10,6 +10,12 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Changed
+
+- **Default waits are slightly longer to avoid lost or repeated text on slow machines:** the
+  Backspace grace, rewrite pause, Flow pacing, focus bounce and Backspace mark restore wait a
+  little longer.
+
 ## [v1.4.0] - 20/12/2026
 
 Fast typing in Flow is steadier, several experimental features are now official with shorter

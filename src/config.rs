@@ -1245,18 +1245,18 @@ impl Default for Config {
             emoji_enabled: false,
             hide_underline: false,
             backspace_interval_ms: 1,
-            post_delay_ms: 0,
+            post_delay_ms: 1,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
             adaptive_wait_enabled: true,
             echo_stale_ms: 50,
             idle_commit_enabled: false,
             idle_commit_ms: 300,
-            flow_per_key_delay_ms: 0,
-            flow_backspace_restore_delay_ms: 0,
-            echo_apply_grace_ms: 10,
+            flow_per_key_delay_ms: 5,
+            flow_backspace_restore_delay_ms: 1,
+            echo_apply_grace_ms: 20,
             key_delete_grace_ms: 10,
-            focus_bounce_ms: 10,
+            focus_bounce_ms: 100,
             forward_repeat_delete: true,
             marker_wait_ms: 5,
             experimental_features: false,
@@ -2541,14 +2541,14 @@ children = ["preedit", "flow"]
         assert_eq!(c.flow_per_key_delay_ms, 45);
         // Both spellings of the removed key take the same ignored-key path.
         let c: Config = toml::from_str("flow_per_key = true").unwrap();
-        assert_eq!(c.flow_per_key_delay_ms, 0);
+        assert_eq!(c.flow_per_key_delay_ms, 5);
     }
 
     #[test]
-    fn flow_per_key_delay_round_trips_and_defaults_to_0() {
+    fn flow_per_key_delay_round_trips_and_defaults_to_5() {
         let c: Config = toml::from_str("flow_per_key_delay_ms = 120").unwrap();
         assert_eq!(c.flow_per_key_delay_ms, 120);
-        assert_eq!(Config::default().flow_per_key_delay_ms, 0);
+        assert_eq!(Config::default().flow_per_key_delay_ms, 5);
     }
 
     #[test]
@@ -2567,7 +2567,7 @@ children = ["preedit", "flow"]
                 .unwrap();
         assert_eq!(c.flow_backspace_restore_delay_ms, 45);
         let c: Config = toml::from_str("flow_backspace_retrack = false").unwrap();
-        assert_eq!(c.flow_backspace_restore_delay_ms, 0);
+        assert_eq!(c.flow_backspace_restore_delay_ms, 1);
     }
 
     #[test]
@@ -2584,7 +2584,7 @@ children = ["preedit", "flow"]
                 .unwrap();
         assert_eq!(c.flow_backspace_restore_delay_ms, 0);
         let c: Config = toml::from_str("flow_backspace_restore = false").unwrap();
-        assert_eq!(c.flow_backspace_restore_delay_ms, 0);
+        assert_eq!(c.flow_backspace_restore_delay_ms, 1);
     }
 
     /// The old mode names are gone for good: an old file resets the mode to

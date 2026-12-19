@@ -366,14 +366,14 @@ thì sửa, lệch thì bỏ, cả hai đều ghi nhật ký.
 
 Phím chèn, echo, lệnh xoá và commit đều tới được ứng dụng qua relay, nhưng kênh commit và sự kiện
 phím có thể tới lệch thứ tự. Hai luật làm thứ tự an toàn theo thiết kế. Thứ nhất, commit viết lại
-được giữ lại ECHO_APPLY_GRACE_MS (60 ms) sau khi echo cuối của cụm được chuyển tiếp, và nhịp vòng
+được giữ lại ECHO_APPLY_GRACE_MS (20 ms) sau khi echo cuối của cụm được chuyển tiếp, và nhịp vòng
 chính phát nó; một lần chốt cưỡng bức khi đổi focus bỏ qua hạn này. Thứ hai, phím kết thúc từ đi
 trong chính commit giữ lại đó. Một phím kết thúc chuyển tiếp chạy trước các phím Backspace và lệnh
 xoá ăn mất nó; echo của phím kết thúc chèn không bao giờ quay lại qua đường ibus của relay và để
 lại echo di chuyển ma làm hoãn các commit sau tới khi có dấu cách tiếp theo.
 
 Hiển thị theo từng phím của Flow dùng cùng cách giữ lại. Phần chênh lệch của mỗi phím (lệnh xoá chèn
-cộng một commit giữ lại cho mỗi cụm đang bay) được phát flow_per_key_delay_ms (mặc định 20) sau
+cộng một commit giữ lại cho mỗi cụm đang bay) được phát flow_per_key_delay_ms (mặc định 5) sau
 phím cuối, nên dấu hiện theo từng phím thay vì đợi hết từ; Backspace chốt cụm đó trước. Đường gộp
 thí nghiệm (flow_atomic_rewrite, mặc định tắt) viết lại bằng một lệnh xoá giao thức cộng một commit
 trong cùng lần phát, nên nó không được chung khung với bất kỳ commit nào của bộ gõ. Một cụm đã chốt
@@ -685,7 +685,7 @@ Một lần Backspace trên từ đã chốt theo dõi lại màn hình đã ng�
 dấu sau vẫn sửa được từ. Một phím đã gỡ dấu (chào + f cho chaof) được wrapper xử lý theo cài đặt
 Backspace của người dùng giống hệt các chế độ inline: ToneFirst, UnikeyWalk và WholeCharRestore bật
 lại phím đó và dấu trở lại; WholeChar xóa một ký tự đang hiện. Lần sửa màn hình được hoãn theo
-flow_backspace_restore_delay_ms (mặc định 5 ms; 0 nghĩa là lần đánh thức đầu của vòng chính):
+flow_backspace_restore_delay_ms (mặc định 1 ms; 0 nghĩa là lần đánh thức đầu của vòng chính):
 Backspace của chính người dùng xóa, và bộ gõ viết lại vùng đó từ vòng chính. Không thể phát lần sửa
 cùng với phím vì phím chèn trong lúc xử lý phím không bao giờ tới ứng dụng; server báo lúc nhả
 Backspace (note_backspace_released) và nhịp chỉ chạy khi phím đã nhả, có dự phòng nếu mất tín hiệu

@@ -91,7 +91,7 @@ mark (chào + s gives cháo), and a mark comes off without a letter with the rem
 ### Per-key marks in Flow
 
 Always on (the switch is gone): ee shows ê the moment it lands instead of holding raw keys until the
-word ends; the pacing value is on the Tuning page (default 20 ms). A click or a focus change never
+word ends; the pacing value is on the Tuning page (default 5 ms). A click or a focus change never
 loses the half-typed word. The preedit commits what it shows, including a shorthand fix like ddc →
 đc.
 

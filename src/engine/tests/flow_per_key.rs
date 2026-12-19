@@ -114,7 +114,7 @@ fn per_key_delay_clamps_out_of_range_values() {
     assert_eq!(e.per_key_delay(), Duration::from_millis(500));
     assert_eq!(
         Engine::new(Method::Telex, Mode::Flow).per_key_delay(),
-        Duration::from_millis(0),
+        Duration::from_millis(5),
         "the engine default follows the config default"
     );
 }
