@@ -64,9 +64,10 @@ pub enum Mode {
     /// surrounding-text report the engine also verifies the report and
     /// repairs drift. The removed NonPreedit mode shared this arm.
     Surrounding,
-    /// Raw keys are forwarded while typing; the latin tail is erased with
-    /// real Backspaces at word end and the Vietnamese word is committed.
-    /// The removed Turbo mode (this without the app-autofill hold-back)
+    /// Typed keys coalesce into one short-lived batch, landed after
+    /// `flow_per_key_delay_ms`; a mark change rewrites the tail with injected
+    /// Backspaces, or one protocol delete plus a commit when the atomic
+    /// switch is on. The removed Turbo mode (this without the app-autofill hold-back)
     /// shared this arm, the removed Select mode (whose Shift+Left
     /// select-and-erase became this Backspace erase) too, and the removed
     /// SmoothForward mode (the same contract on the ordered forward
@@ -186,7 +187,7 @@ struct RuleCache {
     mode: Option<Mode>,
 }
 
-/// Experimental `retone_committed`: a tone key typed at the end of a committed
+/// `retone_committed`: a tone key typed at the end of a committed
 /// word, out with the application as plain text until its report proves where
 /// it landed (see `retone`).
 struct PendingRetone {
@@ -336,6 +337,19 @@ pub struct Engine {
     park_reported: bool,
     park_lost: bool,
     park_echo_lost: bool,
+    /// What the screen tail should be once the parked batch's injected
+    /// Backspaces have landed. `Some` while the batch carries deletes; a
+    /// report ending with it confirms the deletes applied and lets the
+    /// commit go out before the echo-apply grace expires.
+    pub(crate) park_after_delete: Option<String>,
+    /// A report already showed the parked batch's deletes applied.
+    pub(crate) park_applied: bool,
+    /// The fallback wait after the parked batch's last injected echo; the
+    /// commit must not go out before this unless `park_applied` is set.
+    pub(crate) park_grace_until: Option<Instant>,
+    /// When the last injected-backspace echo was forwarded. Drives the
+    /// server's guard for commits emitted outside a tick.
+    last_echo_at: Option<Instant>,
     /// The parked correction above came from a Backspace that took a tone key
     /// back, so a second press is one more character off that word (the
     /// undone-mark correction is not: there a repeat means deleting).
@@ -361,9 +375,16 @@ pub struct Engine {
     auto_restore: bool,
     /// Which rare onsets count as Vietnamese: z and p, f, j and w, or none.
     extended_onsets: ExtendedOnsetsConfig,
-    /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
+    /// `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
+    /// Experimental `flow_report_wait`: Flow waits for the client's report
+    /// to confirm the injected deletes landed, with the echo grace as the
+    /// fallback; off restores the immediate commit.
+    flow_report_wait: bool,
+    /// Experimental `forward_report_delete`: ForwardBackspace takes the
+    /// protocol delete when the report describes our own word.
+    forward_report_delete: bool,
     em_dash: bool,
     auto_capitalize: bool,
     double_space_period: bool,
@@ -388,7 +409,7 @@ pub struct Engine {
     /// Experimental: navigation-key behavior while a preedit commit is
     /// pending (the server reads this per keystroke).
     nav_key_while_preedit: NavKeyWhilePreedit,
-    /// Experimental `retone_committed`: a tone key repairs the committed word
+    /// `retone_committed`: a tone key repairs the committed word
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
@@ -567,7 +588,7 @@ pub struct Engine {
     /// is too noisy to learn from.
     burst_start: Option<Instant>,
     burst_count: u32,
-    /// Suggestion strip (experimental `suggest_words`): a candidate list is
+    /// Suggestion strip (`suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
     suggest_open: bool,
@@ -601,9 +622,9 @@ pub struct Engine {
     dodge_inline_autocomplete: bool,
     /// Which address-bar fix runs under that switch (see `AutocompleteFix`).
     autocomplete_fix: AutocompleteFix,
-    /// Pick learning, baked with `suggest_words` under the experimental
-    /// gate — picks land in the config dir's TSV files and buy an in-band
-    /// bonus only while that is on.
+    /// Pick learning, baked with `suggest_words` — picks land in the
+    /// config dir's TSV files and buy an in-band bonus only while that is
+    /// on.
     suggest_learn: bool,
     /// The pick files' home: the config dir, set at every config apply;
     /// tests point it at a tempdir so behavioral data never touches the
@@ -721,7 +742,7 @@ impl Engine {
     /// Backspaces the engine injects while that key is still being handled
     /// never reach the application (measured: 3 injected presses, no echo,
     /// only the commit landed), so the rewrite must wait until the physical
-    /// key is long gone. Also the engine-side default of the config knob.
+    /// key is long gone.
     pub const DEFERRED_FIX_MS: u64 = 150;
     /// How long a report that shows less of our word than we believe may
     /// still be a report written before our own flush landed. The echo window
@@ -755,7 +776,9 @@ impl Engine {
             app_rules: Vec::new(),
             auto_restore: true,
             extended_onsets: ExtendedOnsetsConfig::Off,
-            flow_atomic_rewrite: false,
+            flow_atomic_rewrite: true,
+            flow_report_wait: false,
+            forward_report_delete: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
@@ -797,6 +820,10 @@ impl Engine {
             park_reported: false,
             park_lost: false,
             park_echo_lost: false,
+            park_after_delete: None,
+            park_applied: false,
+            park_grace_until: None,
+            last_echo_at: None,
             fix_from_tone_key: false,
             park_spans_word: false,
             in_flight_batch: None,
@@ -829,19 +856,20 @@ impl Engine {
             capitalize_next: false,
             sentence_end: false,
             cap_word: false,
-            backspace_interval_ms: 5,
-            post_delay_ms: 10,
-            echo_apply_grace_ms: 60,
-            key_delete_grace_ms: 15,
-            focus_bounce_ms: 100,
+            backspace_interval_ms: 1,
+            post_delay_ms: 0,
+            echo_apply_grace_ms: 10,
+            key_delete_grace_ms: 10,
+            focus_bounce_ms: 10,
             forward_repeat_delete: true,
-            marker_wait_ms: 10,
+            marker_wait_ms: 5,
             echo_stale_enabled: false,
-            echo_stale_ms: Self::DEFAULT_ECHO_STALE_MS,
+            echo_stale_ms: crate::config::Config::default().echo_stale_ms,
             idle_commit_enabled: false,
-            idle_commit_ms: 700,
+            idle_commit_ms: 300,
             flow_per_key_delay_ms: crate::config::Config::default().flow_per_key_delay_ms,
-            flow_backspace_restore_delay_ms: Self::DEFERRED_FIX_MS,
+            flow_backspace_restore_delay_ms: crate::config::Config::default()
+                .flow_backspace_restore_delay_ms,
             landed_region: String::new(),
             region_plain: false,
             deferred_fix: None,
@@ -939,14 +967,16 @@ impl Engine {
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
         self.extended_onsets = config.extended_onsets;
-        self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
+        self.flow_atomic_rewrite = config.flow_atomic_rewrite;
+        self.set_flow_report_wait(experimental && config.flow_report_wait);
+        self.forward_report_delete = experimental && config.forward_report_delete;
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
         self.macro_enabled = config.macro_enabled;
         self.capitalize_macro = config.capitalize_macro;
         self.macro_in_off_mode = config.macro_in_off_mode;
-        self.macro_expand_valid_words = experimental && config.macro_expand_valid_words;
+        self.macro_expand_valid_words = config.macro_expand_valid_words;
         self.x11_delete_without_report = config.x11_delete_without_report;
         self.preedit_for_xim = config.preedit_for_xim;
         // The caret choice applies like every config value; a saved
@@ -967,31 +997,11 @@ impl Engine {
         // the strip's compounds and n-grams; `None` keeps it legacy-only.
         self.model = crate::predict::locate_shared();
         self.wrapper.set_abbreviations(config.abbreviations);
-        // Experimental master gate: the keep stays off while the gate is
-        // closed, whatever the row says (same bake-in as the other
-        // experimental features).
-        self.wrapper
-            .set_keep_repeats_raw(experimental && config.keep_repeats_raw);
-        // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
-        // closed means the strip stays off, whatever the saved switch says.
-        self.suggest_words = experimental && config.suggest_words;
-        // The language picker rides the same gate: a closed gate keeps the
-        // shipped both-languages list.
-        self.suggest_language = if experimental {
-            config.suggest_language
-        } else {
-            crate::config::SuggestLanguageConfig::Both
-        };
-        self.retone = if experimental {
-            config.retone_committed
-        } else {
-            crate::config::RetoneMode::Off
-        };
-        self.retone_scope = if experimental {
-            config.retone_scope
-        } else {
-            crate::config::RetoneScope::WordEnd
-        };
+        self.wrapper.set_keep_repeats_raw(config.keep_repeats_raw);
+        self.suggest_words = config.suggest_words;
+        self.suggest_language = config.suggest_language;
+        self.retone = config.retone_committed;
+        self.retone_scope = config.retone_scope;
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -1236,6 +1246,13 @@ impl Engine {
                 self.burst_start = Some(Instant::now());
                 self.burst_count = 0;
             }
+            if self.flow_report_wait {
+                self.last_echo_at = None;
+                if self.per_key_park.is_some() {
+                    self.park_applied = false;
+                    self.park_grace_until = None;
+                }
+            }
             self.pending_injected += n;
             self.burst_count += n;
             self.last_inject = Some(Instant::now());
@@ -1271,6 +1288,12 @@ impl Engine {
                     ));
                     self.pending_injected = 0;
                     self.last_inject = None;
+                    if self.flow_report_wait {
+                        self.last_echo_at = None;
+                        if self.per_key_park.is_some() {
+                            self.park_grace_until = None;
+                        }
+                    }
                     // The echo never came: not a calm rewrite, and the lag
                     // was not measurable — start over rather than learn.
                     self.burst_start = None;
@@ -1331,6 +1354,13 @@ impl Engine {
                     self.burst_count = 0;
                 }
             }
+            if self.flow_report_wait {
+                self.last_echo_at = Some(Instant::now());
+                if self.pending_injected == 0 && self.per_key_park.is_some() {
+                    let grace = Duration::from_millis(self.echo_apply_grace_ms());
+                    self.park_grace_until = Some(Instant::now() + grace);
+                }
+            }
             true
         } else {
             false
@@ -1340,6 +1370,28 @@ impl Engine {
     /// Injected backspace echoes still expected to come back.
     pub fn pending_echoes(&self) -> bool {
         self.pending_injected > 0
+    }
+
+    /// How many injected-backspace echoes are still owed.
+    pub fn pending_echo_count(&self) -> u32 {
+        self.pending_injected
+    }
+
+    /// Whether the experimental Flow report wait is active for this word.
+    pub fn flow_report_wait(&self) -> bool {
+        self.flow_report_wait
+    }
+
+    /// How much of the echo-apply grace remains after the last forwarded
+    /// echo. `None` while echoes are still pending or once the grace is over.
+    pub fn echo_grace_remaining(&self) -> Option<Duration> {
+        if !self.flow_report_wait || self.pending_injected > 0 {
+            return None;
+        }
+        let at = self.last_echo_at?;
+        let grace = Duration::from_millis(self.echo_apply_grace_ms());
+        let elapsed = at.elapsed();
+        (elapsed < grace).then(|| grace - elapsed)
     }
 
     /// Queue `text` to be committed only after `n` more injected-backspace
@@ -1404,6 +1456,10 @@ impl Engine {
         // contradicts.
         if !(self.per_key_park.is_some() && self.park_echo_lost) {
             if let Some((_, text)) = self.per_key_park.take() {
+                self.park_after_delete = None;
+                self.park_applied = false;
+                self.park_grace_until = None;
+                self.last_echo_at = None;
                 debug_log::log(&format!(
                     "buf commit=defer len={} how=per_key forced=1",
                     text.chars().count()
@@ -1488,6 +1544,9 @@ impl Engine {
     /// screen the batch was counted from, and the next report resyncs.
     fn drop_lost_park(&mut self) {
         let (_, text) = self.per_key_park.take().unwrap();
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
         debug_log::log(&format!(
             "buf flush=per_key ok=0 why=deletes_lost len={}",
             text.chars().count()
@@ -1506,20 +1565,21 @@ impl Engine {
         self.park_reported = false;
         self.park_lost = false;
         self.park_echo_lost = false;
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
     }
 
     /// The per-key batch's parked commit, past its deadline. Emitted as
-    /// `CommitNow`: the deferral counter counts this batch's own deletes,
-    /// whose echoes have long been forwarded.
+    /// `CommitNow` once a client report confirms the deletes landed, or
+    /// after the echo-apply grace expires when no report arrives: echoes
+    /// only prove the keys reached IBus, not that the application applied
+    /// them before a D-Bus commit overtakes the last one (owner's `chàao`).
     fn take_due_per_key_commit(&mut self) -> Option<Action> {
         let now = Instant::now();
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
-                // The deadline is a timer, and the timer cannot know whether
-                // the batch's Backspaces reached the screen. Echoes still
-                // owed mean they may not have (X11: the commit overtook the
-                // keys and typed `chaà` for `chào`); the wait is bounded by
-                // the stale pass, which rules lost echoes lost.
+                // Executed after the grace has already elapsed.
                 if self.pending_injected > 0 {
                     return None;
                 }
@@ -1530,7 +1590,24 @@ impl Engine {
                     self.drop_lost_park();
                     return None;
                 }
+                if self.flow_report_wait && self.park_after_delete.is_some() && !self.park_applied {
+                    if let Some(until) = self.park_grace_until {
+                        if now < until {
+                            return None;
+                        }
+                    }
+                }
+                let had_deletes = self.flow_report_wait && self.park_after_delete.is_some();
                 let (_, text) = self.per_key_park.take().unwrap();
+                self.park_after_delete = None;
+                self.park_applied = false;
+                self.park_grace_until = None;
+                // A report-confirmed commit goes out before the grace and
+                // the server's CommitNow guard must let it through; the
+                // fallback path has already waited the grace out.
+                if had_deletes {
+                    self.last_echo_at = None;
+                }
                 debug_log::log_text(&format!("buf flush=per_key text={:?}", text));
                 self.in_flight_batch = Some((Instant::now(), text.clone()));
                 Some(Action::CommitNow(text))
@@ -1862,6 +1939,18 @@ impl Engine {
         mode
     }
 
+    /// Set the report-wait flag and drop any evidence from the old route so
+    /// toggling it mid-word cannot hold or release a commit on stale state.
+    fn set_flow_report_wait(&mut self, on: bool) {
+        self.flow_report_wait = on;
+        if !on {
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
+            self.last_echo_at = None;
+        }
+    }
+
     /// Lay the focused rule's overrides over the global config and put the
     /// result in force. One pass per rule change — the wrapper, the flags and
     /// the parser's settings all come from the same overlaid config, so a
@@ -1886,33 +1975,32 @@ impl Engine {
             }
         };
         self.wrapper
-            .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
+            .set_keep_repeats_raw(effective.keep_repeats_raw);
         self.auto_restore = effective.auto_correct;
         self.extended_onsets = effective.extended_onsets;
-        self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
+        self.flow_atomic_rewrite = effective.flow_atomic_rewrite;
+        self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
+        self.forward_report_delete =
+            gated("forward_report_delete", effective.forward_report_delete);
+        if !self.flow_report_wait {
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
+            self.last_echo_at = None;
+        }
         self.em_dash = effective.em_dash;
         self.auto_capitalize = effective.auto_capitalize;
         self.double_space_period = effective.double_space_period;
         self.macro_enabled = effective.macro_enabled;
         self.capitalize_macro = effective.capitalize_macro;
         self.macro_in_off_mode = effective.macro_in_off_mode;
-        self.macro_expand_valid_words = gated(
-            "macro_expand_valid_words",
-            effective.macro_expand_valid_words,
-        );
+        self.macro_expand_valid_words = effective.macro_expand_valid_words;
         self.preedit_for_xim = effective.preedit_for_xim;
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
-        self.suggest_words = gated("suggest_words", effective.suggest_words);
-        self.suggest_language = if experimental {
-            effective.suggest_language
-        } else {
-            crate::config::SuggestLanguageConfig::Both
-        };
+        self.suggest_words = effective.suggest_words;
+        self.suggest_language = effective.suggest_language;
         self.retone = effective.retone_committed;
-        if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
-            self.retone = crate::config::RetoneMode::Off;
-        }
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();
@@ -2289,8 +2377,30 @@ impl Engine {
     /// Any key went up. `keep_repeats_raw` tells a held key from a deliberate
     /// double press with this, not with a stopwatch: an autorepeat arrives as
     /// a press with no release in between.
-    pub fn note_key_released(&mut self) {
-        self.wrapper.note_key_released();
+    pub fn note_key_released(&mut self) -> Vec<Action> {
+        if !self.wrapper.note_key_released() {
+            return Vec::new();
+        }
+        self.finish_deferred_double()
+    }
+
+    /// Test-only: a human key release without the injected-echo guard's
+    /// wall-clock delay.
+    #[cfg(test)]
+    pub fn note_human_key_released(&mut self) -> Vec<Action> {
+        self.wrapper.note_human_key_released();
+        self.finish_deferred_double()
+    }
+
+    /// A Flow same-letter press held raw until key-up: the tap composes now,
+    /// and a hold lands its raw trail (the delete happens after the key is up,
+    /// so the compositor's repeat is not cut).
+    fn finish_deferred_double(&mut self) -> Vec<Action> {
+        let Some(want) = self.wrapper.finish_deferred_double() else {
+            return Vec::new();
+        };
+        debug_log::log("buf exp=double released=1");
+        self.per_key_coalesce(want)
     }
 
     /// The Backspace was forwarded: the application's buffer lost its last
@@ -2589,8 +2699,19 @@ impl Engine {
     pub fn reset(&mut self) -> Vec<Action> {
         // Decide before hiding: a visible preedit must be committed even when
         // a capability flip resolves the mode to non-preedit now.
-        let commit_preedit = self.preedit_visible || self.effective_mode() == Mode::Preedit;
-        let pending = self.wrapper.output().to_string();
+        let mode = self.effective_mode();
+        let commit_preedit = self.preedit_visible || mode == Mode::Preedit;
+        // A Flow Backspace correction is still waiting for its delay: the
+        // editing key ends the word now, so the corrected form is the word
+        // to finish, not the pre-correction text on screen.
+        let pending = if mode == Mode::Flow {
+            self.deferred_fix
+                .take()
+                .map(|(_, fix)| fix)
+                .unwrap_or_else(|| self.wrapper.output().to_string())
+        } else {
+            self.wrapper.output().to_string()
+        };
         debug_log::log(&format!(
             "ctx reset preedit={} pending={} commit_preedit={commit_preedit}",
             self.preedit_visible,
@@ -2630,7 +2751,6 @@ impl Engine {
             // would have given the keys back: `yes` then Enter stayed `ýe`.
             // The word end answers the same question here, and a word that
             // needs no rewrite emits nothing.
-            let mode = self.effective_mode();
             if mode != Mode::Off {
                 let keys = crate::bamboo_wrapper::WordKeys {
                     raw: self.wrapper.raw().to_string(),
@@ -2638,13 +2758,21 @@ impl Engine {
                 };
                 let valid = self.wrapper.is_valid();
                 let valid_prefix = self.wrapper.is_valid_prefix();
-                let candidate = if self.emoji_word {
-                    CandidateEnd::Word
+                let mut finished = if mode == Mode::Flow {
+                    // Flow has already written the word through its per-key
+                    // batch; ending on an editing key goes through the same
+                    // coalesce as a space, without the terminator, so a
+                    // pending correction or auto-restore rewrites the screen
+                    // instead of appending the word a second time.
+                    self.on_finish_uinput(mode, pending.clone(), keys, valid, valid_prefix, None)
                 } else {
-                    CandidateEnd::None
+                    let candidate = if self.emoji_word {
+                        CandidateEnd::Word
+                    } else {
+                        CandidateEnd::None
+                    };
+                    self.on_finish(mode, pending.clone(), keys, valid, valid_prefix, candidate)
                 };
-                let mut finished =
-                    self.on_finish(mode, pending.clone(), keys, valid, valid_prefix, candidate);
                 finished.retain(|a| !matches!(a, Action::Forward));
                 actions.extend(finished);
             }
@@ -3521,9 +3649,18 @@ impl Engine {
             );
         }
         if let Some((deadline, _)) = &self.per_key_park {
+            let mut due = *deadline;
+            if self.flow_report_wait
+                && self.pending_injected == 0
+                && !self.park_applied
+                && self.park_after_delete.is_some()
+            {
+                if let Some(until) = self.park_grace_until {
+                    due = due.max(until);
+                }
+            }
             deadlines.push(
-                deadline
-                    .saturating_duration_since(Instant::now())
+                due.saturating_duration_since(Instant::now())
                     .as_millis()
                     .max(1) as u64,
             );

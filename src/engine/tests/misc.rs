@@ -387,6 +387,8 @@ fn a_parked_insert_waits_for_its_deletes() {
     let mut e = engine(
         Mode::Flow,
         Config {
+            experimental_features: true,
+            flow_report_wait: true,
             flow_per_key_delay_ms: 0,
             ..Config::default()
         },
@@ -412,8 +414,13 @@ fn a_parked_insert_waits_for_its_deletes() {
         None,
         "the insert must not overtake its deletes"
     );
-    // The echoes come back: the insert goes out, the healthy path unchanged.
+    // The echoes come back: without a report the insert waits the
+    // echo-apply grace before it goes out.
     assert!(e.take_injected_echo() && e.take_injected_echo());
+    assert_eq!(e.take_due_per_key_commit(), None);
+    if let Some(until) = e.park_grace_until.as_mut() {
+        *until = Instant::now() - Duration::from_millis(1);
+    }
     assert_eq!(
         e.take_due_per_key_commit(),
         Some(Action::CommitNow("ào".into()))

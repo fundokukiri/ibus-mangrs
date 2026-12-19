@@ -101,6 +101,7 @@ fn keys_during_a_burst_replay_in_order_after_it() {
     // The burst completes when the parked insert lands: the pass delivers
     // "đ" and the buffer replays in one sweep, in order.
     std::thread::sleep(e.per_key_delay() + Duration::from_millis(20));
+    expire_per_key_grace(&mut e);
     burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     assert!(buffer.keys.is_empty(), "the buffer cleared");
     assert_eq!(
@@ -113,6 +114,7 @@ fn keys_during_a_burst_replay_in_order_after_it() {
     // The final insert lands on the next pass: the word is complete and
     // the replay armed no new batch (u, o, c were plain appends).
     std::thread::sleep(e.per_key_delay() + Duration::from_millis(20));
+    expire_per_key_grace(&mut e);
     burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
     assert!(
         !e.has_deferred(),
@@ -309,5 +311,134 @@ fn idle_typing_never_buffers() {
         3,
         "each key processed at once: {:?}",
         member_names(&out)
+    );
+}
+
+#[test]
+fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
+    // Enter after `chaoff` + Backspace ends a Flow word while the deferred
+    // mark restore is still pending. The reset turns that into a parked
+    // rewrite; the Enter key must wait behind its echoes and commit instead
+    // of reaching the application before the corrected word.
+    let (mut injection, ops) = recorded_injection();
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.apply_config(&crate::config::Config {
+        mode: Mode::Flow.into(),
+        flow_per_key_delay_ms: 0,
+        flow_backspace_restore_delay_ms: 150,
+        backspace_tone: crate::config::BackspaceToneConfig::WholeCharRestore,
+        ..crate::config::Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(32); // CAP_SURROUNDING_TEXT
+    e.set_uinput_available(true);
+    let mut burst = BurstWatch::default();
+    let mut buffer = BurstBuffer::default();
+    let mut out = Vec::new();
+
+    for c in "chaoff".chars() {
+        assert!(press_key(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            c as u32,
+            30,
+            &mut out
+        ));
+        while e.pending_echoes() {
+            assert!(!press_key(
+                &mut e,
+                &mut injection,
+                &mut burst,
+                &mut buffer,
+                keymap::BACKSPACE,
+                14,
+                &mut out
+            ));
+        }
+        expire_per_key_grace(&mut e);
+        burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
+    }
+    assert!(
+        !e.has_deferred(),
+        "the word landed before the Backspace: buffer={:?} out={:?} pending_echoes={} park={:?} burst={}",
+        buffer.keys,
+        member_names(&out),
+        e.pending_echoes(),
+        e.per_key_park.as_ref().map(|(_, t)| t.clone()),
+        burst.in_flight()
+    );
+
+    assert!(
+        !press_key(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            keymap::BACKSPACE,
+            14,
+            &mut out
+        ),
+        "the Backspace deletes the last letter"
+    );
+    e.note_backspace_released();
+    assert!(e.deferred_fix.is_some(), "the mark restore is waiting");
+
+    ops.lock().unwrap().clear();
+    out.clear();
+    assert!(
+        press_key(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            keymap::RETURN,
+            28,
+            &mut out
+        ),
+        "the editing key is held behind the rewrite"
+    );
+    assert_eq!(
+        buffer.keys,
+        vec![(keymap::RETURN, 28, 0)],
+        "Enter waits in the burst buffer"
+    );
+    assert_eq!(burst.expected_echoes(), 2, "the reset's two deletes arm");
+    assert_eq!(*ops.lock().unwrap(), vec![RecordedOp::Backspaces(2)]);
+    assert!(
+        member_names(&out).iter().all(|m| m != "ForwardKeyEvent"),
+        "Enter must not reach the wire yet: {:?}",
+        member_names(&out)
+    );
+
+    // Both injected Backspaces echo back; the next pass lands the parked
+    // correction and only then replays Enter as a forwarded key.
+    for _ in 0..2 {
+        assert!(!press_key(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            keymap::BACKSPACE,
+            14,
+            &mut out
+        ));
+    }
+    expire_per_key_grace(&mut e);
+    burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
+    assert!(buffer.keys.is_empty(), "Enter replayed after the rewrite");
+    let members = member_names(&out);
+    let commit_at = members
+        .iter()
+        .position(|m| m == "CommitText")
+        .expect("the corrected suffix lands");
+    let forward_at = members
+        .iter()
+        .position(|m| m == "ForwardKeyEvent")
+        .expect("Enter is forwarded after it");
+    assert!(
+        commit_at < forward_at,
+        "commit stays ahead of Enter: {members:?}"
     );
 }

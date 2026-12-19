@@ -398,6 +398,10 @@ impl App {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;
             }
+            if let Some(at) = self.e.park_grace_until.as_mut() {
+                *at = Instant::now() - Duration::from_millis(1);
+                pending = true;
+            }
             if let Some((at, _)) = self.e.deferred_fix.as_mut() {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;
@@ -438,6 +442,15 @@ impl App {
     }
 
     fn key(&mut self, key: Key) {
+        self.key_event(key, true);
+    }
+
+    /// A repeated press of a held key: no release event between presses.
+    fn key_held(&mut self, key: Key) {
+        self.key_event(key, false);
+    }
+
+    fn key_event(&mut self, key: Key, release: bool) {
         self.log.clear();
         match key {
             Key::Char(c) => {
@@ -476,6 +489,11 @@ impl App {
                     self.e.note_enter();
                 }
                 self.emit(&actions);
+                // The server holds an editing key while the reset's rewrite
+                // is still parked; the tick settles it before the key lands.
+                if self.e.has_deferred() {
+                    self.settle();
+                }
                 match key {
                     Key::Enter => self.insert("\n"),
                     Key::Tab => self.insert("\t"),
@@ -492,7 +510,10 @@ impl App {
                 }
             }
         }
-        self.e.note_key_released();
+        if release {
+            let actions = self.e.note_human_key_released();
+            self.emit(&actions);
+        }
         self.report();
     }
 }
@@ -789,8 +810,9 @@ fn an_english_word_shows_its_keys_while_typing() {
 fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
     // The core contract: the auto-restore must never turn a Vietnamese word
     // into its raw keys. Rows also pin what must NOT change with it: a valid
-    // word English typing also produces (`list` -> `lít`) and the doubled-key
-    // undo convention (`pussh` -> `push`, `caaujj` -> `câuj`).
+    // word English typing also produces (`list` -> `lít`); a doubled tone key
+    // that leaves a mark shows the raw keys (`caaujj`), while one that drops
+    // the mark still loses its key (`pussh` -> `push`).
     for (keys, want) in [
         ("chaof ", "chào "),
         ("hoaf ", "hòa "),
@@ -809,7 +831,7 @@ fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
         ("test ", "tét "),
         ("most ", "mót "),
         ("pussh ", "push "),
-        ("caaujj ", "câuj "),
+        ("caaujj ", "caaujj "),
         ("raww ", "raw "),
     ] {
         for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
@@ -1734,12 +1756,16 @@ mod auto_capitalize;
 mod backspace_models;
 mod cancelled_mark_literal_tail;
 mod double_space;
+mod doubled_tone_key_raw;
 mod em_dash;
 mod english_word_end;
 mod extended_finals;
+mod flow_atomic_first_word;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
+mod flow_reset_pending;
 mod held_keys;
+mod keep_repeats_flow;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_digit_types_a_letter;
 mod restored_word_word_end;

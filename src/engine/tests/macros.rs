@@ -41,12 +41,13 @@ fn macro_on_valid_word_is_opt_in() {
             .set_entries([("cam".to_string(), "cảm ơn".to_string())].into_iter());
         assert_eq!(type_replay(&mut e, "cam "), "cam ", "{mode:?}");
     }
-    // Opt in (`macro_expand_valid_words`): the same key expands.
+    // Opt in (`macro_expand_valid_words`): the same key expands, with the
+    // experimental gate closed — it is a normal setting now.
     for mode in [Mode::Preedit, Mode::Surrounding] {
         let mut e = engine(
             mode,
             Config {
-                experimental_features: true,
+                experimental_features: false,
                 macro_expand_valid_words: true,
                 ..Config::default()
             },
@@ -58,13 +59,13 @@ fn macro_on_valid_word_is_opt_in() {
 }
 
 #[test]
-fn experimental_gate_forces_every_feature_off() {
-    // Every switch on, master gate closed: the engine must behave exactly
-    // like the defaults — the saved switches and values stay in the file
-    // but apply nothing.
+fn the_experimental_gate_leaves_the_shorthand_switch_alone() {
+    // The shorthand priority left the gate: with the gate closed its saved
+    // switch still expands, and the parked-echo wait stays its own setting.
     let mut e = engine(
         Mode::Surrounding,
         Config {
+            experimental_features: false,
             macro_expand_valid_words: true,
             echo_stale_enabled: true,
             echo_stale_ms: 400,
@@ -73,25 +74,8 @@ fn experimental_gate_forces_every_feature_off() {
     );
     e.macros
         .set_entries([("cam".to_string(), "cảm ơn".to_string())].into_iter());
-    assert_eq!(type_replay(&mut e, "cam "), "cam ", "macro must not expand");
-    assert_eq!(
-        type_replay(&mut e, "`vieejt` "),
-        "`việt` ",
-        "no extra bypass"
-    );
-    // The parked-echo wait is a plain setting since it left the gate: the
-    // closed gate does not touch it.
+    assert_eq!(type_replay(&mut e, "cam "), "cảm ơn ");
     assert_eq!(e.echo_stale(), Duration::from_millis(400), "the saved wait");
-    assert!(!e.macro_expand_valid_words);
-    // Gate open: the same switches apply again.
-    let mut e = engine(
-        Mode::Surrounding,
-        Config {
-            experimental_features: true,
-            macro_expand_valid_words: true,
-            ..Config::default()
-        },
-    );
     assert!(e.macro_expand_valid_words);
     assert_eq!(type_replay(&mut e, "`vieejt` "), "`việt` ", "composition");
 }

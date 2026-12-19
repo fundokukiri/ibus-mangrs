@@ -14,6 +14,7 @@ mod support;
 use support::*;
 
 mod burst_replay;
+mod commit_now_guard;
 mod emoji_picker;
 mod focus_bounce;
 mod hotkeys;

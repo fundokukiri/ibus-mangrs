@@ -288,7 +288,7 @@ fn a_browser_reporting_another_widget_deletes_with_real_keys() {
         "the report describes no word of ours"
     );
     // Every mark key pays the parked-commit grace, so this context gets the
-    // short one instead of the word-end 60 ms.
+    // short one instead of the general word-end grace.
     assert_eq!(
         e.echo_apply_grace_ms(),
         Config::default().key_delete_grace_ms

@@ -46,7 +46,7 @@ name = "MăngRS"
 debugging = "Debugging"
 typing = "General"
 tone = "Tones & spelling"
-macros = "Shorthand"
+macros = "Shorthand & Suggestions"
 emoji = "Emoji"
 rules = "Apps"
 panel = "Panel menu"
@@ -268,13 +268,18 @@ subtitle = "After . ! ? and Enter"
 title = "Two spaces become a period"
 subtitle = "Saves typing a period yourself"
 
-[rows.flow_atomic_rewrite]
-title = "No flicker when a mark changes (Flow)"
-subtitle = "Word appears correct, nothing deleted"
+[rows.flow_report_wait]
+title = "Wait for the app to delete (Flow)"
+subtitle = "Waits for deletes to land; off is old"
+
+[rows.forward_report_delete]
+title = "Forward deletes by protocol"
+subtitle = "Uses it when the app reports our word"
 
 [rows.keep_repeats_raw]
 title = "Held keys repeat like a keyboard"
 subtitle = "hold o → oooo, not ô"
+
 [rows.retone_committed]
 title = "Fix the mark of a typed word"
 
@@ -307,10 +312,6 @@ subtitle = "Favors the words you picked"
 title = "Clear learned data"
 subtitle = "Learning starts over"
 button = "Clear"
-
-[rows.adaptive_wait]
-title = "Adaptive mode"
-subtitle = "A slow machine adds a little wait"
 
 [rows.preferred_backend]
 title = "Key injection"
@@ -466,7 +467,7 @@ tooltip = "Display mode of the new rule"
 tooltip = "Drag to reorder rules"
 
 [groups.macros]
-title = "Shorthand"
+title = "Shorthand &amp; Suggestions"
 
 [rows.rule_menu]
 tooltip = "Actions for this rule"
@@ -562,6 +563,15 @@ title = "Mark and caret timing"
 title = "Virtual-key timing"
 description = "Applies only to Flow. Values are in milliseconds."
 
+[groups.macros.suggest]
+title = "Suggestions"
+
+[groups.tune.retone]
+title = "Fix a typed mark"
+
+[groups.tune.repeat]
+title = "Key repeat"
+
 [groups.tune.nhip]
 title = "Key pace"
 description = "Wait times of all four modes, in milliseconds. P: Preedit · S: Surrounding · F: Flow · FB: ForwardBackspace."
@@ -594,14 +604,6 @@ effect = "Effect"
 [groups.tune.channel]
 title = "How text reaches the app"
 
-[groups.tune.held]
-title = "Held Backspace"
-description = "A terminal or Firefox drops the repeat presses of a held Backspace. With this off, holding Backspace deletes only one character."
-
-[rows.forward_repeat]
-title = "Send the repeat of a held Backspace"
-subtitle = "For terminals and Firefox"
-
 [groups.tune.xim]
 title = "X11/XIM compatibility"
 description = "For X11 apps and XIM apps (Java/JetBrains)."
@@ -611,10 +613,6 @@ title = "Tones &amp; shorthand"
 
 [groups.experimental.tuning]
 title = "Key insertion"
-
-[groups.tune.adaptive]
-title = "Adaptive mode"
-description = "A slow machine or an app that responds to keys late gets a slightly longer wait, up to 30 ms. The numbers in the table remain the minimum."
 
 [groups.other.backup]
 title = "Backup &amp; restore"
@@ -756,12 +754,13 @@ hotkey_em_dash = "Em dash"
 hotkey_free_tone = "Free tone placement"
 hotkey_modern_tone = "New tone placement"
 hotkey_hide_underline = "Hide underline"
+hotkey_suggest_words = "Suggest while typing"
 hotkey_macro = "Shorthand"
+hotkey_macro_valid_words = "Let shorthand win valid words"
 hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
-adaptive_wait = "When an injected Backspace comes back late (a busy machine or a slow app), add up to 30 ms to the wait and reduce it again once the machine is less busy. The number you set in Typing tuning remains the minimum."
 debug_buffer = "The text currently in the test box, read from the box itself rather than from the engine."
 debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
 debug_hide = "On: the report replaces what was typed with *** and keeps only the shorthand count. Off: it carries typed text and shorthand."
@@ -781,8 +780,9 @@ auto_correct = 'A word that is not Vietnamese comes back exactly as typed: stree
 extended_finals = "Lets g, k, h, nk stand for ng, c, nh so the tone is placed correctly either way. Off by default."
 extended_onsets = "Off returns z, p, f, j and w to the keys as typed. With only z and p on, zông and pún can take marks. With only f, j and w on, fuwng and juans can take marks. With both groups on, both sets can take marks."
 retone_committed = "Put the caret in or after a typed word, then press a tone key: chao + f gives chào. Pressing the same tone key again drops the mark and keeps the letter; z removes every mark. The list picks the scope and where the caret lands. The app must send the text around the caret."
-flow_atomic_rewrite = "In Flow each mark added, changed or restored goes out in one dispatch, so the app draws the finished word instead of showing it deleted first. Only apps that send the text around the caret can take it; other apps keep the old way. Off by default."
 keep_repeats_raw = "Holding a key repeats the letter as a plain keyboard does (hold o → oooo) instead of composing ô. For Flow. Off by default."
+flow_report_wait = "In Flow a rewrite waits until the app reports the deletes landed, or a short grace when the app reports nothing, so a word no longer comes out as chàao. Off sends the text at once as before. Off by default."
+forward_report_delete = "In Forward Backspace, when the app reports the word being typed, the delete uses the app's protocol delete instead of Backspace keys. It can fix a lost marked word in some web apps, but may make Forward feel like Flow and show a flicker. Off by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first only within its own language."
 preferred_backend = "Chooses the preferred way to inject keys. Leave it on Automatic so the engine follows the session. Change it only when testing another path."
@@ -799,7 +799,6 @@ macro_in_off_mode = "Shorthand keeps working while Vietnamese typing is off."
 emoji_enabled = "Typing :smile: gives an emoji. A name that does not match stays as typed."
 debug_log = "The engine writes its decisions to ~/.cache/ibus-mangrs/debug.log. Turning it on asks whether to log the text you are typing and every key. The log rotates at 5 MB."
 x11_delete = "How words are deleted in X11 apps: erase the end of the word, or only the part the app sends."
-forward_repeat = "The engine sends the repeat presses of a held Backspace itself instead of leaving them to the session. A terminal or Firefox drops those presses, so with this off a hold deletes one character. On by default."
 preedit_xim = "Uses a separate underline window for XIM apps such as Java and JetBrains, because they ignore the IBus preedit."
 backspace_interval = "The Backspace pace. Lower the number if deletion lags, raise it if the app cannot keep up."
 post_delay = "A wait after writing the word again, for apps with slow key handling."
@@ -811,11 +810,11 @@ extension_logout = "Log out and back in so GNOME loads the new extension."
 reset_defaults = "Overwrites config.toml with the defaults, including the panel menu, per-app rules and shortcuts. Shorthand stays."
 experimental_features = "The main switch on the Experimental page. Off locks the controls below and typing uses the defaults. Values you changed stay saved."
 macro_valid_words = "A shortcut matching a real Vietnamese word, such as cam, does not expand, so normal typing is never blocked. On, shorthand is used first; to type the word, press Backspace once and type the key again."
-echo_stale = "Waits for the virtual Backspace keys to return before showing the committed word, so nothing is lost on Wayland. The number is the wait limit, default 150."
+echo_stale = "Waits for the virtual Backspace keys to return before showing the committed word, so nothing is lost on Wayland. The number is the wait limit, default 50."
 idle_commit = "Pausing on an underlined word commits it, as if you had pressed Space. The number is the pause threshold."
 flow_per_key = "Flow shows the accented letter while you type. The number is the delay before the text lands; lower shows marks sooner."
 flow_backspace_retrack = "Erase one letter of a finished word and type a new mark: the word keeps changing instead of returning to letters without marks."
-flow_backspace_restore = "A new mark key removes the tone, Backspace brings it back. The number is the wait before the word is drawn again, default 5."
+flow_backspace_restore = "A new mark key removes the tone, Backspace brings it back. The number is the wait before the word is drawn again, default 0."
 nav_key_while_preedit = "With a word still underlined, the arrow key moves the caret right away. If text lands in the wrong place, choose Swallow so the first press only commits the word."
 hotkey_app_rule = "Opens the mode picker right at the caret. Assign the combo on the Shortcuts page."
 show_toasts = "Small bubbles on add, delete, export, import or extension install. Off stays silent, errors still show a dialog."

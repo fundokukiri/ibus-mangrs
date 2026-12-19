@@ -247,7 +247,6 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "extended_onsets",
         "extended_finals",
         "bypass_url",
-        "keep_repeats_raw",
         "dodge_inline_autocomplete",
         "auto_capitalize",
         "double_space_period",
@@ -259,11 +258,11 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "emoji_enabled",
         "abbreviations",
         "hide_underline",
-        "forward_repeat_delete",
         "preedit_for_xim",
         "suggest_words",
         "suggest_language",
-        "flow_atomic_rewrite",
+        "flow_report_wait",
+        "forward_report_delete",
         "retone_committed",
         "retone_scope",
         "method",
@@ -283,6 +282,18 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         missing.is_empty(),
         "per-app settings with no row in the app dialog: {missing:?}"
     );
+    assert!(
+        !shown.contains(&"forward_repeat_delete"),
+        "the hidden held-Backspace switch has no per-app row"
+    );
+    assert!(
+        !shown.contains(&"flow_atomic_rewrite"),
+        "the hidden atomic-rewrite switch has no per-app row"
+    );
+    assert!(
+        !shown.contains(&"keep_repeats_raw"),
+        "the hidden hold-repeats switch has no per-app row"
+    );
 }
 
 /// Turning a row on writes an override, turning it off removes it — and a
@@ -291,15 +302,21 @@ pub(super) fn the_tuning_dialog_writes_and_clears_an_app_block() {
     let ui = widgets();
     let (_dialog, rows, _choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
-    assert_eq!(
-        rows.len(),
-        9,
-        "nine of the ten rows get a per-app override (the · marker pause does not)"
-    );
-    assert!(
-        !rows.iter().any(|r| r.key == "marker_wait_ms"),
-        "the · marker pause is not tunable per app"
-    );
+    assert_eq!(rows.len(), 6, "six visible timings get a per-app override");
+    for hidden in [
+        "post_delay_ms",
+        "marker_wait_ms",
+        "flow_backspace_restore_delay_ms",
+        "key_delete_grace_ms",
+        "forward_repeat_delete",
+        "flow_atomic_rewrite",
+        "keep_repeats_raw",
+    ] {
+        assert!(
+            !rows.iter().any(|r| r.key == hidden),
+            "{hidden} must stay hidden from the per-app dialog"
+        );
+    }
     let row = rows
         .iter()
         .find(|r| r.key == "backspace_interval_ms")
@@ -334,15 +351,15 @@ pub(super) fn closing_the_tuning_popup_saves_the_number() {
         crate::gui::pages::app_tuning_dialog::open(&ui, &parent, "kate", "Kate");
     let row = rows
         .iter()
-        .find(|r| r.key == "post_delay_ms")
-        .expect("the delivery pace row");
+        .find(|r| r.key == "focus_bounce_ms")
+        .expect("the focus bounce row");
     row.switch.set_active(true);
     row.spin.set_value(90.0);
     dialog.close();
 
     let saved = crate::config::Config::load();
     assert_eq!(
-        saved.app_tuning.get("kate").and_then(|t| t.post_delay_ms),
+        saved.app_tuning.get("kate").and_then(|t| t.focus_bounce_ms),
         Some(90),
         "closing the popup writes what was typed"
     );
@@ -381,40 +398,8 @@ pub(super) fn rule_rows_round_trip_through_read() {
     assert_eq!(row.tooltip_text().as_deref(), Some("kate"));
 }
 
-/// The marker pause is only reachable while the address-bar style is the
-/// `·` marker: the other two styles never press it.
-pub(super) fn the_marker_pause_follows_the_address_bar_style() {
-    let ui = widgets();
-    let _page = crate::gui::pages::tune::build(&ui);
-    // The address-bar picker left the experimental tab, so the master gate
-    // no longer locks it: a closed gate must not strand the user on "Tắt".
-    ui.experimental_features.set_active(false);
-    ui.set_experimental_sensitive(false);
-    for (pick, editable) in [(0u32, false), (1, false), (2, true)] {
-        ui.dodge_fix.set_selected(pick);
-        assert!(
-            ui.dodge_fix.is_sensitive(),
-            "pick {pick}: the picker stays usable with the gate closed"
-        );
-        assert_eq!(
-            ui.marker_wait_spin.is_sensitive(),
-            editable,
-            "pick {pick}: the marker pause editable == {editable}"
-        );
-        // The whole row dims with it, like a gated row — not just the number.
-        let row = owning_row(&ui.marker_wait_spin);
-        assert_eq!(
-            row.is_sensitive(),
-            editable,
-            "pick {pick}: the row dims as a whole"
-        );
-    }
-}
-
 /// The address-bar row is one dropdown over two config keys: off first,
 /// then the two fix styles, and picking "off" must not forget the style.
-/// The adaptive wait is a trial: it only rides the experimental gate, and
-/// its switch is the one thing the user sets (the wait itself is learnt).
 /// The picker's tune row cannot pass arguments to a window that is already
 /// running (single instance), so the engine leaves a request file and the
 /// window consumes it. A stale one must never pop a dialog, and the hotkey
@@ -520,34 +505,6 @@ pub(super) fn a_picker_request_opens_the_app_tuning_window() {
         popped.destroy();
     }
     window.destroy();
-}
-
-pub(super) fn the_adaptive_switch_sits_on_the_tuning_page() {
-    let ui = widgets();
-    let tune = crate::gui::pages::tune::build(&ui);
-    assert!(
-        ui.adaptive_wait.is_ancestor(&tune),
-        "the switch lives on the tuning page now"
-    );
-    let experimental = crate::gui::pages::experimental::build(&ui);
-    assert!(
-        !ui.adaptive_wait.is_ancestor(&experimental),
-        "it no longer rides the experimental tab"
-    );
-
-    ui.adaptive_wait.set_active(false);
-    assert!(!ui.read().adaptive_wait_enabled);
-    ui.adaptive_wait.set_active(true);
-    assert!(ui.read().adaptive_wait_enabled, "the switch writes the key");
-
-    // The experimental gate no longer locks it: it is a plain setting.
-    ui.experimental_features.set_active(false);
-    ui.set_experimental_sensitive(false);
-    assert!(ui.adaptive_wait.is_sensitive(), "gate off leaves it alone");
-    assert!(
-        ui.adaptive_wait.is_active(),
-        "gate off keeps the saved choice"
-    );
 }
 
 pub(super) fn the_address_bar_row_maps_both_keys() {

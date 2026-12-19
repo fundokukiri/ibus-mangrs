@@ -114,7 +114,7 @@ fn per_key_delay_clamps_out_of_range_values() {
     assert_eq!(e.per_key_delay(), Duration::from_millis(500));
     assert_eq!(
         Engine::new(Method::Telex, Mode::Flow).per_key_delay(),
-        Duration::from_millis(20),
+        Duration::from_millis(0),
         "the engine default follows the config default"
     );
 }
@@ -150,8 +150,18 @@ fn per_key_commit_waits_past_its_own_injection() {
     for _ in 0..4 {
         assert!(e.take_injected_echo(), "each injected Backspace echoes");
     }
-    // One delay past the last Backspace, the commit goes.
+    // Echoes reached IBus, but the application may apply the last one a
+    // beat behind the commit channel: without a report the commit waits the
+    // echo-apply grace, then goes.
     let actions = flush_per_key(&mut e);
+    assert!(
+        !actions.iter().any(|a| matches!(a, Action::CommitNow(_))),
+        "the commit left before the echo grace: {actions:?}"
+    );
+    if let Some(until) = e.park_grace_until.as_mut() {
+        *until = Instant::now() - Duration::from_millis(1);
+    }
+    let actions = e.tick();
     assert_eq!(
         actions,
         vec![Action::CommitNow("ương".into())],
@@ -368,7 +378,8 @@ fn flow_per_key_backspace_forwards_and_keeps_tracking() {
 fn flow_per_key_macro_rewrites_the_landed_tail() {
     // The word-end macro erases what the app actually holds (the landed
     // tail after a flush) and parks the expansion with the terminator.
-    let mut e = per_key_engine(Mode::Flow);
+    let mut e = engine(Mode::Flow, Config::default());
+    e.set_uinput_available(true);
     e.macros
         .set_entries([("zz".to_string(), "CLIP".to_string())].into_iter());
     type_str(&mut e, "zz");

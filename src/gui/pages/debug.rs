@@ -1268,6 +1268,8 @@ const REPORT_CONFIG_KEYS: &[&str] = &[
     "extended_onsets",
     "keep_repeats_raw",
     "flow_atomic_rewrite",
+    "flow_report_wait",
+    "forward_report_delete",
     "retone_committed",
     "suggest_words",
     "dodge_inline_autocomplete",

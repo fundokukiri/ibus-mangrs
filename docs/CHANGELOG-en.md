@@ -10,6 +10,52 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.4.0] - 20/12/2026
+
+Fast typing in Flow is steadier, several experimental features are now official with shorter
+default waits, and doubled tone keys and held keys are fixed.
+
+### Added
+
+- **New experimental Forward deletes by protocol option:** turn it on under Experimental so
+  Forward Backspace uses the app's delete when it reports our word; off by default, and off is
+  the old behaviour.
+- **New experimental Wait for the app to delete (Flow) option:** turn it on under Experimental
+  so a rewrite waits for the app to confirm deletes, avoiding chàao; off by default.
+
+### Changed
+
+- **No flicker when a mark changes (Flow) is now official and on by default:** Flow shows the
+  finished word immediately instead of a half-deleted one; apps without a report keep the old way.
+- **Suggest while typing, Suggest language and Shorthand wins valid words left Experimental:**
+  they live on the Shorthand & Suggestions page without turning experiments on.
+- **Fix a typed mark left Experimental:** it lives on the Typing tuning page without turning
+  experiments on.
+- **Shorter default waits:** Backspace pacing, mark and fake-key waits and the Flow timings are
+  lower; rarely used controls are hidden from the settings window and saved values stay.
+- **Adaptive mode and Held Backspace are hidden from the settings window:** both stay on by
+  default as before.
+- **Held keys repeat like a keyboard sits at the bottom of the Typing tuning page, off by default:**
+  when on, a hold streams literal letters instead of composing marks, and clients that send no
+  key-release events may keep a slow double literal.
+
+### Fixed
+
+- **A repeated tone key shows the raw keys at once while a mark remains:** tieengss gives
+  tieengss, caaujj stays raw; Backspace restores the mark; push, tungf and pass stay.
+- **Held keys repeat like a keyboard no longer stops repeating after tapping the same key:** o then
+  a held o gives oooo, oo then a held o still repeats; a quick double o still gives ô.
+- **Flow no longer duplicates or loses text on a fast mark change, Backspace or word end:** the
+  one-dispatch rewrite refuses a delete when the surrounding report lacks enough characters.
+- **Flow no longer loses the first word after focusing Chrome or a web app:** once the app
+  reports the typed letter, marks use its delete route, so aa and as land from the first word.
+- Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives
+  chaof.
+- Flow keeps the mark when Enter, Tab or a delete key follows Backspace immediately: typing chaoff,
+  Backspace, then Enter quickly leaves chào instead of chao.
+- Closing a Flow word with Enter or Tab no longer doubles the word: a.m. and tues appear once
+  instead of a.m.a.m. or tuestues.
+
 ## [v1.3.9] - 16/12/2026
 
 English typing no longer loses or mangles words in any mode, several mark and Flow Backspace bugs

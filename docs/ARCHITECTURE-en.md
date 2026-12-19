@@ -69,7 +69,7 @@ The five display modes select what the Action stream means for a word:
 |---|---|
 | preedit | UpdatePreeditText while typing, CommitText at word end |
 | surrounding | CommitText per key, tail rewritten with DeleteSurroundingText |
-| flow | append keys forwarded, mark changes injected as mini-bursts, commit at word end |
+| flow | keys coalesce into one commit after a short delay; a mark change rewrites the tail with injected Backspaces, or a protocol delete plus a commit when the atomic rewrite switch is on |
 | forwardbackspace | CommitText per key, deletions as ForwardBackspaces through IBus |
 | off | no Vietnamese processing; macros still run |
 
@@ -136,7 +136,7 @@ pressed through the held backend, with CommitNow for a parked per-key commit), F
 |---|---|---|---|
 | Underline (preedit, default) | text shows inline with an underline, commits at word end | client preedit support | falls back to Surrounding |
 | Surrounding (surrounding) | every key commits at once, the tail is rewritten with DeleteSurroundingText and verified against the app's report | a working delete transport | the engine picks one: surrounding-text report, key injection, or forwarded Backspace |
-| Flow (flow) | keys that only add text are forwarded, a key that changes a mark applies immediately as a mini-burst, word end commits | a key-injection backend | falls back to Forward Backspace |
+| Flow (flow) | a burst of typed keys lands as one commit after a short delay; a key that changes a mark rewrites the tail with injected Backspaces, or one protocol delete plus a commit when the atomic rewrite switch is on; word end commits | a key-injection backend | falls back to Forward Backspace |
 | Forward Backspace (forwardbackspace) | every key commits at once, deletions are Backspace key events forwarded through IBus | only IBus | never falls back |
 | OFF (off) | Vietnamese processing off; macros still work | nothing | none |
 
@@ -803,11 +803,13 @@ Consequence: held vowels freeze at the composed pair (o to ô) in injection-base
 fixable engine-side: IBus carries no repeat flag, the first autorepeat is indistinguishable from a
 deliberate second press, and dodging the injection would change Flow's delete contract. Do not
 synthesize keystrokes to fix it. The workaround is per-app mode selection: clients that honor the
-protocol delete repeat normally in Surrounding. The experimental keep_repeats_raw guard is the
+protocol delete repeat normally in Surrounding. The keep_repeats_raw guard (off by default) is the
 opt-in workaround: a detected autorepeat (same char, gap of at least 400 ms, then the cadence while
 latched) bypasses composition and streams raw letters, so no rewrite and no injection fires during
-a hold. Revisit only if upstream mutter or IBus changes the rule that IME-synthesized key events
-must not reset the repeat timer of the physically held key.
+a hold. In Flow it also holds a same-letter press after a release raw until the key goes up, so a
+tap composes on release and a hold streams from its first press. Revisit only if upstream mutter or
+IBus changes the rule that IME-synthesized key events must not reset the repeat timer of the
+physically held key.
 
 ## Security posture
 

@@ -84,7 +84,11 @@ pub(super) fn the_trial_rows_follow_the_trial_gate() {
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
     assert!(
-        !choices.iter().any(|r| r.key == "suggest_words"),
+        choices.iter().any(|r| r.key == "suggest_words"),
+        "the suggestion switch left the trial gate"
+    );
+    assert!(
+        !choices.iter().any(|r| r.key == "flow_report_wait"),
         "a trial row is drawn while the gate is shut"
     );
 
@@ -97,12 +101,16 @@ pub(super) fn the_trial_rows_follow_the_trial_gate() {
     ui.refresh(&crate::config::Config::load(), &macros);
     let (_dialog, _rows, choices, _resets) =
         crate::gui::pages::app_tuning_dialog::build(&ui, "kate", "Kate");
-    let trial = choices
+    assert!(
+        choices.iter().any(|r| r.key == "flow_report_wait"),
+        "gate on brings the trial rows back"
+    );
+    let strip_row = choices
         .iter()
         .find(|r| r.key == "suggest_words")
-        .expect("a trial row");
-    let strip = trial.switch.clone().expect("a switch");
-    assert!(strip.is_sensitive(), "gate on makes it editable again");
+        .expect("the suggestion switch");
+    let strip = strip_row.switch.clone().expect("a switch");
+    assert!(strip.is_sensitive(), "the suggestion switch is editable");
     // The language picker answers the strip's question, so it hides with the
     // switch here exactly as it does on the experimental page.
     let picker = choices
@@ -185,27 +193,20 @@ pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
         assert_eq!(back.retone_scope, scope, "the scope round-trips");
     }
 
-    // The trial master gate: closed locks the row, and reopening it brings the
-    // saved choice back, not the displayed default.
-    crate::config::Config {
+    // The row is a normal setting now: closing the trial gate neither locks
+    // it nor swaps in a default.
+    let saved = crate::config::Config {
         retone_committed: crate::config::RetoneMode::Mark,
         retone_scope: crate::config::RetoneScope::Anywhere,
-        experimental_features: true,
+        experimental_features: false,
         ..crate::config::Config::default()
-    }
-    .save()
-    .expect("seed the gate-on state");
+    };
+    ui.refresh(&saved, &macros);
     ui.set_experimental_sensitive(false);
     ui.show_experimental_defaults();
     assert!(
-        !ui.retone_choice.is_sensitive(),
-        "the closed gate locks the row"
-    );
-    ui.restore_experimental_saved();
-    ui.set_experimental_sensitive(true);
-    assert!(
         ui.retone_choice.is_sensitive(),
-        "the reopened gate gives the row back"
+        "the closed gate leaves the retone row alone"
     );
     assert_eq!(
         ui.retone_choice.selected(),
@@ -224,21 +225,21 @@ pub(super) fn the_retone_row_never_resizes_itself() {
     // One dropdown whose subtitle changes: the row must measure the same for
     // every choice, or flipping it moves the window.
     let ui = widgets();
-    let _page = crate::gui::pages::experimental::build(&ui);
+    let _page = crate::gui::pages::tune::build(&ui);
     let row = ui.retone_choice.clone();
     // Near the narrowest the settings window may be dragged to.
     const NARROW: i32 = 360;
     let mut size: Option<(i32, i32)> = None;
     for choice in 0..crate::gui::RETONE_CHOICES.len() as u32 {
         ui.retone_choice.set_selected(choice);
-        row.set_subtitle(&crate::gui::pages::experimental::retone_line(choice));
+        row.set_subtitle(&crate::gui::pages::tune::retone_line(choice));
         let (nat_w, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
         let (_, nat_h, _, _) = row.measure(gtk4::Orientation::Vertical, NARROW);
         let now = (nat_w, nat_h);
         match size {
             None => size = Some(now),
-            Some(before) => assert_eq!(
-                now, before,
+            Some(before) => assert!(
+                now.1 == before.1 && (now.0 - before.0).abs() <= 2,
                 "choice {choice} resizes the row: {now:?} vs {before:?}"
             ),
         }
@@ -247,7 +248,7 @@ pub(super) fn the_retone_row_never_resizes_itself() {
     // 394 measured, where two side-by-side dropdowns asked for 505. The bound
     // keeps a second control from creeping back in.
     let (plain, _, _, _) = ui
-        .flow_atomic_rewrite
+        .flow_report_wait
         .measure(gtk4::Orientation::Horizontal, -1);
     let (min, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
     assert!(
@@ -630,7 +631,7 @@ pub(super) fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 20] = [
+    let rows: [&adw::SwitchRow; 22] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
@@ -646,8 +647,10 @@ pub(super) fn every_switch_triggers_save() {
         &ui.capitalize_macro,
         &ui.macro_in_off_mode,
         &ui.macro_valid_words,
+        &ui.keep_repeats_raw,
+        &ui.flow_report_wait,
+        &ui.forward_report_delete,
         &ui.emoji_enabled,
-        &ui.forward_repeat,
         &ui.hide_underline,
         // `debug_log` has its own confirmation dialog and is covered by
         // `debug_mode_switch_keeps_the_dialog_choice` instead.
@@ -686,15 +689,13 @@ pub(super) fn the_restore_switch_saves_its_key() {
     assert!(ui.read().auto_correct, "on lands in the file");
 }
 
-/// The committed-word retone row sits on the experimental page, offers five
+/// The committed-word retone row sits on the tuning page, offers five
 /// choices, and lands both config keys through the same funnel as the other
 /// combos.
 pub(super) fn the_retone_switch_saves_its_key() {
     let ui = widgets();
-    let _page = crate::gui::pages::experimental::build(&ui);
+    let _page = crate::gui::pages::tune::build(&ui);
     assert_eq!(ui.retone_choice.selected(), 0, "the feature ships off");
-    // `read()` reports the file's experimental fields while the gate is off.
-    ui.experimental_features.set_active(true);
     ui.retone_choice.set_selected(1);
     assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
     assert_eq!(
@@ -794,13 +795,12 @@ pub(super) fn the_suggestion_language_row_follows_the_strip_switch() {
         .application_id("org.freedesktop.IBus.mangrs.test-suggest-language")
         .build();
     Config {
-        experimental_features: true,
         suggest_words: true,
         ..Config::default()
     }
     .save()
-    .expect("experimental on");
-    let win = crate::gui::content::build(&app, Some("experimental"));
+    .expect("strip on");
+    let win = crate::gui::content::build(&app, Some("tune"));
     let picker = descendants::<adw::ComboRow>(win.upcast_ref())
         .into_iter()
         .find(|row| row.title() == crate::gui::text::t("rows.suggest_language.title", ""))

@@ -12,6 +12,11 @@ fn focus_bounce_within_the_window_continues_the_burst() {
     // flight, and the word still completes as if nothing happened.
     let (mut injection, ops) = recorded_injection();
     let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.apply_config(&Config {
+        mode: Mode::Flow.into(),
+        focus_bounce_ms: 100,
+        ..Config::default()
+    });
     e.set_client(Some("gtk4-im:test".into()));
     e.set_uinput_available(true);
     let mut burst = BurstWatch::default();
@@ -181,6 +186,7 @@ fn focus_bounce_within_the_window_continues_the_burst() {
         "the echo is forwarded to the application"
     );
     assert!(!burst.in_flight(), "the echo settled the burst");
+    expire_per_key_grace(&mut e);
     bounce_pass(
         &mut e,
         &mut injection,

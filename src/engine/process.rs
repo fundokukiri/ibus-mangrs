@@ -128,6 +128,10 @@ impl Engine {
         }
 
         let mode = self.key_mode();
+        // Flow only: a same-letter press after a release waits for key-up
+        // before composing, so a hold is not cut by an injected delete.
+        self.wrapper
+            .set_defer_doubles(mode == Mode::Flow && self.wrapper.keep_repeats_raw_on());
 
         // Experimental retone of a committed word: a tone key typed after the
         // caret was moved to a word's end repairs that word instead of
@@ -523,12 +527,14 @@ impl Engine {
     /// gets the protocol delete: one message, no wait, and the only transport
     /// that reaches a client whose IM context discards forwarded key events
     /// (GTK4 on Ubuntu 26.04: the raw word stayed and the marked one was
-    /// appended, then erased by its own deletes).
+    /// appended, then erased by its own deletes). The experimental switch
+    /// lets that family take the protocol route when its report proves it
+    /// holds our own word; a foreign report keeps the forwarded keys.
     fn forward_by_keys(&self, mode: Mode) -> bool {
+        let browser_forward = self.client_cannot_delete_surrounding()
+            && !(self.forward_report_delete && self.report_describes_our_word());
         forwards_delete(mode)
-            && (self.report_prefix_len() == 0
-                || self.drops_deletes()
-                || self.client_cannot_delete_surrounding())
+            && (self.report_prefix_len() == 0 || self.drops_deletes() || browser_forward)
     }
 
     /// Delete count for this keystroke. The forward modes delete with real key
@@ -706,6 +712,12 @@ impl Engine {
     /// what the screen shows: a word already restored keeps appending raw
     /// letters, and only the key that adds the impossible shape moves it.
     fn restore_raw_word(&self) -> Option<String> {
+        if self.wrapper.hold_at_word_end()
+            || self.wrapper.hold_is_live()
+            || self.wrapper.deferred_double_active()
+        {
+            return None;
+        }
         let output = self.wrapper.output();
         let raw = self.wrapper.raw();
         let word = output.as_str();
@@ -809,7 +821,10 @@ impl Engine {
         // A key is being held: the screen carries the raw trail the hold
         // streams, and rewriting it at a word break changes letters under the
         // user's finger (`ôooooooo` + space used to become `ooooooooo`).
-        if self.wrapper.hold_at_word_end() {
+        if self.wrapper.hold_at_word_end()
+            || self.wrapper.hold_is_live()
+            || self.wrapper.deferred_double_active()
+        {
             return false;
         }
         // Microsoft layout: a digit that types ă/â/ê/ô/đ is a letter only
@@ -1089,7 +1104,14 @@ impl Engine {
                 // `on_finish`: the strip's landed-word gate is set the same
                 // way — only a space keeps the next-word list.
                 self.strip_landing = !word.is_empty() && self.strip_key == Some(' ');
-                actions.extend(self.on_finish_uinput(mode, word, keys, valid, valid_prefix, c));
+                actions.extend(self.on_finish_uinput(
+                    mode,
+                    word,
+                    keys,
+                    valid,
+                    valid_prefix,
+                    Some(c),
+                ));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
                 actions.extend(self.suggest_step());
@@ -1098,13 +1120,14 @@ impl Engine {
         }
     }
 
-    /// The per-key display's single in-flight batch: `want` is the text the
-    /// screen must hold once the batch lands. The diff against what the
-    /// application certainly holds (the tail minus the pending insert)
-    /// becomes extra injected Backspaces, and the pending commit's text is
-    /// REPLACED — one commit per batch, emitted by the main-loop tick past
-    /// the deadline, so deletes can never overtake it and fast typing
-    /// coalesces instead of mis-ordering. An empty diff cancels the park.
+    /// Whether the screen report still holds `base` with no batch in flight.
+    fn flow_restore_base_on_screen(&self, base: &str) -> bool {
+        self.pending_injected == 0
+            && !self
+                .reported_base(base)
+                .is_some_and(|reported| self.batch_still_in_flight(&reported, base))
+    }
+
     /// The atomic rewrite: one protocol delete plus the commit that replaces
     /// it, in a single action list, so the application draws one frame instead
     /// of the half-deleted word. `base` is what the screen holds right now (the
@@ -1134,10 +1157,11 @@ impl Engine {
             && !self.key_delete_only()
             && !self.drops_deletes();
         if !reachable {
-            // Only a client fact locks the word onto the per-key route; a
-            // report that has not arrived yet is no verdict, or every word
-            // typed before the first report would never take the switch.
-            if self.key_delete_only() || self.drops_deletes() {
+            // Only a measured client fact locks the word onto the per-key
+            // route; `key_delete_only` can be true merely because the first
+            // report has not arrived yet, or does not describe our word yet.
+            // The per-key arm locks the route when a rewrite actually uses it.
+            if self.drops_deletes() {
                 self.atomic_word = Some(false);
             }
             return None;
@@ -1180,13 +1204,22 @@ impl Engine {
         if d == 0 {
             return None;
         }
-        self.atomic_word = Some(true);
+        let had_completion_selection = self.completion_selection;
         let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
-        if matches!(delete, Action::ForwardBackspaces(_)) {
-            // The browser-marker transport presses keys: not atomic.
+        if matches!(delete, Action::ForwardBackspaces(_))
+            || matches!(delete, Action::DeleteBefore(n) if n as usize != d)
+        {
+            // The forwarded transport presses keys, and a delete clamped
+            // below `d` would leave text behind: neither is atomic.
+            self.completion_selection = had_completion_selection;
             return None;
         }
+        self.atomic_word = Some(true);
         self.per_key_park = None;
+        self.park_after_delete = None;
+        self.park_applied = false;
+        self.park_grace_until = None;
+        self.last_echo_at = None;
         self.tail = want.to_string();
         if let Some(c) = self.tail.chars().last() {
             self.note_char(c);
@@ -1195,6 +1228,13 @@ impl Engine {
         Some(vec![delete, Action::Commit(insert)])
     }
 
+    /// The per-key display's single in-flight batch: `want` is the text the
+    /// screen must hold once the batch lands. The diff against what the
+    /// application certainly holds (the tail minus the pending insert)
+    /// becomes extra injected Backspaces, and the pending commit's text is
+    /// REPLACED — one commit per batch, emitted by the main-loop tick past
+    /// the deadline, so deletes can never overtake it and fast typing
+    /// coalesces instead of mis-ordering. An empty diff cancels the park.
     pub(super) fn per_key_coalesce(&mut self, want: String) -> Vec<Action> {
         let pending_len = self
             .per_key_park
@@ -1267,8 +1307,13 @@ impl Engine {
             // The pending insert is fully retracted: cancel the park — the
             // deletes erase back to the common prefix on their own.
             self.per_key_park = None;
+            self.park_after_delete = None;
+            self.park_applied = false;
+            self.park_grace_until = None;
         } else {
             let deadline = Instant::now() + self.per_key_delay();
+            let after_delete: Option<String> =
+                (self.flow_report_wait && d > 0).then(|| h.chars().take(common).collect());
             // A new batch resets the evidence: the old batch's report state
             // says nothing about this one.
             self.park_reported = false;
@@ -1291,7 +1336,15 @@ impl Engine {
                 slot @ None => {
                     *slot = Some((deadline, insert));
                     self.park_spans_word = false;
+                    self.park_after_delete = None;
+                    self.park_applied = false;
+                    self.park_grace_until = None;
                 }
+            }
+            if let Some(prefix) = after_delete {
+                self.park_after_delete = Some(prefix);
+                self.park_applied = false;
+                self.park_grace_until = None;
             }
         }
         self.tail = want;
@@ -1374,9 +1427,7 @@ impl Engine {
                 // form (see `atomic_rewrite_to`).
                 let want = encode(self.charset, &self.wrapper.output());
                 let base = self.tail.clone();
-                let on_screen = !self
-                    .reported_base(&base)
-                    .is_some_and(|reported| self.batch_still_in_flight(&reported, &base));
+                let on_screen = self.flow_restore_base_on_screen(&base);
                 if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
                     self.undo_key_at = None;
                     if restore_by_flag
@@ -1496,11 +1547,23 @@ impl Engine {
             if in_sync {
                 self.wrapper.set_backspace_tone(self.backspace_tone);
                 if self.wrapper.backspace().is_some() {
+                    let want = encode(self.charset, &self.wrapper.output());
+                    let differs = want != target;
+                    if differs {
+                        let base = self.tail.clone();
+                        let on_screen = self.flow_restore_base_on_screen(&base);
+                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                            debug_log::log("del mode=per_key fix=tone_first atomic=1");
+                            if !self.wrapper.has_composition() {
+                                self.release_word_mode();
+                            }
+                            self.note_backspace_forwarded();
+                            return atomic;
+                        }
+                    }
                     if let Some((_, text)) = self.per_key_park.take() {
                         actions.push(Action::CommitNow(text));
                     }
-                    let want = encode(self.charset, &self.wrapper.output());
-                    let differs = want != target;
                     self.tail = target;
                     if differs {
                         self.deferred_fix = Some((
@@ -1535,10 +1598,22 @@ impl Engine {
             let target = replace_tail(&self.tail, 1, "");
             let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
             if in_sync && self.wrapper.backspace().is_some() {
+                let want = encode(self.charset, &self.wrapper.output());
+                if want != target {
+                    let base = self.tail.clone();
+                    let on_screen = self.flow_restore_base_on_screen(&base);
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                        debug_log::log("del mode=per_key fix=reverted atomic=1");
+                        if !self.wrapper.has_composition() {
+                            self.release_word_mode();
+                        }
+                        self.note_backspace_forwarded();
+                        return atomic;
+                    }
+                }
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
                 }
-                let want = encode(self.charset, &self.wrapper.output());
                 self.tail = target;
                 if want != self.tail {
                     self.deferred_fix = Some((
@@ -1587,6 +1662,15 @@ impl Engine {
                     // An ordinary letter: the plain path below pops it again.
                     self.wrapper.replay_raw(&raw_now);
                 } else {
+                    let base = self.tail.clone();
+                    let on_screen = self.flow_restore_base_on_screen(&base);
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                        debug_log::log("del mode=per_key fix=mark atomic=1");
+                        if !self.wrapper.has_composition() {
+                            self.release_word_mode();
+                        }
+                        return atomic;
+                    }
                     if let Some((_, text)) = self.per_key_park.take() {
                         actions.push(Action::CommitNow(text));
                     }
@@ -1705,6 +1789,16 @@ impl Engine {
                     return actions;
                 }
             };
+            let base = self.tail.clone();
+            let on_screen = self.flow_restore_base_on_screen(&base);
+            if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                debug_log::log("del mode=per_key fix=recompose atomic=1");
+                if !self.wrapper.has_composition() {
+                    self.release_word_mode();
+                }
+                self.note_backspace_forwarded();
+                return atomic;
+            }
             self.tail = target;
             self.deferred_fix = Some((
                 Instant::now()
@@ -1732,17 +1826,19 @@ impl Engine {
     }
 
     /// Word end in the uinput mode: coalesce the Vietnamese word plus the
-    /// terminator into the per-key batch (the screen diff lands it). When
-    /// the word equals the raw keys (English text, auto-restored words)
-    /// nothing is transformed — the batch only appends the terminator.
-    fn on_finish_uinput(
+    /// optional terminator into the per-key batch (the screen diff lands it).
+    /// The editing-key reset passes `None`, finishing the word without a
+    /// forwarded terminator. When the word equals the raw keys (English text,
+    /// auto-restored words) nothing is transformed — the batch only appends
+    /// the terminator when one is present.
+    pub(super) fn on_finish_uinput(
         &mut self,
         mode: Mode,
         word: String,
         keys: crate::bamboo_wrapper::WordKeys,
         valid: bool,
         valid_prefix: bool,
-        c: char,
+        c: Option<char>,
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
@@ -1764,7 +1860,7 @@ impl Engine {
         // must survive.
         let candidate = self.emoji_word;
         self.emoji_word = false;
-        if candidate && c == ':' {
+        if candidate && c == Some(':') {
             // The closing ':' of a shortcode: the rewrite erases the shown
             // name plus the committed ':' before it, and no URL evidence is
             // recorded — a shortcode context is not prose.
@@ -1773,22 +1869,26 @@ impl Engine {
             }
             // Miss: the shortcode stays as typed — the composed name is on
             // screen, so the raw keys + ':' go through the batch.
-            return self.uinput_rewrite(&raw, Some(c), 0);
+            return self.uinput_rewrite(&raw, c, 0);
         }
         // The word just ended on this terminator: record URL evidence
         // (`://` scheme, `www.`) before the state is cleared.
-        self.note_url_pending(&raw, c);
+        if let Some(c) = c {
+            self.note_url_pending(&raw, c);
+        }
         // Taken before `note_char` below updates the flag for the next word.
         let cap = std::mem::take(&mut self.cap_word);
         self.release_word_mode();
-        self.note_char(c);
+        if let Some(c) = c {
+            self.note_char(c);
+        }
 
         // Macros win, as in every mode: the expansion replaces the raw keys.
         // A shortcode candidate word never word-macro-expands — the ':name:'
         // key is the emoji path's own lookup.
         if !raw.is_empty() && !candidate {
             if let Some(exp) = self.expand_macro(&raw, valid) {
-                return self.uinput_rewrite(&exp, Some(c), word.chars().count());
+                return self.uinput_rewrite(&exp, c, word.chars().count());
             }
         }
 
@@ -1810,33 +1910,35 @@ impl Engine {
         // `—`, a second space -> `. `. The character the key replaces is
         // either still in the in-flight word or in the landed region before
         // it.
-        if word.is_empty()
-            && (self.deletes_allowed() || forwards_delete(mode))
-            && ((self.em_dash && c == '-')
-                || (self.double_space_period && c == ' ' && !self.sentence_end))
-        {
-            let base = if self.tail.ends_with(c) {
-                self.tail.clone()
-            } else if self.landed_region.ends_with(c) {
-                std::mem::take(&mut self.landed_region)
-            } else {
-                String::new()
-            };
-            if base.ends_with(c) {
-                let (want, why) = if c == '-' {
-                    (replace_tail(&base, 1, "—"), "em_dash")
+        if let Some(c) = c {
+            if word.is_empty()
+                && (self.deletes_allowed() || forwards_delete(mode))
+                && ((self.em_dash && c == '-')
+                    || (self.double_space_period && c == ' ' && !self.sentence_end))
+            {
+                let base = if self.tail.ends_with(c) {
+                    self.tail.clone()
+                } else if self.landed_region.ends_with(c) {
+                    std::mem::take(&mut self.landed_region)
                 } else {
-                    (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
+                    String::new()
                 };
-                // The period starts a sentence: the next word is capitalized
-                // like after a typed `. `.
-                if c == ' ' {
-                    self.note_char('.');
-                    self.note_char(' ');
+                if base.ends_with(c) {
+                    let (want, why) = if c == '-' {
+                        (replace_tail(&base, 1, "—"), "em_dash")
+                    } else {
+                        (format!("{}. ", replace_tail(&base, 1, "")), "double_space")
+                    };
+                    // The period starts a sentence: the next word is capitalized
+                    // like after a typed `. `.
+                    if c == ' ' {
+                        self.note_char('.');
+                        self.note_char(' ');
+                    }
+                    self.tail = base;
+                    debug_log::log(&format!("key rewrite={why}"));
+                    return self.per_key_coalesce(want);
                 }
-                self.tail = base;
-                debug_log::log(&format!("key rewrite={why}"));
-                return self.per_key_coalesce(want);
             }
         }
         // A key that ends no word of its own (a terminator arriving before the
@@ -1845,10 +1947,14 @@ impl Engine {
         // keys already on screen and erased the whole word: `chao` with `.`
         // and a space inside one park window came out as a space.
         if word.is_empty() {
-            if let Some((_, parked)) = &mut self.per_key_park {
-                parked.push(c);
-                self.tail.push(c);
-                self.note_char(c);
+            if let Some(c) = c {
+                if let Some((_, parked)) = &mut self.per_key_park {
+                    parked.push(c);
+                    self.tail.push(c);
+                    self.note_char(c);
+                    return Vec::new();
+                }
+            } else {
                 return Vec::new();
             }
         }
@@ -1856,7 +1962,7 @@ impl Engine {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
             // the pending commit.
-            return self.uinput_rewrite(&word, Some(c), word.chars().count());
+            return self.uinput_rewrite(&word, c, word.chars().count());
         }
 
         // A Backspace left the keys in the application and no key composed
@@ -1866,7 +1972,7 @@ impl Engine {
         if self.word_keys_on_screen && !self.tail.is_empty() {
             let keys = self.tail.clone();
             let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, Some(c), n);
+            return self.uinput_rewrite(&keys, c, n);
         }
 
         // A mid-word restore also wrote this word's keys over the
@@ -1880,7 +1986,7 @@ impl Engine {
         {
             let keys = self.tail.clone();
             let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, Some(c), n);
+            return self.uinput_rewrite(&keys, c, n);
         }
 
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
@@ -1904,13 +2010,13 @@ impl Engine {
             } else {
                 restore
             };
-            return self.uinput_rewrite(&text, Some(c), word.chars().count());
+            return self.uinput_rewrite(&text, c, word.chars().count());
         }
 
         // No app-autofill hold-back here: the per-key rewrites are
         // backward-only (the suggestion sits after the caret), so a rewrite
         // cannot eat the text the app appended.
-        self.uinput_rewrite(&word, Some(c), word.chars().count())
+        self.uinput_rewrite(&word, c, word.chars().count())
     }
 
     /// The word-end delivery: coalesce `text` plus `terminator` (the key

@@ -10,6 +10,7 @@ fn keep_repeats_raw_off_a_hold_still_composes() {
         Mode::Preedit,
         Config {
             experimental_features: true,
+            keep_repeats_raw: false,
             ..Config::default()
         },
     );
@@ -397,16 +398,29 @@ fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
 }
 
 #[test]
-fn keep_repeats_raw_is_baked_off_without_the_gate() {
+fn keep_repeats_raw_no_longer_rides_the_experimental_gate() {
+    // The switch is a normal setting now, off by default: with the gate
+    // closed and the switch on the hold still streams raw.
     let mut e = engine(
         Mode::Preedit,
         Config {
+            experimental_features: false,
             keep_repeats_raw: true,
             ..Config::default()
         },
     );
     let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
-    assert_eq!(preedit, "ô");
+    assert_eq!(preedit, "oo");
+
+    let mut e = engine(
+        Mode::Preedit,
+        Config {
+            experimental_features: false,
+            ..Config::default()
+        },
+    );
+    let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
+    assert_eq!(preedit, "ô", "the default off keeps the old double");
 }
 
 #[test]
@@ -467,27 +481,19 @@ fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
 
 #[test]
 fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
-    // The promise this feature ships with: switched off — or baked off by the
-    // experimental gate — a hold behaves exactly as it always did, in every
-    // display mode, reset in the middle or not. The detector is never even
-    // armed, so the text and the injected rewrites must be identical for both
-    // ways of being off. Flow is the mode the rule was measured on, so its
-    // old answer is pinned by value; the other three must simply agree with
-    // the two off paths and stay off the raw path altogether.
+    // Switched off, a hold behaves exactly as it always did, in every display
+    // mode, reset in the middle or not, even with the experimental gate shut.
+    // Flow is the mode the rule was measured on, so its old answer is pinned
+    // by value; the other three must simply agree with the off path and stay
+    // off the raw path altogether.
     for mode in [
         Mode::Preedit,
         Mode::Surrounding,
         Mode::Flow,
         Mode::ForwardBackspace,
     ] {
-        let (off_text, off_injected) = reset_hold_session(mode, true, false);
-        let (gated_text, gated_injected) = reset_hold_session(mode, false, true);
-        assert_eq!(
-            (off_text.as_str(), off_injected),
-            (gated_text.as_str(), gated_injected),
-            "{mode:?}: the gate and the switch must be the same off"
-        );
-        let (on_text, on_injected) = reset_hold_session(mode, true, true);
+        let (off_text, off_injected) = reset_hold_session(mode, false, false);
+        let (on_text, on_injected) = reset_hold_session(mode, false, true);
         assert_eq!(
             on_injected, 0,
             "{mode:?}: on streams the hold raw, never a rewrite"
@@ -530,7 +536,10 @@ fn keep_repeats_raw_a_released_double_still_composes() {
             // A finger needs tens of milliseconds to come up; anything
             // faster is the engine's own injected key echoing back.
             std::thread::sleep(std::time::Duration::from_millis(40));
-            e.note_key_released();
+            let released = e.note_key_released();
+            apply_to_field(&mut buf, &mut injected, released, None);
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
         }
         assert_eq!(buf, "ô", "a released double composes at {gap_ms} ms");
     }
@@ -628,10 +637,15 @@ fn keep_repeats_raw_a_slow_release_still_ends_the_hold() {
     let flushed = flush_per_key(&mut e);
     apply_to_field(&mut buf, &mut injected, flushed, None);
     std::thread::sleep(std::time::Duration::from_millis(40));
-    e.note_key_released();
+    let _ = e.note_key_released();
     std::thread::sleep(std::time::Duration::from_millis(40));
     let actions = e.process_char('o');
     apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    let released = e.note_key_released();
+    apply_to_field(&mut buf, &mut injected, released, None);
     let flushed = flush_per_key(&mut e);
     apply_to_field(&mut buf, &mut injected, flushed, None);
     assert_eq!(buf, "ô", "a real release lets a double compose");
@@ -657,24 +671,44 @@ fn keep_repeats_raw_a_hold_drops_the_mark_from_its_first_repeat() {
             if i > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
-            e.note_key_released();
+            let _ = e.note_key_released();
             let actions = e.process_char('o');
             apply_to_field(&mut buf, &mut injected, actions, Some('o'));
             let flushed = flush_per_key(&mut e);
             apply_to_field(&mut buf, &mut injected, flushed, None);
             std::thread::sleep(std::time::Duration::from_millis(40));
         }
+        if mode == Mode::Flow {
+            let released = e.note_key_released();
+            apply_to_field(&mut buf, &mut injected, released, None);
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
         assert_eq!(buf, "ô", "{mode:?}: a released double composes");
-        // The third press has no release before it: the hold starts here.
+        // The third press starts the hold. In Flow with the switch on, the
+        // composed `ô` cannot be removed while the key is down without an
+        // injected delete cutting the repeat, so the hold appends raw letters
+        // after it and the release drops the mark.
         let actions = e.process_char('o');
         apply_to_field(&mut buf, &mut injected, actions, Some('o'));
         let flushed = flush_per_key(&mut e);
         apply_to_field(&mut buf, &mut injected, flushed, None);
-        assert_eq!(buf, "ooo", "{mode:?}: the hold takes the mark off");
+        if mode == Mode::Flow {
+            assert_eq!(buf, "ôo", "{mode:?}: the hold appends raw");
+        } else {
+            assert_eq!(buf, "ooo", "{mode:?}: the hold takes the mark off");
+        }
         for _ in 0..5 {
             std::thread::sleep(std::time::Duration::from_millis(30));
             let actions = e.process_char('o');
             apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        if mode == Mode::Flow {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            let released = e.note_key_released();
+            apply_to_field(&mut buf, &mut injected, released, None);
             let flushed = flush_per_key(&mut e);
             apply_to_field(&mut buf, &mut injected, flushed, None);
         }
@@ -815,7 +849,10 @@ fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
     }
     assert_eq!(buf, "oooo", "the hold itself is raw");
     std::thread::sleep(std::time::Duration::from_millis(40));
-    e.note_key_released();
+    let released = e.note_key_released();
+    apply_to_field(&mut buf, &mut injected, released, None);
+    let flushed = flush_per_key(&mut e);
+    apply_to_field(&mut buf, &mut injected, flushed, None);
     for c in [' ', 'o', 'o'] {
         std::thread::sleep(std::time::Duration::from_millis(30));
         let actions = e.process_char(c);
@@ -823,7 +860,10 @@ fn keep_repeats_raw_a_hold_that_is_released_resumes_normal_typing() {
         let flushed = flush_per_key(&mut e);
         apply_to_field(&mut buf, &mut injected, flushed, None);
         std::thread::sleep(std::time::Duration::from_millis(40));
-        e.note_key_released();
+        let released = e.note_key_released();
+        apply_to_field(&mut buf, &mut injected, released, None);
+        let flushed = flush_per_key(&mut e);
+        apply_to_field(&mut buf, &mut injected, flushed, None);
     }
     assert_eq!(buf, "oooo ô", "typing after the hold composes again");
 }
@@ -872,6 +912,51 @@ fn keep_repeats_raw_backspace_after_a_hold_pops_one_raw_char() {
     );
     let (buf, _) = type_timed(&mut e, &[(0, 'o'), (500, 'o'), (40, 'o'), (0, '\u{8}')]);
     assert_eq!(buf, "oo");
+}
+
+#[test]
+fn keep_repeats_raw_a_tap_then_hold_streams_raw_without_injecting() {
+    // One or two released `o` taps, then a hold: the hold's first press must
+    // not inject a Backspace (mutter would drop the repeat timer before the
+    // first repeat ever arrives). One tap streams `ooooo`; two taps keep the
+    // composed `ô` from the deliberate double and append the repeats raw.
+    for taps in [1usize, 2] {
+        let mut e = engine(Mode::Flow, hold_config());
+        e.set_uinput_available(true);
+        let mut buf = String::new();
+        let mut injected = 0;
+        for _ in 0..taps {
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            let released = e.note_key_released();
+            apply_to_field(&mut buf, &mut injected, released, None);
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut injected, flushed, None);
+        }
+        let before = buf.clone();
+        let mut hold_injected = 0;
+        for i in 0..5 {
+            if i > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let actions = e.process_char('o');
+            apply_to_field(&mut buf, &mut hold_injected, actions, Some('o'));
+            let flushed = flush_per_key(&mut e);
+            apply_to_field(&mut buf, &mut hold_injected, flushed, None);
+        }
+        assert_eq!(
+            hold_injected, 0,
+            "taps={taps}: the hold must not inject a Backspace"
+        );
+        assert_eq!(
+            buf,
+            format!("{before}{}", "o".repeat(5)),
+            "taps={taps}: every held press reaches the screen"
+        );
+    }
 }
 
 #[test]

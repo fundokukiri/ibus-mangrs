@@ -21,6 +21,11 @@ pub(super) fn nhip_table_edits_and_resets_every_timing() {
             key_delete_grace_ms: 25,
             focus_bounce_ms: 120,
             marker_wait_ms: 5,
+            post_delay_ms: 12,
+            flow_backspace_restore_delay_ms: 40,
+            adaptive_wait_enabled: false,
+            forward_repeat_delete: false,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
         &macros,
@@ -36,15 +41,28 @@ pub(super) fn nhip_table_edits_and_resets_every_timing() {
         "refresh shows the file value"
     );
     ui.echo_apply_grace_spin.set_value(30.0);
-    ui.key_delete_grace_spin.set_value(10.0);
     ui.focus_bounce_spin.set_value(80.0);
-    ui.marker_wait_spin.set_value(7.0);
     ui.fire_save();
     let saved = Config::load();
     assert_eq!(saved.echo_apply_grace_ms, 30, "the spin saves its key");
-    assert_eq!(saved.key_delete_grace_ms, 10, "the spin saves its key");
     assert_eq!(saved.focus_bounce_ms, 80, "the spin saves its key");
-    assert_eq!(saved.marker_wait_ms, 7, "the spin saves its key");
+    // Hidden timings keep their configured values across a GUI save.
+    assert_eq!(saved.post_delay_ms, 12);
+    assert_eq!(saved.key_delete_grace_ms, 25);
+    assert_eq!(saved.marker_wait_ms, 5);
+    assert_eq!(saved.flow_backspace_restore_delay_ms, 40);
+    assert!(
+        !saved.adaptive_wait_enabled,
+        "the hidden adaptive switch keeps its file value"
+    );
+    assert!(
+        !saved.forward_repeat_delete,
+        "the hidden held-Backspace switch keeps its file value"
+    );
+    assert!(
+        !saved.flow_atomic_rewrite,
+        "the hidden atomic-rewrite switch keeps its file value"
+    );
     // The row resets write the shipped value back through the same funnel.
     let reset = ui.echo_apply_grace_spin.clone();
     reset.set_value(Config::default().echo_apply_grace_ms as f64);
@@ -62,7 +80,18 @@ pub(super) fn nhip_table_edits_and_resets_every_timing() {
 #[test]
 pub(super) fn the_timing_catalogue_matches_the_table() {
     let cat = crate::gui::pages::nhip::catalogue();
-    assert_eq!(cat.len(), 10, "the table ships ten timings");
+    assert_eq!(cat.len(), 6, "the table ships six visible timings");
+    for hidden in [
+        "post_delay_ms",
+        "marker_wait_ms",
+        "flow_backspace_restore_delay_ms",
+        "key_delete_grace_ms",
+    ] {
+        assert!(
+            !cat.iter().any(|m| m.config == hidden),
+            "{hidden} must stay hidden from the GUI"
+        );
+    }
     // Every catalogue row names a real `Tuning` field: the dialog writes the
     // same keys this list holds.
     let all = crate::app_tuning::Tuning {
@@ -106,13 +135,23 @@ pub(super) fn nhip_rows_name_their_modes() {
             .unwrap_or_default()
     };
     assert_eq!(badge_of("Flow: hiện dấu"), "[F]");
-    assert_eq!(badge_of("Chờ sau phím Backspace thật"), "[S]");
     assert_eq!(badge_of("Hoãn đặt lại khi mất lựa chọn"), "[P,S,F,FB]");
     assert_eq!(badge_of("Chờ sau phím Backspace"), "[S,F,FB]");
+    for hidden in [
+        "Chờ viết lại từ",
+        "Chờ sau ký tự ·",
+        "Flow: hoàn dấu sau Backspace",
+        "Chờ sau phím Backspace thật",
+    ] {
+        assert!(
+            !rows.iter().any(|r| r.title().contains(hidden)),
+            "{hidden} row must stay hidden"
+        );
+    }
 }
 
 /// The reset lives in the group header, right of the title: it acts on the
-/// whole table, so it does not take a row of its own. The table is ten rows
+/// whole table, so it does not take a row of its own. The table is six rows
 /// long, so it carries no filter.
 pub(super) fn nhip_header_carries_the_reset() {
     let ui = widgets();
@@ -158,10 +197,9 @@ pub(super) fn nhip_rows_name_their_config_key() {
     };
     for (needle, key) in [
         ("Nhịp xoá bằng Backspace", "backspace_interval_ms"),
-        ("Chờ sau phím Backspace thật", "key_delete_grace_ms"),
         ("Chờ sau phím Backspace", "echo_apply_grace_ms"),
         ("Hoãn đặt lại khi mất lựa chọn", "focus_bounce_ms"),
-        ("Chờ sau ký tự ·", "marker_wait_ms"),
+        ("Flow: hiện dấu", "flow_per_key_delay_ms"),
     ] {
         let tip = tip_of(needle);
         assert!(

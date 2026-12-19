@@ -274,7 +274,13 @@ fn flow_types_through_app_autofill() {
     // suggestion sits after the caret), so with the app appending suggestion
     // text the word still composes and lands through the parked batch — and
     // every rewrite delete derives from the tail diff, never past it.
-    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            flow_atomic_rewrite: false,
+            ..Config::default()
+        },
+    );
     e.set_uinput_available(true);
     e.set_client(Some("gtk4-im:test".into()));
     e.set_suggestions(true);

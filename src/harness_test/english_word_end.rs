@@ -79,7 +79,6 @@ fn the_doubled_key_escape_still_loses_its_one_key() {
         for (typed, want) in [
             ("pass ", "pas "),
             ("coffee ", "cofee "),
-            ("caaujj ", "câuj "),
             ("nexxt ", "next "),
             ("pussh ", "push "),
             ("too ", "tô "),

@@ -7,6 +7,19 @@
 
 use super::*;
 
+/// The merged retone row's subtitle: the choice spelled out, in the window's
+/// language. The index is the dropdown's order (`RETONE_CHOICES`).
+pub(crate) fn retone_line(choice: u32) -> String {
+    let (key, vi) = match choice {
+        1 => ("rows.retone_committed.sub.mark_end", "sửa, ở cuối từ"),
+        2 => ("rows.retone_committed.sub.mark_any", "sửa trong từ"),
+        3 => ("rows.retone_committed.sub.line_end", "sửa, về cuối dòng"),
+        4 => ("rows.retone_committed.sub.line_any", "trong từ, về cuối"),
+        _ => ("rows.retone_committed.sub.off", "gõ như bình thường"),
+    };
+    t(key, vi)
+}
+
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
@@ -22,22 +35,16 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     marks.add(&ui.nav_key_while_preedit);
     page.add(&marks);
 
+    let retone = adw::PreferencesGroup::builder()
+        .title(t("groups.tune.retone.title", "Sửa dấu từ đã gõ"))
+        .build();
+    retone.add(&ui.retone_choice);
+    page.add(&retone);
+
     // Every timing of the four transports in one table: the uinput pacing,
     // both parked graces, the two Flow delays and the two robustness
     // windows, each with its shipped default and a reset.
     page.add(&nhip::build(ui));
-
-    // The adaptive wait sits above the timing table it drives: it widens the
-    // waits the table sets, so the switch belongs next to them.
-    let adaptive = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.adaptive.title", "Chế độ thích ứng"))
-        .description(t(
-            "groups.tune.adaptive.description",
-            "Máy chậm hoặc ứng dụng phản hồi phím muộn thì tự chờ thêm, tối đa 30 ms. Số trong bảng vẫn là mức tối thiểu.",
-        ))
-        .build();
-    adaptive.add(&ui.adaptive_wait);
-    page.add(&adaptive);
 
     // X11/XIM workarounds last: they matter for those windows only.
     let xim = adw::PreferencesGroup::builder()
@@ -59,17 +66,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     ));
     page.add(&xim);
 
-    // Last, and on by default: the one switch that touches how a held key is
-    // delivered, kept out of the timing table because it is a transport choice.
-    let held = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.held.title", "Giữ phím Backspace"))
-        .description(t(
-            "groups.tune.held.description",
-            "Terminal và Firefox bỏ qua phím lặp khi bạn giữ Backspace. Tắt mục này thì giữ Backspace chỉ xoá được một ký tự.",
-        ))
+    let repeat = adw::PreferencesGroup::builder()
+        .title(t("groups.tune.repeat.title", "Phím lặp"))
         .build();
-    held.add(&ui.forward_repeat);
-    page.add(&held);
+    repeat.add(&ui.keep_repeats_raw);
+    page.add(&repeat);
 
     page
 }

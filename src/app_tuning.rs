@@ -89,6 +89,10 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow_atomic_rewrite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_report_wait: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forward_report_delete: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_committed: Option<crate::config::RetoneMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_scope: Option<crate::config::RetoneScope>,
@@ -154,6 +158,8 @@ impl Tuning {
             preedit_for_xim,
             suggest_words,
             flow_atomic_rewrite,
+            flow_report_wait,
+            forward_report_delete,
             echo_stale_enabled,
             idle_commit_enabled,
         );
@@ -217,6 +223,8 @@ impl Tuning {
             "preedit_for_xim" => &mut self.preedit_for_xim,
             "suggest_words" => &mut self.suggest_words,
             "flow_atomic_rewrite" => &mut self.flow_atomic_rewrite,
+            "flow_report_wait" => &mut self.flow_report_wait,
+            "forward_report_delete" => &mut self.forward_report_delete,
             "echo_stale_enabled" => &mut self.echo_stale_enabled,
             "idle_commit_enabled" => &mut self.idle_commit_enabled,
             _ => return false,
@@ -290,6 +298,8 @@ impl Tuning {
             suggest_words: Some(c.suggest_words),
             suggest_language: Some(c.suggest_language),
             flow_atomic_rewrite: Some(c.flow_atomic_rewrite),
+            flow_report_wait: Some(c.flow_report_wait),
+            forward_report_delete: Some(c.forward_report_delete),
             echo_stale_enabled: Some(c.echo_stale_enabled),
             idle_commit_enabled: Some(c.idle_commit_enabled),
             retone_committed: Some(c.retone_committed),
@@ -339,6 +349,8 @@ impl Tuning {
             preedit_for_xim,
             suggest_words,
             flow_atomic_rewrite,
+            flow_report_wait,
+            forward_report_delete,
             backspace_tone_follow_style,
             echo_stale_enabled,
             idle_commit_enabled,
@@ -503,6 +515,8 @@ mod tests {
             "suggest_words",
             "suggest_language",
             "flow_atomic_rewrite",
+            "flow_report_wait",
+            "forward_report_delete",
         ] {
             assert!(
                 all.carries(key),

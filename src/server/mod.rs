@@ -1034,7 +1034,13 @@ fn process_key(
         if keyval == keymap::BACKSPACE {
             engine.note_backspace_released();
         }
-        engine.note_key_released();
+        // A deferred Flow double composes on release; its injected delete
+        // must run while the finger is off the key.
+        let actions = engine.note_key_released();
+        if !actions.is_empty() {
+            let injected = emit_key(engine, injection, &actions, out, conn);
+            add_injected_batch(engine, burst, injected);
+        }
         // alt+digit, the pick waits for the modifier it was asked with to go
         // up: the Backspaces it injects otherwise arrive at the application
         // as Alt+Backspace, which deletes nothing ("xin chao" plus an Alt+1
@@ -1239,6 +1245,15 @@ fn process_key(
         }
         let injected = emit_key(engine, injection, &actions, out, conn);
         add_injected_batch(engine, burst, injected);
+        // Ending the word on an editing key can still need a Flow rewrite
+        // (a deferred Backspace correction or an auto-restore). Forwarding
+        // the key now would put the newline or Tab ahead of that rewrite,
+        // and the parked commit would land on the other side of it. Hold the
+        // key until the batch settles, then replay it in order.
+        if injected > 0 || engine.has_deferred() {
+            buffer.push(keyval, keycode, state);
+            return true;
+        }
         if nav_pending {
             match nav_behavior {
                 NavKeyWhilePreedit::Forward => {
@@ -2135,11 +2150,35 @@ fn emit_with(
                 }
             }
             // The per-key batch's parked commit: its deletes were injected
-            // and their echoes accounted when the batch armed, so the
-            // normal deferral would park it behind a stale count. Emit
-            // directly.
+            // earlier, so it cannot rely on the local injected-byte count.
+            // It still obeys the same two waits: pending echoes defer it
+            // behind their threshold, and an unconfirmed batch waits out the
+            // echo-apply grace unless a report already showed the deletes
+            // applied (the engine clears the grace for that release).
             Action::CommitNow(text) => {
-                out.push(signal("CommitText").append1(plain_text(text)));
+                if injected_since_commit > 0 {
+                    if engine.transport_types_text() {
+                        injected_since_commit = 0;
+                        if (t.type_text)(text) {
+                            debug_log::log(&format!(
+                                "buf commit=typed len={}",
+                                text.chars().count()
+                            ));
+                        } else {
+                            out.push(signal("CommitText").append1(plain_text(text)));
+                        }
+                    } else {
+                        let n = std::mem::take(&mut injected_since_commit);
+                        engine.defer_commit(n, text.clone());
+                    }
+                } else if engine.flow_report_wait() && engine.pending_echoes() {
+                    let n = engine.pending_echo_count();
+                    engine.defer_commit(n, text.clone());
+                } else if let Some(remaining) = engine.echo_grace_remaining() {
+                    engine.park_commit(text.clone(), remaining);
+                } else {
+                    out.push(signal("CommitText").append1(plain_text(text)));
+                }
             }
             Action::PostDelay(ms) => {
                 if *ms > 0 {
@@ -2372,6 +2411,14 @@ fn push_commit(
         // deletes the freshly committed word.
         engine.defer_commit(*injected_since_commit, text);
         *injected_since_commit = 0;
+    } else if engine.flow_report_wait() && engine.pending_echoes() {
+        let n = engine.pending_echo_count();
+        engine.defer_commit(n, text);
+    } else if let Some(remaining) = engine.echo_grace_remaining() {
+        // Echoes only prove the keys reached IBus; the application may still
+        // apply the last one after this D-Bus signal unless a report already
+        // confirmed the deletes landed or the grace elapsed.
+        engine.park_commit(text, remaining);
     } else {
         out.push(signal("CommitText").append1(plain_text(&text)));
     }

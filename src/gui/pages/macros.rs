@@ -38,7 +38,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     settings.add(&ui.macro_enabled);
     settings.add(&ui.capitalize_macro);
     settings.add(&ui.macro_in_off_mode);
-    // macro_valid_words lives on the "Thử nghiệm" tab.
+    settings.add(&ui.macro_valid_words);
     settings.add(&ui.formats_row);
     // The preview shows the current moment, so it has to keep time: one tick a
     // second while the row is on screen, and it stops with the window.
@@ -58,6 +58,13 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         gtk4::glib::timeout_add_seconds_local(1, tick);
     }
     page.add(&settings);
+
+    let suggest = adw::PreferencesGroup::builder()
+        .title(t("groups.macros.suggest.title", "Gợi ý"))
+        .build();
+    suggest.add(&ui.suggest_words);
+    suggest.add(&ui.suggest_language);
+    page.add(&suggest);
 
     let raw = adw::PreferencesGroup::new();
     let editor = key_value_editor::section(

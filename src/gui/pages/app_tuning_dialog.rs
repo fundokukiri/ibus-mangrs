@@ -185,11 +185,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::DODGE_CHOICES,
                 values: crate::gui::DODGE_VALUES,
             },
-            Row::Bool {
-                key: "forward_repeat_delete",
-                text: "forward_repeat",
-                title: "Xoá phím lặp ở chế độ chuyển phím",
-            },
         ],
     },
     Group {
@@ -213,26 +208,9 @@ pub(crate) const GROUPS: &[Group] = &[
                 title: "Gõ tắt khi tắt tiếng Việt",
             },
             Row::Bool {
-                key: "emoji_enabled",
-                text: "emoji_enabled",
-                title: "Bảng biểu tượng",
-            },
-        ],
-    },
-    Group {
-        key: "pages.experimental",
-        title: "Thử nghiệm",
-        experimental: true,
-        rows: &[
-            Row::Bool {
                 key: "macro_expand_valid_words",
                 text: "macro_valid_words",
                 title: "Gõ tắt thắng từ tiếng Việt",
-            },
-            Row::Bool {
-                key: "keep_repeats_raw",
-                text: "keep_repeats_raw",
-                title: "Giữ phím lặp như bàn phím thường",
             },
             Row::Bool {
                 key: "suggest_words",
@@ -247,15 +225,37 @@ pub(crate) const GROUPS: &[Group] = &[
                 values: crate::gui::SUGGEST_LANGUAGE_VALUES,
             },
             Row::Bool {
-                key: "flow_atomic_rewrite",
-                text: "flow_atomic_rewrite",
-                title: "Đổi dấu không nháy (Flow)",
+                key: "emoji_enabled",
+                text: "emoji_enabled",
+                title: "Bảng biểu tượng",
             },
-            Row::PickPair {
-                keys: ("retone_committed", "retone_scope"),
-                title: "Sửa dấu từ đã gõ",
-                pairs: crate::gui::RETONE_CHOICES,
-                values: crate::gui::RETONE_CHOICE_VALUES,
+        ],
+    },
+    Group {
+        key: "groups.tune.retone",
+        title: "Sửa dấu từ đã gõ",
+        experimental: false,
+        rows: &[Row::PickPair {
+            keys: ("retone_committed", "retone_scope"),
+            title: "Sửa dấu từ đã gõ",
+            pairs: crate::gui::RETONE_CHOICES,
+            values: crate::gui::RETONE_CHOICE_VALUES,
+        }],
+    },
+    Group {
+        key: "pages.experimental",
+        title: "Thử nghiệm",
+        experimental: true,
+        rows: &[
+            Row::Bool {
+                key: "flow_report_wait",
+                text: "flow_report_wait",
+                title: "Chờ ứng dụng xoá xong (Flow)",
+            },
+            Row::Bool {
+                key: "forward_report_delete",
+                text: "forward_report_delete",
+                title: "Forward xoá bằng lệnh",
             },
         ],
     },

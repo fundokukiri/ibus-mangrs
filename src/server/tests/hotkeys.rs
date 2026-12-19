@@ -243,7 +243,7 @@ fn registry_includes_custom_shortcuts() {
 fn experimental_shortcuts_need_the_gate() {
     let custom = vec![crate::config::CustomHotkey {
         spec: "Control+Alt+g".into(),
-        action: "suggest_words".into(),
+        action: "echo_stale_enabled".into(),
     }];
     let open = Config {
         experimental_features: true,
@@ -252,7 +252,7 @@ fn experimental_shortcuts_need_the_gate() {
     };
     assert_eq!(
         hotkey_registry(&open).last().map(|(.., action)| *action),
-        Some(HotkeyAction::QuickToggle("suggest_words"))
+        Some(HotkeyAction::QuickToggle("echo_stale_enabled"))
     );
     let closed = Config {
         experimental_features: false,
@@ -262,7 +262,7 @@ fn experimental_shortcuts_need_the_gate() {
     assert!(
         !hotkey_registry(&closed)
             .iter()
-            .any(|(.., action)| *action == HotkeyAction::QuickToggle("suggest_words")),
+            .any(|(.., action)| *action == HotkeyAction::QuickToggle("echo_stale_enabled")),
         "the gate is closed, the shortcut must not register"
     );
 }

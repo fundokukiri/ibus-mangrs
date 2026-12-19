@@ -203,6 +203,10 @@ impl Sim {
                 *deadline = Instant::now() - Duration::from_millis(1);
                 woke = true;
             }
+            if let Some(deadline) = self.e.park_grace_until.as_mut() {
+                *deadline = Instant::now() - Duration::from_millis(1);
+                woke = true;
+            }
             if let Some((deadline, _)) = self.e.deferred_fix.as_mut() {
                 *deadline = Instant::now() - Duration::from_millis(1);
                 woke = true;
@@ -246,6 +250,7 @@ fn per_key(mode: Mode) -> (Mode, Config) {
             // The probes model the tone-first skip; the shipped default moved
             // to WholeChar and the sibling tests cover it.
             backspace_tone: BackspaceToneConfig::ToneFirst,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     )
