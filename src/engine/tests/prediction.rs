@@ -396,6 +396,7 @@ fn suggest_accept_rewrites_through_injection_in_flow() {
             Action::HideCandidates,
             Action::CommitNow("th".into()),
             Action::InjectBackspaces(2),
+            Action::PostDelay(1),
             Action::Commit(format!("{} ", picked)),
         ],
         "{actions:?}"
