@@ -775,10 +775,12 @@ Hệ quả: nguyên âm giữ bị đứng ở cặp đã ghép (o thành ô) tr
 được từ phía bộ gõ: IBus không mang cờ lặp, lần tự lặp đầu không phân biệt được với lần nhấn thứ hai
 có chủ đích, và tránh chèn phím sẽ đổi hợp đồng xoá của Flow. Không được tạo phím giả để sửa. Cách
 né là chọn chế độ theo app: ứng dụng tôn trọng lệnh xoá giao thức lặp bình thường ở Surrounding.
-Công tắc thí nghiệm keep_repeats_raw là cách né chủ động: một lần tự lặp bị phát hiện (cùng ký tự,
-cách nhau ít nhất 400 ms, rồi nhịp đều trong lúc giữ) bỏ qua ghép và phát chữ thô, nên không có
-viết lại và không chèn phím nào chạy trong lúc giữ. Xem lại chỉ khi mutter hoặc IBus thượng nguồn đổi
-luật rằng sự kiện phím do IME tạo ra không được đặt lại hẹn giờ lặp của phím đang giữ thật.
+Công tắc keep_repeats_raw (mặc định tắt) là cách né chủ động: một lần tự lặp bị phát hiện (cùng ký
+tự, cách nhau ít nhất 400 ms, rồi nhịp đều trong lúc giữ) bỏ qua ghép và phát chữ thô, nên không có
+viết lại và không chèn phím nào chạy trong lúc giữ. Ở Flow, công tắc còn giữ một lần nhấn cùng ký tự
+sau khi nhả phím ở dạng thô tới lúc phím nhả: nhấn nhanh ghép khi nhả phím, còn giữ phím thì phát thô
+ngay từ lần nhấn đầu. Xem lại chỉ khi mutter hoặc IBus thượng nguồn đổi luật rằng sự kiện phím do IME
+tạo ra không được đặt lại hẹn giờ lặp của phím đang giữ thật.
 
 ## Ranh giới an ninh
 

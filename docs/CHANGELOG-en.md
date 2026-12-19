@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Held keys repeat like a keyboard no longer stops repeating after tapping the same key:** o then
+  a held o gives oooo, oo then a held o still repeats; a quick double o still gives ô.
 - **Flow no longer duplicates or loses text on a fast mark change, Backspace or word end:** the
   one-dispatch rewrite refuses a delete when the surrounding report lacks enough characters.
 - **Flow no longer loses the first word after focusing Chrome or a web app:** once the app

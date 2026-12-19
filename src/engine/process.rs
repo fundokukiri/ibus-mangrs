@@ -128,6 +128,10 @@ impl Engine {
         }
 
         let mode = self.key_mode();
+        // Flow only: a same-letter press after a release waits for key-up
+        // before composing, so a hold is not cut by an injected delete.
+        self.wrapper
+            .set_defer_doubles(mode == Mode::Flow && self.wrapper.keep_repeats_raw_on());
 
         // Experimental retone of a committed word: a tone key typed after the
         // caret was moved to a word's end repairs that word instead of
@@ -708,6 +712,12 @@ impl Engine {
     /// what the screen shows: a word already restored keeps appending raw
     /// letters, and only the key that adds the impossible shape moves it.
     fn restore_raw_word(&self) -> Option<String> {
+        if self.wrapper.hold_at_word_end()
+            || self.wrapper.hold_is_live()
+            || self.wrapper.deferred_double_active()
+        {
+            return None;
+        }
         let output = self.wrapper.output();
         let raw = self.wrapper.raw();
         let word = output.as_str();
@@ -811,7 +821,10 @@ impl Engine {
         // A key is being held: the screen carries the raw trail the hold
         // streams, and rewriting it at a word break changes letters under the
         // user's finger (`ôooooooo` + space used to become `ooooooooo`).
-        if self.wrapper.hold_at_word_end() {
+        if self.wrapper.hold_at_word_end()
+            || self.wrapper.hold_is_live()
+            || self.wrapper.deferred_double_active()
+        {
             return false;
         }
         // Microsoft layout: a digit that types ă/â/ê/ô/đ is a letter only

@@ -43,12 +43,10 @@ pub struct Config {
     /// literally (`tùngg`). A kept word is exempt from the word-end
     /// auto-restore, so the cost when on is English words whose prefix
     /// composes a marked syllable (`soft` -> `sòt`). Off by default.
-    /// Experimental: an autorepeat of the key just typed (same char, a gap
-    /// of 400 ms or more) streams raw letters instead of composing —
-    /// holding a vowel yields `oooo…` like a plain keyboard and never
-    /// fires the injected rewrite that resets the compositor's repeat
-    /// timer. Off by default: today a hold stops at the composed pair
-    /// (`o` → `ô`).
+    /// An autorepeat of the key just typed (same char, a gap of 400 ms or
+    /// more) streams raw letters instead of composing — holding a vowel
+    /// yields `oooo…` like a plain keyboard and never fires the injected
+    /// rewrite that resets the compositor's repeat timer. Off by default.
     pub keep_repeats_raw: bool,
     /// Flow's rewrites (a mark typed, changed, or restored) go out as one
     /// protocol delete plus one commit in the same action list, so the

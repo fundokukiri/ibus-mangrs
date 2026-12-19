@@ -232,6 +232,14 @@ pub struct BambooWrapper {
     /// `keep_repeats_raw`: this keystroke re-established the raw trail —
     /// the trail override must survive the per-key clear only then.
     trail_live: bool,
+    /// Flow `keep_repeats_raw`: hold a same-letter press after a release
+    /// raw until the key goes up, so a hold cannot be cut by the injected
+    /// delete a composed double needs.
+    defer_doubles: bool,
+    /// That deferred press is on screen (raw until release or repeat).
+    deferred_double: bool,
+    /// A repeat arrived while deferred: the key is held, not tapped.
+    deferred_hold: bool,
     /// `abbreviations` config: whether reverted non-syllable compositions
     /// get the dd→đ transform re-applied (đc, đk, đt, đg).
     abbrev: bool,
@@ -310,6 +318,9 @@ impl BambooWrapper {
             hold_at_word_end: false,
             release_seen: false,
             trail_live: false,
+            defer_doubles: false,
+            deferred_double: false,
+            deferred_hold: false,
             kept_composition: false,
             reverted_live: false,
             composing: false,
@@ -418,6 +429,8 @@ impl BambooWrapper {
         self.kept_composition = false;
         self.reverted_live = false;
         self.repeat_watch = None;
+        self.deferred_double = false;
+        self.deferred_hold = false;
         self.output_override = None;
         self.last_output.clear();
         let mut output = String::new();
@@ -442,7 +455,16 @@ impl BambooWrapper {
     /// stay raw instead of composing.
     /// A key went up: the next press of the same key is a new press, not the
     /// keyboard repeating it. Cheap on purpose — every release calls it.
-    pub fn note_key_released(&mut self) {
+    /// A release event a human produced, for tests that feed keys without
+    /// real wall-clock pauses: the echo guard must not mistake it for the
+    /// engine's own injected key coming back.
+    #[cfg(test)]
+    pub fn note_human_key_released(&mut self) {
+        self.release_seen = true;
+        self.key_released = true;
+    }
+
+    pub fn note_key_released(&mut self) -> bool {
         // Any release proves this client reports them, so the stopwatch
         // fallback can retire — even the echo of an injected key proves it.
         self.release_seen = true;
@@ -453,9 +475,10 @@ impl BambooWrapper {
             .as_ref()
             .is_some_and(|w| w.at.elapsed() <= INJECTED_RELEASE_WINDOW);
         if echo {
-            return;
+            return false;
         }
         self.key_released = true;
+        true
     }
 
     /// Whether a detected key hold is streaming raw right now. The screen
@@ -470,8 +493,41 @@ impl BambooWrapper {
         self.keep_repeats_raw && matches!(&self.repeat_watch, Some(w) if w.latched)
     }
 
+    pub fn deferred_double_active(&self) -> bool {
+        self.deferred_double
+    }
+
     pub fn set_keep_repeats_raw(&mut self, on: bool) {
         self.keep_repeats_raw = on;
+    }
+
+    pub fn keep_repeats_raw_on(&self) -> bool {
+        self.keep_repeats_raw
+    }
+
+    /// Flow only: defer a same-letter press after a release until key-up.
+    pub fn set_defer_doubles(&mut self, on: bool) {
+        self.defer_doubles = on;
+    }
+
+    /// The key went up: finish a deferred press with its composition (tap)
+    /// or the raw trail (hold). Returns the text the engine must land.
+    pub fn finish_deferred_double(&mut self) -> Option<String> {
+        if !self.deferred_double {
+            return None;
+        }
+        let held = self.deferred_hold || matches!(&self.repeat_watch, Some(w) if w.latched);
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        let want = if held {
+            self.raw.clone()
+        } else {
+            self.engine.output_str().to_string()
+        };
+        self.output_override = held.then(|| want.clone());
+        self.last_output = want.clone();
+        self.kept_composition = false;
+        Some(want)
     }
 
     /// Feed one in-word key to bamboo-core and return the visible output.
@@ -526,8 +582,11 @@ impl BambooWrapper {
         ) && c.eq_ignore_ascii_case(&'w');
         let armed_tone = acts_on_a_vowel && (tone_keys(self.method).contains(&c) || horn_key);
         let mut repeat_raw = false;
+        let mut defer_double = false;
+        let deferred_was_active = self.deferred_double;
         if timed && self.keep_repeats_raw && c.is_alphabetic() && !armed_tone {
             let now = Instant::now();
+            let same = matches!(&self.repeat_watch, Some(w) if w.char == c);
             let latched = match &self.repeat_watch {
                 Some(w) if w.char == c => {
                     if self.release_seen {
@@ -546,6 +605,12 @@ impl BambooWrapper {
                 }
                 _ => false,
             };
+            // A same-letter press after a release may be the first press of
+            // a hold: hold its composition until the key goes up, because an
+            // injected delete now would reset the compositor's repeat timer
+            // before the first repeat arrives.
+            defer_double =
+                self.defer_doubles && !latched && same && self.release_seen && self.key_released;
             self.repeat_watch = Some(RepeatWatch {
                 char: c,
                 at: now,
@@ -553,12 +618,14 @@ impl BambooWrapper {
             });
             repeat_raw = latched;
         }
+        let shown_before =
+            (defer_double || (deferred_was_active && repeat_raw)).then(|| self.output());
         self.key_released = false;
         // A fact about THIS keystroke, not the watch's latch: a non-
         // alphabetic mark key (VNI digits, Viqr punctuation) never
         // re-derives the detector, so keying the trail clear off the latch
         // would keep the stale override governing such a key.
-        self.trail_live = repeat_raw;
+        self.trail_live = repeat_raw || defer_double;
         // While a kept composition is live, bamboo-core sits in its raw
         // append bypass for this word: the key lands literally on the kept
         // word, and the engine only follows to stay in sync.
@@ -633,15 +700,41 @@ impl BambooWrapper {
         // composed key and Backspace stay exact. Last of the guards: its
         // override wins, a hold is always raw.
         if repeat_raw {
-            // The hold's own answer is the raw keys — not what the first two
-            // presses composed. A hold that starts on top of a mark (`o`,
-            // `o` -> `ô`, then the third `o` arrives with the finger still
-            // down) drops that mark here, so the screen shows `ooo` and the
-            // rest of the hold streams beside it.
-            debug_log::log("buf exp=raw_repeat held=1");
-            new_output = self.raw.clone();
+            if deferred_was_active || defer_double {
+                // A hold that started after a released tap: keep the text
+                // already on screen and append each raw repeat, so no delete
+                // fires while the key is down.
+                if let Some(shown) = shown_before {
+                    new_output = format!("{shown}{c}");
+                }
+                self.deferred_double = true;
+                self.deferred_hold = true;
+                self.output_override = Some(new_output.clone());
+                self.kept_composition = false;
+                debug_log::log("buf exp=raw_repeat held=1");
+            } else {
+                // The hold's own answer is the raw keys — not what the first two
+                // presses composed. A hold that starts on top of a mark (`o`,
+                // `o` -> `ô`, then the third `o` arrives with the finger still
+                // down) drops that mark here, so the screen shows `ooo` and the
+                // rest of the hold streams beside it.
+                debug_log::log("buf exp=raw_repeat held=1");
+                new_output = self.raw.clone();
+                self.output_override = Some(new_output.clone());
+                self.kept_composition = false;
+            }
+        } else if defer_double {
+            if let Some(shown) = shown_before {
+                new_output = format!("{shown}{c}");
+            }
+            self.deferred_double = true;
+            self.deferred_hold = false;
             self.output_override = Some(new_output.clone());
             self.kept_composition = false;
+            debug_log::log("buf exp=raw_repeat held=0");
+        } else if deferred_was_active && self.deferred_double {
+            self.deferred_double = false;
+            self.deferred_hold = false;
         }
         new_output
     }
@@ -779,6 +872,8 @@ impl BambooWrapper {
             self.output_override = None;
             self.abbrev_fixed = false;
             self.kept_composition = false;
+            self.deferred_double = false;
+            self.deferred_hold = false;
             // A terminator ends the word but not the key: mid-hold the finger
             // is still down, so the word-end restore must not rewrite the
             // letters already on screen (`ôooooooo` + space became
@@ -1241,6 +1336,8 @@ impl BambooWrapper {
         self.output_override = None;
         self.kept_composition = false;
         self.literal_tail = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
         if !self.keep_repeats_raw {
             self.repeat_watch = None;
         }
@@ -1603,6 +1700,8 @@ impl BambooWrapper {
         self.literal_tail = false;
         self.undid_mark = false;
         self.screen_raw = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
         self.composing = !keys.is_empty();
         for r in keys.chars() {
             self.raw.push(r);
@@ -1703,6 +1802,8 @@ impl BambooWrapper {
         self.undid_mark = false;
         self.kept_composition = false;
         self.reverted_live = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
         // The repeat detector describes the physical key, not the
         // composition: a reset mid-hold (an untrusted echo report, a focus
         // bounce, a reload) must not turn the next repeat into a fresh word,

@@ -442,6 +442,15 @@ impl App {
     }
 
     fn key(&mut self, key: Key) {
+        self.key_event(key, true);
+    }
+
+    /// A repeated press of a held key: no release event between presses.
+    fn key_held(&mut self, key: Key) {
+        self.key_event(key, false);
+    }
+
+    fn key_event(&mut self, key: Key, release: bool) {
         self.log.clear();
         match key {
             Key::Char(c) => {
@@ -501,7 +510,10 @@ impl App {
                 }
             }
         }
-        self.e.note_key_released();
+        if release {
+            let actions = self.e.note_human_key_released();
+            self.emit(&actions);
+        }
         self.report();
     }
 }
@@ -1751,6 +1763,7 @@ mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
 mod flow_reset_pending;
 mod held_keys;
+mod keep_repeats_flow;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_digit_types_a_letter;
 mod restored_word_word_end;

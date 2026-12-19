@@ -803,11 +803,13 @@ Consequence: held vowels freeze at the composed pair (o to ô) in injection-base
 fixable engine-side: IBus carries no repeat flag, the first autorepeat is indistinguishable from a
 deliberate second press, and dodging the injection would change Flow's delete contract. Do not
 synthesize keystrokes to fix it. The workaround is per-app mode selection: clients that honor the
-protocol delete repeat normally in Surrounding. The experimental keep_repeats_raw guard is the
+protocol delete repeat normally in Surrounding. The keep_repeats_raw guard (off by default) is the
 opt-in workaround: a detected autorepeat (same char, gap of at least 400 ms, then the cadence while
 latched) bypasses composition and streams raw letters, so no rewrite and no injection fires during
-a hold. Revisit only if upstream mutter or IBus changes the rule that IME-synthesized key events
-must not reset the repeat timer of the physically held key.
+a hold. In Flow it also holds a same-letter press after a release raw until the key goes up, so a
+tap composes on release and a hold streams from its first press. Revisit only if upstream mutter or
+IBus changes the rule that IME-synthesized key events must not reset the repeat timer of the
+physically held key.
 
 ## Security posture
 

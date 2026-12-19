@@ -31,6 +31,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Giữ phím lặp như bàn phím thường không còn mất lặp khi vừa nhấn cùng phím rồi giữ:** nhấn o rồi
+  giữ o ra oooo, nhấn oo rồi giữ o vẫn lặp; nhấn đúp o vẫn ra ô.
 - **Flow không còn lặp hoặc mất chữ khi đổi dấu, Backspace hay chốt từ thật nhanh:** đường đổi
   dấu một lượt không gửi lệnh xoá khi báo cáo vùng chữ chưa đủ ký tự.
 - **Flow không còn mất chữ ở từ đầu sau khi focus vào Chrome hay ứng dụng web:** khi ứng dụng

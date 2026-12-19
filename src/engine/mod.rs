@@ -2377,8 +2377,30 @@ impl Engine {
     /// Any key went up. `keep_repeats_raw` tells a held key from a deliberate
     /// double press with this, not with a stopwatch: an autorepeat arrives as
     /// a press with no release in between.
-    pub fn note_key_released(&mut self) {
-        self.wrapper.note_key_released();
+    pub fn note_key_released(&mut self) -> Vec<Action> {
+        if !self.wrapper.note_key_released() {
+            return Vec::new();
+        }
+        self.finish_deferred_double()
+    }
+
+    /// Test-only: a human key release without the injected-echo guard's
+    /// wall-clock delay.
+    #[cfg(test)]
+    pub fn note_human_key_released(&mut self) -> Vec<Action> {
+        self.wrapper.note_human_key_released();
+        self.finish_deferred_double()
+    }
+
+    /// A Flow same-letter press held raw until key-up: the tap composes now,
+    /// and a hold lands its raw trail (the delete happens after the key is up,
+    /// so the compositor's repeat is not cut).
+    fn finish_deferred_double(&mut self) -> Vec<Action> {
+        let Some(want) = self.wrapper.finish_deferred_double() else {
+            return Vec::new();
+        };
+        debug_log::log("buf exp=double released=1");
+        self.per_key_coalesce(want)
     }
 
     /// The Backspace was forwarded: the application's buffer lost its last

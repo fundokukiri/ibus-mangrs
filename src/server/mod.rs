@@ -1034,7 +1034,13 @@ fn process_key(
         if keyval == keymap::BACKSPACE {
             engine.note_backspace_released();
         }
-        engine.note_key_released();
+        // A deferred Flow double composes on release; its injected delete
+        // must run while the finger is off the key.
+        let actions = engine.note_key_released();
+        if !actions.is_empty() {
+            let injected = emit_key(engine, injection, &actions, out, conn);
+            add_injected_batch(engine, burst, injected);
+        }
         // alt+digit, the pick waits for the modifier it was asked with to go
         // up: the Backspaces it injects otherwise arrive at the application
         // as Alt+Backspace, which deletes nothing ("xin chao" plus an Alt+1
