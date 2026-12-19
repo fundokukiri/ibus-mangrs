@@ -31,6 +31,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gõ phím dấu lặp lại khi từ vẫn còn dấu giờ hiện đúng phím ngay:** tieengss ra tieengss,
+  caaujj ra caaujj thay vì tiêngs, câuj; Backspace trả lại dấu; push, tungf, pass giữ như cũ.
 - **Giữ phím lặp như bàn phím thường không còn mất lặp khi vừa nhấn cùng phím rồi giữ:** nhấn o rồi
   giữ o ra oooo, nhấn oo rồi giữ o vẫn lặp; nhấn đúp o vẫn ra ô.
 - **Flow không còn lặp hoặc mất chữ khi đổi dấu, Backspace hay chốt từ thật nhanh:** đường đổi

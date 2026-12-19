@@ -48,8 +48,9 @@ fn the_word_after_a_cancelled_mark_stays_literal() {
     }
 }
 
-/// The same cancellation for `a`, `e`, `w` and `d` keeps its pair literal,
-/// and the escapes that already existed stay as they were.
+/// The same cancellation for `a`, `e`, `w` and `d` keeps its pair literal.
+/// A doubled tone key that leaves a vowel mark shows the raw word
+/// (`tieengss`, `caaujj`); one that drops the mark keeps its one-key loss.
 #[test]
 fn other_cancelled_marks_and_escapes_are_unchanged() {
     for mode in MODES {
@@ -63,8 +64,8 @@ fn other_cancelled_marks_and_escapes_are_unchanged() {
             ("pass ", "pas "),
             ("coffee ", "cofee "),
             ("passport ", "pasport "),
-            ("tieengss ", "tiêngs "),
-            ("caaujj ", "câuj "),
+            ("tieengss ", "tieengss "),
+            ("caaujj ", "caaujj "),
             ("toool ", "tool "),
             ("tooolbox ", "toolbox "),
             ("teeen ", "teen "),

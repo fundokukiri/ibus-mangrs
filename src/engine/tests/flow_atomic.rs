@@ -364,12 +364,11 @@ fn the_atomic_route_never_touches_a_chrome_page() {
 #[test]
 fn a_doubled_key_word_ends_the_same_whatever_the_batch_did() {
     // Owner's runs: the same keys gave `cạu`/`cậu` and `tiệng`/`tiếng`
-    // depending on whether the per-key batch had flushed. A doubled key must
-    // also not be rewritten at the word end — that rewrite's injected deletes
-    // vanish while the terminator is held (`câujaaujj`).
+    // depending on whether the per-key batch had flushed. Both routes must
+    // agree; a doubled tone key with a mark left shows the raw keys.
     for (keys, want) in [
         ("cauj", "cạu "),
-        ("caaujj", "câuj "),
+        ("caaujj", "caaujj "),
         ("pussh", "push "),
         ("nexxt", "next "),
         ("tieengsj", "tiệng "),

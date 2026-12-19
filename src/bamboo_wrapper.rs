@@ -1143,6 +1143,18 @@ impl BambooWrapper {
                         // This block only ever fires on the doubled key.
                         self.undo_from_repeat = true;
                         self.literal_tail = true;
+                        // A doubled tone key can leave a Vietnamese mark on an
+                        // impossible word (`tiếng` + `s` -> `tiêngs`): show the
+                        // raw keys at once while a mark remains; without one
+                        // the typed-on form stays (`pussh` -> `push`).
+                        if is_tone_letter(self.method, c)
+                            && has_vietnamese_mark(&new_output)
+                            && !self.is_valid_prefix()
+                        {
+                            let raw = self.raw.clone();
+                            self.output_override = Some(raw.clone());
+                            edit = self.delta_from_last(&raw);
+                        }
                     }
                 }
             }
@@ -2210,6 +2222,15 @@ fn base_letter(c: char) -> char {
 /// Whether the character carries a Vietnamese mark (`ô`, `ạ`, `đ`, …).
 fn is_marked(c: char) -> bool {
     base_letter(c) != c.to_lowercase().next().unwrap_or(c) || c == 'đ' || c == 'Đ'
+}
+
+/// Whether the text still carries any Vietnamese mark (`ô`, `ạ`, `đ`, ...).
+fn has_vietnamese_mark(text: &str) -> bool {
+    text.chars().any(is_marked)
+}
+
+fn is_tone_letter(method: Method, c: char) -> bool {
+    c.is_ascii_alphabetic() && tone_keys(method).contains(&c.to_ascii_lowercase())
 }
 
 pub fn is_word_terminator(c: char) -> bool {

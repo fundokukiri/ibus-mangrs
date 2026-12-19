@@ -810,8 +810,9 @@ fn an_english_word_shows_its_keys_while_typing() {
 fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
     // The core contract: the auto-restore must never turn a Vietnamese word
     // into its raw keys. Rows also pin what must NOT change with it: a valid
-    // word English typing also produces (`list` -> `lít`) and the doubled-key
-    // undo convention (`pussh` -> `push`, `caaujj` -> `câuj`).
+    // word English typing also produces (`list` -> `lít`); a doubled tone key
+    // that leaves a mark shows the raw keys (`caaujj`), while one that drops
+    // the mark still loses its key (`pussh` -> `push`).
     for (keys, want) in [
         ("chaof ", "chào "),
         ("hoaf ", "hòa "),
@@ -830,7 +831,7 @@ fn a_vietnamese_word_keeps_its_marks_at_the_word_end() {
         ("test ", "tét "),
         ("most ", "mót "),
         ("pussh ", "push "),
-        ("caaujj ", "câuj "),
+        ("caaujj ", "caaujj "),
         ("raww ", "raw "),
     ] {
         for mode in [Mode::Preedit, Mode::Surrounding, Mode::ForwardBackspace] {
@@ -1755,6 +1756,7 @@ mod auto_capitalize;
 mod backspace_models;
 mod cancelled_mark_literal_tail;
 mod double_space;
+mod doubled_tone_key_raw;
 mod em_dash;
 mod english_word_end;
 mod extended_finals;

@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **A repeated tone key shows the raw keys at once while a mark remains:** tieengss gives
+  tieengss, caaujj stays raw; Backspace restores the mark; push, tungf and pass stay.
 - **Held keys repeat like a keyboard no longer stops repeating after tapping the same key:** o then
   a held o gives oooo, oo then a held o still repeats; a quick double o still gives ô.
 - **Flow no longer duplicates or loses text on a fast mark change, Backspace or word end:** the

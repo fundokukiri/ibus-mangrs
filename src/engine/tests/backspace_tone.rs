@@ -75,7 +75,7 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
     );
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeCharRestore, "caaujj"),
-        ["câuj", "cậu", "cậ", "c", ""],
+        ["caaujj", "cậu", "cậ", "c", ""],
         "cậu + j"
     );
     assert_eq!(
@@ -84,10 +84,10 @@ fn backspace_whole_char_restore_brings_the_mark_back_first() {
         "ấm + a"
     );
     // The other two choices on the same keys, for contrast: WholeChar loses
-    // the mark with the key, UnikeyWalk pops the key but keeps walking.
+    // the mark with the key and hands the press to the app.
     assert_eq!(
         backspace_steps(BackspaceToneConfig::WholeChar, "caaujj"),
-        ["câuj", "câu", "câ", "c", ""]
+        ["caaujj", "", "", "", ""]
     );
 }
 
@@ -103,7 +103,7 @@ fn backspace_restore_chains_with_the_tone_key_handed_back() {
     );
     assert_eq!(
         backspace_steps_with(BackspaceToneConfig::WholeCharRestore, "caaujj", true),
-        ["câuj", "cậu", "câu", "câ", "c"],
+        ["caaujj", "cậu", "câu", "câ", "c"],
         "cậu + j"
     );
     assert_eq!(
