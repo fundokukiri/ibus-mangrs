@@ -52,7 +52,10 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     saved.save().expect("seed config");
     let on = Config::load();
     ui.refresh(&on, &macros);
-    assert!(ui.macro_valid_words.is_sensitive());
+    assert!(
+        ui.macro_valid_words.is_sensitive(),
+        "the shorthand switch left the gate"
+    );
     assert!(ui.suggest_words.is_sensitive());
     // The merged row locks as one unit with the gate.
     assert!(ui.echo_stale_switch.is_sensitive());
@@ -65,8 +68,18 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     off.save().expect("seed off");
     let off = Config::load();
     ui.refresh(&off, &macros);
-    assert!(!ui.macro_valid_words.is_sensitive());
-    assert!(!ui.suggest_words.is_sensitive());
+    assert!(
+        ui.macro_valid_words.is_sensitive(),
+        "the shorthand switch left the gate"
+    );
+    assert!(
+        ui.suggest_words.is_sensitive(),
+        "the suggestion switch left the gate"
+    );
+    assert!(
+        ui.retone_choice.is_sensitive(),
+        "the retone row left the gate"
+    );
     // The two parked timings left the gate: off does not lock them and does
     // not swap in a default (the reported "cannot toggle them" bug).
     assert!(ui.echo_stale_switch.is_sensitive());
@@ -102,39 +115,29 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     ui.experimental_features.set_active(false);
     ui.set_experimental_sensitive(false);
     ui.show_experimental_defaults();
-    assert!(!ui.macro_valid_words.is_sensitive());
     // Hand the sandbox file to the later scenarios the way they expect it:
     // with the gate off, read() reports the file's experimental fields, so
     // a leftover saved value would trip their refresh asserts.
     Config::default().save().expect("reset sandbox config");
 }
 
-/// The new trial switch: the gate locks it, and with the gate on its value
-/// survives a save (the experimental field list read()/save() carry is easy to
+/// The trial switches: the gate locks them, and with the gate on their values
+/// survive a save (the experimental field list read()/save() carry is easy to
 /// miss, and a missed one silently writes the default).
-pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
-    // The new trial switch: the gate locks it, and with the gate on the row's
-    // value survives a save (the list of experimental fields read()/save()
-    // carry is easy to miss, and a missed one silently writes the default).
+pub(super) fn the_flow_trial_rows_are_saved_and_locked_by_the_gate() {
     let ui = widgets();
     let macros = Macros::load();
     let _page = pages::experimental::build(&ui);
     let saved = Config {
         experimental_features: true,
-        flow_atomic_rewrite: true,
         flow_report_wait: true,
         forward_report_delete: true,
         ..Config::default()
     };
     saved.save().expect("seed config");
     ui.refresh(&Config::load(), &macros);
-    assert!(ui.flow_atomic_rewrite.is_sensitive());
     assert!(ui.flow_report_wait.is_sensitive());
     assert!(ui.forward_report_delete.is_sensitive());
-    assert!(
-        ui.flow_atomic_rewrite.is_active(),
-        "the saved value is shown"
-    );
     assert!(
         ui.flow_report_wait.is_active(),
         "the saved report wait is shown"
@@ -144,7 +147,6 @@ pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
         "the saved Forward protocol route is shown"
     );
     let written = ui.read();
-    assert!(written.flow_atomic_rewrite, "save keeps it on");
     assert!(written.flow_report_wait, "save keeps the report wait on");
     assert!(
         written.forward_report_delete,
@@ -154,7 +156,6 @@ pub(super) fn the_atomic_rewrite_row_is_saved_and_locked_by_the_gate() {
     off.experimental_features = false;
     off.save().expect("seed off");
     ui.refresh(&Config::load(), &macros);
-    assert!(!ui.flow_atomic_rewrite.is_sensitive());
     assert!(!ui.flow_report_wait.is_sensitive());
     assert!(!ui.forward_report_delete.is_sensitive());
     // Leave the sandbox on the shipped defaults: a later scenario refreshes
@@ -178,7 +179,6 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     let saved = Config {
         experimental_features: true,
         suggest_words: true,
-        keep_repeats_raw: true,
         retone_committed: RetoneMode::Mark,
         flow_report_wait: true,
         forward_report_delete: true,
@@ -200,7 +200,6 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     let closed = Config::load();
     assert!(!closed.experimental_features);
     assert!(closed.suggest_words, "off must not wipe suggest_words");
-    assert!(closed.keep_repeats_raw, "off must not wipe keep_repeats");
     assert_eq!(
         closed.retone_committed,
         RetoneMode::Mark,
@@ -223,7 +222,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     assert!(ui.suggest_words.is_active(), "reopen restores the switch");
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
-    assert!(reopened.suggest_words && reopened.keep_repeats_raw);
+    assert!(reopened.suggest_words);
     assert_eq!(
         reopened.retone_committed,
         RetoneMode::Mark,

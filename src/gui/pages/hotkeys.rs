@@ -223,71 +223,19 @@ pub(crate) fn assignable_trials() -> Vec<&'static str> {
 /// The trial actions the picker lists but cannot hand out right now: the gate
 /// is shut, or the switch itself is off. They stay in the list, marked, the
 /// way the per-app window lists a trial row greyed out instead of dropping it.
-pub(crate) fn locked_actions(ui: &Ui) -> Vec<&'static str> {
-    let gate = ui.experimental_features.is_active();
-    let switches = [
-        ("suggest_words", ui.suggest_words.is_active()),
-        ("keep_repeats_raw", ui.keep_repeats_raw.is_active()),
-        ("macro_expand_valid_words", ui.macro_valid_words.is_active()),
-        ("flow_atomic_rewrite", ui.flow_atomic_rewrite.is_active()),
-    ];
-    switches
-        .iter()
-        .filter(|(.., on)| !gate || !on)
-        .map(|(action, _)| *action)
-        .collect()
+pub(crate) fn locked_actions(_ui: &Ui) -> Vec<&'static str> {
+    Vec::new()
 }
 
 /// The functions the add dialog offers: the fixed table, then every trial
 /// switch. A locked one keeps its place with a "needs trials" mark, and the
 /// add dialog refuses it — the engine ignores it anyway while the gate is shut.
-pub(crate) fn action_choices(ui: &Ui) -> Vec<(&'static str, String)> {
-    let mut out: Vec<(&'static str, String)> = CUSTOM_ACTION_KEYS
+pub(crate) fn action_choices(_ui: &Ui) -> Vec<(&'static str, String)> {
+    CUSTOM_ACTION_KEYS
         .iter()
         .zip(CUSTOM_ACTION_DEFAULTS)
         .map(|((action, content), fallback)| (*action, t(content, fallback)))
-        .collect();
-    let locked = locked_actions(ui);
-    let experimental: [(&'static str, &str, &str, bool); 4] = [
-        (
-            "suggest_words",
-            "rows.suggest_words.title",
-            "Gợi ý từ khi gõ",
-            ui.suggest_words.is_active(),
-        ),
-        (
-            "keep_repeats_raw",
-            "rows.keep_repeats_raw.title",
-            "Giữ phím lặp như bàn phím thường",
-            ui.keep_repeats_raw.is_active(),
-        ),
-        (
-            "macro_expand_valid_words",
-            "rows.macro_valid_words.title",
-            "Gõ tắt thắng từ tiếng Việt",
-            ui.macro_valid_words.is_active(),
-        ),
-        (
-            "flow_atomic_rewrite",
-            "rows.flow_atomic_rewrite.title",
-            "Flow vẽ lại một lần",
-            ui.flow_atomic_rewrite.is_active(),
-        ),
-    ];
-    // A shut gate hides the trial functions outright: the picker lists what
-    // can be handed out, and a marked row still asks the reader to decode it.
-    if ui.experimental_features.is_active() {
-        out.extend(experimental.iter().map(|(action, content, fallback, _)| {
-            let label = t(content, fallback);
-            if locked.contains(action) {
-                let mark = t("misc.needs_trial", "cần bật Thử nghiệm");
-                (*action, format!("{label} · {mark}"))
-            } else {
-                (*action, label)
-            }
-        }));
-    }
-    out
+        .collect()
 }
 
 /// The functions the picker offers, grouped the way the window groups them.
@@ -311,7 +259,9 @@ pub(crate) fn action_sections(ui: &Ui) -> Vec<crate::gui::PickSection> {
                 "free_tone",
                 "modern_tone",
                 "hide_underline",
+                "suggest_words",
                 "macro",
+                "macro_expand_valid_words",
             ],
         ),
         (

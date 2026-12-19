@@ -225,6 +225,7 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
         Config {
             mode: Mode::Flow.into(),
             experimental_features: true,
+            flow_atomic_rewrite: false,
             backspace_tone: BackspaceToneConfig::WholeCharRestore,
             ..Config::default()
         },

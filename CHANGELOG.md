@@ -16,11 +16,23 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
-- **Hoàn dấu sau Backspace trong Flow nhanh hơn khi bật Đổi dấu không nhấp nháy:** từ bị xoá dở
-  xong dấu trở lại ngay, không chờ nhả phím.
+- **Đổi dấu không nhấp nháy (Flow) là tính năng chính thức, bật sẵn:** đổi dấu trong Flow hiện
+  đúng từ ngay, không còn thấy chữ xoá dở; ứng dụng không gửi vùng chữ vẫn dùng cách cũ.
+- **Gợi ý từ khi gõ, Ngôn ngữ gợi ý và Gõ tắt thắng từ tiếng Việt ra khỏi Thử nghiệm:** nằm ở
+  trang Gõ tắt & Gợi ý, không cần bật thử nghiệm.
+- **Sửa dấu từ đã gõ ra khỏi Thử nghiệm:** nằm ở trang Tùy chỉnh gõ, không cần bật thử nghiệm.
+- **Các mốc chờ mặc định được rút ngắn:** nhịp xoá Backspace, chờ dấu, chờ phím ảo và các nhịp
+  Flow ngắn hơn; mục ít dùng được ẩn khỏi cửa sổ cài đặt và giá trị cũ vẫn giữ.
+- **Mục Chế độ thích ứng và Giữ phím Backspace được ẩn khỏi cửa sổ cài đặt:** cả hai vẫn bật sẵn
+  như trước.
+- **Giữ phím lặp như bàn phím thường nằm cuối trang Tùy chỉnh gõ, mặc định tắt:** bật lên thì giữ
+  phím ra chữ thường thay vì ghép dấu; app không gửi sự kiện nhả phím có thể ra chữ thô khi gõ chậm
+  hai lần.
 
 ### Sửa lỗi
 
+- **Flow không còn lặp hoặc mất chữ khi đổi dấu, Backspace hay chốt từ thật nhanh:** đường đổi
+  dấu một lượt không gửi lệnh xoá khi báo cáo vùng chữ chưa đủ ký tự.
 - **Flow không còn mất chữ ở từ đầu sau khi focus vào Chrome hay ứng dụng web:** khi ứng dụng
   báo chữ vừa gõ, dấu được đặt qua đường xoá của ứng dụng, nên aa và as ra đúng từ chữ đầu tiên.
 - **Flow không còn thỉnh thoảng ra chàao khi gõ dấu:** gõ chaoff rồi f tiếp theo luôn ra chaof,

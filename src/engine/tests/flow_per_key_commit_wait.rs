@@ -20,6 +20,7 @@ fn flow_engine() -> Engine {
             adaptive_wait_enabled: false,
             flow_backspace_restore_delay_ms: 150,
             backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     );
@@ -213,6 +214,7 @@ fn turning_the_report_wait_off_commits_without_the_grace() {
             flow_per_key_delay_ms: 0,
             echo_apply_grace_ms: 60,
             adaptive_wait_enabled: false,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     );

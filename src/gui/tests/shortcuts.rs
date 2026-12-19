@@ -178,29 +178,16 @@ pub(super) fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_
         "a trial action survived the shut gate"
     );
 
-    // Gate open, every trial switch off: the whole list is back, marked,
-    // and refused until its own switch is on.
+    // Gate open: no assignable trial switch is left, so the list is still
+    // the fixed table and nothing is locked.
     let mut gate_only = base.clone();
     gate_only.experimental_features = true;
     ui.refresh(&gate_only, &macros);
     assert_eq!(
         pages::hotkeys::action_choices(&ui).len(),
-        crate::config::CUSTOM_HOTKEY_ACTIONS.len() + pages::hotkeys::assignable_trials().len()
+        crate::config::CUSTOM_HOTKEY_ACTIONS.len()
     );
-    assert_eq!(
-        pages::hotkeys::locked_actions(&ui).len(),
-        pages::hotkeys::assignable_trials().len()
-    );
-
-    // Two switches on: exactly those two lose the mark and become assignable.
-    let mut two = gate_only.clone();
-    two.suggest_words = true;
-    two.keep_repeats_raw = true;
-    ui.refresh(&two, &macros);
-    assert_eq!(
-        pages::hotkeys::locked_actions(&ui),
-        vec!["macro_expand_valid_words", "flow_atomic_rewrite"]
-    );
+    assert!(pages::hotkeys::locked_actions(&ui).is_empty());
     let listed = pages::hotkeys::action_choices(&ui);
     let label = |action: &str| {
         listed
@@ -210,7 +197,6 @@ pub(super) fn hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_
             .expect("the action is listed")
     };
     assert!(!label("suggest_words").contains("cần bật Thử nghiệm"));
-    assert!(label("flow_atomic_rewrite").contains("cần bật Thử nghiệm"));
 }
 
 /// The shortcut picker groups the functions the way the window does, and every
@@ -234,8 +220,8 @@ pub(super) fn the_shortcut_picker_groups_every_function_once() {
     );
     let open = with_gate(true);
     assert!(
-        open.iter().any(|s| s.title == "Thử nghiệm"),
-        "{:?}",
+        !open.iter().any(|s| s.title == "Thử nghiệm"),
+        "no assignable trial switch is left: {:?}",
         open.iter().map(|s| &s.title).collect::<Vec<_>>()
     );
     let mut seen: Vec<String> = Vec::new();

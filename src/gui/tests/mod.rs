@@ -115,8 +115,6 @@ fn gtk_widget_scenarios() {
     the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
-    the_marker_pause_follows_the_address_bar_style();
-    the_adaptive_switch_sits_on_the_tuning_page();
     a_picker_request_opens_the_app_tuning_window();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
@@ -171,7 +169,7 @@ fn gtk_widget_scenarios() {
     debug_mode_switch_keeps_the_dialog_choice();
     group_descriptions_become_title_tooltips();
     experimental_badge_sits_beside_the_title();
-    the_atomic_rewrite_row_is_saved_and_locked_by_the_gate();
+    the_flow_trial_rows_are_saved_and_locked_by_the_gate();
     experimental_css_parses();
     the_custom_action_names_line_up();
     hotkey_action_choices_list_every_trial_switch_and_mark_the_locked_ones();

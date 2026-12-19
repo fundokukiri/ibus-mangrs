@@ -218,16 +218,6 @@ pub(super) fn widgets() -> Rc<Ui> {
             "giữ o → oooo, không ghép thành ô",
         ),
     );
-    let flow_atomic_rewrite = switch_row(
-        &t(
-            "rows.flow_atomic_rewrite.title",
-            "Đổi dấu không nháy (Flow)",
-        ),
-        &t(
-            "rows.flow_atomic_rewrite.subtitle",
-            "gửi một lượt, không thấy chữ bị xoá dở",
-        ),
-    );
     let flow_report_wait = switch_row(
         &t(
             "rows.flow_report_wait.title",
@@ -251,7 +241,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     // the others do.
     let retone_choice = combo_row(
         &t("rows.retone_committed.title", "Sửa dấu từ đã gõ"),
-        &pages::experimental::retone_line(0),
+        &pages::tune::retone_line(0),
         &labels(RETONE_CHOICES),
     );
     {
@@ -259,16 +249,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         // enough for one line: a wrapped one made the row jump.
         let row = retone_choice.clone();
         retone_choice.connect_selected_notify(move |choice| {
-            row.set_subtitle(&pages::experimental::retone_line(choice.selected()));
+            row.set_subtitle(&pages::tune::retone_line(choice.selected()));
         });
     }
-    let forward_repeat = switch_row(
-        &t(
-            "rows.forward_repeat.title",
-            "Gửi phím lặp khi giữ Backspace",
-        ),
-        &t("rows.forward_repeat.subtitle", "Cho cửa sổ qua relay"),
-    );
     let suggest_words = switch_row(
         &t("rows.suggest_words.title", "Gợi ý từ khi gõ"),
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
@@ -295,13 +278,6 @@ pub(super) fn widgets() -> Rc<Ui> {
             &t("rows.dodge_fix.raw", "Xoá thẳng"),
             &t("rows.dodge_fix.marker", "Chèn ký tự ·"),
         ],
-    );
-    let adaptive_wait = switch_row(
-        &t("rows.adaptive_wait.title", "Tự chờ lâu hơn khi máy chậm"),
-        &t(
-            "rows.adaptive_wait.subtitle",
-            "Dội về muộn thì chờ thêm, tối đa 30 ms",
-        ),
     );
     let preferred_backend = combo_row(
         &t("rows.preferred_backend.title", "Cách chèn phím"),
@@ -501,7 +477,6 @@ pub(super) fn widgets() -> Rc<Ui> {
     // The "Nhịp gõ" table (pages/nhip.rs) builds its grid from these spins;
     // the table itself carries the labels, the shipped default and a reset.
     let backspace_interval = spin_button(1.0, 100.0, 1.0);
-    let post_delay = spin_button(0.0, 500.0, 1.0);
     let echo_stale_spin = spin_button(50.0, 1000.0, 10.0);
     echo_stale_spin.set_sensitive(false);
     let echo_stale_switch = gtk4::Switch::new();
@@ -509,13 +484,10 @@ pub(super) fn widgets() -> Rc<Ui> {
     idle_commit_spin.set_sensitive(false);
     let idle_commit_switch = gtk4::Switch::new();
     let flow_per_key_spin = spin_button(0.0, 500.0, 5.0);
-    let flow_backspace_restore_spin = spin_button(0.0, 1000.0, 10.0);
-    // Both parked graces have a floor: a commit sent in the same breath as
-    // its deletes overtakes them (engine MIN_PARK_MS).
+    // The parked grace has a floor: a commit sent in the same breath as its
+    // deletes overtakes them (engine MIN_PARK_MS).
     let echo_apply_grace_spin = spin_button(5.0, 500.0, 5.0);
-    let key_delete_grace_spin = spin_button(5.0, 500.0, 5.0);
     let focus_bounce_spin = spin_button(0.0, 1000.0, 10.0);
-    let marker_wait_spin = spin_button(0.0, 100.0, 1.0);
     let experimental_features = switch_row(
         &t("rows.experimental_features.title", "Tính năng thử nghiệm"),
         &t(
@@ -673,11 +645,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         "tips.backspace_interval",
         "Nhịp gửi phím Backspace. Giảm số mili giây nếu xoá chậm, tăng số mili giây nếu ứng dụng xử lý không kịp."
     );
-    tip!(
-        post_delay,
-        "tips.post_delay",
-        "Chờ thêm sau khi viết lại cả từ, dành cho ứng dụng xử lý phím chậm."
-    );
     // Every "Thử nghiệm" row: the tooltip names the feature it belongs to.
     tip!(
         experimental_features,
@@ -693,11 +660,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         "tips.keep_repeats_raw",
         "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
-    );
-    tip!(
-        flow_atomic_rewrite,
-        "tips.flow_atomic_rewrite",
-        "Ở Flow, mỗi lần thêm, đổi hay bỏ dấu được gửi trong một lượt, nên ứng dụng vẽ đúng từ ngay và không thấy cảnh chữ bị xoá dở. Chỉ dùng được với ứng dụng gửi vùng chữ quanh con trỏ lên; ứng dụng khác dùng cách cũ. Mặc định tắt."
     );
     tip!(
         flow_report_wait,
@@ -720,11 +682,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
     );
     tip!(
-        forward_repeat,
-        "tips.forward_repeat",
-        "Gửi phím lặp của lần giữ Backspace do bộ gõ phát thay vì để phiên tự chuyển. Phiên bỏ phím lặp ở cửa sổ qua relay (terminal, Firefox), nên tắt mục này thì giữ Backspace chỉ xoá được một ký tự. Mặc định bật."
-    );
-    tip!(
         dodge_fix,
         "tips.dodge_inline_autocomplete",
         "Khi trình duyệt hiện gợi ý trong ô địa chỉ, từ vẫn gõ được dấu và không còn bị lẫn thành oỏ. Chọn `Dấu chấm` nếu cách hiện tại vẫn lỗi. Mặc định tắt."
@@ -735,30 +692,19 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
     );
     tip!(
-        adaptive_wait,
-        "tips.adaptive_wait",
-        "Thử nghiệm: khi phím Backspace ảo quay về muộn (máy hoặc app đang chậm), tự cộng thêm tối đa 30 ms vào thời gian chờ rồi tự giảm lại khi máy bớt chậm. Số bạn đặt trong Tinh chỉnh vẫn là mức tối thiểu."
-    );
-    tip!(
         echo_stale_switch,
         "tips.echo_stale",
-        "Chờ các phím Backspace ảo quay về trước khi hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 150."
+        "Chờ các phím Backspace ảo quay về trước khi hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 50."
     );
     tip!(
         idle_commit_switch,
         "tips.idle_commit",
         "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
     );
-    // The two Flow tips sit on their spins now: one row carries both knobs.
     tip!(
         flow_per_key_spin,
         "tips.flow_per_key",
         "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
-    );
-    tip!(
-        flow_backspace_restore_spin,
-        "tips.flow_backspace_restore",
-        "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi vẽ lại từ, mặc định 150."
     );
     tip!(
         nav_key_while_preedit,
@@ -798,13 +744,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         macro_in_off_mode,
         macro_valid_words,
         keep_repeats_raw,
-        flow_atomic_rewrite,
         flow_report_wait,
         forward_report_delete,
         retone_choice,
         suggest_words,
         suggest_language,
-        forward_repeat,
         dodge_fix,
         preferred_backend,
         time_format,
@@ -851,18 +795,13 @@ pub(super) fn widgets() -> Rc<Ui> {
         x11_delete,
         preedit_xim,
         backspace_interval,
-        post_delay,
         echo_apply_grace_spin,
-        key_delete_grace_spin,
         focus_bounce_spin,
-        marker_wait_spin,
-        adaptive_wait,
         echo_stale_switch,
         echo_stale_spin,
         idle_commit_switch,
         idle_commit_spin,
         flow_per_key_spin,
-        flow_backspace_restore_spin,
         experimental_features,
         menu,
         menu_box,

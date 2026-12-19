@@ -508,7 +508,12 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ("free_tone", "actions.hotkey_free_tone"),
     ("modern_tone", "actions.hotkey_modern_tone"),
     ("hide_underline", "actions.hotkey_hide_underline"),
+    ("suggest_words", "actions.hotkey_suggest_words"),
     ("macro", "actions.hotkey_macro"),
+    (
+        "macro_expand_valid_words",
+        "actions.hotkey_macro_valid_words",
+    ),
     ("macro_editor", "actions.hotkey_macro_editor"),
     ("settings", "actions.hotkey_settings"),
 ];
@@ -528,7 +533,9 @@ const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
     "Dấu tự do",
     "Kiểu dấu mới",
     "Ẩn gạch chân",
+    "Gợi ý từ khi gõ",
     "Gõ tắt",
+    "Ưu tiên gõ tắt cho từ hợp lệ",
     "Mở trang Gõ tắt",
     "Mở Cài đặt",
 ];
@@ -574,7 +581,6 @@ struct Ui {
     keep_repeats_raw: adw::SwitchRow,
     /// Experimental "Đổi dấu không nháy (Flow)": a rewrite goes out as one
     /// protocol delete plus one commit.
-    flow_atomic_rewrite: adw::SwitchRow,
     /// Experimental "Chờ ứng dụng xoá xong (Flow)": the per-key commit waits
     /// for the screen report/grace before going out.
     flow_report_wait: adw::SwitchRow,
@@ -593,7 +599,6 @@ struct Ui {
     /// Which languages that strip may offer, under the switch and hidden while
     /// it is off: the two answer one question.
     suggest_language: adw::ComboRow,
-    forward_repeat: adw::SwitchRow,
     dodge_fix: adw::ComboRow,
     preferred_backend: adw::ComboRow,
     time_format: gtk4::DropDown,
@@ -645,8 +650,6 @@ struct Ui {
     /// Blocks row save handlers while `fill_rules` rebuilds the rows: the
     /// mode dropdown fires `selected_notify` on a programmatic set too.
     rules_loading: Rc<RefCell<bool>>,
-    /// Experimental: the adaptive wait's one switch.
-    adaptive_wait: adw::SwitchRow,
     /// Per-app timing overrides as edited in the rules tab's dialog. Kept
     /// here because no widget shows them: `read` writes this cell out, so a
     /// save of any other setting cannot drop the table.
@@ -712,11 +715,8 @@ struct Ui {
     x11_delete: adw::SwitchRow,
     preedit_xim: adw::SwitchRow,
     backspace_interval: gtk4::SpinButton,
-    post_delay: gtk4::SpinButton,
     echo_apply_grace_spin: gtk4::SpinButton,
-    key_delete_grace_spin: gtk4::SpinButton,
     focus_bounce_spin: gtk4::SpinButton,
-    marker_wait_spin: gtk4::SpinButton,
     /// The "Nhịp gõ" rows that sit behind the experimental gate, filled by
     /// `pages::nhip::build` so the gate can lock them.
     echo_stale_switch: gtk4::Switch,
@@ -724,7 +724,6 @@ struct Ui {
     idle_commit_switch: gtk4::Switch,
     idle_commit_spin: gtk4::SpinButton,
     flow_per_key_spin: gtk4::SpinButton,
-    flow_backspace_restore_spin: gtk4::SpinButton,
     experimental_features: adw::SwitchRow,
     show_toasts: adw::SwitchRow,
     /// The panel-menu editor: the design vector is the source of truth
@@ -1008,19 +1007,16 @@ impl Ui {
         self.macro_valid_words
             .set_active(config.macro_expand_valid_words);
         self.keep_repeats_raw.set_active(config.keep_repeats_raw);
-        self.flow_atomic_rewrite
-            .set_active(config.flow_atomic_rewrite);
         self.flow_report_wait.set_active(config.flow_report_wait);
         self.forward_report_delete
             .set_active(config.forward_report_delete);
         let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
+            .set_subtitle(&crate::gui::pages::tune::retone_line(retone_choice));
         self.suggest_words.set_active(config.suggest_words);
         self.suggest_language
             .set_selected(suggest_language_index(config.suggest_language));
-        self.forward_repeat.set_active(config.forward_repeat_delete);
         self.dodge_fix.set_selected(dodge_index(
             config.dodge_inline_autocomplete,
             config.autocomplete_fix,
@@ -1049,8 +1045,6 @@ impl Ui {
         self.preedit_xim.set_active(config.preedit_for_xim);
         self.backspace_interval
             .set_value(config.backspace_interval_ms as f64);
-        self.post_delay.set_value(config.post_delay_ms as f64);
-        self.adaptive_wait.set_active(config.adaptive_wait_enabled);
         self.echo_stale_switch.set_active(config.echo_stale_enabled);
         self.echo_stale_spin
             .set_sensitive(config.echo_stale_enabled);
@@ -1063,16 +1057,10 @@ impl Ui {
             .set_value(config.idle_commit_ms as f64);
         self.flow_per_key_spin
             .set_value(config.flow_per_key_delay_ms as f64);
-        self.flow_backspace_restore_spin
-            .set_value(config.flow_backspace_restore_delay_ms as f64);
         self.echo_apply_grace_spin
             .set_value(config.echo_apply_grace_ms as f64);
-        self.key_delete_grace_spin
-            .set_value(config.key_delete_grace_ms as f64);
         self.focus_bounce_spin
             .set_value(config.focus_bounce_ms as f64);
-        self.marker_wait_spin
-            .set_value(config.marker_wait_ms as f64);
         self.experimental_features
             .set_active(config.experimental_features);
         self.show_toasts.set_active(config.show_toasts);
@@ -1211,7 +1199,6 @@ impl Ui {
         config.macro_in_off_mode = self.macro_in_off_mode.is_active();
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
-        config.flow_atomic_rewrite = self.flow_atomic_rewrite.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
         config.forward_report_delete = self.forward_report_delete.is_active();
         let (mode, scope) = RETONE_CHOICE_VALUES
@@ -1228,7 +1215,6 @@ impl Ui {
         };
         config.suggest_words = self.suggest_words.is_active();
         config.suggest_language = suggest_language_at(self.suggest_language.selected());
-        config.forward_repeat_delete = self.forward_repeat.is_active();
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
         config.dodge_inline_autocomplete = dodge;
         if let Some(fix) = fix {
@@ -1252,18 +1238,13 @@ impl Ui {
         config.emoji_enabled = self.emoji_enabled.is_active();
         config.emoji_hotkey = self.emoji_hotkey_value.borrow().clone();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
-        config.post_delay_ms = self.post_delay.value() as u64;
-        config.adaptive_wait_enabled = self.adaptive_wait.is_active();
         config.echo_stale_enabled = self.echo_stale_switch.is_active();
         config.echo_stale_ms = self.echo_stale_spin.value() as u64;
         config.idle_commit_enabled = self.idle_commit_switch.is_active();
         config.idle_commit_ms = self.idle_commit_spin.value() as u64;
         config.flow_per_key_delay_ms = self.flow_per_key_spin.value() as u64;
-        config.flow_backspace_restore_delay_ms = self.flow_backspace_restore_spin.value() as u64;
         config.echo_apply_grace_ms = self.echo_apply_grace_spin.value() as u64;
-        config.key_delete_grace_ms = self.key_delete_grace_spin.value() as u64;
         config.focus_bounce_ms = self.focus_bounce_spin.value() as u64;
-        config.marker_wait_ms = self.marker_wait_spin.value() as u64;
         config.experimental_features = self.experimental_features.is_active();
         config.show_toasts = self.show_toasts.is_active();
         // The designed menu tree; never empty (the editor refuses to remove
@@ -1284,14 +1265,8 @@ impl Ui {
             })
             .collect();
         if !gate_on {
-            config.macro_expand_valid_words = saved_experimental.macro_expand_valid_words;
-            config.keep_repeats_raw = saved_experimental.keep_repeats_raw;
-            config.flow_atomic_rewrite = saved_experimental.flow_atomic_rewrite;
             config.flow_report_wait = saved_experimental.flow_report_wait;
             config.forward_report_delete = saved_experimental.forward_report_delete;
-            config.retone_committed = saved_experimental.retone_committed;
-            config.retone_scope = saved_experimental.retone_scope;
-            config.suggest_words = saved_experimental.suggest_words;
             config.preferred_backend = saved_experimental.preferred_backend;
         }
         // External change since the refresh? Fields whose widget still
@@ -1348,15 +1323,9 @@ impl Ui {
     pub(crate) fn set_experimental_sensitive(&self, on: bool) {
         // One entry per feature: the merged rows carry switch and value
         // together, and locking the row greys both suffixes.
-        let rows: [&gtk4::Widget; 9] = [
-            self.macro_valid_words.upcast_ref(),
-            self.keep_repeats_raw.upcast_ref(),
-            self.flow_atomic_rewrite.upcast_ref(),
+        let rows: [&gtk4::Widget; 3] = [
             self.flow_report_wait.upcast_ref(),
             self.forward_report_delete.upcast_ref(),
-            self.retone_choice.upcast_ref(),
-            self.suggest_words.upcast_ref(),
-            self.suggest_language.upcast_ref(),
             self.preferred_backend.upcast_ref(),
         ];
         for row in rows {
@@ -1372,21 +1341,9 @@ impl Ui {
     pub(crate) fn show_experimental_defaults(&self) {
         let d = crate::config::Config::default();
         self.suppress_save.set(true);
-        self.macro_valid_words
-            .set_active(d.macro_expand_valid_words);
-        self.keep_repeats_raw.set_active(d.keep_repeats_raw);
-        self.flow_atomic_rewrite.set_active(d.flow_atomic_rewrite);
         self.flow_report_wait.set_active(d.flow_report_wait);
         self.forward_report_delete
             .set_active(d.forward_report_delete);
-        let retone_choice = retone_choice_index(d.retone_committed, d.retone_scope);
-        self.retone_choice.set_selected(retone_choice);
-        self.retone_choice
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
-        self.suggest_words.set_active(d.suggest_words);
-        self.suggest_language
-            .set_selected(suggest_language_index(d.suggest_language));
-        self.forward_repeat.set_active(d.forward_repeat_delete);
         self.preferred_backend.set_selected(0);
         self.idle_commit_switch.set_active(d.idle_commit_enabled);
         self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
@@ -1399,19 +1356,9 @@ impl Ui {
     pub(crate) fn restore_experimental_saved(&self) {
         let c = crate::config::Config::load();
         self.suppress_save.set(true);
-        self.macro_valid_words
-            .set_active(c.macro_expand_valid_words);
-        self.keep_repeats_raw.set_active(c.keep_repeats_raw);
-        self.flow_atomic_rewrite.set_active(c.flow_atomic_rewrite);
         self.flow_report_wait.set_active(c.flow_report_wait);
         self.forward_report_delete
             .set_active(c.forward_report_delete);
-        let retone_choice = retone_choice_index(c.retone_committed, c.retone_scope);
-        self.retone_choice.set_selected(retone_choice);
-        self.retone_choice
-            .set_subtitle(&crate::gui::pages::experimental::retone_line(retone_choice));
-        self.suggest_words.set_active(c.suggest_words);
-        self.forward_repeat.set_active(c.forward_repeat_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
         self.idle_commit_switch.set_active(c.idle_commit_enabled);

@@ -121,7 +121,7 @@ fn build_inner(
         ),
         (
             "macros",
-            t("pages.macros", "Gõ tắt"),
+            t("pages.macros", "Gõ tắt & Gợi ý"),
             "edit-find-replace-symbolic",
         ),
         ("emoji", t("pages.emoji", "Emoji"), "face-smile-symbolic"),
@@ -1172,7 +1172,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.bypass_url);
     on_change!(ui.em_dash);
     on_change!(ui.auto_capitalize);
-    on_change!(ui.adaptive_wait);
     on_change!(ui.echo_stale_switch);
     on_change!(ui.idle_commit_switch);
     on_change!(ui.experimental_features);
@@ -1183,7 +1182,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.macro_in_off_mode);
     on_change!(ui.macro_valid_words);
     on_change!(ui.keep_repeats_raw);
-    on_change!(ui.flow_atomic_rewrite);
     on_change!(ui.flow_report_wait);
     on_change!(ui.forward_report_delete);
     {
@@ -1220,7 +1218,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
         let s = Rc::clone(&save);
         ui.suggest_language.connect_selected_notify(move |_| s());
     }
-    on_change!(ui.forward_repeat);
     let s = Rc::clone(&save);
     ui.dodge_fix.connect_selected_notify(move |_| s());
     on_change!(ui.emoji_enabled);

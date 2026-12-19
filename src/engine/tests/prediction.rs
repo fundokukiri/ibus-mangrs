@@ -278,23 +278,20 @@ fn digit_tone_presets_serve_the_strip_too() {
 }
 
 #[test]
-fn suggest_stays_silent_while_the_experimental_gate_is_closed() {
-    // The row lives behind "Bật thử nghiệm" like the keeps: the engine bakes
-    // the master gate into the mirror (`experimental && suggest_words`), so
-    // the saved switch alone — gate closed — must keep every strip action
-    // off the wire. Config::default() carries the closed gate on purpose.
+fn suggest_no_longer_rides_the_experimental_gate() {
+    // The strip switch is a normal setting: with the gate closed the saved
+    // switch alone must still open the strip.
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
     e.apply_config(&Config {
         suggest_words: true,
+        experimental_features: false,
         ..Config::default()
     });
     let keys = suggest_keys(&mut e, "th");
-    for (i, batch) in keys.iter().enumerate() {
-        assert!(
-            strip_actions(batch).is_empty(),
-            "key {i} emitted a strip action: {batch:?}"
-        );
-    }
+    assert!(
+        keys.iter().any(|batch| !strip_actions(batch).is_empty()),
+        "the strip stayed silent: {keys:?}"
+    );
 }
 
 #[test]
@@ -399,7 +396,6 @@ fn suggest_accept_rewrites_through_injection_in_flow() {
             Action::HideCandidates,
             Action::CommitNow("th".into()),
             Action::InjectBackspaces(2),
-            Action::PostDelay(5),
             Action::Commit(format!("{} ", picked)),
         ],
         "{actions:?}"

@@ -51,9 +51,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         ))
         .build();
     let rows = rows(ui);
-    // The marker pause dims as a whole row, like the gated ones, so the
-    // handle is kept here instead of only the spin inside it.
-    let mut marker_row = None;
     for row in &rows {
         let widget = spin_or_switch_row(row);
         // The tooltip leads with the config key, then three catalogue lines:
@@ -90,17 +87,9 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesGroup {
             spin.set_sensitive(switch.is_active());
             switch.connect_active_notify(move |sw| spin.set_sensitive(sw.is_active()));
         }
-        if row.config == "marker_wait_ms" {
-            marker_row = Some(widget.clone());
-        }
         group.add(&widget);
     }
     group.set_header_suffix(Some(&header_controls(&rows)));
-    // The marker pause only exists for one address-bar style: the dot that
-    // makes a browser drop its inline completion. Locked for the other two.
-    if let Some(row) = marker_row {
-        gate_marker_pause(ui, &row);
-    }
     if let Some(display) = gtk4::gdk::Display::default() {
         let provider = gtk4::CssProvider::new();
         provider.load_from_data(NHIP_CSS);
@@ -185,17 +174,8 @@ pub(crate) fn reset_spins(defaults: &[(gtk4::SpinButton, u64)]) {
     }
 }
 
-/// The marker pause follows the address-bar style: editable only while
-/// "Chèn ký tự ·" is the pick.
-fn gate_marker_pause(ui: &Rc<Ui>, row: &adw::ActionRow) {
-    row.set_sensitive(ui.dodge_fix.selected() == 2);
-    let row = row.clone();
-    ui.dodge_fix
-        .connect_selected_notify(move |d| row.set_sensitive(d.selected() == 2));
-}
-
 /// The group header carries one control, right of the title: the button that
-/// puts every value back. The table holds ten rows, so it needs no filter.
+/// puts every value back. The table holds six rows, so it needs no filter.
 fn header_controls(rows: &[Row]) -> gtk4::Box {
     let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     bar.set_valign(gtk4::Align::Center);
@@ -273,7 +253,7 @@ pub(crate) struct TimingMeta {
 }
 
 /// The timings, in table order — the per-app window lists them in this order too.
-pub(crate) const TIMINGS: [TimingMeta; 10] = [
+pub(crate) const TIMINGS: [TimingMeta; 6] = [
     TimingMeta {
         config: "backspace_interval_ms",
         key: "rows.backspace_interval",
@@ -286,20 +266,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         per_app: true,
         default_of: |c| c.backspace_interval_ms,
         spin_of: |ui: &Ui| ui.backspace_interval.clone(),
-        switch_of: None,
-    },
-    TimingMeta {
-        config: "post_delay_ms",
-        key: "rows.post_delay",
-        title: "Chờ viết lại từ",
-        subtitle: "Dành cho ứng dụng xử lý phím chậm",
-        purpose: "Flow, Surrounding và ForwardBackspace",
-        scope: "Nghỉ sau mỗi lần vẽ lại từ trước khi nhận phím tiếp.",
-        effect: "Tăng: app kịp xử lý nhưng gõ thấy trễ; giảm: mượt hơn, dễ dính liền các từ khi ứng dụng chậm.",
-        modes: "[S,F,FB]",
-        per_app: true,
-        default_of: |c| c.post_delay_ms,
-        spin_of: |ui: &Ui| ui.post_delay.clone(),
         switch_of: None,
     },
     TimingMeta {
@@ -317,20 +283,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         switch_of: None,
     },
     TimingMeta {
-        config: "key_delete_grace_ms",
-        key: "rows.key_delete_grace",
-        title: "Chờ sau phím Backspace thật",
-        subtitle: "Cho ứng dụng không gửi chữ đang gõ lên",
-        purpose: "Surrounding, khi ứng dụng không gửi chữ đang gõ lên",
-        scope: "Mức chờ riêng khi phải xoá bằng phím Backspace thật vì ứng dụng không gửi chữ đang gõ lên, ví dụ Docs trong Chrome.",
-        effect: "Tăng: an toàn cho app chậm nhưng gõ trễ; giảm: nhanh hơn, dễ hiện chữ khi chưa xoá xong.",
-        modes: "[S]",
-        per_app: true,
-        default_of: |c| c.key_delete_grace_ms,
-        spin_of: |ui: &Ui| ui.key_delete_grace_spin.clone(),
-        switch_of: None,
-    },
-    TimingMeta {
         config: "flow_per_key_delay_ms",
         key: "rows.flow_per_key_delay",
         title: "Flow: hiện dấu",
@@ -345,20 +297,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         switch_of: None,
     },
     TimingMeta {
-        config: "flow_backspace_restore_delay_ms",
-        key: "rows.flow_backspace_restore_delay",
-        title: "Flow: hoàn dấu sau Backspace",
-        subtitle: "Chờ Backspace xong rồi vẽ lại dấu",
-        purpose: "chỉ Flow",
-        scope: "Chờ phím Backspace của bạn được xử lý xong rồi mới vẽ lại dấu.",
-        effect: "Tăng: chắc phím Backspace đã xong nên hoàn dấu đúng hơn; giảm: sớm quá thì phím Backspace xoá mất.",
-        modes: "[F]",
-        per_app: true,
-        default_of: |c| c.flow_backspace_restore_delay_ms,
-        spin_of: |ui: &Ui| ui.flow_backspace_restore_spin.clone(),
-        switch_of: None,
-    },
-    TimingMeta {
         config: "focus_bounce_ms",
         key: "rows.focus_bounce",
         title: "Hoãn đặt lại khi mất lựa chọn",
@@ -370,20 +308,6 @@ pub(crate) const TIMINGS: [TimingMeta; 10] = [
         per_app: true,
         default_of: |c| c.focus_bounce_ms,
         spin_of: |ui: &Ui| ui.focus_bounce_spin.clone(),
-        switch_of: None,
-    },
-    TimingMeta {
-        config: "marker_wait_ms",
-        key: "rows.marker_wait",
-        title: "Chờ sau ký tự ·",
-        subtitle: "Chỉ dùng khi chèn ký tự ·",
-        purpose: "tất cả, nhưng chỉ khi chọn cách Chèn ký tự ·",
-        scope: "Chờ sau khi chèn ký tự · để trình duyệt bỏ gợi ý trước khi xoá.",
-        effect: "Tăng: trình duyệt kịp bỏ gợi ý rồi mới xoá; giảm: xoá sớm, dễ xoá nhầm gợi ý.",
-        modes: "[S,F,FB]",
-        per_app: false,
-        default_of: |c| c.marker_wait_ms,
-        spin_of: |ui: &Ui| ui.marker_wait_spin.clone(),
         switch_of: None,
     },
     TimingMeta {

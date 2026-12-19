@@ -386,6 +386,23 @@ pub const QUICK_TOGGLES: &[QuickToggle] = &[
         get: |c| c.emoji_enabled,
         set: |c, on| c.emoji_enabled = on,
     },
+    QuickToggle {
+        key: "suggest_words",
+        label: ("Gợi ý từ khi gõ", "Suggest while typing"),
+        tooltip: ("Hiện dải gợi ý cạnh con trỏ", "Show the suggestion strip"),
+        get: |c| c.suggest_words,
+        set: |c, on| c.suggest_words = on,
+    },
+    QuickToggle {
+        key: "macro_expand_valid_words",
+        label: ("Gõ tắt chỉ cho từ hợp lệ", "Shorthand for valid words only"),
+        tooltip: (
+            "Chỉ mở rộng khi từ gõ đúng chính tả",
+            "Expand only when the word is spelled right",
+        ),
+        get: |c| c.macro_expand_valid_words,
+        set: |c, on| c.macro_expand_valid_words = on,
+    },
 ];
 
 /// Shipped default folder labels (stored Vietnamese, English display). The
@@ -415,30 +432,6 @@ pub fn folder_display_label(label: &str, en: bool) -> &str {
 /// these keys while the experimental gate is closed.
 pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
     QuickToggle {
-        key: "suggest_words",
-        label: ("Gợi ý từ khi gõ", "Suggest while typing"),
-        tooltip: ("Hiện dải gợi ý cạnh con trỏ", "Show the suggestion strip"),
-        get: |c| c.suggest_words,
-        set: |c, on| c.suggest_words = on,
-    },
-    QuickToggle {
-        key: "keep_repeats_raw",
-        label: ("Giữ phím lặp như bàn phím", "Keep raw key repeats"),
-        tooltip: ("Phím lặp lại như bàn phím thường", "Repeats stay raw"),
-        get: |c| c.keep_repeats_raw,
-        set: |c, on| c.keep_repeats_raw = on,
-    },
-    QuickToggle {
-        key: "macro_expand_valid_words",
-        label: ("Gõ tắt chỉ cho từ hợp lệ", "Shorthand for valid words only"),
-        tooltip: (
-            "Chỉ mở rộng khi từ gõ đúng chính tả",
-            "Expand only when the word is spelled right",
-        ),
-        get: |c| c.macro_expand_valid_words,
-        set: |c, on| c.macro_expand_valid_words = on,
-    },
-    QuickToggle {
         key: "echo_stale_enabled",
         label: ("Chờ phím ảo quay về", "Wait for the fake key"),
         tooltip: (
@@ -457,16 +450,6 @@ pub const EXPERIMENTAL_TOGGLES: &[QuickToggle] = &[
         ),
         get: |c| c.idle_commit_enabled,
         set: |c, on| c.idle_commit_enabled = on,
-    },
-    QuickToggle {
-        key: "flow_atomic_rewrite",
-        label: ("Flow vẽ lại một lần", "Flow redraws in one go"),
-        tooltip: (
-            "Ở Flow, mỗi lần đổi dấu chỉ vẽ lại một lần",
-            "In Flow one dispatch redraws the whole word",
-        ),
-        get: |c| c.flow_atomic_rewrite,
-        set: |c, on| c.flow_atomic_rewrite = on,
     },
 ];
 
@@ -548,7 +531,7 @@ mod experimental_toggle_tests {
             ..Config::default()
         };
         let retone = group(&on, "retone");
-        assert!(retone.sensitive, "gate open: the group is clickable");
+        assert!(retone.sensitive, "the group is clickable");
         let checked: Vec<&str> = retone
             .sub
             .iter()
@@ -565,9 +548,11 @@ mod experimental_toggle_tests {
             experimental_features: false,
             ..on.clone()
         };
+        let retone_off = group(&off, "retone");
+        assert!(retone_off.sensitive, "retone no longer rides the gate");
         assert!(
-            rendered(&off, "retone").is_none(),
-            "gate shut: the group is gone, not greyed"
+            rendered(&off, "backend").is_none(),
+            "gate shut: the trial backend group is gone"
         );
         let backend = group(&on, "backend");
         assert!(backend.sensitive);
@@ -587,7 +572,7 @@ mod experimental_toggle_tests {
         let place = |gate: bool| {
             let config = Config {
                 experimental_features: gate,
-                quick_menu: vec!["suggest_words".to_string()],
+                quick_menu: vec!["echo_stale_enabled".to_string()],
                 ..Config::default()
             };
             let props = properties(&config);
@@ -596,7 +581,7 @@ mod experimental_toggle_tests {
                 .find(|p| p.key == "quick")
                 .or_else(|| props.get(6))
                 .expect("the quick menu prop");
-            quick.sub.iter().any(|p| p.key == "suggest_words")
+            quick.sub.iter().any(|p| p.key == "echo_stale_enabled")
         };
         assert!(!place(false), "gate shut: the switch is not in the menu");
         assert!(place(true), "gate open: back on the menu");
@@ -780,11 +765,9 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                     if items.is_empty() {
                         return None;
                     }
-                    // The two trial groups disappear with the trial switches
-                    // while the gate is shut.
-                    if (group_key == KEY_RETONE || group_key == KEY_BACKEND)
-                        && !config.experimental_features
-                    {
+                    // The trial backend group disappears while the gate is
+                    // shut; the retone group is a normal setting now.
+                    if group_key == KEY_BACKEND && !config.experimental_features {
                         return None;
                     }
                     Prop::menu(group_key, label, items)

@@ -276,6 +276,7 @@ pub(super) fn per_key_engine(mode: Mode) -> Engine {
         Config {
             experimental_features: true,
             flow_report_wait: true,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     );
@@ -292,6 +293,7 @@ pub(super) fn per_key_engine_taking_the_key_back(mode: Mode) -> Engine {
             experimental_features: true,
             flow_report_wait: true,
             backspace_tone_follow_style: false,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     );
@@ -574,15 +576,12 @@ pub(super) fn reset_hold_session(mode: Mode, gate: bool, switch: bool) -> (Strin
 
 /// Engine with the strip switch applied; unlike `engine` above this picks
 /// the input method too — every preset serves the strip now that the pick
-/// keys are `Alt`+digits and `` ` ``. The switch rides the experimental gate
-/// (the engine bakes `experimental && suggest_words`), so a strip-on test
-/// turns the gate on with it.
+/// keys are `Alt`+digits and `` ` ``.
 pub(super) fn suggest_engine(method: Method, mode: Mode, suggest_words: bool) -> Engine {
     let mut e = Engine::new(method, mode);
     e.apply_config(&Config {
         mode: mode.into(),
         suggest_words,
-        experimental_features: true,
         ..Config::default()
     });
     // apply_config resets the method to the config default, exactly like it
@@ -747,7 +746,6 @@ pub(super) fn retone_setup(word: &str, mode: Mode, on: bool, armed: bool) -> Eng
         } else {
             RetoneMode::Off
         },
-        experimental_features: true,
         ..Config::default()
     });
     e.set_method(Method::Telex);
@@ -803,11 +801,13 @@ pub(super) fn flow_two_ways(keys: &str) -> (String, String) {
         for c in keys.chars() {
             let actions = e.process_char(c);
             apply(&mut buf, &actions);
-            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            let reported = e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            apply(&mut buf, &reported);
             if flush {
                 let actions = flush_per_key(&mut e);
                 apply(&mut buf, &actions);
-                e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+                let reported = e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+                apply(&mut buf, &reported);
             }
         }
         let actions = e.process_char(' ');
@@ -841,11 +841,13 @@ pub(super) fn flow_flush_at(keys: &str, at: usize) -> String {
         if i > 0 && !late.is_empty() {
             apply(&mut buf, &late);
             late.clear();
-            e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            let reported = e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+            apply(&mut buf, &reported);
         }
         let actions = e.process_char(c);
         apply(&mut buf, &actions);
-        e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        let reported = e.set_surrounding(buf.iter().collect(), buf.len() as u32);
+        apply(&mut buf, &reported);
         if i == at {
             late = flush_per_key(&mut e);
         }

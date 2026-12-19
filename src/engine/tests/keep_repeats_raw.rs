@@ -10,6 +10,7 @@ fn keep_repeats_raw_off_a_hold_still_composes() {
         Mode::Preedit,
         Config {
             experimental_features: true,
+            keep_repeats_raw: false,
             ..Config::default()
         },
     );
@@ -397,16 +398,29 @@ fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
 }
 
 #[test]
-fn keep_repeats_raw_is_baked_off_without_the_gate() {
+fn keep_repeats_raw_no_longer_rides_the_experimental_gate() {
+    // The switch is a normal setting now, off by default: with the gate
+    // closed and the switch on the hold still streams raw.
     let mut e = engine(
         Mode::Preedit,
         Config {
+            experimental_features: false,
             keep_repeats_raw: true,
             ..Config::default()
         },
     );
     let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
-    assert_eq!(preedit, "ô");
+    assert_eq!(preedit, "oo");
+
+    let mut e = engine(
+        Mode::Preedit,
+        Config {
+            experimental_features: false,
+            ..Config::default()
+        },
+    );
+    let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
+    assert_eq!(preedit, "ô", "the default off keeps the old double");
 }
 
 #[test]
@@ -467,27 +481,19 @@ fn keep_repeats_raw_a_reset_mid_hold_keeps_streaming_raw() {
 
 #[test]
 fn keep_repeats_raw_off_changes_nothing_about_a_hold() {
-    // The promise this feature ships with: switched off — or baked off by the
-    // experimental gate — a hold behaves exactly as it always did, in every
-    // display mode, reset in the middle or not. The detector is never even
-    // armed, so the text and the injected rewrites must be identical for both
-    // ways of being off. Flow is the mode the rule was measured on, so its
-    // old answer is pinned by value; the other three must simply agree with
-    // the two off paths and stay off the raw path altogether.
+    // Switched off, a hold behaves exactly as it always did, in every display
+    // mode, reset in the middle or not, even with the experimental gate shut.
+    // Flow is the mode the rule was measured on, so its old answer is pinned
+    // by value; the other three must simply agree with the off path and stay
+    // off the raw path altogether.
     for mode in [
         Mode::Preedit,
         Mode::Surrounding,
         Mode::Flow,
         Mode::ForwardBackspace,
     ] {
-        let (off_text, off_injected) = reset_hold_session(mode, true, false);
-        let (gated_text, gated_injected) = reset_hold_session(mode, false, true);
-        assert_eq!(
-            (off_text.as_str(), off_injected),
-            (gated_text.as_str(), gated_injected),
-            "{mode:?}: the gate and the switch must be the same off"
-        );
-        let (on_text, on_injected) = reset_hold_session(mode, true, true);
+        let (off_text, off_injected) = reset_hold_session(mode, false, false);
+        let (on_text, on_injected) = reset_hold_session(mode, false, true);
         assert_eq!(
             on_injected, 0,
             "{mode:?}: on streams the hold raw, never a rewrite"

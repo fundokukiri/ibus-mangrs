@@ -187,7 +187,7 @@ struct RuleCache {
     mode: Option<Mode>,
 }
 
-/// Experimental `retone_committed`: a tone key typed at the end of a committed
+/// `retone_committed`: a tone key typed at the end of a committed
 /// word, out with the application as plain text until its report proves where
 /// it landed (see `retone`).
 struct PendingRetone {
@@ -375,7 +375,7 @@ pub struct Engine {
     auto_restore: bool,
     /// Which rare onsets count as Vietnamese: z and p, f, j and w, or none.
     extended_onsets: ExtendedOnsetsConfig,
-    /// Experimental `flow_atomic_rewrite`: Flow rewrites with the protocol
+    /// `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
     /// Experimental `flow_report_wait`: Flow waits for the client's report
@@ -409,7 +409,7 @@ pub struct Engine {
     /// Experimental: navigation-key behavior while a preedit commit is
     /// pending (the server reads this per keystroke).
     nav_key_while_preedit: NavKeyWhilePreedit,
-    /// Experimental `retone_committed`: a tone key repairs the committed word
+    /// `retone_committed`: a tone key repairs the committed word
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
@@ -588,7 +588,7 @@ pub struct Engine {
     /// is too noisy to learn from.
     burst_start: Option<Instant>,
     burst_count: u32,
-    /// Suggestion strip (experimental `suggest_words`): a candidate list is
+    /// Suggestion strip (`suggest_words`): a candidate list is
     /// currently on the client's screen. Gates the hide-on-word-end paths
     /// and makes the accept path a no-op once the strip is gone.
     suggest_open: bool,
@@ -622,9 +622,9 @@ pub struct Engine {
     dodge_inline_autocomplete: bool,
     /// Which address-bar fix runs under that switch (see `AutocompleteFix`).
     autocomplete_fix: AutocompleteFix,
-    /// Pick learning, baked with `suggest_words` under the experimental
-    /// gate — picks land in the config dir's TSV files and buy an in-band
-    /// bonus only while that is on.
+    /// Pick learning, baked with `suggest_words` — picks land in the
+    /// config dir's TSV files and buy an in-band bonus only while that is
+    /// on.
     suggest_learn: bool,
     /// The pick files' home: the config dir, set at every config apply;
     /// tests point it at a tempdir so behavioral data never touches the
@@ -742,7 +742,7 @@ impl Engine {
     /// Backspaces the engine injects while that key is still being handled
     /// never reach the application (measured: 3 injected presses, no echo,
     /// only the commit landed), so the rewrite must wait until the physical
-    /// key is long gone. Also the engine-side default of the config knob.
+    /// key is long gone.
     pub const DEFERRED_FIX_MS: u64 = 150;
     /// How long a report that shows less of our word than we believe may
     /// still be a report written before our own flush landed. The echo window
@@ -776,7 +776,7 @@ impl Engine {
             app_rules: Vec::new(),
             auto_restore: true,
             extended_onsets: ExtendedOnsetsConfig::Off,
-            flow_atomic_rewrite: false,
+            flow_atomic_rewrite: true,
             flow_report_wait: false,
             forward_report_delete: false,
             em_dash: false,
@@ -856,19 +856,20 @@ impl Engine {
             capitalize_next: false,
             sentence_end: false,
             cap_word: false,
-            backspace_interval_ms: 5,
-            post_delay_ms: 10,
-            echo_apply_grace_ms: 60,
-            key_delete_grace_ms: 15,
-            focus_bounce_ms: 100,
+            backspace_interval_ms: 1,
+            post_delay_ms: 0,
+            echo_apply_grace_ms: 10,
+            key_delete_grace_ms: 10,
+            focus_bounce_ms: 10,
             forward_repeat_delete: true,
-            marker_wait_ms: 10,
+            marker_wait_ms: 5,
             echo_stale_enabled: false,
-            echo_stale_ms: Self::DEFAULT_ECHO_STALE_MS,
+            echo_stale_ms: crate::config::Config::default().echo_stale_ms,
             idle_commit_enabled: false,
-            idle_commit_ms: 700,
+            idle_commit_ms: 300,
             flow_per_key_delay_ms: crate::config::Config::default().flow_per_key_delay_ms,
-            flow_backspace_restore_delay_ms: Self::DEFERRED_FIX_MS,
+            flow_backspace_restore_delay_ms: crate::config::Config::default()
+                .flow_backspace_restore_delay_ms,
             landed_region: String::new(),
             region_plain: false,
             deferred_fix: None,
@@ -966,7 +967,7 @@ impl Engine {
         // One key now: the restore switch the window shows.
         self.auto_restore = config.auto_correct;
         self.extended_onsets = config.extended_onsets;
-        self.flow_atomic_rewrite = experimental && config.flow_atomic_rewrite;
+        self.flow_atomic_rewrite = config.flow_atomic_rewrite;
         self.set_flow_report_wait(experimental && config.flow_report_wait);
         self.forward_report_delete = experimental && config.forward_report_delete;
         self.em_dash = config.em_dash;
@@ -975,7 +976,7 @@ impl Engine {
         self.macro_enabled = config.macro_enabled;
         self.capitalize_macro = config.capitalize_macro;
         self.macro_in_off_mode = config.macro_in_off_mode;
-        self.macro_expand_valid_words = experimental && config.macro_expand_valid_words;
+        self.macro_expand_valid_words = config.macro_expand_valid_words;
         self.x11_delete_without_report = config.x11_delete_without_report;
         self.preedit_for_xim = config.preedit_for_xim;
         // The caret choice applies like every config value; a saved
@@ -996,31 +997,11 @@ impl Engine {
         // the strip's compounds and n-grams; `None` keeps it legacy-only.
         self.model = crate::predict::locate_shared();
         self.wrapper.set_abbreviations(config.abbreviations);
-        // Experimental master gate: the keep stays off while the gate is
-        // closed, whatever the row says (same bake-in as the other
-        // experimental features).
-        self.wrapper
-            .set_keep_repeats_raw(experimental && config.keep_repeats_raw);
-        // The strip row lives behind "Bật thử nghiệm" like the keeps: gate
-        // closed means the strip stays off, whatever the saved switch says.
-        self.suggest_words = experimental && config.suggest_words;
-        // The language picker rides the same gate: a closed gate keeps the
-        // shipped both-languages list.
-        self.suggest_language = if experimental {
-            config.suggest_language
-        } else {
-            crate::config::SuggestLanguageConfig::Both
-        };
-        self.retone = if experimental {
-            config.retone_committed
-        } else {
-            crate::config::RetoneMode::Off
-        };
-        self.retone_scope = if experimental {
-            config.retone_scope
-        } else {
-            crate::config::RetoneScope::WordEnd
-        };
+        self.wrapper.set_keep_repeats_raw(config.keep_repeats_raw);
+        self.suggest_words = config.suggest_words;
+        self.suggest_language = config.suggest_language;
+        self.retone = config.retone_committed;
+        self.retone_scope = config.retone_scope;
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -1994,10 +1975,10 @@ impl Engine {
             }
         };
         self.wrapper
-            .set_keep_repeats_raw(gated("keep_repeats_raw", effective.keep_repeats_raw));
+            .set_keep_repeats_raw(effective.keep_repeats_raw);
         self.auto_restore = effective.auto_correct;
         self.extended_onsets = effective.extended_onsets;
-        self.flow_atomic_rewrite = gated("flow_atomic_rewrite", effective.flow_atomic_rewrite);
+        self.flow_atomic_rewrite = effective.flow_atomic_rewrite;
         self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
         self.forward_report_delete =
             gated("forward_report_delete", effective.forward_report_delete);
@@ -2013,23 +1994,13 @@ impl Engine {
         self.macro_enabled = effective.macro_enabled;
         self.capitalize_macro = effective.capitalize_macro;
         self.macro_in_off_mode = effective.macro_in_off_mode;
-        self.macro_expand_valid_words = gated(
-            "macro_expand_valid_words",
-            effective.macro_expand_valid_words,
-        );
+        self.macro_expand_valid_words = effective.macro_expand_valid_words;
         self.preedit_for_xim = effective.preedit_for_xim;
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
-        self.suggest_words = gated("suggest_words", effective.suggest_words);
-        self.suggest_language = if experimental {
-            effective.suggest_language
-        } else {
-            crate::config::SuggestLanguageConfig::Both
-        };
+        self.suggest_words = effective.suggest_words;
+        self.suggest_language = effective.suggest_language;
         self.retone = effective.retone_committed;
-        if !self.rule_tuning.bool_of("retone_committed").is_some() && !experimental {
-            self.retone = crate::config::RetoneMode::Off;
-        }
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();

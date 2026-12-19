@@ -54,7 +54,7 @@ fn retone_off_leaves_every_key_untouched() {
 }
 
 #[test]
-fn retone_needs_the_experimental_gate() {
+fn retone_no_longer_rides_the_experimental_gate() {
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
     e.apply_config(&Config {
         retone_committed: RetoneMode::Mark,
@@ -63,9 +63,13 @@ fn retone_needs_the_experimental_gate() {
     });
     e.set_client(Some("gtk4-im:test".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
-    e.set_surrounding("chào".into(), 4);
     e.note_caret_move();
-    assert!(!e.process_char('s').contains(&Action::Forward));
+    e.set_surrounding("chào".into(), 4);
+    assert!(e.process_char('s').contains(&Action::Forward));
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
 }
 
 #[test]

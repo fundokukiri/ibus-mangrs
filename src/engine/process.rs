@@ -1193,8 +1193,11 @@ impl Engine {
         }
         let had_completion_selection = self.completion_selection;
         let delete = self.delete_action(Mode::Flow, d as u32, insert.chars().count());
-        if matches!(delete, Action::ForwardBackspaces(_)) {
-            // The browser-marker transport presses keys: not atomic.
+        if matches!(delete, Action::ForwardBackspaces(_))
+            || matches!(delete, Action::DeleteBefore(n) if n as usize != d)
+        {
+            // The forwarded transport presses keys, and a delete clamped
+            // below `d` would leave text behind: neither is atomic.
             self.completion_selection = had_completion_selection;
             return None;
         }

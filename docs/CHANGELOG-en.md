@@ -20,11 +20,24 @@ sections are never edited.
 
 ### Changed
 
-- **Mark restore after Backspace in Flow is immediate with No flicker when a mark changes on:**
-  the mark returns in one dispatch instead of waiting for the key release.
+- **No flicker when a mark changes (Flow) is now official and on by default:** Flow shows the
+  finished word immediately instead of a half-deleted one; apps without a report keep the old way.
+- **Suggest while typing, Suggest language and Shorthand wins valid words left Experimental:**
+  they live on the Shorthand & Suggestions page without turning experiments on.
+- **Fix a typed mark left Experimental:** it lives on the Typing tuning page without turning
+  experiments on.
+- **Shorter default waits:** Backspace pacing, mark and fake-key waits and the Flow timings are
+  lower; rarely used controls are hidden from the settings window and saved values stay.
+- **Adaptive mode and Held Backspace are hidden from the settings window:** both stay on by
+  default as before.
+- **Held keys repeat like a keyboard sits at the bottom of the Typing tuning page, off by default:**
+  when on, a hold streams literal letters instead of composing marks, and clients that send no
+  key-release events may keep a slow double literal.
 
 ### Fixed
 
+- **Flow no longer duplicates or loses text on a fast mark change, Backspace or word end:** the
+  one-dispatch rewrite refuses a delete when the surrounding report lacks enough characters.
 - **Flow no longer loses the first word after focusing Chrome or a web app:** once the app
   reports the typed letter, marks use its delete route, so aa and as land from the first word.
 - Flow no longer sometimes types chàao after a mark: chaoff followed by another f always gives

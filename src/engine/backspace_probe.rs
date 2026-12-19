@@ -250,6 +250,7 @@ fn per_key(mode: Mode) -> (Mode, Config) {
             // The probes model the tone-first skip; the shipped default moved
             // to WholeChar and the sibling tests cover it.
             backspace_tone: BackspaceToneConfig::ToneFirst,
+            flow_atomic_rewrite: false,
             ..Config::default()
         },
     )

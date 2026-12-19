@@ -114,7 +114,7 @@ fn per_key_delay_clamps_out_of_range_values() {
     assert_eq!(e.per_key_delay(), Duration::from_millis(500));
     assert_eq!(
         Engine::new(Method::Telex, Mode::Flow).per_key_delay(),
-        Duration::from_millis(20),
+        Duration::from_millis(0),
         "the engine default follows the config default"
     );
 }
@@ -378,7 +378,8 @@ fn flow_per_key_backspace_forwards_and_keeps_tracking() {
 fn flow_per_key_macro_rewrites_the_landed_tail() {
     // The word-end macro erases what the app actually holds (the landed
     // tail after a flush) and parks the expansion with the terminator.
-    let mut e = per_key_engine(Mode::Flow);
+    let mut e = engine(Mode::Flow, Config::default());
+    e.set_uinput_available(true);
     e.macros
         .set_entries([("zz".to_string(), "CLIP".to_string())].into_iter());
     type_str(&mut e, "zz");

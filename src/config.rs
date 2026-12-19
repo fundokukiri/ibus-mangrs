@@ -50,11 +50,11 @@ pub struct Config {
     /// timer. Off by default: today a hold stops at the composed pair
     /// (`o` → `ô`).
     pub keep_repeats_raw: bool,
-    /// Experimental: Flow's rewrites (a mark typed, changed, or restored) go
-    /// out as one protocol delete plus one commit in the same action list, so
-    /// the application draws a single frame instead of the half-deleted word.
-    /// Off by default: the per-key route is the one every transport is tested
-    /// with, and a client without surrounding reports keeps it either way.
+    /// Flow's rewrites (a mark typed, changed, or restored) go out as one
+    /// protocol delete plus one commit in the same action list, so the
+    /// application draws a single frame instead of the half-deleted word.
+    /// On by default; clients without a usable surrounding report keep the
+    /// per-key route.
     pub flow_atomic_rewrite: bool,
     /// Experimental: Flow's per-key commit waits until the app's report
     /// confirms the injected Backspaces landed, with the echo-apply grace as
@@ -68,7 +68,7 @@ pub struct Config {
     /// Backspaces; this routes the rewrite the way that lands there. It can
     /// make Forward feel like Flow, so it stays off by default.
     pub forward_report_delete: bool,
-    /// Experimental: a tone key repairs a word that is already committed.
+    /// A tone key repairs a word that is already committed.
     /// Move the caret to the end of the word (an arrow key or a click) and
     /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
     /// `cháo`, and the same key again takes the mark off. Only the mark
@@ -76,12 +76,12 @@ pub struct Config {
     /// Needs a client that reports its surrounding text. Off by default.
     #[serde(default, deserialize_with = "retone_mode_from_toml")]
     pub retone_committed: RetoneMode,
-    /// Experimental: where that fix may act — only at the word's end (the
+    /// Where that fix may act — only at the word's end (the
     /// default) or with the caret inside the word too. No effect while
     /// `retone_committed` is off.
     #[serde(default)]
     pub retone_scope: RetoneScope,
-    /// Experimental: the suggestion strip — while a word is in flight, the
+    /// The suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
     /// one. Needs the prediction model file installed; off by
@@ -434,7 +434,9 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
     "free_tone",
     "modern_tone",
     "hide_underline",
+    "suggest_words",
     "macro",
+    "macro_expand_valid_words",
     "macro_editor",
     "settings",
 ];
@@ -443,14 +445,7 @@ pub const CUSTOM_HOTKEY_ACTIONS: &[&str] = &[
 /// Separate from the panel registry: these never join the popup menu, the
 /// GUI offers only the ones currently on, and the engine ignores them while
 /// the experimental gate is closed.
-pub const EXPERIMENTAL_HOTKEY_ACTIONS: &[&str] = &[
-    "suggest_words",
-    "keep_repeats_raw",
-    "macro_expand_valid_words",
-    "echo_stale_enabled",
-    "idle_commit_enabled",
-    "flow_atomic_rewrite",
-];
+pub const EXPERIMENTAL_HOTKEY_ACTIONS: &[&str] = &["echo_stale_enabled", "idle_commit_enabled"];
 
 /// The name without the source prefix a focus source adds (`wayland:`,
 /// `x11:`). Rules are written and matched bare, so every place that writes
@@ -703,7 +698,7 @@ pub enum ModeConfig {
     Off,
 }
 
-/// The experimental `retone_committed` switch: repair a committed word's mark
+/// The `retone_committed` switch: repair a committed word's mark
 /// from the caret, and whether the caret then walks to the end of the line so
 /// the sentence can be typed on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1219,7 +1214,7 @@ impl Default for Config {
             extended_finals: false,
             extended_onsets: ExtendedOnsetsConfig::Off,
             keep_repeats_raw: false,
-            flow_atomic_rewrite: false,
+            flow_atomic_rewrite: true,
             flow_report_wait: false,
             forward_report_delete: false,
             retone_committed: RetoneMode::Off,
@@ -1251,21 +1246,21 @@ impl Default for Config {
             emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
             hide_underline: false,
-            backspace_interval_ms: 5,
-            post_delay_ms: 5,
+            backspace_interval_ms: 1,
+            post_delay_ms: 0,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
             adaptive_wait_enabled: true,
-            echo_stale_ms: 150,
+            echo_stale_ms: 50,
             idle_commit_enabled: false,
-            idle_commit_ms: 700,
-            flow_per_key_delay_ms: 20,
-            flow_backspace_restore_delay_ms: 5,
-            echo_apply_grace_ms: 60,
-            key_delete_grace_ms: 15,
-            focus_bounce_ms: 100,
+            idle_commit_ms: 300,
+            flow_per_key_delay_ms: 0,
+            flow_backspace_restore_delay_ms: 0,
+            echo_apply_grace_ms: 10,
+            key_delete_grace_ms: 10,
+            focus_bounce_ms: 10,
             forward_repeat_delete: true,
-            marker_wait_ms: 10,
+            marker_wait_ms: 5,
             experimental_features: false,
             show_toasts: true,
             debug_log: false,
@@ -2375,10 +2370,10 @@ children = ["preedit", "flow"]
     }
 
     #[test]
-    fn flow_atomic_rewrite_defaults_off_and_round_trips() {
-        assert!(!Config::default().flow_atomic_rewrite);
-        let c: Config = toml::from_str("flow_atomic_rewrite = true").unwrap();
-        assert!(c.flow_atomic_rewrite);
+    fn flow_atomic_rewrite_defaults_on_and_round_trips() {
+        assert!(Config::default().flow_atomic_rewrite);
+        let c: Config = toml::from_str("flow_atomic_rewrite = false").unwrap();
+        assert!(!c.flow_atomic_rewrite);
     }
 
     #[test]
@@ -2459,7 +2454,10 @@ children = ["preedit", "flow"]
         // written by an older build still has the key and must load, with the
         // key simply saying nothing.
         let c: Config = toml::from_str("keep_composed_words = true").unwrap();
-        assert!(!c.keep_repeats_raw);
+        assert!(
+            !c.keep_repeats_raw,
+            "the retired key leaves the default alone"
+        );
         let c: Config =
             toml::from_str("keep_composed_words = true\nkeep_repeats_raw = true").unwrap();
         assert!(c.keep_repeats_raw);
@@ -2545,14 +2543,14 @@ children = ["preedit", "flow"]
         assert_eq!(c.flow_per_key_delay_ms, 45);
         // Both spellings of the removed key take the same ignored-key path.
         let c: Config = toml::from_str("flow_per_key = true").unwrap();
-        assert_eq!(c.flow_per_key_delay_ms, 20);
+        assert_eq!(c.flow_per_key_delay_ms, 0);
     }
 
     #[test]
-    fn flow_per_key_delay_round_trips_and_defaults_to_20() {
+    fn flow_per_key_delay_round_trips_and_defaults_to_0() {
         let c: Config = toml::from_str("flow_per_key_delay_ms = 120").unwrap();
         assert_eq!(c.flow_per_key_delay_ms, 120);
-        assert_eq!(Config::default().flow_per_key_delay_ms, 20);
+        assert_eq!(Config::default().flow_per_key_delay_ms, 0);
     }
 
     #[test]
@@ -2571,7 +2569,7 @@ children = ["preedit", "flow"]
                 .unwrap();
         assert_eq!(c.flow_backspace_restore_delay_ms, 45);
         let c: Config = toml::from_str("flow_backspace_retrack = false").unwrap();
-        assert_eq!(c.flow_backspace_restore_delay_ms, 5);
+        assert_eq!(c.flow_backspace_restore_delay_ms, 0);
     }
 
     #[test]
@@ -2588,7 +2586,7 @@ children = ["preedit", "flow"]
                 .unwrap();
         assert_eq!(c.flow_backspace_restore_delay_ms, 0);
         let c: Config = toml::from_str("flow_backspace_restore = false").unwrap();
-        assert_eq!(c.flow_backspace_restore_delay_ms, 5);
+        assert_eq!(c.flow_backspace_restore_delay_ms, 0);
     }
 
     /// The old mode names are gone for good: an old file resets the mode to

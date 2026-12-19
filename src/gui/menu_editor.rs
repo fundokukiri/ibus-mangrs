@@ -61,11 +61,9 @@ fn toggle_row_key(key: &str) -> Option<&'static str> {
         "hide_underline" => "rows.hide_underline",
         "emoji_shortcode" => "rows.emoji_enabled",
         "suggest_words" => "rows.suggest_words",
-        "keep_repeats_raw" => "rows.keep_repeats_raw",
         "macro_expand_valid_words" => "rows.macro_valid_words",
         "echo_stale_enabled" => "rows.echo_stale",
         "idle_commit_enabled" => "rows.idle_commit",
-        "flow_atomic_rewrite" => "rows.flow_atomic_rewrite",
         _ => return None,
     })
 }
@@ -1066,7 +1064,11 @@ mod tests {
         assert!(ids.contains(&"toggle:enabled".to_string()));
         assert!(ids.contains(&"folder:".to_string()));
         assert!(
-            !ids.iter().any(|id| id == "toggle:suggest_words"),
+            ids.iter().any(|id| id == "toggle:suggest_words"),
+            "an official switch is listed with the gate shut"
+        );
+        assert!(
+            !ids.iter().any(|id| id == "toggle:echo_stale_enabled"),
             "a trial switch is listed while the gate is shut"
         );
 
@@ -1084,7 +1086,7 @@ mod tests {
             trials
                 .items
                 .iter()
-                .any(|(id, _)| id == "toggle:suggest_words"),
+                .any(|(id, _)| id == "toggle:echo_stale_enabled"),
             "{:?}",
             trials.items
         );
