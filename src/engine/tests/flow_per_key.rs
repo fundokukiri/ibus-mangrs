@@ -376,21 +376,25 @@ fn flow_per_key_backspace_forwards_and_keeps_tracking() {
 
 #[test]
 fn flow_per_key_macro_rewrites_the_landed_tail() {
-    // The word-end macro erases what the app actually holds (the landed
-    // tail after a flush) and parks the expansion with the terminator.
+    // The shorthand fires on its last key: what the app already holds (the
+    // first key, landed by the flush) is erased and the expansion parked.
     let mut e = engine(Mode::Flow, Config::default());
     e.set_uinput_available(true);
     e.macros
         .set_entries([("zz".to_string(), "CLIP".to_string())].into_iter());
-    type_str(&mut e, "zz");
-    flush_per_key(&mut e); // "zz" lands
-    let actions = type_str(&mut e, " "); // word end: the macro expands
+    type_str(&mut e, "z");
+    assert_eq!(flush_per_key(&mut e), vec![Action::CommitNow("z".into())]);
+    let actions = type_str(&mut e, "z"); // last key: the macro expands
     assert!(
-        actions.contains(&Action::InjectBackspaces(2)),
-        "the landed tail is erased: {actions:?}"
+        actions.contains(&Action::InjectBackspaces(1)),
+        "the landed key is erased: {actions:?}"
     );
     let actions = flush_per_key(&mut e);
-    assert_eq!(actions, vec![Action::CommitNow("CLIP ".into())]);
+    assert_eq!(actions, vec![Action::CommitNow("CLIP".into())]);
+    // The terminator is just a space: the word already ended.
+    let actions = type_str(&mut e, " ");
+    assert!(actions.is_empty(), "{actions:?}");
+    assert_eq!(flush_per_key(&mut e), vec![Action::CommitNow(" ".into())]);
 }
 
 #[test]

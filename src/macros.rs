@@ -53,6 +53,20 @@ impl Macros {
         crate::config::atomic_write(&path, text.as_bytes())
     }
 
+    /// Whether some key extends `candidate`: the immediate expansion waits
+    /// while the typed keys can still become a longer shorthand.
+    pub fn has_longer_key(&self, candidate: &str, capitalize: bool) -> bool {
+        let count = candidate.chars().count();
+        let lower = capitalize.then(|| candidate.to_lowercase());
+        self.map.keys().any(|key| {
+            key.chars().count() > count
+                && (key.starts_with(candidate)
+                    || lower
+                        .as_deref()
+                        .is_some_and(|l| key.to_lowercase().starts_with(l)))
+        })
+    }
+
     /// Expand `raw` if it is a macro key. With `capitalize` the key is matched
     /// case-insensitively and the expansion gets its first letter capitalized
     /// (`DD` -> `Đại đội`); an all-uppercase key uppercases the expansion.
@@ -151,6 +165,19 @@ mod tests {
     fn capitalize_disabled_matches_exactly() {
         let m = macros(&[("dd", "đại đội")]);
         assert_eq!(m.expand("DD", false, "%H:%M", "%d/%m/%Y"), None);
+    }
+
+    #[test]
+    fn a_key_that_extends_another_is_reported() {
+        let m = macros(&[("tk", "thank"), ("tks", "thanks")]);
+        assert!(m.has_longer_key("tk", false));
+        assert!(!m.has_longer_key("tks", false));
+        assert!(m.has_longer_key("t", false));
+        assert!(!m.has_longer_key("tx", false));
+        // Case-insensitive only when capitalization matching is on.
+        assert!(!m.has_longer_key("TK", false));
+        assert!(m.has_longer_key("TK", true));
+        assert!(!m.has_longer_key("TKS", true));
     }
 
     #[test]

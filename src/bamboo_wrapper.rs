@@ -789,6 +789,34 @@ impl BambooWrapper {
             )
     }
 
+    /// Finish the open word without a terminator key: a shorthand that fired
+    /// on its last key. Returns what the terminator branch of `process_char`
+    /// returns and clears the composition the same way.
+    pub fn finish_word(&mut self) -> (String, WordKeys, bool, bool) {
+        let word = self.output();
+        let valid = self.is_valid();
+        let valid_prefix = self.is_valid_prefix();
+        let restore = self.restore_raw();
+        let keys = WordKeys {
+            raw: std::mem::take(&mut self.raw),
+            restore,
+        };
+        self.raw_superseded.clear();
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.composing = false;
+        self.engine.reset();
+        self.last_output.clear();
+        self.output_override = None;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.hold_at_word_end = self.hold_is_live();
+        self.repeat_watch = None;
+        (word, keys, valid, valid_prefix)
+    }
+
     /// Feed one character. The returned `Edit` describes how to rewrite the
     /// text already committed to the application.
     pub fn process_char(&mut self, c: char) -> Outcome {

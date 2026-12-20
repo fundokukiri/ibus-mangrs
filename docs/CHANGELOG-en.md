@@ -10,6 +10,12 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Changed
+
+- **Shorthands land on the last key of the key, no space needed:** Backspace right after that
+  returns the typed keys minus the last one, for example `tks` gives `thanks` and Backspace
+  gives `tk`; a shorter key waits while a longer key starts with it.
+
 ### Fixed
 
 - **Shorthand keys match the word shown on screen:** the key `cofee` still expands to `coffee`

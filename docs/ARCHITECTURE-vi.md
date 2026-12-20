@@ -312,6 +312,11 @@ những điều sau:
 - Ứng dụng chốt đúng chuỗi preedit đang hiện, nên preedit hiện phần mở rộng macro khi phím gõ là
   phím macro (Engine::preedit_text). Nếu không, một cú nhấp chuột sẽ chốt phím tắt thay vì phần mở
   rộng.
+- Gõ tắt hiện ngay ở phím cuối của khoá, không phải chờ space, trong mọi chế độ: bộ gõ thay từ
+  ngay khi các phím đã gõ khớp một khoá, trừ khi còn khoá dài hơn bắt đầu bằng chính nó (để `tks`
+  vẫn gõ được bên cạnh `tk`). Backspace ngay sau lần mở rộng đó xoá phần mở rộng và đưa các phím
+  đã gõ bớt phím cuối về làm từ đang gõ (`tks` ra `thanks`, Backspace ra `tk`); phím khác đóng
+  cánh cửa đó.
 - Cũng vì lý do đó, preedit hiện phần tự trả về phím gốc của từ không phải tiếng Việt. Lần trả về
   dùng phán quyết tiền tố, nên một tiền tố còn hợp lệ như đuo vẫn ghép tiếp thay vì nháy phím gốc.
 - HidePreedit giữ mode 0 (CLEAR), nên ẩn ở cuối từ không bao giờ chốt từ cũ.

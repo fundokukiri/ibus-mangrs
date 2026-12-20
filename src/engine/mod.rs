@@ -198,6 +198,18 @@ struct PendingRetone {
     key: char,
 }
 
+/// An immediate shorthand expansion waiting for a Backspace before any other
+/// key: the press erases the expansion and puts the raw keys without the last
+/// one back as the live word (`tks` -> `thanks`, Backspace -> `tk`).
+pub(super) struct MacroRevert {
+    /// The expansion text on screen (encoded).
+    pub shown: String,
+    /// The raw keys minus the last key.
+    pub raw: String,
+    /// The mode the expansion landed in.
+    pub mode: Mode,
+}
+
 pub struct Engine {
     pub(crate) wrapper: BambooWrapper,
     mode: Mode,
@@ -395,6 +407,8 @@ pub struct Engine {
     time_format: String,
     date_format: String,
     macros: Macros,
+    /// The immediate shorthand expansion the next Backspace may take back.
+    pub(super) macro_revert: Option<MacroRevert>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
@@ -789,6 +803,7 @@ impl Engine {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
+            macro_revert: None,
             macros_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
@@ -2457,6 +2472,11 @@ impl Engine {
         } else {
             self.effective_mode()
         };
+        // A shorthand that landed on its last key: this Backspace takes the
+        // expansion back to the raw keys without the last one.
+        if let Some(revert) = self.macro_revert.take() {
+            return Some(self.revert_macro(revert));
+        }
         // Vietnamese processing is off; the app owns the Backspace.
         if mode == Mode::Off {
             return None;
@@ -2813,6 +2833,7 @@ impl Engine {
         self.emoji_word = false;
         self.raw_word_start = 0;
         self.idle_committed = None;
+        self.macro_revert = None;
         // The experimental retone belongs to the caret move that just happened:
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).

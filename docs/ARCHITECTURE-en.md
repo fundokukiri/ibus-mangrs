@@ -314,6 +314,11 @@ engine must honor that:
 - The client commits whatever the preedit displays, so the preedit shows the macro expansion when
   the raw keys are a macro key (Engine::preedit_text). Otherwise a click would commit the raw
   shorthand instead of the expansion.
+- A shorthand lands on its last key without waiting for a space, in every mode: the engine
+  replaces the word as soon as the typed keys complete a macro key, unless a longer key starts
+  with them (so `tks` stays typeable beside `tk`). Backspace right after that expansion erases it
+  and puts the raw keys without the last one back as the live word (`tks` to `thanks`, Backspace
+  to `tk`); any other key closes that door.
 - For the same reason the preedit shows the auto-restore to raw keys of a non-Vietnamese word. That
   restore uses the prefix verdict, so a still-valid prefix like đuo stays composed instead of
   flashing the raw keys.

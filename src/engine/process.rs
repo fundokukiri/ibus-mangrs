@@ -68,6 +68,7 @@ impl Engine {
     }
 
     fn process_char_inner(&mut self, c: char) -> Vec<Action> {
+        self.macro_revert = None;
         self.tail_ends_word = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
@@ -290,6 +291,11 @@ impl Engine {
 
         match self.wrapper.process_char(c) {
             Outcome::PassThrough => {
+                if mode != Mode::Preedit {
+                    if let Some(actions) = self.macro_now_inline(mode) {
+                        return actions;
+                    }
+                }
                 if cap {
                     // The app would insert the raw (lowercase) key itself, so
                     // commit the uppercase letter instead of forwarding.
@@ -355,6 +361,11 @@ impl Engine {
                 actions
             }
             Outcome::Edit(edit) => {
+                if mode != Mode::Preedit {
+                    if let Some(actions) = self.macro_now_inline(mode) {
+                        return actions;
+                    }
+                }
                 // Only a real edit changes the in-flight word; a Consumed
                 // no-op must not re-emit the list and reset the server's
                 // page.
@@ -627,6 +638,9 @@ impl Engine {
                 vec![Action::Forward]
             }
             _ => {
+                if let Some(actions) = self.macro_now_off() {
+                    return actions;
+                }
                 self.tail.push(c);
                 self.note_char(c);
                 vec![Action::Forward]
@@ -659,6 +673,175 @@ impl Engine {
         expand(word).or_else(|| if word != raw { expand(raw) } else { None })
     }
 
+    /// The shorthand the typed word completes right now: no longer key may
+    /// start with it, or the longer one could never be typed (`tk` waits
+    /// while `tks` exists).
+    fn instant_macro(&self, raw: &str, word: &str, valid: bool) -> Option<String> {
+        let exp = self.expand_macro(raw, word, valid)?;
+        if self.macros.has_longer_key(raw, self.capitalize_macro)
+            || self.macros.has_longer_key(word, self.capitalize_macro)
+        {
+            return None;
+        }
+        Some(exp)
+    }
+
+    /// Remember an immediate expansion so the next Backspace can take it
+    /// back to the raw keys without the last one.
+    fn arm_macro_revert(&mut self, shown: &str, raw: &str, mode: Mode) {
+        self.macro_revert = Some(MacroRevert {
+            shown: shown.to_string(),
+            raw: replace_tail(raw, 1, ""),
+            mode,
+        });
+    }
+
+    /// The immediate expansion's Backspace: erase the expansion and put the
+    /// raw prefix back as the live word, the key never having been typed.
+    pub(super) fn revert_macro(&mut self, revert: MacroRevert) -> Vec<Action> {
+        let mode = revert.mode;
+        let shown = revert.shown.chars().count();
+        self.wrapper.replay_raw(&revert.raw);
+        let mut actions = Vec::new();
+        match mode {
+            Mode::Flow => {
+                let out = encode(self.charset, &self.wrapper.output());
+                let want = replace_tail(&self.tail, shown, &out);
+                if revert.raw.is_empty() {
+                    self.release_word_mode();
+                } else {
+                    self.word_mode = Some(Mode::Flow);
+                }
+                actions.extend(self.per_key_coalesce(want));
+            }
+            Mode::Off => {
+                let out = encode(self.charset, &revert.raw);
+                if !out.is_empty() {
+                    actions.push(self.tracked_delete(shown as u32, out.chars().count()));
+                    actions.push(Action::Commit(out.clone()));
+                } else {
+                    actions.push(self.tracked_delete(shown as u32, 0));
+                }
+                self.tail = out;
+            }
+            _ => {
+                let out = encode(self.charset, &self.wrapper.output());
+                actions.push(self.delete_action(mode, shown as u32, out.chars().count()));
+                if !out.is_empty() {
+                    actions.push(Action::Commit(out.clone()));
+                }
+                if revert.raw.is_empty() {
+                    self.release_word_mode();
+                } else {
+                    self.word_mode = Some(mode);
+                }
+                self.tail = out;
+            }
+        }
+        if let Some(c) = self.tail.chars().last() {
+            self.note_char(c);
+        }
+        actions
+    }
+
+    /// A shorthand on its last key in the inline modes: the word is replaced
+    /// on the spot and ends, and Backspace can take it back.
+    fn macro_now_inline(&mut self, mode: Mode) -> Option<Vec<Action>> {
+        if self.emoji_word || !self.wrapper.has_composition() {
+            return None;
+        }
+        if !self.deletes_allowed() && !forwards_delete(mode) {
+            return None;
+        }
+        let raw = self.wrapper.raw().to_string();
+        let word = self.wrapper.output();
+        let valid = self.wrapper.is_valid();
+        let exp = self.instant_macro(&raw, &word, valid)?;
+        let (word, _keys, _valid, _prefix) = self.wrapper.finish_word();
+        let encoded = encode(self.charset, &exp);
+        let mut actions = self.hide_if_visible();
+        if !self.tail.is_empty() {
+            actions.push(self.delete_action(
+                mode,
+                self.tail.chars().count() as u32,
+                encoded.chars().count(),
+            ));
+        }
+        actions.push(Action::Commit(encoded.clone()));
+        if !word.is_empty() {
+            self.prev_committed_word = self.last_committed_word.take();
+            self.last_committed_word = Some(word);
+        }
+        if let Some(c) = encoded.chars().last() {
+            self.note_char(c);
+        }
+        self.tail.clear();
+        self.release_word_mode();
+        self.strip_landing = false;
+        self.arm_macro_revert(&encoded, &raw, mode);
+        actions.extend(self.suggest_step());
+        Some(actions)
+    }
+
+    /// The same in Flow: the expansion lands through the per-key batch with
+    /// no terminator.
+    fn macro_now_flow(&mut self, mode: Mode) -> Option<Vec<Action>> {
+        if self.emoji_word || !self.wrapper.has_composition() {
+            return None;
+        }
+        let raw = self.wrapper.raw().to_string();
+        let word = self.wrapper.output();
+        let valid = self.wrapper.is_valid();
+        let exp = self.instant_macro(&raw, &word, valid)?;
+        let word_chars = word.chars().count();
+        let (word, _keys, _valid, _prefix) = self.wrapper.finish_word();
+        if !word.is_empty() {
+            self.prev_committed_word = self.last_committed_word.take();
+            self.last_committed_word = Some(word);
+        }
+        self.release_word_mode();
+        self.strip_landing = false;
+        let shown = encode(self.charset, &exp);
+        self.arm_macro_revert(&shown, &raw, mode);
+        let mut actions = self.uinput_rewrite(&exp, None, word_chars);
+        actions.extend(self.suggest_step());
+        Some(actions)
+    }
+
+    /// The same in OFF mode, with macros still on there.
+    fn macro_now_off(&mut self) -> Option<Vec<Action>> {
+        if self.emoji_word
+            || !self.macro_enabled
+            || !self.macro_in_off_mode
+            || !self.deletes_allowed()
+        {
+            return None;
+        }
+        let raw = self.wrapper.raw().to_string();
+        if raw.is_empty() {
+            return None;
+        }
+        let valid = self.wrapper.is_valid();
+        let exp = self.instant_macro(&raw, &raw, valid)?;
+        let encoded = encode(self.charset, &exp);
+        let mut actions = Vec::new();
+        if !self.tail.is_empty() {
+            actions.push(
+                self.tracked_delete(self.tail.chars().count() as u32, encoded.chars().count()),
+            );
+        }
+        actions.push(Action::Commit(encoded.clone()));
+        if let Some(c) = encoded.chars().last() {
+            self.note_char(c);
+        }
+        self.tail.clear();
+        // The shorthand ends the word: the wrapper's raw keys belong to it.
+        let _ = self.wrapper.finish_word();
+        let mode = self.effective_mode();
+        self.arm_macro_revert(&encoded, &raw, mode);
+        Some(actions)
+    }
+
     /// The preedit string shown to the client. The preedit is sent with
     /// `IBUS_ENGINE_PREEDIT_COMMIT`, so the client commits whatever it
     /// displays when it resets the context (a mouse click, a focus change):
@@ -680,7 +863,7 @@ impl Engine {
             return keys;
         }
         let valid = self.wrapper.is_valid();
-        if let Some(exp) = self.expand_macro(raw, &word, valid) {
+        if let Some(exp) = self.instant_macro(raw, &word, valid) {
             self.preedit_shows_keys = false;
             return exp;
         }
@@ -988,6 +1171,11 @@ impl Engine {
         }
         match outcome {
             Outcome::PassThrough => {
+                if folded_fix.is_none() {
+                    if let Some(actions) = self.macro_now_flow(mode) {
+                        return actions;
+                    }
+                }
                 // The key produced no composition change (an inapplicable
                 // mark key, say) — it is still a literal on screen. The
                 // literal joins the coalesced batch; the wrapper re-syncs
@@ -1000,6 +1188,11 @@ impl Engine {
                 actions
             }
             Outcome::Edit(edit) => {
+                if folded_fix.is_none() {
+                    if let Some(actions) = self.macro_now_flow(mode) {
+                        return actions;
+                    }
+                }
                 // A key typed here composes the word again: the screen is the
                 // composition now, not the keys a Backspace left on it. The
                 // inline modes clear this in `on_edit`, which this path never

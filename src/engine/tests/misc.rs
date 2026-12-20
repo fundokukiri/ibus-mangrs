@@ -559,10 +559,12 @@ fn a_macro_expansion_is_encoded_like_every_word_end() {
         );
         e.macros
             .set_entries([("dcx".to_string(), "được".to_string())].into_iter());
+        // The shorthand lands on its last key now, not at the space.
+        let mut actions = Vec::new();
         for c in "dcx".chars() {
-            let _ = e.process_char(c);
+            actions.extend(e.process_char(c));
         }
-        let actions = e.process_char(' ');
+        actions.extend(e.process_char(' '));
         let want = crate::bamboo_wrapper::encode(charset.into(), "được");
         assert!(
             actions.contains(&Action::Commit(want)),

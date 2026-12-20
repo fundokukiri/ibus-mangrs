@@ -4,6 +4,152 @@
 
 use super::*;
 
+/// Replay one script on a stand-in screen: Flow's parked batch flushes after
+/// every key, so the screen matches a slow typist's app, and `\u{8}` is the
+/// user's Backspace.
+fn replay_screen(actions: &[Action], buf: &mut Vec<char>, preedit: &mut String, step: char) {
+    let forwarded = actions.contains(&Action::Forward);
+    for a in actions {
+        match a {
+            Action::DeleteBefore(n)
+            | Action::ForwardBackspaces(n)
+            | Action::InjectBackspaces(n) => buf.truncate(buf.len().saturating_sub(*n as usize)),
+            Action::DeleteSurrounding { offset, n } => {
+                let start = ((buf.len() as i64 + *offset as i64).max(0) as usize).min(buf.len());
+                let end = (start + *n as usize).min(buf.len());
+                buf.drain(start..end);
+            }
+            Action::Commit(t) | Action::CommitNow(t) => buf.extend(t.chars()),
+            Action::UpdatePreedit { text, .. } => *preedit = text.clone(),
+            Action::HidePreedit => preedit.clear(),
+            _ => {}
+        }
+    }
+    if forwarded {
+        if step == '\u{8}' {
+            buf.pop();
+        } else {
+            buf.push(step);
+        }
+    }
+}
+
+fn screen_with(mode: Mode, entries: &[(&str, &str)], script: &str) -> String {
+    let mut e = engine(mode, Config::default());
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    e.macros
+        .set_entries(entries.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+    let mut buf: Vec<char> = Vec::new();
+    let mut preedit = String::new();
+    e.set_surrounding(String::new(), 0);
+    for step in script.chars() {
+        let actions = if step == '\u{8}' {
+            e.backspace().unwrap_or_else(|| vec![Action::Forward])
+        } else {
+            e.process_char(step)
+        };
+        replay_screen(&actions, &mut buf, &mut preedit, step);
+        let flushed = flush_per_key(&mut e);
+        replay_screen(&flushed, &mut buf, &mut preedit, '\0');
+        let text: String = buf.iter().collect();
+        e.set_surrounding(text, buf.len() as u32);
+    }
+    format!("{}{preedit}", buf.into_iter().collect::<String>())
+}
+
+fn screen_off(entries: &[(&str, &str)], script: &str) -> String {
+    let mut e = engine(
+        Mode::Off,
+        Config {
+            macro_in_off_mode: true,
+            ..Config::default()
+        },
+    );
+    e.set_enabled(false);
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.macros
+        .set_entries(entries.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+    let mut buf: Vec<char> = Vec::new();
+    let mut preedit = String::new();
+    e.set_surrounding(String::new(), 0);
+    for step in script.chars() {
+        let actions = if step == '\u{8}' {
+            e.backspace().unwrap_or_else(|| vec![Action::Forward])
+        } else {
+            e.process_char(step)
+        };
+        replay_screen(&actions, &mut buf, &mut preedit, step);
+        let text: String = buf.iter().collect();
+        e.set_surrounding(text, buf.len() as u32);
+    }
+    buf.into_iter().collect()
+}
+
+#[test]
+fn a_shorthand_lands_on_its_last_key_in_off_mode() {
+    for (entries, keys, want) in [
+        (&[("tks", "thanks")][..], "tks", "thanks"),
+        (&[("tks", "thanks")][..], "tks\u{8}", "tk"),
+        (&[("tks", "thanks")][..], "tks\u{8}s", "thanks"),
+        (&[("tk", "thank"), ("tks", "thanks")][..], "tk ", "thank "),
+    ] {
+        assert_eq!(screen_off(entries, keys), want, "{keys:?}");
+    }
+}
+
+#[test]
+fn a_shorthand_lands_on_its_last_key() {
+    for mode in INLINE_MODES {
+        for (entries, keys, want) in [
+            (&[("tks", "thanks")][..], "tks", "thanks"),
+            (&[("tks", "thanks")][..], "tks ", "thanks "),
+            (&[("cofee", "coffee")][..], "coffee ", "coffee "),
+        ] {
+            assert_eq!(
+                screen_with(mode, entries, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_key_that_starts_a_longer_shorthand_waits() {
+    for mode in INLINE_MODES {
+        for (keys, want) in [("tk", "tk"), ("tk ", "thank "), ("tks", "thanks")] {
+            assert_eq!(
+                screen_with(mode, &[("tk", "thank"), ("tks", "thanks")], keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn backspace_after_an_instant_expansion_returns_the_raw_prefix() {
+    for mode in INLINE_MODES {
+        for (keys, want) in [
+            ("tks\u{8}", "tk"),
+            ("tks\u{8}s", "thanks"),
+            // A space closes the word: the Backspace then deletes the space.
+            ("tks \u{8}", "thanks"),
+            // Twice removes the restored key too.
+            ("tks\u{8}\u{8}", "t"),
+        ] {
+            assert_eq!(
+                screen_with(mode, &[("tks", "thanks")], keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn macro_expands_on_word_end() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
@@ -293,12 +439,13 @@ fn protocol_delete_is_clamped_to_the_last_report() {
     // resolves through the walk's protocol-delete row, whose delete the
     // clamp below guards.
     e.set_surrounding(String::new(), 0);
-    for c in "ttlt".chars() {
+    for c in "ttl".chars() {
         e.process_char(c);
     }
-    // The client only reports two characters before the caret.
+    // The client only reports two characters before the caret when the last
+    // key completes the shorthand and its rewrite fires.
     e.set_surrounding("tt".into(), 2);
-    let actions = e.process_char(' ');
+    let actions = e.process_char('t');
     let deletes: Vec<u32> = actions
         .iter()
         .filter_map(|a| match a {

@@ -7,6 +7,12 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thay đổi
+
+- **Gõ tắt hiện ngay ở phím cuối của khoá, không cần space:** bấm Backspace ngay sau đó trả về
+  các phím đã gõ bớt phím cuối, ví dụ `tks` ra `thanks`, Backspace ra `tk`; khoá ngắn chờ khi
+  còn khoá dài hơn bắt đầu bằng nó.
+
 ### Sửa lỗi
 
 - **Gõ tắt khớp theo chữ đang hiện trên màn hình:** khoá `cofee` vẫn mở thành `coffee` khi gõ
