@@ -600,7 +600,7 @@ impl Engine {
                     && !raw.is_empty()
                     && self.deletes_allowed()
                 {
-                    if let Some(exp) = self.expand_macro(&raw, valid) {
+                    if let Some(exp) = self.expand_macro(&raw, &raw, valid) {
                         // The expansion lands through the charset encoder
                         // like every word end.
                         let encoded = encode(self.charset, &exp);
@@ -634,7 +634,7 @@ impl Engine {
         }
     }
 
-    fn expand_macro(&self, raw: &str, valid: bool) -> Option<String> {
+    fn expand_macro(&self, raw: &str, word: &str, valid: bool) -> Option<String> {
         if !self.macro_enabled {
             return None;
         }
@@ -646,12 +646,17 @@ impl Engine {
         if valid && !self.macro_expand_valid_words {
             return None;
         }
-        self.macros.expand(
-            raw,
-            self.capitalize_macro,
-            &self.time_format,
-            &self.date_format,
-        )
+        let expand = |key: &str| {
+            self.macros.expand(
+                key,
+                self.capitalize_macro,
+                &self.time_format,
+                &self.date_format,
+            )
+        };
+        // The shown word comes first: the keys can compose into another word
+        // (`coffee` shows `cofee`), and the shorthand follows the screen.
+        expand(word).or_else(|| if word != raw { expand(raw) } else { None })
     }
 
     /// The preedit string shown to the client. The preedit is sent with
@@ -675,7 +680,7 @@ impl Engine {
             return keys;
         }
         let valid = self.wrapper.is_valid();
-        if let Some(exp) = self.expand_macro(raw, valid) {
+        if let Some(exp) = self.expand_macro(raw, &word, valid) {
             self.preedit_shows_keys = false;
             return exp;
         }
@@ -1887,7 +1892,7 @@ impl Engine {
         // A shortcode candidate word never word-macro-expands — the ':name:'
         // key is the emoji path's own lookup.
         if !raw.is_empty() && !candidate {
-            if let Some(exp) = self.expand_macro(&raw, valid) {
+            if let Some(exp) = self.expand_macro(&raw, &word, valid) {
                 return self.uinput_rewrite(&exp, c, word.chars().count());
             }
         }
@@ -2143,7 +2148,7 @@ impl Engine {
             let expansion = if inline && !self.deletes_allowed() && !forwards_delete(mode) {
                 None
             } else {
-                self.expand_macro(&raw, valid)
+                self.expand_macro(&raw, &word, valid)
             };
             if let Some(exp) = expansion {
                 // The expansion lands through the charset encoder like every

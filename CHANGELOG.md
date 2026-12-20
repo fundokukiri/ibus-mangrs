@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- **Gõ tắt khớp theo chữ đang hiện trên màn hình:** khoá `cofee` vẫn mở thành `coffee` khi gõ
+  `coffee`, dù bộ gõ hiện `cofee`.
+
 ## [v1.4.1] - 20/12/2026
 
 Bản vá nới lại một số mốc chờ mặc định để tránh mất hoặc lặp chữ trên máy chậm.

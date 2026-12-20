@@ -20,6 +20,18 @@ fn macro_expands_on_word_end() {
 }
 
 #[test]
+fn macro_key_matches_the_word_as_shown() {
+    // A doubled tone key drops its key (`coffee` shows `cofee`), so the
+    // shorthand keyed on what the user sees must still fire.
+    for mode in INLINE_MODES {
+        let mut e = engine(mode, Config::default());
+        e.macros
+            .set_entries([("cofee".to_string(), "coffee".to_string())].into_iter());
+        assert_eq!(type_replay(&mut e, "coffee "), "coffee ", "{mode:?}");
+    }
+}
+
+#[test]
 fn macro_can_be_disabled() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {

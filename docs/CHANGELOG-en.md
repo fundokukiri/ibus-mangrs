@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Shorthand keys match the word shown on screen:** the key `cofee` still expands to `coffee`
+  when you type `coffee`, even though the IME shows `cofee`.
+
 ## [v1.4.1] - 20/12/2026
 
 A patch that raises several default waits to avoid lost or repeated text on slow machines.
