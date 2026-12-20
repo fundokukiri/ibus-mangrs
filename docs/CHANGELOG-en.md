@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Per-app settings now apply to Delete tones with Backspace and Fix a typed word's mark:**
+  picking "Delete & release the key" or "Inside too, in place" for one app now works
+  instead of following the global value.
 - **Shorthand keys match the word shown on screen:** the key `cofee` still expands to `coffee`
   when you type `coffee`, even though the IME shows `cofee`.
 - **The settings window no longer freezes when the shorthand table's search box is clicked right

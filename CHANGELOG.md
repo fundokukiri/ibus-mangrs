@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Tùy chỉnh riêng của ứng dụng có tác dụng với Xóa dấu bằng Backspace và Sửa dấu từ đã gõ:**
+  chọn "Xóa & nhả phím" hay "Trong từ, giữ chỗ" cho một app giờ chạy đúng, không theo
+  giá trị chung.
 - **Gõ tắt khớp theo chữ đang hiện trên màn hình:** khoá `cofee` vẫn mở thành `coffee` khi gõ
   `coffee`, dù bộ gõ hiện `cofee`.
 - **Cửa sổ cài đặt không còn treo khi bấm ô tìm kiếm của bảng Gõ tắt ngay sau khi sửa một

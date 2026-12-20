@@ -2038,6 +2038,7 @@ impl Engine {
         self.suggest_words = effective.suggest_words;
         self.suggest_language = effective.suggest_language;
         self.retone = effective.retone_committed;
+        self.retone_scope = effective.retone_scope;
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();
@@ -2053,6 +2054,7 @@ impl Engine {
         self.bypass_url = effective.bypass_url;
         self.emoji_enabled = effective.emoji_enabled;
         self.backspace_tone = effective.backspace_tone;
+        self.backspace_tone_follow_style = effective.backspace_tone_follow_style;
         self.set_charset(effective.charset.into());
         self.echo_stale_enabled = effective.echo_stale_enabled;
         self.idle_commit_enabled = effective.idle_commit_enabled;
