@@ -362,6 +362,42 @@ pub(super) fn leaving_a_cell_saves_it() {
     assert_eq!(saves.get(), 1);
 }
 
+/// Editing a key and clicking into the table's search box must not hang the
+/// window: the focus-out commit writes the buffer and rebuilds the rows.
+pub(super) fn focusing_the_search_after_a_row_edit_does_not_hang() {
+    let ui = widgets();
+    ui.macros_text.buffer().set_text("cofee = coffee");
+    let page = crate::gui::pages::macros::build(&ui);
+    let page_w: gtk4::Widget = page.clone().upcast();
+    let win = gtk4::Window::new();
+    win.set_child(Some(&page_w));
+    win.present();
+    ui.macro_enabled.set_active(true);
+    for _ in 0..10 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    let rows = table_rows(&page_w);
+    let key_in = row_entries(&rows[0])
+        .into_iter()
+        .next()
+        .expect("the key field");
+    let search = descendants::<gtk4::SearchEntry>(&page_w)
+        .into_iter()
+        .next()
+        .expect("the table search");
+    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&key_in));
+    for _ in 0..5 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    key_in.set_text("cofee2");
+    gtk4::prelude::GtkWindowExt::set_focus(&win, Some(&search));
+    for _ in 0..20 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert_eq!(text_of(&ui.macros_text), "cofee2 = coffee");
+    win.destroy();
+}
+
 /// The delete button still deletes.
 pub(super) fn the_delete_button_still_removes_the_row() {
     let ui = widgets();

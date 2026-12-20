@@ -124,6 +124,7 @@ fn gtk_widget_scenarios() {
     editing_the_key_rewrites_the_left_side();
     escape_cancels_an_edit();
     leaving_a_cell_saves_it();
+    focusing_the_search_after_a_row_edit_does_not_hang();
     the_delete_button_still_removes_the_row();
     the_add_button_carries_its_label();
     table_css_parses();

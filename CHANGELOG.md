@@ -11,6 +11,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 - **Gõ tắt khớp theo chữ đang hiện trên màn hình:** khoá `cofee` vẫn mở thành `coffee` khi gõ
   `coffee`, dù bộ gõ hiện `cofee`.
+- **Cửa sổ cài đặt không còn treo khi bấm ô tìm kiếm của bảng Gõ tắt ngay sau khi sửa một
+  khoá.**
 
 ## [v1.4.1] - 20/12/2026
 

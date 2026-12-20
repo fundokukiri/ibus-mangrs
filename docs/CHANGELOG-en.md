@@ -14,6 +14,8 @@ sections are never edited.
 
 - **Shorthand keys match the word shown on screen:** the key `cofee` still expands to `coffee`
   when you type `coffee`, even though the IME shows `cofee`.
+- **The settings window no longer freezes when the shorthand table's search box is clicked right
+  after editing a key.**
 
 ## [v1.4.1] - 20/12/2026
 
