@@ -994,10 +994,12 @@ impl BambooWrapper {
             self.raw.pop();
             self.raw_superseded.pop();
             let restore = self.restore_raw();
-            // A kept composition lives in the override, not in the engine
-            // (bamboo reverted it to raw keys and the guard put the shaped
-            // word back), so the replay below cannot rebuild it.
-            let kept_word = self.kept_composition.then(|| self.output());
+            // A kept composition or an abbreviation fix lives in the
+            // override, not in the engine (bamboo reverted it to raw keys
+            // and the guard put the shaped word back), so the replay below
+            // cannot rebuild it: `ddm` shows `đm` and the bracket break must
+            // keep that text like a space does.
+            let shown_word = self.output_override.clone();
             let keys_raw = std::mem::take(&mut self.raw);
             self.output_override = None;
             self.engine.reset();
@@ -1007,7 +1009,7 @@ impl BambooWrapper {
                     let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
                 }
             }
-            let word = kept_word.unwrap_or_else(|| self.output());
+            let word = shown_word.unwrap_or_else(|| self.output());
             let valid = self.is_valid();
             let valid_prefix = self.is_valid_prefix();
             self.raw_superseded.clear();

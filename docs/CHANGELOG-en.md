@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **An abbreviation keeps its `đ` when a bracket breaks its word:** with Telex +
+  VNI and the bracket option on, `ddm}` and `ddm{` now give `đm}` / `đm{` in
+  Preedit and Flow as in Surrounding, instead of losing the `đ`.
 - **Extended onsets accept only one onset letter and one vowel group:** with "All
   z, p, f, j & w" on in Microsoft layout, `fdfa@h!` and `pd$iiespa` now keep
   their raw keys in Preedit as in the other modes, instead of composing

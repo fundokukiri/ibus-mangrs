@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Từ viết tắt giữ `đ` khi dấu ngoặc phá từ:** với Telex + VNI và "[ ] thành ơ ư"
+  bật, gõ `ddm}` hay `ddm{` giờ ra `đm}` / `đm{` ở cả Preedit và Flow như
+  Surrounding, thay vì mất `đ` thành `ddm}`.
 - **Âm đầu mở rộng chỉ nhận đúng một phụ âm đầu và một nhóm nguyên âm:** bật
   "Cả z, p, f, j & w" với Microsoft layout, gõ `fdfa@h!` hay `pd$iiespa` giờ
   giữ phím thô ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành
