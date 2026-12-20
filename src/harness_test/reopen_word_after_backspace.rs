@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
+//! Erasing a word terminator brings the word before it back live for
+//! editing in every display mode, as Flow's tracked region always did.
+//!
+//! `tin0` + Backspace leaves `tin`; the next key edits that word (`s` gives
+//! `tín`). Preedit, Surrounding and Forward Backspace used to start a fresh
+//! word instead (`tins`), while Flow reopened it. The reopened word keeps its
+//! tone, survives further Backspaces and ends cleanly on a terminator.
+//! Run: cargo test --lib harness_test::reopen_word_after_backspace
+
+use super::*;
+
+const ALL_MODES: [Mode; 5] = [
+    Mode::Preedit,
+    Mode::Surrounding,
+    Mode::Flow,
+    Mode::ForwardBackspace,
+    Mode::Off,
+];
+
+fn raw_after_backspaces(script: &str) -> String {
+    let mut out = String::new();
+    for c in script.chars() {
+        if c == '\u{8}' {
+            out.pop();
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn screen(method: Method, mode: Mode, script: &str) -> String {
+    let mut app = new_app_method(
+        method,
+        mode,
+        Client::Direct,
+        BackspaceToneConfig::WholeChar,
+        false,
+    );
+    for c in script.chars() {
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    app.screen()
+}
+
+#[test]
+fn deleting_a_terminator_reopens_the_word_in_every_mode() {
+    for mode in ALL_MODES {
+        for (method, keys, ime) in [
+            (Method::Telex, "tin0\u{8}s", "tín"),
+            (Method::Telex, "tin0\u{8}s ", "tín "),
+            (Method::Telex, "tin0\u{8}\u{8}s", "tí"),
+            (Method::Telex, "tin0\u{8}\u{8} ", "ti "),
+            (Method::Telex, "tin0\u{8}\u{8}\u{8}s", "ts"),
+            (Method::Telex, "tin0\u{8}f", "tìn"),
+            (Method::Telex, "tin0\u{8}0 ", "tin0 "),
+            (Method::Telex, "tin0\u{8}\u{8}\u{8}\u{8}", ""),
+            (Method::Telex, "chao \u{8}s", "cháo"),
+            (Method::Telex, "chao \u{8}as", "chaoas"),
+            (Method::Telex, "chao \u{8}as ", "chaoas "),
+            (Method::Telex, "chao \u{8}\u{8}s", "chá"),
+            (Method::Telex, "chao \u{8}\u{8} ", "cha "),
+            (Method::Telex, "chao \u{8}r", "chảo"),
+            (Method::Telex, "chao \u{8}gs", "chaogs"),
+            (Method::Telex, "chao \u{8}o", "chaoo"),
+            (Method::Telex, "chao \u{8}os", "chaoos"),
+            (Method::Telex, "a]\u{8}f", "à"),
+            (Method::TelexW, "is0\u{8}np", "isnp"),
+            (Method::TelexVni, "puj.\u{8}p", "pujp"),
+        ] {
+            let want = if mode == Mode::Off {
+                raw_after_backspaces(keys)
+            } else {
+                ime.to_string()
+            };
+            assert_eq!(
+                screen(method, mode, keys),
+                want,
+                "{keys:?} with {method:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_reopened_word_follows_every_backspace_model() {
+    use crate::config::BackspaceToneConfig as B;
+    for (name, model, follow) in [
+        ("ToneFirst", B::ToneFirst, true),
+        ("Unikey", B::UnikeyWalk, true),
+        ("WholeChar", B::WholeChar, true),
+        ("Restore", B::WholeCharRestore, true),
+        ("RestoreNoFollow", B::WholeCharRestore, false),
+    ] {
+        for script in [
+            "tin0\u{8}s",
+            "chao \u{8}s",
+            "chao \u{8}as",
+            "chao \u{8}\u{8}",
+            "tin0\u{8}\u{8}",
+            "chaof \u{8}f",
+        ] {
+            let mut screens = Vec::new();
+            for mode in MODES {
+                let mut app = new_app_method(Method::Telex, mode, Client::Direct, model, !follow);
+                for c in script.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                screens.push((mode, app.screen()));
+            }
+            let first = &screens[0].1;
+            assert!(
+                screens.iter().all(|(_, s)| s == first),
+                "{name} {script:?}: {screens:?}"
+            );
+        }
+    }
+}

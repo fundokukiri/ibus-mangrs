@@ -9,6 +9,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
+- **Backspace xoá dấu kết thúc từ mở lại từ trước để sửa tiếp ở mọi chế độ:** gõ
+  `tin0`, Backspace, `s` giờ ra `tín` ở cả Preedit, Surrounding, Flow và Forward
+  Backspace (trước đây chỉ Flow làm vậy, các chế độ khác ra `tins`); tương tự
+  `chao` Space Backspace `s` ra `cháo`.
 - **Gõ hai lần cùng phím ngoặc để ra ký tự ngoặc:** khi bật "[ ] thành ơ ư", `[`
   ra `ơ` rồi bấm `[` lần nữa ra `[` (tương tự `]]` ra `]`, `{{` ra `{`, `}}` ra
   `}`), thay vì giữ cả hai phím thô `[[`.

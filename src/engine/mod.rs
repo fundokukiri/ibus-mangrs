@@ -260,6 +260,14 @@ pub struct Engine {
     /// Encoded text the engine believes sits right before the cursor in the
     /// application (the current word, or the macro/restore replacement).
     pub(crate) tail: String,
+    /// The word screen text right before the last terminator key: when the
+    /// next key is Backspace, erasing that terminator brings the word back
+    /// live for editing, as Flow does with its tracked region. Cleared on
+    /// any other key or reset.
+    reopen_word: Option<String>,
+    /// Screen word landed by the last `on_finish_inner` call, read by the
+    /// terminator key path to arm `reopen_word`.
+    landed_after_finish: Option<String>,
     /// Last `SetSurroundingText(text, cursor_pos)` from the client.
     surrounding: Option<(String, u32)>,
     /// The last repair delete sent, to recognize clients that swallow it.
@@ -801,6 +809,8 @@ impl Engine {
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),
+            reopen_word: None,
+            landed_after_finish: None,
             surrounding: None,
             repair_delete: None,
             last_char: None,
@@ -988,6 +998,7 @@ impl Engine {
         rebuilt |= self.wrapper.set_method(method);
         if rebuilt {
             self.tail.clear();
+            self.reopen_word = None;
         }
         self.app_rules = config.app_rules.clone();
         self.app_tuning = config.app_tuning.clone();
@@ -1140,6 +1151,7 @@ impl Engine {
             self.wrapper.reset();
             self.tail.clear();
             self.idle_committed = None;
+            self.reopen_word = None;
             self.mode = mode;
         }
     }
@@ -1151,6 +1163,7 @@ impl Engine {
     pub fn set_method(&mut self, method: Method) {
         if self.wrapper.set_method(method) {
             self.tail.clear();
+            self.reopen_word = None;
         }
     }
 
@@ -1159,6 +1172,7 @@ impl Engine {
             self.wrapper.reset();
             self.tail.clear();
             self.idle_committed = None;
+            self.reopen_word = None;
             self.charset = charset;
         }
     }
@@ -1809,6 +1823,7 @@ impl Engine {
         if client != self.client {
             self.wrapper.reset();
             self.tail.clear();
+            self.reopen_word = None;
             self.clear_buffer_state();
             // A new client invalidates the previous app's name; the server
             // re-resolves it right after the focus lookup.
@@ -1998,6 +2013,7 @@ impl Engine {
         let (method, _) = effective.engine_settings();
         if self.wrapper.set_config(effective.bamboo_config()) | self.wrapper.set_method(method) {
             self.tail.clear();
+            self.reopen_word = None;
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
         // The experimental gate governs the shared value only: a per-app
@@ -2477,6 +2493,7 @@ impl Engine {
         // search box showed why — `push` + Backspace came out `pusú`, because
         // the standing suggestion made the delete spend a character of our own.
         self.completion_selection = false;
+        let reopen = self.reopen_word.take();
         // A press while the key is already down is the auto-repeat of a held
         // Backspace: the one case a relayed client's pass-through drops.
         let repeating = self.backspace_down;
@@ -2607,6 +2624,76 @@ impl Engine {
             // (86 presses, one deletion) — the report of that app's own text
             // proves the deletion, not the pass-through. A key the engine sends
             // itself does land there.
+            // Deleting a word terminator brings the word before it back live,
+            // the way Flow's tracked region does: the screen already holds
+            // the word, so the next key edits it instead of starting fresh.
+            if let Some(word) = reopen {
+                if !word.is_empty() && !self.wrapper.has_composition() {
+                    if mode == Mode::Preedit {
+                        if self.wrapper.retrack_from_screen(&word) {
+                            let raw = self.wrapper.raw().to_string();
+                            self.wrapper.reset();
+                            self.tail.clear();
+                            self.landed_region.clear();
+                            self.region_plain = false;
+                            self.idle_committed = Some((raw, word));
+                            self.note_backspace_forwarded();
+                            self.note_retone_after_backspace();
+                            return None;
+                        }
+                        // A failed retrack leaves the wrapper replayed; reset
+                        // it so the next key does not compose from it.
+                        self.wrapper.reset();
+                        self.release_word_mode();
+                    } else if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
+                        if self.wrapper.retrack_from_screen(&word) {
+                            self.tail = word;
+                            self.word_mode = Some(mode);
+                            self.landed_region.clear();
+                            self.region_plain = false;
+                            self.note_backspace_forwarded();
+                            self.note_retone_after_backspace();
+                            return None;
+                        }
+                        self.wrapper.reset();
+                        self.release_word_mode();
+                    }
+                }
+            }
+            // A Backspace over an idle-committed word whose re-entry is
+            // waiting: erase the committed word and show the shortened
+            // composition, so the next key keeps editing it. Without the
+            // protocol delete the plain pass-through below stays.
+            if let Some((raw, committed)) = self.idle_committed.take() {
+                let need = committed.chars().count() as u32;
+                if mode == Mode::Preedit
+                    && self.protocol_delete_ok()
+                    && self.clamp_delete(need) == need
+                {
+                    self.wrapper.replay_raw(&raw);
+                    if let Some(edit) = self.wrapper.backspace() {
+                        let text = self.preedit_text();
+                        let mut actions = Vec::new();
+                        if need > 0 {
+                            actions.push(Action::DeleteBefore(need));
+                        }
+                        if text.is_empty() {
+                            self.preedit_visible = false;
+                        } else {
+                            self.preedit_visible = true;
+                            let cursor = text.chars().count() as u32;
+                            actions.push(Action::UpdatePreedit { text, cursor });
+                        }
+                        let _ = edit;
+                        self.note_backspace_forwarded();
+                        actions.extend(self.suggest_step_after_erase());
+                        return Some(actions);
+                    }
+                    self.wrapper.reset();
+                } else {
+                    self.idle_committed = Some((raw, committed));
+                }
+            }
             let forward_repeat =
                 repeating && self.forward_repeat_delete && self.injection_forbidden();
             if forward_repeat {
@@ -2837,6 +2924,8 @@ impl Engine {
             Vec::new()
         };
         self.tail.clear();
+        self.reopen_word = None;
+        self.landed_after_finish = None;
         self.landed_region.clear();
         self.region_plain = false;
         self.deferred_fix = None;

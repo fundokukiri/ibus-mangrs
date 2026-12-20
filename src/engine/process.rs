@@ -74,6 +74,8 @@ impl Engine {
     fn process_char_inner(&mut self, c: char) -> Vec<Action> {
         self.macro_revert = None;
         self.tail_ends_word = false;
+        self.reopen_word = None;
+        self.landed_after_finish = None;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
         self.strip_key = Some(c);
@@ -362,6 +364,10 @@ impl Engine {
                         valid_prefix,
                         CandidateEnd::Close,
                     ));
+                    let landed = self.landed_after_finish.take().unwrap_or_default();
+                    if mode != Mode::Flow && mode != Mode::Off && !landed.is_empty() {
+                        self.reopen_word = Some(landed);
+                    }
                     self.note_char(c);
                     actions.extend(self.suggest_step());
                     return actions;
@@ -376,6 +382,10 @@ impl Engine {
                 // evidence (`://` scheme, `www.`) before the state is cleared.
                 self.note_url_pending(&raw, c);
                 actions.extend(self.on_finish(mode, word, keys, valid, valid_prefix, candidate));
+                let landed = self.landed_after_finish.take().unwrap_or_default();
+                if mode != Mode::Flow && mode != Mode::Off && !landed.is_empty() {
+                    self.reopen_word = Some(landed);
+                }
                 // The terminator itself reaches the application last.
                 self.note_char(c);
                 actions.extend(self.suggest_step());
@@ -485,7 +495,7 @@ impl Engine {
     /// says exists before the cursor. Defensive against app-side rewrites
     /// racing between our verify and the delete (mutter segfaults on
     /// out-of-range deletes even with the capability present).
-    fn clamp_delete(&self, n: u32) -> u32 {
+    pub(super) fn clamp_delete(&self, n: u32) -> u32 {
         // A report that never described our own text says nothing about what
         // sits before the caret (Chrome's tab-search box while Docs holds the
         // word), and this client's delete goes out as real key presses.
@@ -2209,6 +2219,7 @@ impl Engine {
         valid_prefix: bool,
         c: Option<char>,
     ) -> Vec<Action> {
+        self.landed_after_finish = None;
         let restore_raw = keys.restore;
         let raw = keys.raw;
         // Same shape as the preedit: the composition collapsed to the keys
@@ -2532,6 +2543,7 @@ impl Engine {
                 // expansion here made the next macro rewrite delete it a
                 // second time — a stale, too-long delete that reached past the
                 // text the client held (mutter aborts on that).
+                self.landed_after_finish = Some(encoded.clone());
                 if let Some(c) = encoded.chars().last() {
                     self.note_char(c);
                 }
@@ -2592,6 +2604,7 @@ impl Engine {
                 }
             }
             actions.push(Action::Commit(restore.clone()));
+            self.landed_after_finish = Some(restore.clone());
             // Word ended (see the macro branch above): the forwarded terminator
             // is not ours, so the tracked tail must go.
             if let Some(c) = raw.chars().last() {
@@ -2616,7 +2629,11 @@ impl Engine {
             } else {
                 &word
             };
-            actions.push(Action::Commit(encode(self.charset, text)));
+            let committed = encode(self.charset, text);
+            actions.push(Action::Commit(committed.clone()));
+            self.landed_after_finish = Some(committed);
+        } else {
+            self.landed_after_finish = Some(word.clone());
         }
         self.tail.clear();
         self.preedit_shows_keys = false;

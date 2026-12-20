@@ -12,6 +12,10 @@ sections are never edited.
 
 ### Changed
 
+- **Backspace erasing a word terminator reopens the previous word for editing in
+  every mode:** `tin0`, Backspace, `s` now gives `tín` in Preedit, Surrounding,
+  Flow and Forward Backspace (only Flow did that before, the other modes gave
+  `tins`); likewise `chao` Space Backspace `s` gives `cháo`.
 - **Type the same bracket twice to get the literal bracket:** with "[ ] thành ơ
   ư" on, `[` gives `ơ` and a second `[` gives `[` (likewise `]]` -> `]`, `{{`
   -> `{`, `}}` -> `}`), instead of keeping both raw keys `[[`.

@@ -1773,5 +1773,6 @@ mod kept_word_bracket_break;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_abbrev_override;
 mod ms_layout_digit_types_a_letter;
+mod reopen_word_after_backspace;
 mod restored_word_word_end;
 mod whole_char_backspace;
