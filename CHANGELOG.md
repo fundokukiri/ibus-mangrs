@@ -18,6 +18,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Âm đầu mở rộng không ghép từ có chữ số:** với Microsoft layout và bật "Cả z,
+  p, f, j & w", gõ `ja)8` hay `fa)8` giờ giữ phím thô ở cả Preedit như các chế
+  độ khác, thay vì Preedit ghép thành `jaĐ8` / `faĐ8`.
 - **Âm đầu mở rộng không giữ từ có dấu thanh lạc trên chữ ngoại:** bật "Chỉ f, j
   & w" hay "Cả z, p, f, j & w" cùng "[ ] thành ơ ư", gõ `f}of` giờ trả phím thô
   `f}of` ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành `fỪo`.

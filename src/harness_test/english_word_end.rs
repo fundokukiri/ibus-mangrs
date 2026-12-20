@@ -501,6 +501,10 @@ fn the_extended_onset_composition_agrees_in_every_mode() {
             (Method::MsLayout, O::All, "fdfa@h! ", "fdfa@h! "),
             (Method::MsLayout, O::All, "pd$iiespa", "pd$iiespa"),
             (Method::MsLayout, O::All, "pd$iiespa ", "pd$iiespa "),
+            // A digit in the composed word is never an extended onset syllable.
+            (Method::MsLayout, O::All, "ja)8", "ja)8"),
+            (Method::MsLayout, O::All, "fa)8", "fa)8"),
+            (Method::MsLayout, O::All, "jeex)8", "jeex)8"),
             // A syllable the row's onset can carry stays composed.
             (Method::Telex, O::All, "zoong ", "zông "),
             (Method::Telex, O::All, "fuwng ", "fưng "),

@@ -21,6 +21,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Extended onsets no longer compose a word carrying digits:** with Microsoft
+  layout and "All z, p, f, j & w" on, `ja)8` and `fa)8` now keep their raw keys
+  in Preedit as in the other modes, instead of composing `jaĐ8` / `faĐ8`.
 - **Extended onsets no longer keep a word whose tone landed on a foreign letter:**
   with "f, j & w only" or "All z, p, f, j & w" and the bracket option on,
   `f}of` now returns the raw keys `f}of` in Preedit as in the other modes,

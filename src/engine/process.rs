@@ -1140,7 +1140,8 @@ impl Engine {
             }
             prev_vowel = vowel;
         }
-        runs == 1
+        word.chars().all(char::is_alphabetic)
+            && runs == 1
             && first_vowel == Some(1)
             && !crate::bamboo_wrapper::has_impossible_tone(word)
             && !crate::bamboo_wrapper::has_impossible_rhyme(word)
