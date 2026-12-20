@@ -110,7 +110,9 @@ fn backspace_after_the_closing_bracket_deletes_one_character() {
 fn a_literal_bracket_at_word_start_stays_before_the_word() {
     use crate::config::BracketConfig as B;
     for mode in ALL_MODES {
-        for script in ["{r", "}h", "[r", "]h", "{{", "a {r", "{r}"] {
+        for script in [
+            "{r", "}h", "[r", "]h", "{{", "a {r", "{r}", "[uysa", "[uysa ",
+        ] {
             // Off never converts brackets; the other modes compose `}` as Ư.
             let want = if script == "{r}" && mode != Mode::Off {
                 "{rƯ"

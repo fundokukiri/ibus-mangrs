@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Dấu chấm của "hai dấu cách" không còn bị xoá khi từ sau đó trả về phím thô:** gõ
+  `a  life ` giờ giữ đúng `a. life ` ở mọi chế độ, thay vì mất cả dấu chấm ở
+  Surrounding/Forward Backspace (`alife `).
 - **Chữ đứng trước không còn bị xoá khi ngoặc làm đứt từ giữa chừng:** gõ `aior{x`
   (Trừ đầu từ) hay `{h}x` (Mọi vị trí) giữ nguyên cả chuỗi ở mọi chế độ thay vì chỉ
   còn `x`.

@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **The double-space period is no longer erased when the next word returns to its raw
+  keys:** `a  life ` now keeps `a. life ` in every mode, instead of losing the period in
+  Surrounding/Forward Backspace (`alife `).
 - **The word before a bracket that breaks it mid-word is no longer erased:** typing
   `aior{x` (Not at word start) or `{h}x` (Everywhere) keeps the whole text in every mode
   instead of leaving only `x`.

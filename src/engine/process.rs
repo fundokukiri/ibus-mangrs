@@ -2516,11 +2516,25 @@ impl Engine {
         {
             let restore = restore_raw;
             if inline && !self.tail.is_empty() {
-                actions.push(self.delete_action(
-                    mode,
-                    self.tail.chars().count() as u32,
-                    restore.chars().count(),
-                ));
+                // Only the word's own characters on screen are erased: the
+                // tracked tail may carry a committed literal prefix (the ". "
+                // of double space, a forwarded bracket) that stays.
+                let erase = if self.wrapper.screen_holds_raw_keys()
+                    && !restore.is_empty()
+                    && self.tail.ends_with(&restore)
+                {
+                    // A mid-word restore already put the raw keys on screen.
+                    restore.chars().count() as u32
+                } else if !word.is_empty() && self.tail.ends_with(&word) {
+                    word.chars().count() as u32
+                } else if !restore.is_empty() && self.tail.ends_with(&restore) {
+                    restore.chars().count() as u32
+                } else {
+                    self.tail.chars().count() as u32
+                };
+                if erase > 0 {
+                    actions.push(self.delete_action(mode, erase, restore.chars().count()));
+                }
             }
             actions.push(Action::Commit(restore.clone()));
             // Word ended (see the macro branch above): the forwarded terminator
@@ -2625,16 +2639,25 @@ impl Engine {
                 // word: when punctuation or an earlier word sits in it, the
                 // raw keys cannot describe the region and the word end keeps
                 // the decision.
+                let out = self.wrapper.output();
                 let after = replace_tail(&self.tail, edit.delete_chars, &edit.insert);
-                if (self.deletes_allowed() || forwards_delete(mode))
-                    && self.wrapper.output() == after
-                {
+                // The tracked tail can carry a committed literal prefix (the
+                // ". " of double space, a forwarded bracket): the composition
+                // sits at its end. Split it so the restore decides on the
+                // word it saw on screen, not the prefix (erasing the prefix
+                // lost `a. life ` -> `alife `).
+                let prefix = after
+                    .strip_suffix(out.as_str())
+                    .filter(|prefix| self.tail.starts_with(*prefix));
+                if (self.deletes_allowed() || forwards_delete(mode)) && prefix.is_some() {
+                    let prefix = prefix.unwrap_or_default();
+                    let screen_word = &self.tail[prefix.len()..];
                     // One decision, every mode: the shape the preedit already
                     // gives back to its keys is given back here at the same
                     // key, or the screen showed `túe` for `tues` until the
                     // word end. `restore_raw_word` keeps the narrower cases it
                     // alone covers.
-                    let word = self.wrapper.output();
+                    let word = out;
                     let restore = if self.should_auto_restore(
                         &word,
                         self.wrapper.raw(),
@@ -2650,10 +2673,10 @@ impl Engine {
                         // A restoring word keeps appending: only the key that
                         // first goes raw has a composed word to erase.
                         let suffix = raw
-                            .strip_prefix(self.tail.as_str())
+                            .strip_prefix(screen_word)
                             .map_or(raw.clone(), str::to_string);
                         if suffix == raw {
-                            let n = self.tail.chars().count() as u32;
+                            let n = screen_word.chars().count() as u32;
                             // The hard rule (see `delete_count`): never erase
                             // more than the last report says sits before the
                             // caret. A clamped delete would leave part of the
@@ -2675,7 +2698,7 @@ impl Engine {
                         // diff the next key against them, not the composed
                         // word this restore just erased.
                         self.wrapper.resync_output_to(&raw);
-                        self.tail = raw;
+                        self.tail = format!("{prefix}{raw}");
                         if let Some(c) = self.tail.chars().last() {
                             self.note_char(c);
                         }

@@ -129,3 +129,21 @@ fn the_double_space_rule_ignores_the_capitalize_switch() {
         );
     }
 }
+
+/// A word that auto-restores right after the double-space period must erase
+/// only its own characters: the committed ". " before it is not part of the
+/// word. The inline restore counted its deletes from the whole tracked tail,
+/// so `a  life ` came out `alife ` there while Preedit and Flow kept `a. life `.
+#[test]
+fn the_period_survives_an_auto_restore_right_after_it() {
+    for (keys, want) in [
+        ("a  life ", "a. life "),
+        ("a  yes ", "a. yes "),
+        ("a  life", "a. life"),
+        ("a  life x ", "a. life x "),
+    ] {
+        for mode in MODES {
+            assert_eq!(typed(mode, true, keys), want, "{keys:?} in {mode:?}");
+        }
+    }
+}
