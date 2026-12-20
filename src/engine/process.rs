@@ -1178,8 +1178,13 @@ impl Engine {
         }
         // A word built on an onset the syllable table has no entries for keeps
         // its syllable: the row says which onsets count, and nothing in the
-        // table can speak for them (`pết`, `pắk`, `zông`).
-        if !self.wrapper.kept_composition() && self.extended_onset_word(word, raw) {
+        // table can speak for them (`pết`, `pắk`, `zông`). An invalid word
+        // whose tone landed on a foreign letter is not that syllable
+        // (`fỪo`): the inline restore hands it back, so the preedit must too.
+        if !self.wrapper.kept_composition()
+            && self.extended_onset_word(word, raw)
+            && (valid || !crate::bamboo_wrapper::has_buried_foreign_tone(word))
+        {
             return false;
         }
         // "Âm cuối mở rộng" finals (`g`, `k`, `nk`, `h`) are the standard

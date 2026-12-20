@@ -517,3 +517,57 @@ fn the_extended_onset_composition_agrees_in_every_mode() {
         }
     }
 }
+
+/// A tone that landed on a word with an extended onset and a foreign letter
+/// still in it restores the raw keys in every mode. `f}of` on Telex/Telex W
+/// with the onset row on and the bracket option on left Preedit showing
+/// `fỪo` while the inline modes restored `f}of`; the onset guard now lets an
+/// invalid tone-carrying word fall through to the same restore everywhere,
+/// while a real extended-onset syllable (`fuwaf` -> `fừa`) still composes.
+#[test]
+fn an_extended_onset_tone_with_a_foreign_letter_restores_in_every_mode() {
+    use crate::config::{BracketConfig, ExtendedOnsetsConfig as O, W2uConfig};
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |method: Method, mode: Mode, keys: &str| {
+        let c = Config {
+            method: method_config(method),
+            mode: mode.into(),
+            bracket: BracketConfig::NonStart,
+            w2u: W2uConfig::NonStart,
+            extended_onsets: O::Fjw,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            method,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e.apply_config(&c);
+        for ch in keys.chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        app.screen()
+    };
+    for method in [Method::Telex, Method::TelexW] {
+        for mode in ALL_MODES {
+            for (keys, ime) in [("f}of", "f}of"), ("f}of ", "f}of "), ("fuwaf ", "fừa ")] {
+                let want = if mode == Mode::Off { keys } else { ime };
+                assert_eq!(
+                    screen(method, mode, keys),
+                    want,
+                    "{keys:?} with {method:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}

@@ -18,6 +18,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Âm đầu mở rộng không giữ từ có dấu thanh lạc trên chữ ngoại:** bật "Chỉ f, j
+  & w" hay "Cả z, p, f, j & w" cùng "[ ] thành ơ ư", gõ `f}of` giờ trả phím thô
+  `f}of` ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành `fỪo`.
 - **Từ viết tắt giữ `đ` khi dấu ngoặc phá từ:** với Telex + VNI và "[ ] thành ơ ư"
   bật, gõ `ddm}` hay `ddm{` giờ ra `đm}` / `đm{` ở cả Preedit và Flow như
   Surrounding, thay vì mất `đ` thành `ddm}`.

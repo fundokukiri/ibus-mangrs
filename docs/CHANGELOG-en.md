@@ -21,6 +21,10 @@ sections are never edited.
 
 ### Fixed
 
+- **Extended onsets no longer keep a word whose tone landed on a foreign letter:**
+  with "f, j & w only" or "All z, p, f, j & w" and the bracket option on,
+  `f}of` now returns the raw keys `f}of` in Preedit as in the other modes,
+  instead of composing `fỪo`.
 - **An abbreviation keeps its `đ` when a bracket breaks its word:** with Telex +
   VNI and the bracket option on, `ddm}` and `ddm{` now give `đm}` / `đm{` in
   Preedit and Flow as in Surrounding, instead of losing the `đ`.
