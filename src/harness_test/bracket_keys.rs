@@ -194,13 +194,147 @@ fn a_bracket_that_breaks_a_raw_word_ends_it_once_in_every_mode() {
     };
     for mode in ALL_MODES {
         for (keys, ime) in [
-            ("}}}", "}}}"),
-            ("]]u}", "]]u}"),
-            ("}}tx}r[", "}}tx}rơ"),
+            ("}}}", "}}"),
+            ("]]u}", "]u}"),
+            ("}}tx}r[", "}tx}r["),
             ("aior{x", "aior{x"),
         ] {
             let want = if mode == Mode::Off { keys } else { ime };
             assert_eq!(screen(mode, keys), want, "{keys:?} in {mode:?}");
+        }
+    }
+}
+
+/// Typing the same bracket key again undoes the vowel it typed and leaves
+/// the literal bracket: `[[` -> `[`, `]]` -> `]`, `{{` -> `{`, `}}` -> `}`,
+/// with the rest of the word kept literal like a cancelled mark. Under "not
+/// at word start" a bracket that stayed literal at the word start stays both
+/// keys, while a bracket after a vowel still cancels the vowel.
+#[test]
+fn a_repeated_bracket_key_types_the_literal_bracket() {
+    use crate::config::BracketConfig as B;
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |method: Method, mode: Mode, bracket: B, keys: &str| {
+        let c = Config {
+            method: method_config(method),
+            mode: mode.into(),
+            bracket,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            method,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e.apply_config(&c);
+        for ch in keys.chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        app.screen()
+    };
+    for method in [Method::Telex, Method::Vni] {
+        for mode in ALL_MODES {
+            for (bracket, keys, ime) in [
+                (B::Everywhere, "[[", "["),
+                (B::Everywhere, "[[ ", "[ "),
+                (B::Everywhere, "[[a", "[a"),
+                (B::Everywhere, "[[as ", "[as "),
+                (B::Everywhere, "u[[", "u["),
+                (B::Everywhere, "]]", "]"),
+                (B::Everywhere, "]] ", "] "),
+                (B::Everywhere, "{{", "{"),
+                (B::Everywhere, "}}", "}"),
+                (B::Everywhere, "}} ", "} "),
+                (B::Everywhere, "}}}", "}}"),
+                (B::Everywhere, "[[\u{8}", ""),
+                (B::NonStart, "[[", "[["),
+                (B::NonStart, "u[[", "u["),
+                (B::NonStart, "]]u}", "]]u}"),
+            ] {
+                let want = if mode == Mode::Off {
+                    if keys == "[[\u{8}" {
+                        "["
+                    } else {
+                        keys
+                    }
+                } else {
+                    ime
+                };
+                assert_eq!(
+                    screen(method, mode, bracket, keys),
+                    want,
+                    "{keys:?} with {method:?} {bracket:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}
+
+/// The abbreviation's `đ` survives a bracket that breaks its word, like it
+/// survives a space. The bracket break replays the raw keys to close the
+/// word, and the replay lost the abbreviation's override: `ddm}` came out
+/// `ddm}` in Preedit and Flow (the raw keys) while the inline modes kept the
+/// displayed `đm}`. The break now keeps the displayed word.
+#[test]
+fn an_abbreviation_keeps_its_d_when_a_bracket_breaks_the_word() {
+    use crate::config::BracketConfig as B;
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |mode: Mode, bracket: B, keys: &str| {
+        let c = Config {
+            method: crate::config::MethodConfig::TelexVni,
+            mode: mode.into(),
+            bracket,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            Method::TelexVni,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e.apply_config(&c);
+        for ch in keys.chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        app.screen()
+    };
+    for bracket in [B::Everywhere, B::NonStart] {
+        for mode in ALL_MODES {
+            for (keys, ime) in [
+                ("ddm}", "đm}"),
+                ("ddm{", "đm{"),
+                ("ddm[", "đm["),
+                ("ddm]", "đm]"),
+                ("ddc}", "đc}"),
+                ("ddk}", "đk}"),
+                ("ddm ", "đm "),
+            ] {
+                let want = if mode == Mode::Off { keys } else { ime };
+                assert_eq!(
+                    screen(mode, bracket, keys),
+                    want,
+                    "{keys:?} with {bracket:?} in {mode:?}"
+                );
+            }
         }
     }
 }

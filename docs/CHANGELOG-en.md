@@ -12,6 +12,9 @@ sections are never edited.
 
 ### Changed
 
+- **Type the same bracket twice to get the literal bracket:** with "[ ] thành ơ
+  ư" on, `[` gives `ơ` and a second `[` gives `[` (likewise `]]` -> `]`, `{{`
+  -> `{`, `}}` -> `}`), instead of keeping both raw keys `[[`.
 - **Shorthands land on the last key of the key, no space needed:** Backspace right after that
   returns the typed keys minus the last one, for example `tks` gives `thanks` and Backspace
   gives `tk`; a shorter key waits while a longer key starts with it.

@@ -9,6 +9,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
+- **Gõ hai lần cùng phím ngoặc để ra ký tự ngoặc:** khi bật "[ ] thành ơ ư", `[`
+  ra `ơ` rồi bấm `[` lần nữa ra `[` (tương tự `]]` ra `]`, `{{` ra `{`, `}}` ra
+  `}`), thay vì giữ cả hai phím thô `[[`.
 - **Gõ tắt hiện ngay ở phím cuối của khoá, không cần space:** bấm Backspace ngay sau đó trả về
   các phím đã gõ bớt phím cuối, ví dụ `tks` ra `thanks`, Backspace ra `tk`; khoá ngắn chờ khi
   còn khoá dài hơn bắt đầu bằng nó.

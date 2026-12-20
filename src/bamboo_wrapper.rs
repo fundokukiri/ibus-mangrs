@@ -1278,6 +1278,19 @@ impl BambooWrapper {
             && new_output == self.raw
             && !raw_prev.is_empty()
             && self.last_output != raw_prev;
+        // Typing the same bracket key again undoes the vowel it typed:
+        // bamboo returns the literal key in place of the vowel (`ơ` -> `[`).
+        // Treat it like the doubled mark key's escape: the rest of the word
+        // stays literal and the auto-restore must not give both keys back.
+        if matches!(c, '[' | ']' | '{' | '}')
+            && edit.delete_chars == 1
+            && edit.insert == c.to_string()
+            && self.raw.chars().rev().nth(1) == Some(c)
+        {
+            self.undo_in_word = true;
+            self.undo_from_repeat = true;
+            self.literal_tail = true;
+        }
         if edit.is_empty() {
             // The key is forwarded: the application appends the raw
             // character. Bamboo's own output can lag the raw keys (an undone
