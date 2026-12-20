@@ -15,6 +15,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Dấu ngoặc đóng sau từ đã về phím thô không còn làm mất cả từ:** bật "[ ] thành ơ ư" rồi
+  gõ `{h}` (hay `a{r}`) giữ nguyên chữ đã gõ, Backspace xoá đúng một ký tự.
 - **Tùy chỉnh riêng của ứng dụng có tác dụng với Xóa dấu bằng Backspace và Sửa dấu từ đã gõ:**
   chọn "Xóa & nhả phím" hay "Trong từ, giữ chỗ" cho một app giờ chạy đúng, không theo
   giá trị chung.

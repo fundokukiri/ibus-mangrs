@@ -1080,6 +1080,16 @@ impl BambooWrapper {
         {
             self.output_override = None;
         }
+        // bamboo-core empties the whole composition on a closing bracket after
+        // a word it had reverted to its raw keys (`{h}` gave ""): the key the
+        // user typed keeps the raw keys on screen, the answer the inline modes
+        // already land.
+        if new_output.is_empty() && !self.last_output.is_empty() && !self.raw.is_empty() {
+            debug_log::log("buf guard=empty_output kept=raw");
+            new_output = self.raw.clone();
+            self.output_override = Some(new_output.clone());
+            edit = self.delta_from_last(&new_output);
+        }
         // Mark removed while the same base letter comes back unmarked = the
         // user undid a mark (`tô` + 'o' → `too`). Same for the đ: `dd` forms
         // it and the next `d` undoes the rule (`đ` + 'd' → `dd`) — without
@@ -1446,7 +1456,10 @@ impl BambooWrapper {
     /// the text instead — the tone state dies with the deleted character
     /// either way.
     fn backspace_whole_char(&mut self, old: &str) -> Backspace {
-        let target: String = old.chars().take(old.chars().count() - 1).collect();
+        let target: String = old
+            .chars()
+            .take(old.chars().count().saturating_sub(1))
+            .collect();
         let original = self.raw.clone();
         let mut matched = false;
         for _ in 0..original.chars().count() {

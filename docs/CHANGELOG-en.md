@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **A closing bracket after a word returned to its raw keys no longer wipes the word:** with
+  the bracket option on, typing `{h}` (or `a{r}`) keeps the typed keys, and Backspace
+  deletes one character.
 - **Per-app settings now apply to Delete tones with Backspace and Fix a typed word's mark:**
   picking "Delete & release the key" or "Inside too, in place" for one app now works
   instead of following the global value.
