@@ -101,3 +101,52 @@ fn backspace_after_the_closing_bracket_deletes_one_character() {
         }
     }
 }
+
+/// "Trừ đầu từ": a bracket at the start of a word stays a literal character
+/// and the next letter composes after it. The cursor's forwarded literal was
+/// still in the wrapper's delta base, so the next key's edit deleted it in
+/// the committing modes (`{r` came out `r` in Surrounding).
+#[test]
+fn a_literal_bracket_at_word_start_stays_before_the_word() {
+    use crate::config::BracketConfig as B;
+    for mode in ALL_MODES {
+        for script in ["{r", "}h", "[r", "]h", "{{", "a {r", "{r}"] {
+            // Off never converts brackets; the other modes compose `}` as Ư.
+            let want = if script == "{r}" && mode != Mode::Off {
+                "{rƯ"
+            } else {
+                script
+            };
+            assert_eq!(
+                typed(Method::Telex, mode, B::NonStart, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// A bracket bamboo breaks on mid-word (an opening bracket under "not at word
+/// start", a closing bracket after a raw-reverted word under "everywhere")
+/// ends the word: the word before it stays and the next letter starts fresh
+/// instead of the old word state making the next key erase the screen tail.
+#[test]
+fn a_bracket_bamboo_breaks_on_mid_word_keeps_the_word_before_it() {
+    use crate::config::BracketConfig as B;
+    for mode in ALL_MODES {
+        for (bracket, script) in [
+            (B::NonStart, "aior{x"),
+            (B::NonStart, "aidior{x"),
+            (B::NonStart, "ior{e"),
+            (B::NonStart, "{idior{we"),
+            (B::Everywhere, "{h}x"),
+            (B::Everywhere, "{h} y"),
+        ] {
+            assert_eq!(
+                typed(Method::Telex, mode, bracket, script),
+                script,
+                "{bracket:?} {script:?} in {mode:?}"
+            );
+        }
+    }
+}

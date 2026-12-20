@@ -970,6 +970,63 @@ impl BambooWrapper {
         // Backspace.
         let prev_was_word = !self.last_output.is_empty() && self.engine.is_valid_word();
         let mut new_output = self.feed_compose(c, true);
+        // bamboo-core breaks the word with an empty output when the key
+        // cannot belong to it: a bracket under "not at word start" after a
+        // word it cannot attach to, a closing bracket after a raw-reverted
+        // word, a mark key at a word start. The word before the key is over
+        // and the key is the application's literal, exactly like a
+        // terminator: a bare key at a word start is forwarded as is; a longer
+        // word closes through Finish so its commit/terminator path lands it
+        // and the next word starts clean. Leaving the old word state alive
+        // made the next key's delta delete the screen tail (`aior{x` came out
+        // `x` in Preedit and Surrounding).
+        if new_output.is_empty() && !self.raw.is_empty() {
+            let single = self.raw.chars().count() == 1;
+            self.raw.pop();
+            self.raw_superseded.pop();
+            let restore = self.restore_raw();
+            let keys_raw = std::mem::take(&mut self.raw);
+            self.output_override = None;
+            self.engine.reset();
+            if !single {
+                for r in keys_raw.chars() {
+                    let fed = self.ms_fed_char(r);
+                    let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
+                }
+            }
+            let word = self.output();
+            let valid = self.is_valid();
+            let valid_prefix = self.is_valid_prefix();
+            self.raw_superseded.clear();
+            self.tone_run = 0;
+            self.tone_run_start = 0;
+            self.composing = false;
+            self.engine.reset();
+            self.last_output.clear();
+            self.output_override = None;
+            self.abbrev_fixed = false;
+            self.kept_composition = false;
+            self.deferred_double = false;
+            self.deferred_hold = false;
+            self.undo_in_word = false;
+            self.literal_tail = false;
+            self.undid_mark = false;
+            self.screen_raw = false;
+            self.hold_at_word_end = self.hold_is_live();
+            self.repeat_watch = None;
+            if single {
+                return Outcome::PassThrough;
+            }
+            return Outcome::Finish {
+                word,
+                keys: WordKeys {
+                    raw: keys_raw,
+                    restore,
+                },
+                valid,
+                valid_prefix,
+            };
+        }
         // True when the text below came from a replay of the raw keys rather
         // than from this keystroke: the undo diff then only sees the whole
         // word revert, never a mark removal.
@@ -1079,16 +1136,6 @@ impl BambooWrapper {
             && !(self.keep_repeats_raw && self.trail_live)
         {
             self.output_override = None;
-        }
-        // bamboo-core empties the whole composition on a closing bracket after
-        // a word it had reverted to its raw keys (`{h}` gave ""): the key the
-        // user typed keeps the raw keys on screen, the answer the inline modes
-        // already land.
-        if new_output.is_empty() && !self.last_output.is_empty() && !self.raw.is_empty() {
-            debug_log::log("buf guard=empty_output kept=raw");
-            new_output = self.raw.clone();
-            self.output_override = Some(new_output.clone());
-            edit = self.delta_from_last(&new_output);
         }
         // Mark removed while the same base letter comes back unmarked = the
         // user undid a mark (`tô` + 'o' → `too`). Same for the đ: `dd` forms

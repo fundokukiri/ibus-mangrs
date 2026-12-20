@@ -18,6 +18,12 @@ sections are never edited.
 
 ### Fixed
 
+- **The word before a bracket that breaks it mid-word is no longer erased:** typing
+  `aior{x` (Not at word start) or `{h}x` (Everywhere) keeps the whole text in every mode
+  instead of leaving only `x`.
+- **A bracket typed at the start of a word under "Not at word start" no longer gets
+  erased by the next letter:** `{r` keeps `{r` (and `{{` stays two) in every mode, instead
+  of losing the `{` in Surrounding/Forward Backspace or gaining one in Preedit.
 - **A closing bracket after a word returned to its raw keys no longer wipes the word:** with
   the bracket option on, typing `{h}` (or `a{r}`) keeps the typed keys, and Backspace
   deletes one character.
