@@ -212,6 +212,7 @@ pub(super) struct DeleteProof {
 /// An immediate shorthand expansion waiting for a Backspace before any other
 /// key: the press erases the expansion and puts the raw keys without the last
 /// one back as the live word (`tks` -> `thanks`, Backspace -> `tk`).
+#[derive(Clone)]
 pub(super) struct MacroRevert {
     /// The expansion text on screen (encoded).
     pub shown: String,
@@ -420,6 +421,10 @@ pub struct Engine {
     macros: Macros,
     /// The immediate shorthand expansion the next Backspace may take back.
     pub(super) macro_revert: Option<MacroRevert>,
+    /// A shorthand revert waiting for the user's Backspace to go up: its
+    /// deletes are injected Backspace presses, which the input stack drops
+    /// while the same key is still held down.
+    deferred_macro_revert: Option<(Instant, MacroRevert)>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
@@ -815,6 +820,7 @@ impl Engine {
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
             macro_revert: None,
+            deferred_macro_revert: None,
             macros_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
@@ -2484,9 +2490,25 @@ impl Engine {
             self.effective_mode()
         };
         // A shorthand that landed on its last key: this Backspace takes the
-        // expansion back to the raw keys without the last one.
+        // expansion back to the raw keys without the last one. When the
+        // revert needs injected Backspace presses, it waits for this key's
+        // release: injected presses sent while the same key is held never
+        // reach the application (Google Docs: the delete burst timed out and
+        // the commit landed on top of the old word).
         if let Some(revert) = self.macro_revert.take() {
+            if self.revert_waits_for_release(revert.mode) {
+                // The press is consumed here, so there is no own delete to
+                // let land first: the rewrite is ready as soon as the key is
+                // up (the stored instant only anchors the missed-release
+                // fallback).
+                self.deferred_macro_revert = Some((Instant::now(), revert));
+                return Some(Vec::new());
+            }
             return Some(self.revert_macro(revert));
+        }
+        // A held Backspace's repeats wait too: the revert lands on release.
+        if self.deferred_macro_revert.is_some() {
+            return Some(Vec::new());
         }
         // Vietnamese processing is off; the app owns the Backspace.
         if mode == Mode::Off {
@@ -2845,6 +2867,7 @@ impl Engine {
         self.raw_word_start = 0;
         self.idle_committed = None;
         self.macro_revert = None;
+        self.deferred_macro_revert = None;
         // The experimental retone belongs to the caret move that just happened:
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).
@@ -3587,6 +3610,15 @@ impl Engine {
                 actions.extend(self.per_key_coalesce(want));
             }
         }
+        if let Some((deadline, revert)) = self.deferred_macro_revert.clone() {
+            let overdue =
+                Instant::now() >= deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
+            if !self.backspace_down || overdue {
+                self.deferred_macro_revert = None;
+                debug_log::log("del mode=backspace why=deferred_revert");
+                actions.extend(self.revert_macro(revert));
+            }
+        }
         if self.take_stale_injection(self.echo_stale()) {
             for text in self.flush_deferred() {
                 actions.push(Action::Commit(text));
@@ -3708,6 +3740,19 @@ impl Engine {
                         .max(1) as u64,
                 );
             }
+        }
+        if let Some((deadline, _)) = &self.deferred_macro_revert {
+            let ms = if self.backspace_down {
+                // The release wakes the loop; this only covers a release we
+                // never see.
+                (*deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4))
+                    .saturating_duration_since(Instant::now())
+                    .as_millis()
+                    .max(1) as u64
+            } else {
+                1
+            };
+            deadlines.push(ms);
         }
         deadlines.into_iter().min().map(|ms| ms.max(1))
     }

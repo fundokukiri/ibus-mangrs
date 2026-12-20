@@ -62,7 +62,10 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
-        let mut actions = self.process_char_inner(c);
+        // A revert still waiting for the Backspace release lands first, so a
+        // key pressed straight after keeps typing from the restored word.
+        let mut actions = self.take_deferred_macro_revert_actions();
+        actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
         actions
     }
@@ -699,6 +702,33 @@ impl Engine {
             raw: replace_tail(raw, 1, ""),
             mode,
         });
+    }
+
+    /// Whether the revert's deletes are injected Backspace presses, which
+    /// cannot land while the user's Backspace is held: Flow's per-key route
+    /// injects them, and the inline modes inject when the server has no
+    /// protocol delete for this client (Google Docs' hidden textarea).
+    pub(super) fn revert_waits_for_release(&self, mode: Mode) -> bool {
+        match mode {
+            Mode::Flow => true,
+            _ => {
+                self.uinput_available()
+                    && self.may_inject()
+                    && (!forwards_delete(mode) || self.transport_types_text())
+            }
+        }
+    }
+
+    /// A revert held for the Backspace release fires now: a key pressed
+    /// before the release still lands after the restored word.
+    pub(super) fn take_deferred_macro_revert_actions(&mut self) -> Vec<Action> {
+        match self.deferred_macro_revert.take() {
+            Some((_, revert)) => {
+                debug_log::log("del mode=backspace why=deferred_revert_on_key");
+                self.revert_macro(revert)
+            }
+            None => Vec::new(),
+        }
     }
 
     /// The immediate expansion's Backspace: erase the expansion and put the

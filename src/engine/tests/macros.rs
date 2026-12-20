@@ -46,7 +46,11 @@ fn screen_with(mode: Mode, entries: &[(&str, &str)], script: &str) -> String {
     e.set_surrounding(String::new(), 0);
     for step in script.chars() {
         let actions = if step == '\u{8}' {
-            e.backspace().unwrap_or_else(|| vec![Action::Forward])
+            let actions = e.backspace().unwrap_or_else(|| vec![Action::Forward]);
+            // The user lets the key up straight away; a revert waiting for
+            // the release lands on the next tick.
+            e.note_backspace_released();
+            actions
         } else {
             e.process_char(step)
         };
@@ -180,6 +184,104 @@ fn a_restored_prefix_shows_the_typed_keys_and_keeps_typing() {
 }
 
 #[test]
+fn a_backspace_revert_waits_for_the_release_when_deletes_are_injected() {
+    for mode in [Mode::Flow, Mode::Surrounding] {
+        let rule_mode = match mode {
+            Mode::Flow => ModeConfig::Flow,
+            _ => ModeConfig::Surrounding,
+        };
+        // Google Docs in Chrome: the report is the hidden textarea's `_`, so
+        // the deletes are injected Backspace presses.
+        let mut e = engine(
+            mode,
+            Config {
+                app_rules: vec![crate::config::AppRule {
+                    pattern: "google-chrome".into(),
+                    mode: rule_mode,
+                }],
+                ..Config::default()
+            },
+        );
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_uinput_available(true);
+        e.set_surrounding("_".into(), 1);
+        e.macros
+            .set_entries([("tks".to_string(), "thanks".to_string())].into_iter());
+        for c in "tks".chars() {
+            let _ = e.process_char(c);
+            let _ = flush_per_key(&mut e);
+        }
+        let during = e.backspace().unwrap_or_default();
+        assert!(
+            during.is_empty(),
+            "{mode:?}: nothing is injected while the key is down: {during:?}"
+        );
+        let still_down = e.tick();
+        assert!(still_down.is_empty(), "{mode:?}: {still_down:?}");
+        e.note_backspace_released();
+        let after = e.tick();
+        if mode == Mode::Flow {
+            assert!(
+                after
+                    .iter()
+                    .any(|a| matches!(a, Action::InjectBackspaces(5))),
+                "the revert is injected after the release: {after:?}"
+            );
+            let flushed = flush_per_key(&mut e);
+            assert!(
+                flushed
+                    .iter()
+                    .any(|a| matches!(a, Action::CommitNow(t) if t == "k")),
+                "{flushed:?}"
+            );
+        } else {
+            assert!(
+                after.iter().any(|a| matches!(a, Action::DeleteBefore(6))),
+                "the revert is emitted after the release: {after:?}"
+            );
+            assert!(
+                after
+                    .iter()
+                    .any(|a| matches!(a, Action::Commit(t) if t == "tk")),
+                "{after:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_key_before_the_release_lands_the_revert_first() {
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            app_rules: vec![crate::config::AppRule {
+                pattern: "google-chrome".into(),
+                mode: ModeConfig::Flow,
+            }],
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    e.set_surrounding("_".into(), 1);
+    e.macros
+        .set_entries([("tks".to_string(), "thanks".to_string())].into_iter());
+    for c in "tks".chars() {
+        let _ = e.process_char(c);
+        let _ = flush_per_key(&mut e);
+    }
+    assert!(e.backspace().unwrap_or_default().is_empty());
+    // The next key arrives before the Backspace release.
+    let _ = e.process_char('x');
+    let _ = flush_per_key(&mut e);
+    assert_eq!(e.tail, "tkx", "the key continued the restored word");
+}
+
+#[test]
 fn a_shrinking_report_window_does_not_claim_the_client_swallows_deletes() {
     let mut e = engine(Mode::Flow, Config::default());
     e.set_client(Some("gnome-shell".into()));
@@ -201,7 +303,9 @@ fn a_shrinking_report_window_does_not_claim_the_client_swallows_deletes() {
     }
     // The app reports the current line only: 13 characters, cursor at its end.
     e.set_surrounding("số điện thoại".into(), 13);
-    let actions = e.backspace().unwrap_or_default();
+    let _ = e.backspace().unwrap_or_default();
+    e.note_backspace_released();
+    let actions = e.tick();
     assert!(
         actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
         "the protocol delete is still the route: {actions:?}"

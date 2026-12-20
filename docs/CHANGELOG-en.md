@@ -28,6 +28,9 @@ sections are never edited.
 - **An app is no longer wrongly marked as dropping delete commands:** when the app's reported text
   window changes size, the next shorthand no longer falls back to deleting one character at a
   time on Backspace.
+- **Backspace right after a shorthand lands works again on Google Docs:** in Surrounding and Flow
+  the erase now waits for the key release, so it no longer appends extra text or leaves you
+  deleting character by character.
 
 ## [v1.4.1] - 20/12/2026
 

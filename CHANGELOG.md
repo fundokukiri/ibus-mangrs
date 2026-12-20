@@ -24,6 +24,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   gõ sau bị lệch.
 - **Ứng dụng không còn bị đánh dấu nhầm là bỏ qua lệnh xoá:** khi vùng chữ ứng dụng báo về đổi
   kích thước, lần gõ tắt sau không còn rơi sang xoá từng ký tự khi bấm Backspace.
+- **Backspace ngay sau khi gõ tắt vừa mở hoạt động lại trên Google Docs:** ở Surrounding và Flow,
+  việc xoá bản mở rộng giờ đợi nhả phím rồi mới chạy, nên không còn chèn thêm chữ hoặc để bạn xoá
+  từng ký tự.
 
 ## [v1.4.1] - 20/12/2026
 
