@@ -240,13 +240,17 @@ fn flow_backspace_restores_the_undone_mark_without_the_switch() {
     flush_per_key(&mut e);
     assert_eq!(e.tail, "chaof");
     let actions = e.backspace().expect("backspace");
-    assert_eq!(actions, vec![Action::Forward], "{actions:?}");
+    assert_eq!(actions, Vec::<Action>::new(), "{actions:?}");
+    assert_eq!(
+        e.tail, "chaof",
+        "the press is consumed, not forwarded: the screen holds"
+    );
     assert!(
         e.deferred_fix.is_some(),
         "the mark restore must be scheduled"
     );
     // The correction waits for the key release, then lands on the main
-    // loop: the rewrite erases the raw key and re-commits the marked word.
+    // loop: one rewrite erases the raw word and commits the marked word.
     e.note_backspace_released();
     if let Some((deadline, _)) = e.deferred_fix.as_mut() {
         *deadline = Instant::now() - Duration::from_millis(1);
@@ -255,8 +259,8 @@ fn flow_backspace_restores_the_undone_mark_without_the_switch() {
     assert!(e.deferred_fix.is_none(), "the fix must have landed");
     assert_eq!(
         actions,
-        vec![Action::InjectBackspaces(2)],
-        "the fix erases the raw key's screen chars: {actions:?}"
+        vec![Action::InjectBackspaces(3)],
+        "the fix erases the raw word's screen chars: {actions:?}"
     );
     assert_eq!(e.tail, "chào");
     assert!(

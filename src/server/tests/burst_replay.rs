@@ -371,7 +371,7 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
     );
 
     assert!(
-        !press_key(
+        press_key(
             &mut e,
             &mut injection,
             &mut burst,
@@ -380,7 +380,7 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
             14,
             &mut out
         ),
-        "the Backspace deletes the last letter"
+        "the Backspace is consumed while the restore waits for the release"
     );
     e.note_backspace_released();
     assert!(e.deferred_fix.is_some(), "the mark restore is waiting");
@@ -404,17 +404,17 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
         vec![(keymap::RETURN, 28, 0)],
         "Enter waits in the burst buffer"
     );
-    assert_eq!(burst.expected_echoes(), 2, "the reset's two deletes arm");
-    assert_eq!(*ops.lock().unwrap(), vec![RecordedOp::Backspaces(2)]);
+    assert_eq!(burst.expected_echoes(), 3, "the reset's three deletes arm");
+    assert_eq!(*ops.lock().unwrap(), vec![RecordedOp::Backspaces(3)]);
     assert!(
         member_names(&out).iter().all(|m| m != "ForwardKeyEvent"),
         "Enter must not reach the wire yet: {:?}",
         member_names(&out)
     );
 
-    // Both injected Backspaces echo back; the next pass lands the parked
+    // Every injected Backspace echoes back; the next pass lands the parked
     // correction and only then replays Enter as a forwarded key.
-    for _ in 0..2 {
+    for _ in 0..3 {
         assert!(!press_key(
             &mut e,
             &mut injection,

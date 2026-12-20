@@ -219,7 +219,7 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
         "no out-of-range delete: {actions:?}"
     );
     assert_eq!(e.tail, "pus");
-    // Switch off: the key is forwarded and the correction is deferred.
+    // Switch off: the press is consumed and the correction is deferred.
     let mut e = engine(
         Mode::Flow,
         Config {
@@ -234,7 +234,8 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
     let _ = type_str(&mut e, "chaoff");
     let _ = e.set_surrounding("chaof".to_string(), 5);
     let actions = e.backspace().unwrap_or_default();
-    assert!(actions.contains(&Action::Forward), "{actions:?}");
+    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert_eq!(e.tail, "chaof", "the consumed press leaves the screen");
     assert!(e.deferred_fix.is_some(), "the per-key route still defers");
 }
 

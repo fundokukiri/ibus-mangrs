@@ -1296,10 +1296,16 @@ impl Engine {
                 // mark key, say) — it is still a literal on screen. The
                 // literal joins the coalesced batch; the wrapper re-syncs
                 // its own delta tracking to the raw keys on this path.
-                // `want` is built from the pre-key tail — coalescing with
-                // the tail already grown would look like "no change" and
-                // cancel the pending insert.
-                let want = format!("{}{}", self.tail, c);
+                // A pending correction the key folded into stands in for the
+                // screen: the wrapper already advanced to it, so the literal
+                // joins that text. Without one the base is the pre-key tail —
+                // coalescing with the tail already grown would look like "no
+                // change" and cancel the pending insert.
+                let base = match &folded_fix {
+                    Some((_, fix)) => fix.as_str(),
+                    None => self.tail.as_str(),
+                };
+                let want = format!("{base}{c}");
                 actions.extend(self.per_key_coalesce(want));
                 actions
             }
@@ -1688,6 +1694,29 @@ impl Engine {
         // correction is re-measured against it at the tick (`tiếng` + two
         // Backspaces gives `tiên`, `toàn` + two gives `toa`).
         if let Some((_, pending)) = self.deferred_fix.take() {
+            if self.fix_from_undone_mark {
+                // The press was consumed and the restore waits for the
+                // release: an autorepeat press (no release in between) puts
+                // the Backspace model on the pending word again, so holding
+                // the key deletes what the inline modes would delete.
+                self.wrapper.set_backspace_tone(self.backspace_tone);
+                let want = if self.wrapper.backspace().is_some() {
+                    encode(self.charset, &self.wrapper.output())
+                } else {
+                    replace_tail(&pending, 1, "")
+                };
+                self.deferred_fix = Some((
+                    Instant::now()
+                        + Duration::from_millis(
+                            self.rule_tuning
+                                .flow_backspace_restore_delay_ms
+                                .unwrap_or(self.flow_backspace_restore_delay_ms),
+                        ),
+                    want,
+                ));
+                debug_log::log("del mode=per_key fix=fold");
+                return actions;
+            }
             if self.fix_from_tone_key && !pending.is_empty() {
                 self.deferred_fix = Some((
                     Instant::now()
@@ -1704,6 +1733,7 @@ impl Engine {
             // Any other correction is dropped: the user is deleting, and the
             // rewrite would put back the character this key removes.
             self.fix_from_tone_key = false;
+            self.fix_from_undone_mark = false;
         }
         // The last key undid a mark, so bamboo shows the raw keys
         // again (`chào` + `f` gives `chaof`). The wrapper works out the target
@@ -1756,9 +1786,11 @@ impl Engine {
                 if let Some((_, text)) = self.per_key_park.take() {
                     actions.push(Action::CommitNow(text));
                 }
-                // What the application will hold once it applies this key.
-                self.tail = replace_tail(&self.tail, 1, "");
-                let want = encode(self.charset, &self.wrapper.output());
+                // The press is consumed, not forwarded: the restore rewrites
+                // the whole word once the key is up, so the screen changes
+                // once at the release instead of showing the raw word minus a
+                // key and then the restored mark. A repeated press folds into
+                // the pending word like the take-the-key-back arm.
                 self.deferred_fix = Some((
                     Instant::now()
                         + Duration::from_millis(
@@ -1768,9 +1800,8 @@ impl Engine {
                         ),
                     want,
                 ));
+                self.fix_from_undone_mark = true;
                 debug_log::log("del mode=per_key fix=undone_mark");
-                self.note_backspace_forwarded();
-                actions.push(Action::Forward);
                 return actions;
             }
         }
