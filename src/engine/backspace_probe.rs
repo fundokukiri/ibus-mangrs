@@ -627,7 +627,7 @@ fn target_repeated_backspace_after_an_undone_mark_never_duplicates() {
     // Every step must only shorten the screen.
     let (_, cfg) = tone(Mode::Flow, BackspaceToneConfig::UnikeyWalk);
     let (screen, _) = screen_of(Mode::Flow, cfg.clone(), "chaoff\u{8}\u{8}");
-    assert_eq!(screen, "chao");
+    assert_eq!(screen, "cha");
     let (screen, _) = screen_of(Mode::Flow, cfg, "chaoff\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}");
     assert_eq!(screen, "");
 }
@@ -734,10 +734,10 @@ fn target_the_restore_fires_only_on_the_undo_key() {
     let (screen, e) = screen_of(Mode::Flow, cfg.clone(), "chaoff\u{8}");
     assert_eq!(screen, "chào");
     assert!(e.deferred_fix.is_none());
-    // A second Backspace is a delete on the restored word: the model runs
-    // again (`chào` minus its tone key is `chao`, as in the inline modes).
+    // A second Backspace is a delete: the first correction is dropped and
+    // the screen only shortens.
     let (screen, _) = screen_of(Mode::Flow, cfg.clone(), "chaoff\u{8}\u{8}");
-    assert_eq!(screen, "chao");
+    assert_eq!(screen, "cha");
     // Typing anything after the undo closes the restore window.
     let (screen, _) = screen_of(Mode::Flow, cfg, "chaoffn\u{8}");
     assert_eq!(screen, "chaof");

@@ -12,9 +12,6 @@ sections are never edited.
 
 ### Changed
 
-- **The mark restore in Flow now changes the text once, when Backspace is released:** the
-  key used to be forwarded at once and the mark restored at the release, so the word
-  flashed twice; holding Backspace still deletes as before.
 - **Shorthands land on the last key of the key, no space needed:** Backspace right after that
   returns the typed keys minus the last one, for example `tks` gives `thanks` and Backspace
   gives `tk`; a shorter key waits while a longer key starts with it.

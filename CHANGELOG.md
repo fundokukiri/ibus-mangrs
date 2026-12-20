@@ -9,9 +9,6 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
-- **Hoàn dấu trong Flow giờ chỉ đổi chữ một lần, lúc nhả phím Backspace:** trước đây phím
-  được chuyển tiếp ngay rồi lúc nhả phím mới hoàn dấu nên chữ nhấp nháy hai lần; giữ
-  Backspace vẫn xoá tiếp như trước.
 - **Gõ tắt hiện ngay ở phím cuối của khoá, không cần space:** bấm Backspace ngay sau đó trả về
   các phím đã gõ bớt phím cuối, ví dụ `tks` ra `thanks`, Backspace ra `tk`; khoá ngắn chờ khi
   còn khoá dài hơn bắt đầu bằng nó.

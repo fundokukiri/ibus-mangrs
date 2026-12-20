@@ -127,16 +127,16 @@ fn a_flow_backspace_restore_waits_for_the_report_too() {
     type_str(&mut e, "chaoff");
     flush_per_key(&mut e);
     assert_eq!(e.tail, "chaof");
-    assert_eq!(e.backspace(), Some(Vec::new()));
+    assert_eq!(e.backspace(), Some(vec![Action::Forward]));
     assert!(e.deferred_fix.is_some());
     e.note_backspace_released();
     if let Some((deadline, _)) = e.deferred_fix.as_mut() {
         *deadline = Instant::now() - Duration::from_millis(1);
     }
     let actions = e.tick();
-    assert_eq!(actions, vec![Action::InjectBackspaces(3)]);
-    e.add_injected(3);
-    assert!(e.take_injected_echo() && e.take_injected_echo() && e.take_injected_echo());
+    assert_eq!(actions, vec![Action::InjectBackspaces(2)]);
+    e.add_injected(2);
+    assert!(e.take_injected_echo() && e.take_injected_echo());
     assert!(flush_per_key(&mut e).is_empty());
     let actions = e.set_surrounding("ch".into(), 2);
     assert_eq!(actions, vec![Action::CommitNow("ào".into())]);
@@ -147,13 +147,13 @@ fn a_reset_after_flow_backspace_waits_for_the_report_too() {
     let mut e = flow_engine();
     type_str(&mut e, "chaoff");
     flush_per_key(&mut e);
-    assert_eq!(e.backspace(), Some(Vec::new()));
+    assert_eq!(e.backspace(), Some(vec![Action::Forward]));
     e.note_backspace_released();
     let actions = e.reset();
-    assert_eq!(actions, vec![Action::InjectBackspaces(3)]);
+    assert_eq!(actions, vec![Action::InjectBackspaces(2)]);
     assert!(e.per_key_park.is_some());
-    e.add_injected(3);
-    assert!(e.take_injected_echo() && e.take_injected_echo() && e.take_injected_echo());
+    e.add_injected(2);
+    assert!(e.take_injected_echo() && e.take_injected_echo());
     assert!(flush_per_key(&mut e).is_empty());
     let actions = e.set_surrounding("ch".into(), 2);
     assert_eq!(actions, vec![Action::CommitNow("ào".into())]);

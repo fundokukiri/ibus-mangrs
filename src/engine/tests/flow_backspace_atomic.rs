@@ -139,7 +139,7 @@ fn rejected_atomic_attempt_leaves_the_fallback_unchanged() {
     // A report from another widget is no proof the delete reaches our word.
     let _ = e.set_surrounding("other".into(), 5);
     let actions = e.backspace().expect("handled");
-    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
     assert!(e.deferred_fix.is_some());
     assert!(
         !actions.iter().any(|a| matches!(
@@ -149,7 +149,7 @@ fn rejected_atomic_attempt_leaves_the_fallback_unchanged() {
         "{actions:?}"
     );
     assert!(e.atomic_word.is_none(), "rejection must not lock the word");
-    assert_eq!(e.tail, "chaof", "fallback tail unchanged");
+    assert_eq!(e.tail, "chao", "fallback tail unchanged");
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn a_swallowed_delete_keeps_the_release_wait() {
     assert_eq!(type_landed(&mut e, "chaoff"), "chaof");
     e.note_delete_verdict(true);
     let actions = e.backspace().expect("handled");
-    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
     assert!(e.deferred_fix.is_some());
     assert!(
         !actions.iter().any(|a| matches!(
@@ -167,7 +167,7 @@ fn a_swallowed_delete_keeps_the_release_wait() {
         )),
         "a dropped-delete client must not get a protocol delete: {actions:?}"
     );
-    assert_eq!(e.tail, "chaof");
+    assert_eq!(e.tail, "chao");
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn no_report_keeps_the_release_wait() {
     assert_eq!(type_landed(&mut e, "chaoff"), "chaof");
     e.clear_buffer_state();
     let actions = e.backspace().expect("handled");
-    assert!(!actions.contains(&Action::Forward), "{actions:?}");
+    assert!(actions.contains(&Action::Forward), "{actions:?}");
     assert!(e.deferred_fix.is_some());
     assert!(
         !actions.iter().any(|a| matches!(
