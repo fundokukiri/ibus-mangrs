@@ -18,6 +18,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow no longer repeats a kept word when a bracket breaks it:** `ija9[,b` with
+  Telex + VNI and the bracket option on now gives `ịa9[,b`, not `ịa9[ịa9[,b`.
 - **Microsoft layout after an abbreviation no longer differs between display modes:**
   `dd{@` and `dd{@x` now give the raw keys in every mode, instead of Preedit showing
   `đ{` while Surrounding/Forward Backspace gave `dd{Â` and then `dddd{Âx`.

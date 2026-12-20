@@ -15,6 +15,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow không còn ghi lặp lại từ đã ghép khi ngoặc phá từ:** gõ `ija9[,b` với
+  Telex + VNI và "[ ] thành ơ ư" bật giờ ra `ịa9[,b` thay vì `ịa9[ịa9[,b`.
 - **Bố cục Microsoft sau từ viết tắt không còn lệch giữa các chế độ hiển thị:** gõ
   `dd{@` hoặc `dd{@x` giờ ra đúng chuỗi phím thô ở mọi chế độ, thay vì Preedit hiện
   `đ{` còn Surrounding/Forward Backspace ra `dd{Â` rồi `dddd{Âx`.

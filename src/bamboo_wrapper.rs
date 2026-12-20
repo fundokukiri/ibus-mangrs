@@ -637,6 +637,15 @@ impl BambooWrapper {
             if self.engine.just_committed() {
                 return self.resync_after_commit(c, prev);
             }
+            // Bamboo dropped the composition on this key (a bracket that
+            // breaks the word under the bracket option): there is no engine
+            // state left to extend, so the caller's empty-output word break
+            // closes the word instead of a kept override outliving it.
+            if self.engine.output_str().is_empty() {
+                // The kept word stands and this key becomes the word break;
+                // the empty-output branch below keeps the override's text.
+                return String::new();
+            }
             let kept = format!("{}{}", self.output(), c);
             self.output_override = Some(kept.clone());
             return kept;
@@ -985,6 +994,10 @@ impl BambooWrapper {
             self.raw.pop();
             self.raw_superseded.pop();
             let restore = self.restore_raw();
+            // A kept composition lives in the override, not in the engine
+            // (bamboo reverted it to raw keys and the guard put the shaped
+            // word back), so the replay below cannot rebuild it.
+            let kept_word = self.kept_composition.then(|| self.output());
             let keys_raw = std::mem::take(&mut self.raw);
             self.output_override = None;
             self.engine.reset();
@@ -994,7 +1007,7 @@ impl BambooWrapper {
                     let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
                 }
             }
-            let word = self.output();
+            let word = kept_word.unwrap_or_else(|| self.output());
             let valid = self.is_valid();
             let valid_prefix = self.is_valid_prefix();
             self.raw_superseded.clear();
