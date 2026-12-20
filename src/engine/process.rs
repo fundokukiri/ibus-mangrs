@@ -227,16 +227,21 @@ impl Engine {
             // preset marks `-` as nặng, literal with no vowel): the dash
             // replaces that text, so the wrapper must not compose from it.
             let had_preedit = self.preedit_visible;
+            let shown = (mode == Mode::Preedit && had_preedit).then(|| self.preedit_text());
             let mut actions = self.hide_if_visible();
             self.wrapper.reset();
             self.release_word_mode();
-            // Hiding the preedit already took that composition off the
-            // screen; a delete counted from the app's report would eat the
-            // character before it (`s)--` lost its `)`).
-            if mode != Mode::Preedit || !had_preedit {
+            if let Some(shown) = shown {
+                // Hiding the preedit took the whole word with it, and a
+                // delete counted from the app's report would eat the
+                // character before it (`s)--` lost its `)`): the commit
+                // carries the word with the dash in place of its last `-`.
+                let base = shown.strip_suffix('-').unwrap_or(&shown);
+                actions.push(Action::Commit(format!("{base}—")));
+            } else {
                 actions.push(self.delete_action(mode, 1, 1));
+                actions.push(Action::Commit("—".into()));
             }
-            actions.push(Action::Commit("—".into()));
             self.tail = replace_tail(&self.tail, 1, "—");
             self.note_char('—');
             return actions;

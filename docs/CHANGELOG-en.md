@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **The long dash no longer drops the word before it in Preedit:** with VNI
+  (French keyboard), `oy--` now gives `oy—` in every mode, instead of Preedit
+  leaving only `—`.
 - **Extended onsets keep only real Vietnamese syllables:** with "All z, p, f, j &
   w" on, `fire` and `fwjw` now return their raw keys in every mode as in
   Preedit, instead of composing `fỉe`/`fụw`; words like `zông`, `fưng`, `juán`

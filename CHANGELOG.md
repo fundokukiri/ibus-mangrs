@@ -15,6 +15,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gạch ngang dài không xoá từ đứng trước ở Preedit:** với VNI bàn phím Pháp, gõ
+  `oy--` giờ ra `oy—` ở mọi chế độ, thay vì Preedit chỉ còn `—`.
 - **Âm đầu mở rộng chỉ giữ những âm tiết tiếng Việt thật sự:** bật "Cả z, p, f,
   j & w" rồi gõ `fire` hay `fwjw` giờ trả lại phím thô ở mọi chế độ như
   Preedit, không còn ghép thành `fỉe`/`fụw`; các từ như `zông`, `fưng`, `juán`

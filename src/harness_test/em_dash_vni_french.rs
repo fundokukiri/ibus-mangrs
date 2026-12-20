@@ -88,3 +88,28 @@ fn the_plain_presets_keep_their_dash_in_every_mode() {
         }
     }
 }
+
+/// A word typed before the dash keeps its letters in Preedit too.
+/// In French VNI a lone `-` after a vowel is a live preedit composition
+/// (`oy-`); the second `-` hid the whole preedit and committed only the dash,
+/// so `oy--` came out `—` in Preedit while every other mode kept `oy—`.
+#[test]
+fn a_word_before_the_dash_keeps_its_letters() {
+    for mode in ALL_MODES {
+        for (keys, ime) in [
+            ("oy--", "oy—"),
+            ("oy--)ga", "oy—)ga"),
+            ("oy--x", "oy—x"),
+            ("oy-- ", "oy— "),
+            ("xin -- chao", "xin — chao"),
+            ("ha--", "ha-"),
+        ] {
+            let want = if mode == Mode::Off { keys } else { ime };
+            assert_eq!(
+                screen_dash(Method::VniFrench, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
