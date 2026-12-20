@@ -31,6 +31,9 @@ sections are never edited.
 - **Backspace right after a shorthand lands works again on Google Docs:** in Surrounding and Flow
   the erase now waits for the key release, so it no longer appends extra text or leaves you
   deleting character by character.
+- **Backspace restoring a mark works again on Google Docs in Surrounding:** after an extra tone key
+  drops the mark (for example `tungf` then `f`), Backspace brings the mark back (`tùng`) instead of
+  just deleting a character.
 
 ## [v1.4.1] - 20/12/2026
 

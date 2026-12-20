@@ -425,6 +425,10 @@ pub struct Engine {
     /// deletes are injected Backspace presses, which the input stack drops
     /// while the same key is still held down.
     deferred_macro_revert: Option<(Instant, MacroRevert)>,
+    /// An inline Backspace rewrite (a mark coming back on a key-delete-only
+    /// client such as Google Docs) held until the Backspace goes up, for the
+    /// same reason: its deletes are injected presses.
+    deferred_inline_backspace: Option<(Instant, Vec<Action>)>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
@@ -821,6 +825,7 @@ impl Engine {
             macros: Macros::load(),
             macro_revert: None,
             deferred_macro_revert: None,
+            deferred_inline_backspace: None,
             macros_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
@@ -2507,7 +2512,7 @@ impl Engine {
             return Some(self.revert_macro(revert));
         }
         // A held Backspace's repeats wait too: the revert lands on release.
-        if self.deferred_macro_revert.is_some() {
+        if self.deferred_macro_revert.is_some() || self.deferred_inline_backspace.is_some() {
             return Some(Vec::new());
         }
         // Vietnamese processing is off; the app owns the Backspace.
@@ -2662,7 +2667,15 @@ impl Engine {
                 // and let the application delete its own character — the one
                 // transport this editor honours — and keep the model in step
                 // through the same bookkeeping the untransportable delete uses.
+                // A rewrite (a mark coming back with «Xoá & hoàn dấu») cannot
+                // be a forwarded delete: it is held until the key is up, when
+                // its injected presses land.
                 if self.key_delete_only() && !forwards_delete(mode) {
+                    if !edit.insert.is_empty() && self.charset == Charset::Unicode {
+                        let actions = self.inline_backspace_rewrite(mode, &edit);
+                        self.deferred_inline_backspace = Some((Instant::now(), actions));
+                        return Some(Vec::new());
+                    }
                     debug_log::log("del mode=forward why=key_delete_only");
                     self.tail = replace_tail(&self.tail, 1, "");
                     self.note_backspace_forwarded();
@@ -2685,47 +2698,18 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     return Some(actions);
                 }
-                let mut actions = if self.charset == Charset::Unicode {
-                    let mut actions = Vec::new();
-                    if edit.delete_chars > 0 {
-                        let insert_len = edit.insert.chars().count();
-                        actions.push(self.delete_action(
-                            mode,
-                            self.delete_count(mode, edit.delete_chars as u32),
-                            insert_len,
-                        ));
-                    }
-                    if !edit.insert.is_empty() {
-                        actions.push(Action::Commit(edit.insert.clone()));
-                        self.tail = replace_tail(&self.tail, edit.delete_chars, &edit.insert);
-                    } else {
-                        self.tail = replace_tail(&self.tail, edit.delete_chars, "");
-                    }
-                    if actions.is_empty() {
-                        // Nothing to delete and nothing to insert: the key is
-                        // swallowed. Silent until a "held Backspace stops"
-                        // report made the difference between this and a
-                        // forwarded key impossible to see.
-                        debug_log::log(&format!(
-                            "del ok=0 why=consumed mode={mode:?} dc={} ins={}",
-                            edit.delete_chars,
-                            edit.insert.chars().count()
-                        ));
-                        actions.push(Action::Consumed);
-                    }
-                    actions
+                let actions = if self.charset == Charset::Unicode {
+                    self.inline_backspace_rewrite(mode, &edit)
                 } else {
-                    self.rewrite(mode)
-                };
-                if !actions.is_empty() && actions != vec![Action::Consumed] {
-                    if let Some(c) = self.tail.chars().last() {
-                        self.note_char(c);
+                    let mut actions = self.rewrite(mode);
+                    if !actions.is_empty() && actions != vec![Action::Consumed] {
+                        if let Some(c) = self.tail.chars().last() {
+                            self.note_char(c);
+                        }
                     }
-                }
-                // The Backspace changed the in-flight word: the strip follows
-                // it down (list for the shorter word, or hide once nothing
-                // completes it) — the preedit arm's contract, inline flavor.
-                actions.extend(self.suggest_step_after_erase());
+                    actions.extend(self.suggest_step_after_erase());
+                    actions
+                };
                 Some(actions)
             }
         }
@@ -2868,6 +2852,7 @@ impl Engine {
         self.idle_committed = None;
         self.macro_revert = None;
         self.deferred_macro_revert = None;
+        self.deferred_inline_backspace = None;
         // The experimental retone belongs to the caret move that just happened:
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).
@@ -3619,6 +3604,16 @@ impl Engine {
                 actions.extend(self.revert_macro(revert));
             }
         }
+        if let Some((deadline, _)) = &self.deferred_inline_backspace {
+            let overdue =
+                Instant::now() >= *deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
+            if !self.backspace_down || overdue {
+                if let Some((_, pending)) = self.deferred_inline_backspace.take() {
+                    debug_log::log("del mode=backspace why=deferred_inline");
+                    actions.extend(pending);
+                }
+            }
+        }
         if self.take_stale_injection(self.echo_stale()) {
             for text in self.flush_deferred() {
                 actions.push(Action::Commit(text));
@@ -3745,6 +3740,17 @@ impl Engine {
             let ms = if self.backspace_down {
                 // The release wakes the loop; this only covers a release we
                 // never see.
+                (*deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4))
+                    .saturating_duration_since(Instant::now())
+                    .as_millis()
+                    .max(1) as u64
+            } else {
+                1
+            };
+            deadlines.push(ms);
+        }
+        if let Some((deadline, _)) = &self.deferred_inline_backspace {
+            let ms = if self.backspace_down {
                 (*deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4))
                     .saturating_duration_since(Instant::now())
                     .as_millis()

@@ -282,6 +282,58 @@ fn a_key_before_the_release_lands_the_revert_first() {
 }
 
 #[test]
+fn surrounding_restores_an_undone_mark_on_docs_after_the_release() {
+    // On Google Docs (key_delete_only) a plain Backspace is forwarded as the
+    // app's own key. A Backspace with a mark to restore («Xoá & hoàn dấu»)
+    // has to rewrite the word, and the injected deletes cannot run during the
+    // press, so it waits for the release.
+    let mut e = engine(
+        Mode::Surrounding,
+        Config {
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            backspace_tone_follow_style: true,
+            app_rules: vec![crate::config::AppRule {
+                pattern: "google-chrome".into(),
+                mode: ModeConfig::Surrounding,
+            }],
+            ..Config::default()
+        },
+    );
+    e.set_client(Some("gnome-shell".into()));
+    e.set_app_name(Some("wayland:google-chrome".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    e.set_surrounding("_".into(), 1);
+    let mut buf: Vec<char> = Vec::new();
+    let mut preedit = String::new();
+    for c in "tungff".chars() {
+        let actions = e.process_char(c);
+        replay_screen(&actions, &mut buf, &mut preedit, c);
+        e.set_surrounding("_".into(), 1);
+    }
+    assert_eq!(buf.iter().collect::<String>(), "tungf");
+    let during = e.backspace().unwrap_or_default();
+    assert!(
+        during.is_empty(),
+        "the mark-restoring rewrite waits for the release: {during:?}"
+    );
+    e.note_backspace_released();
+    let after = e.tick();
+    assert!(
+        after.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the rewrite erases the raw word: {after:?}"
+    );
+    assert!(
+        after
+            .iter()
+            .any(|a| matches!(a, Action::Commit(t) if t == "tùng")),
+        "the rewrite restores the mark: {after:?}"
+    );
+    replay_screen(&after, &mut buf, &mut preedit, '\0');
+    assert_eq!(buf.iter().collect::<String>(), "tùng");
+}
+
+#[test]
 fn a_shrinking_report_window_does_not_claim_the_client_swallows_deletes() {
     let mut e = engine(Mode::Flow, Config::default());
     e.set_client(Some("gnome-shell".into()));

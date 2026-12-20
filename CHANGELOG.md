@@ -27,6 +27,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Backspace ngay sau khi gõ tắt vừa mở hoạt động lại trên Google Docs:** ở Surrounding và Flow,
   việc xoá bản mở rộng giờ đợi nhả phím rồi mới chạy, nên không còn chèn thêm chữ hoặc để bạn xoá
   từng ký tự.
+- **Backspace hoàn dấu hoạt động lại trên Google Docs ở chế độ Surrounding:** sau khi gõ thêm
+  phím dấu làm mất dấu (ví dụ `tungf` rồi `f`), bấm Backspace giờ đưa dấu trở lại (`tùng`) thay vì
+  chỉ xoá chữ.
 
 ## [v1.4.1] - 20/12/2026
 

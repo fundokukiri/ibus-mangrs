@@ -62,9 +62,10 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
-        // A revert still waiting for the Backspace release lands first, so a
-        // key pressed straight after keeps typing from the restored word.
-        let mut actions = self.take_deferred_macro_revert_actions();
+        // A Backspace rewrite still waiting for the key release lands first,
+        // so a key pressed straight after applies on the rewritten screen.
+        let mut actions = self.take_deferred_inline_backspace_actions();
+        actions.extend(self.take_deferred_macro_revert_actions());
         actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
         actions
@@ -717,6 +718,63 @@ impl Engine {
                     && (!forwards_delete(mode) || self.transport_types_text())
             }
         }
+    }
+
+    /// An inline Backspace rewrite held for the release fires first when the
+    /// next key arrives before the key-up.
+    pub(super) fn take_deferred_inline_backspace_actions(&mut self) -> Vec<Action> {
+        match self.deferred_inline_backspace.take() {
+            Some((_, pending)) => {
+                debug_log::log("del mode=backspace why=deferred_inline_on_key");
+                pending
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// The inline Backspace rewrite for one wrapper edit: erase and commit
+    /// the replacement, then keep the tail, last character and strip in step.
+    pub(super) fn inline_backspace_rewrite(
+        &mut self,
+        mode: Mode,
+        edit: &crate::bamboo_wrapper::Edit,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        if edit.delete_chars > 0 {
+            let insert_len = edit.insert.chars().count();
+            actions.push(self.delete_action(
+                mode,
+                self.delete_count(mode, edit.delete_chars as u32),
+                insert_len,
+            ));
+        }
+        if !edit.insert.is_empty() {
+            actions.push(Action::Commit(edit.insert.clone()));
+            self.tail = replace_tail(&self.tail, edit.delete_chars, &edit.insert);
+        } else {
+            self.tail = replace_tail(&self.tail, edit.delete_chars, "");
+        }
+        if actions.is_empty() {
+            // Nothing to delete and nothing to insert: the key is swallowed.
+            // Silent until a "held Backspace stops" report made the difference
+            // between this and a forwarded key impossible to see.
+            debug_log::log(&format!(
+                "del ok=0 why=consumed mode={mode:?} dc={} ins={}",
+                edit.delete_chars,
+                edit.insert.chars().count()
+            ));
+            actions.push(Action::Consumed);
+        }
+        if actions != vec![Action::Consumed] {
+            if let Some(c) = self.tail.chars().last() {
+                self.note_char(c);
+            }
+        }
+        // The Backspace changed the in-flight word: the strip follows it down
+        // (list for the shorter word, or hide once nothing completes it) —
+        // the preedit arm's contract, inline flavor.
+        actions.extend(self.suggest_step_after_erase());
+        actions
     }
 
     /// A revert held for the Backspace release fires now: a key pressed
