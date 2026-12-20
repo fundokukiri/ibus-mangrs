@@ -223,7 +223,19 @@ impl Engine {
             && c == '-'
             && self.last_char == Some('-')
         {
-            let mut actions = vec![self.delete_action(mode, 1, 1)];
+            // The first `-` may still be a live composition (the French VNI
+            // preset marks `-` as nặng, literal with no vowel): the dash
+            // replaces that text, so the wrapper must not compose from it.
+            let had_preedit = self.preedit_visible;
+            let mut actions = self.hide_if_visible();
+            self.wrapper.reset();
+            self.release_word_mode();
+            // Hiding the preedit already took that composition off the
+            // screen; a delete counted from the app's report would eat the
+            // character before it (`s)--` lost its `)`).
+            if mode != Mode::Preedit || !had_preedit {
+                actions.push(self.delete_action(mode, 1, 1));
+            }
             actions.push(Action::Commit("—".into()));
             self.tail = replace_tail(&self.tail, 1, "—");
             self.note_char('—');
@@ -1231,6 +1243,19 @@ impl Engine {
     /// the word end only lands the terminator.
     fn process_char_uinput(&mut self, mode: Mode, mut c: char) -> Vec<Action> {
         let mut actions = Vec::new();
+        // `--` -> `—` on the same screen rule as the inline modes, before the
+        // wrapper sees the key: a literal `-` may be a live composition there
+        // (the French VNI preset marks `-` as nặng), and feeding the second
+        // `-` composed two hyphens instead of the dash.
+        if self.em_dash
+            && c == '-'
+            && self.last_char == Some('-')
+            && (self.deletes_allowed() || forwards_delete(mode))
+        {
+            self.wrapper.reset();
+            self.release_word_mode();
+            return self.per_key_coalesce(replace_tail(&self.tail, 1, "—"));
+        }
         // Auto-capitalize: the first key of a sentence feeds the letter
         // capitalized into the composition, as the inline modes do, so the
         // capital is part of the shown word. Deciding it only at the word end

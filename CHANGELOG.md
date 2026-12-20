@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gạch ngang dài ổn định ở mọi chế độ hiển thị:** với VNI bàn phím Pháp và
+  "Gạch ngang dài" bật, gõ `--` giờ ra `—` ở cả Preedit, Flow lẫn Surrounding và
+  Forward Backspace, thay vì Preedit dư gạch (`—-`) hay Flow giữ `--`.
 - **Flow không còn ghi lặp lại từ đã ghép khi ngoặc phá từ:** gõ `ija9[,b` với
   Telex + VNI và "[ ] thành ơ ư" bật giờ ra `ịa9[,b` thay vì `ịa9[ịa9[,b`.
 - **Bố cục Microsoft sau từ viết tắt không còn lệch giữa các chế độ hiển thị:** gõ

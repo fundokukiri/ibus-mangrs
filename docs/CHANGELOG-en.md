@@ -18,6 +18,10 @@ sections are never edited.
 
 ### Fixed
 
+- **The long dash is consistent in every display mode:** with VNI (French keyboard)
+  and the em-dash option on, `--` now gives `—` in Preedit, Flow, Surrounding and
+  Forward Backspace, instead of Preedit leaving an extra hyphen (`—-`) or Flow
+  keeping `--`.
 - **Flow no longer repeats a kept word when a bracket breaks it:** `ija9[,b` with
   Telex + VNI and the bracket option on now gives `ịa9[,b`, not `ịa9[ịa9[,b`.
 - **Microsoft layout after an abbreviation no longer differs between display modes:**
