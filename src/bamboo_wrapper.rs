@@ -1126,8 +1126,7 @@ impl BambooWrapper {
                     insert: c.to_string(),
                 };
             }
-        } else if !self.abbrev_fixed
-            && !self.kept_composition
+        } else if !self.kept_composition
             // A detected autorepeat's trail override IS the screen (the
             // hold streams raw letters); dropping it here would flip the
             // display back to bamboo's composed form mid-hold. trail_live
@@ -1135,7 +1134,16 @@ impl BambooWrapper {
             // never re-derives the detector and must still clear.
             && !(self.keep_repeats_raw && self.trail_live)
         {
-            self.output_override = None;
+            // An abbreviation's override is refreshed on every key that
+            // still matches its raw keys; when bamboo outputs something else
+            // (a shifted MS key feeds its capital, so the raw keys no longer
+            // match) the old override is stale and hid the new output from
+            // Preedit while the inline modes applied its edit (`dd{@` gave
+            // `đ{` in Preedit, `dd{Â` inline).
+            if self.output_override.as_deref() != Some(new_output.as_str()) {
+                self.output_override = None;
+                self.abbrev_fixed = false;
+            }
         }
         // Mark removed while the same base letter comes back unmarked = the
         // user undid a mark (`tô` + 'o' → `too`). Same for the đ: `dd` forms

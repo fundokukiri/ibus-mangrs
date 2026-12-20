@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Microsoft layout after an abbreviation no longer differs between display modes:**
+  `dd{@` and `dd{@x` now give the raw keys in every mode, instead of Preedit showing
+  `đ{` while Surrounding/Forward Backspace gave `dd{Â` and then `dddd{Âx`.
 - **The double-space period is no longer erased when the next word returns to its raw
   keys:** `a  life ` now keeps `a. life ` in every mode, instead of losing the period in
   Surrounding/Forward Backspace (`alife `).

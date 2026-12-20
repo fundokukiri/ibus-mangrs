@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Bố cục Microsoft sau từ viết tắt không còn lệch giữa các chế độ hiển thị:** gõ
+  `dd{@` hoặc `dd{@x` giờ ra đúng chuỗi phím thô ở mọi chế độ, thay vì Preedit hiện
+  `đ{` còn Surrounding/Forward Backspace ra `dd{Â` rồi `dddd{Âx`.
 - **Dấu chấm của "hai dấu cách" không còn bị xoá khi từ sau đó trả về phím thô:** gõ
   `a  life ` giờ giữ đúng `a. life ` ở mọi chế độ, thay vì mất cả dấu chấm ở
   Surrounding/Forward Backspace (`alife `).
