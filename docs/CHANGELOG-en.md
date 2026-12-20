@@ -22,6 +22,12 @@ sections are never edited.
   when you type `coffee`, even though the IME shows `cofee`.
 - **The settings window no longer freezes when the shorthand table's search box is clicked right
   after editing a key.**
+- **Backspace right after a shorthand lands restores the typed keys:** typing `cofee` gives
+  `coffee`, Backspace gives `cofe`, and typing or deleting further stays right; it used to give
+  `còe` and desync the next word.
+- **An app is no longer wrongly marked as dropping delete commands:** when the app's reported text
+  window changes size, the next shorthand no longer falls back to deleting one character at a
+  time on Backspace.
 
 ## [v1.4.1] - 20/12/2026
 

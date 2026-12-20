@@ -99,9 +99,31 @@ impl Engine {
         // serves the following words through the forwarded-Backspace
         // transport. A stale report shows neither delete nor insert, so it
         // never matches the swallowed shape.
-        if let Some((healthy, swallowed)) = self.awaiting_delete_proof {
+        if let Some(proof) = &self.awaiting_delete_proof {
+            let healthy = proof.healthy;
+            let swallowed = proof.swallowed;
+            let base = proof.base.clone();
+            let insert_len = proof.insert_len;
             let shape = cursor.min(len);
-            if swallowed != healthy && shape == swallowed {
+            let prefix_end = text
+                .char_indices()
+                .nth(cursor)
+                .map_or(text.len(), |(byte, _)| byte);
+            let prefix_text = &text[..prefix_end];
+            // The swallowed shape still holds the whole old word, so the
+            // text before the inserted tail ends with the base; a report
+            // whose window changed size can hit the cursor count by accident
+            // (a line-only report then a whole-document one) without that.
+            let head_chars = prefix_text.chars().count().saturating_sub(insert_len);
+            let head_end = prefix_text
+                .char_indices()
+                .nth(head_chars)
+                .map_or(prefix_text.len(), |(byte, _)| byte);
+            let swallowed_now = swallowed != healthy
+                && shape == swallowed
+                && prefix_text[..head_end].ends_with(base.as_str());
+            let shows_tail = !self.tail.is_empty() && prefix_text.ends_with(self.tail.as_str());
+            if swallowed_now {
                 self.delete_proof_seen += 1;
                 if self.delete_proof_seen >= 2 {
                     self.awaiting_delete_proof = None;
@@ -115,7 +137,7 @@ impl Engine {
                     // the deleted text (a client that was one frame late).
                     debug_log::log("del mode=proof pending n=1");
                 }
-            } else if shape == healthy {
+            } else if shape == healthy || shows_tail {
                 self.awaiting_delete_proof = None;
                 self.delete_proof_seen = 0;
                 debug_log::log("del mode=proof kept=delete_landed");

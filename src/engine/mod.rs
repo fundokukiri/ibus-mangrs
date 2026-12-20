@@ -198,6 +198,17 @@ struct PendingRetone {
     key: char,
 }
 
+/// What a rewrite delete should look like in the next report: `healthy` when
+/// both halves landed, `swallowed` when only the insert did. `base` is the
+/// text it was counted from, so a report whose window moved or that already
+/// shows the new word cannot be mistaken for the swallowed shape.
+pub(super) struct DeleteProof {
+    pub healthy: usize,
+    pub swallowed: usize,
+    pub base: String,
+    pub insert_len: usize,
+}
+
 /// An immediate shorthand expansion waiting for a Backspace before any other
 /// key: the press erases the expansion and puts the raw keys without the last
 /// one back as the live word (`tks` -> `thanks`, Backspace -> `tk`).
@@ -284,7 +295,7 @@ pub struct Engine {
     /// client drops rewrite deletes, and (without uinput) the following
     /// words leave delete-based rewriting. Skipped for pure deletions,
     /// where a stale report is indistinguishable from a swallowed one.
-    awaiting_delete_proof: Option<(usize, usize)>,
+    awaiting_delete_proof: Option<DeleteProof>,
     /// How many reports have shown the swallowed shape for the pending
     /// proof. One is not enough: GTK reports the intermediate state (the
     /// commit landed, the delete still pending) and the next report carries

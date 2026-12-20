@@ -575,7 +575,12 @@ impl Engine {
         let healthy = prefix.saturating_sub(n as usize) + insert_len;
         let swallowed = prefix + insert_len;
         if swallowed != healthy {
-            self.awaiting_delete_proof = Some((healthy, swallowed));
+            self.awaiting_delete_proof = Some(DeleteProof {
+                healthy,
+                swallowed,
+                base: self.tail.clone(),
+                insert_len,
+            });
             self.delete_proof_seen = 0;
         }
         Action::DeleteBefore(n)
@@ -702,10 +707,33 @@ impl Engine {
         let mode = revert.mode;
         let shown = revert.shown.chars().count();
         self.wrapper.replay_raw(&revert.raw);
+        // The restored word reads as typing those keys would: the raw keys
+        // when the composed shape is not a word (`cofe`, not `còe`), and the
+        // wrapper is told the screen holds those keys so the next Backspace
+        // and key follow the restored-word path.
+        let word = self.wrapper.output();
+        let restore = if self.should_auto_restore(
+            &word,
+            &revert.raw,
+            self.wrapper.is_valid_prefix(),
+            self.wrapper.is_valid(),
+            false,
+        ) {
+            Some(self.wrapper.restore_raw())
+        } else {
+            self.restore_raw_word()
+        };
+        let shown_text = match restore {
+            Some(raw) => {
+                self.wrapper.resync_output_to(&raw);
+                raw
+            }
+            None => word,
+        };
         let mut actions = Vec::new();
         match mode {
             Mode::Flow => {
-                let out = encode(self.charset, &self.wrapper.output());
+                let out = encode(self.charset, &shown_text);
                 let want = replace_tail(&self.tail, shown, &out);
                 if revert.raw.is_empty() {
                     self.release_word_mode();
@@ -725,7 +753,7 @@ impl Engine {
                 self.tail = out;
             }
             _ => {
-                let out = encode(self.charset, &self.wrapper.output());
+                let out = encode(self.charset, &shown_text);
                 actions.push(self.delete_action(mode, shown as u32, out.chars().count()));
                 if !out.is_empty() {
                     actions.push(Action::Commit(out.clone()));

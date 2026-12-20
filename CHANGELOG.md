@@ -19,6 +19,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
   `coffee`, dù bộ gõ hiện `cofee`.
 - **Cửa sổ cài đặt không còn treo khi bấm ô tìm kiếm của bảng Gõ tắt ngay sau khi sửa một
   khoá.**
+- **Backspace ngay sau khi gõ tắt vừa mở trả về đúng các phím đã gõ:** ví dụ gõ `cofee` ra
+  `coffee`, Backspace ra `cofe`, rồi gõ tiếp hoặc xoá tiếp đều đúng; trước đây ra `còe` và lần
+  gõ sau bị lệch.
+- **Ứng dụng không còn bị đánh dấu nhầm là bỏ qua lệnh xoá:** khi vùng chữ ứng dụng báo về đổi
+  kích thước, lần gõ tắt sau không còn rơi sang xoá từng ký tự khi bấm Backspace.
 
 ## [v1.4.1] - 20/12/2026
 

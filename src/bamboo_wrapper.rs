@@ -432,6 +432,7 @@ impl BambooWrapper {
         self.deferred_double = false;
         self.deferred_hold = false;
         self.output_override = None;
+        self.screen_raw = false;
         self.last_output.clear();
         let mut output = String::new();
         for r in raw.chars() {

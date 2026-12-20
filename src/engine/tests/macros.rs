@@ -151,6 +151,76 @@ fn backspace_after_an_instant_expansion_returns_the_raw_prefix() {
 }
 
 #[test]
+fn a_restored_prefix_shows_the_typed_keys_and_keeps_typing() {
+    for mode in INLINE_MODES {
+        for (entries, keys, want) in [
+            // The keys `cofe` read as `cofe`, not the composed `còe`.
+            (&[("cofee", "coffee")][..], "cofee\u{8}", "cofe"),
+            (&[("cofee", "coffee")][..], "cofee\u{8}e", "coffee"),
+            // Clearing the restored word and typing the key again works.
+            (
+                &[("cofee", "coffee")][..],
+                "cofee\u{8}\u{8}\u{8}\u{8}\u{8}cofee",
+                "coffee",
+            ),
+            (&[("sdt", "số điện thoại")][..], "sdt\u{8}", "sd"),
+            (
+                &[("sdt", "số điện thoại")][..],
+                "sdt\u{8}t",
+                "số điện thoại",
+            ),
+        ] {
+            assert_eq!(
+                screen_with(mode, entries, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_shrinking_report_window_does_not_claim_the_client_swallows_deletes() {
+    let mut e = engine(Mode::Flow, Config::default());
+    e.set_client(Some("gnome-shell".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    e.set_uinput_available(true);
+    e.macros
+        .set_entries([("sdt".to_string(), "số điện thoại".to_string())].into_iter());
+    let mut doc = String::from("ra coffee \n\n");
+    e.set_surrounding(doc.clone(), doc.chars().count() as u32);
+    for c in "sdt".chars() {
+        let _ = e.process_char(c);
+        let _ = flush_per_key(&mut e);
+        doc = format!(
+            "ra coffee \n\n{}",
+            e.tail.trim_start_matches("ra coffee \n\n")
+        );
+        let cursor = doc.chars().count() as u32;
+        e.set_surrounding(doc.clone(), cursor);
+    }
+    // The app reports the current line only: 13 characters, cursor at its end.
+    e.set_surrounding("số điện thoại".into(), 13);
+    let actions = e.backspace().unwrap_or_default();
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+        "the protocol delete is still the route: {actions:?}"
+    );
+    // The report after the rewrite carries the whole document again: 14
+    // characters ending in our word. It must read as a landed delete.
+    e.set_surrounding("ra coffee \n\nsd".into(), 14);
+    e.set_surrounding("ra coffee \n\nsd".into(), 14);
+    assert!(!e.delete_dropped(), "the client did not swallow the delete");
+    // The restored word continues: the last key again lands the shorthand
+    // through the protocol delete, not an injected burst.
+    let actions = e.process_char('t');
+    assert!(
+        actions.iter().any(|a| matches!(a, Action::DeleteBefore(1))),
+        "a protocol delete, not an injected burst: {actions:?}"
+    );
+}
+
+#[test]
 fn macro_expands_on_word_end() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
