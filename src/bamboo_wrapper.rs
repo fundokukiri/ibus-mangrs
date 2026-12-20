@@ -1024,7 +1024,6 @@ impl BambooWrapper {
             self.undo_in_word = false;
             self.literal_tail = false;
             self.undid_mark = false;
-            self.screen_raw = false;
             self.hold_at_word_end = self.hold_is_live();
             self.repeat_watch = None;
             if single {

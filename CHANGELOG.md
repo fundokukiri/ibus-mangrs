@@ -15,6 +15,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Ngoặc phá từ không ghi dư ký tự:** với "[ ] thành ơ ư" đặt "Mọi vị trí" và
+  Telex + VNI, gõ `}}}` giờ ra `}}}` ở cả Surrounding và Forward Backspace,
+  thay vì `}}}}`.
 - **Gạch ngang dài không xoá từ đứng trước ở Preedit:** với VNI bàn phím Pháp, gõ
   `oy--` giờ ra `oy—` ở mọi chế độ, thay vì Preedit chỉ còn `—`.
 - **Âm đầu mở rộng chỉ giữ những âm tiết tiếng Việt thật sự:** bật "Cả z, p, f,

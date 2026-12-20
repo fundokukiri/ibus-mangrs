@@ -18,6 +18,9 @@ sections are never edited.
 
 ### Fixed
 
+- **A bracket that breaks a word writes no extra character:** with "[ ] thành ơ ư"
+  on "Everywhere" and Telex + VNI, `}}}` now gives `}}}` in Surrounding and
+  Forward Backspace, instead of `}}}}`.
 - **The long dash no longer drops the word before it in Preedit:** with VNI
   (French keyboard), `oy--` now gives `oy—` in every mode, instead of Preedit
   leaving only `—`.

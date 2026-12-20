@@ -152,3 +152,55 @@ fn a_bracket_bamboo_breaks_on_mid_word_keeps_the_word_before_it() {
         }
     }
 }
+
+/// A bracket that breaks a word ends it in every mode without losing or
+/// duplicating a character. With the bracket option on, a word the previous
+/// key restored to its raw keys (`}}`) set the wrapper's restored-keys flag;
+/// the bracket that then broke the word cleared the flag before the word end
+/// ran, so the erase width was counted from the shorter composed word while
+/// the commit held the raw keys: `}}}` came out `}}}}` in Surrounding and
+/// Forward Backspace.
+#[test]
+fn a_bracket_that_breaks_a_raw_word_ends_it_once_in_every_mode() {
+    use crate::config::BracketConfig as B;
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |mode: Mode, keys: &str| {
+        let c = Config {
+            method: crate::config::MethodConfig::TelexVni,
+            mode: mode.into(),
+            bracket: B::Everywhere,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            Method::TelexVni,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e.apply_config(&c);
+        for ch in keys.chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in ALL_MODES {
+        for (keys, ime) in [
+            ("}}}", "}}}"),
+            ("]]u}", "]]u}"),
+            ("}}tx}r[", "}}tx}rơ"),
+            ("aior{x", "aior{x"),
+        ] {
+            let want = if mode == Mode::Off { keys } else { ime };
+            assert_eq!(screen(mode, keys), want, "{keys:?} in {mode:?}");
+        }
+    }
+}
