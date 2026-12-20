@@ -1120,7 +1120,13 @@ impl Engine {
             'f' | 'j' | 'w' if self.extended_onsets.keeps_fjw() => 2,
             _ => return false,
         };
-        raw.chars().count() <= word.chars().count() + limit
+        // The row widens the onset, not the vowel groups, finals or tone
+        // placement: a shape no Vietnamese syllable writes stays English and
+        // goes back to its keys (`fỉe`, `fụw`, a word carrying literal digits).
+        word.chars().all(char::is_alphabetic)
+            && !crate::bamboo_wrapper::has_impossible_tone(word)
+            && !crate::bamboo_wrapper::has_impossible_rhyme(word)
+            && raw.chars().count() <= word.chars().count() + limit
     }
 
     fn should_auto_restore(

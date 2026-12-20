@@ -18,6 +18,10 @@ sections are never edited.
 
 ### Fixed
 
+- **Extended onsets keep only real Vietnamese syllables:** with "All z, p, f, j &
+  w" on, `fire` and `fwjw` now return their raw keys in every mode as in
+  Preedit, instead of composing `fỉe`/`fụw`; words like `zông`, `fưng`, `juán`
+  still compose in every mode.
 - **The long dash is consistent in every display mode:** with VNI (French keyboard)
   and the em-dash option on, `--` now gives `—` in Preedit, Flow, Surrounding and
   Forward Backspace, instead of Preedit leaving an extra hyphen (`—-`) or Flow

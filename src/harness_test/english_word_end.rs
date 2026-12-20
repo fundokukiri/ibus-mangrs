@@ -452,3 +452,62 @@ fn an_uppercase_word_gets_the_same_verdict_as_a_lowercase_one() {
         assert_eq!(screen(mode, O::Off, "PEETS"), "PEETS", "{mode:?}");
     }
 }
+
+/// The "âm đầu mở rộng" row widens the onset only: a word that no Vietnamese
+/// syllable could be stays English and returns its keys in every mode.
+/// `fỉe` (from `fire`) used to stay composed in Preedit because the onset
+/// guard kept any f/j/w word, while the inline modes gave `fire` back; the
+/// Microsoft layout `fi#ar@g` split the same way. A real syllable on the row
+/// (`zông`, `fưng`, `juán`, `pết`) composes in every mode that has the engine
+/// on, and OFF keeps the keys.
+#[test]
+fn the_extended_onset_composition_agrees_in_every_mode() {
+    use crate::config::ExtendedOnsetsConfig as O;
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |method: Method, mode: Mode, onsets: O, keys: &str| {
+        let mut app = new_app_onsets(
+            method,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+            onsets,
+        );
+        for c in keys.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in ALL_MODES {
+        for (method, onsets, keys, ime) in [
+            // English words stay raw on the row, as everywhere else.
+            (Method::Telex, O::All, "fire", "fire"),
+            (Method::Telex, O::All, "fire ", "fire "),
+            (Method::TelexW, O::All, "fwjw ", "fwjw "),
+            (Method::MsLayout, O::All, "fi#ar@g ", "fi#ar@g "),
+            (Method::MsLayout, O::All, "fa)0s0i ", "fa)0s0i "),
+            (Method::MsLayout, O::All, "fi#a ", "fi#a "),
+            // A syllable the row's onset can carry stays composed.
+            (Method::Telex, O::All, "zoong ", "zông "),
+            (Method::Telex, O::All, "fuwng ", "fưng "),
+            (Method::Telex, O::All, "juans ", "juán "),
+            (Method::Telex, O::Zp, "peets ", "pết "),
+            (Method::Telex, O::Off, "zậy ", "zậy "),
+        ] {
+            let want = if mode == Mode::Off { keys } else { ime };
+            assert_eq!(
+                screen(method, mode, onsets, keys),
+                want,
+                "{keys:?} with {method:?} {onsets:?} in {mode:?}"
+            );
+        }
+    }
+}
