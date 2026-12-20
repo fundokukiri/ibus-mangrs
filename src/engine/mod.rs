@@ -2625,12 +2625,11 @@ impl Engine {
                 // A real key event, never `Action::Forward`: that one emits
                 // nothing and the server turns it into the same pass-through
                 // the relay drops (measured: 399 repeats and not one character
-                // deleted). Injection is the transport proven to reach a
-                // reporting client (Flow's `op=inject` deletes in Firefox);
-                // the forwarded event is what reaches one without a report.
-                if self.may_inject() {
-                    return Some(vec![Action::InjectBackspaces(1)]);
-                }
+                // deleted). Always the forwarded key event: an injected
+                // Backspace works on Google Docs but its echo takes ~60 ms,
+                // and the burst buffer holds the next 30 ms repeat until it
+                // arrives, halving the hold's delete rate (measured in the
+                // owner's log: one delete per ~60 ms against ~30 ms in Flow).
                 return Some(vec![Action::ForwardBackspaces(1)]);
             }
             return None;

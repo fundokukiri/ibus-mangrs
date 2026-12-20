@@ -30,6 +30,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Backspace hoàn dấu hoạt động lại trên Google Docs ở chế độ Surrounding:** sau khi gõ thêm
   phím dấu làm mất dấu (ví dụ `tungf` rồi `f`), bấm Backspace giờ đưa dấu trở lại (`tùng`) thay vì
   chỉ xoá chữ.
+- **Giữ Backspace xoá nhanh lại trên Google Docs:** phím lặp ở Preedit, Surrounding và
+  ForwardBackspace giờ gửi qua IBus thay vì bơm phím ảo, nên xoá đủ nhịp như Flow thay vì chậm
+  khoảng một nửa.
 
 ## [v1.4.1] - 20/12/2026
 

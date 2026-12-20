@@ -34,6 +34,9 @@ sections are never edited.
 - **Backspace restoring a mark works again on Google Docs in Surrounding:** after an extra tone key
   drops the mark (for example `tungf` then `f`), Backspace brings the mark back (`tùng`) instead of
   just deleting a character.
+- **Holding Backspace deletes at full speed again on Google Docs:** repeats in Preedit, Surrounding
+  and ForwardBackspace now go as forwarded key events instead of injected presses, so deletion
+  keeps the Flow pace instead of roughly half of it.
 
 ## [v1.4.1] - 20/12/2026
 
