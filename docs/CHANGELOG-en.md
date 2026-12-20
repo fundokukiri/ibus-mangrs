@@ -18,6 +18,10 @@ sections are never edited.
 
 ### Fixed
 
+- **Extended onsets accept only one onset letter and one vowel group:** with "All
+  z, p, f, j & w" on in Microsoft layout, `fdfa@h!` and `pd$iiespa` now keep
+  their raw keys in Preedit as in the other modes, instead of composing
+  `fdfaÂhĂ` / `pdÔiiespa`.
 - **A bracket that breaks a word writes no extra character:** with "[ ] thành ơ ư"
   on "Everywhere" and Telex + VNI, `}}}` now gives `}}}` in Surrounding and
   Forward Backspace, instead of `}}}}`.

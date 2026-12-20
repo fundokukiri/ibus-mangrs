@@ -15,6 +15,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Âm đầu mở rộng chỉ nhận đúng một phụ âm đầu và một nhóm nguyên âm:** bật
+  "Cả z, p, f, j & w" với Microsoft layout, gõ `fdfa@h!` hay `pd$iiespa` giờ
+  giữ phím thô ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành
+  `fdfaÂhĂ` / `pdÔiiespa`.
 - **Ngoặc phá từ không ghi dư ký tự:** với "[ ] thành ơ ư" đặt "Mọi vị trí" và
   Telex + VNI, gõ `}}}` giờ ra `}}}` ở cả Surrounding và Forward Backspace,
   thay vì `}}}}`.

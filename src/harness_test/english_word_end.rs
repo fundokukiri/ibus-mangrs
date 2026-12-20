@@ -495,6 +495,12 @@ fn the_extended_onset_composition_agrees_in_every_mode() {
             (Method::MsLayout, O::All, "fi#ar@g ", "fi#ar@g "),
             (Method::MsLayout, O::All, "fa)0s0i ", "fa)0s0i "),
             (Method::MsLayout, O::All, "fi#a ", "fi#a "),
+            // An extended onset is one letter: a consonant cluster after it
+            // and a second vowel group (`fdfa@h!`, `pd$iiespa`) stay raw.
+            (Method::MsLayout, O::All, "fdfa@h!", "fdfa@h!"),
+            (Method::MsLayout, O::All, "fdfa@h! ", "fdfa@h! "),
+            (Method::MsLayout, O::All, "pd$iiespa", "pd$iiespa"),
+            (Method::MsLayout, O::All, "pd$iiespa ", "pd$iiespa "),
             // A syllable the row's onset can carry stays composed.
             (Method::Telex, O::All, "zoong ", "zông "),
             (Method::Telex, O::All, "fuwng ", "fưng "),

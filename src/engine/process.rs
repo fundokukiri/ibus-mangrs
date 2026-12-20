@@ -1125,10 +1125,23 @@ impl Engine {
             'f' | 'j' | 'w' if self.extended_onsets.keeps_fjw() => 2,
             _ => return false,
         };
-        // The row widens the onset, not the vowel groups, finals or tone
-        // placement: a shape no Vietnamese syllable writes stays English and
-        // goes back to its keys (`fỉe`, `fụw`, a word carrying literal digits).
-        word.chars().all(char::is_alphabetic)
+        // The row widens the onset, not the syllable shape: the extended
+        // onset must be the single first letter, its vowel group must follow
+        // directly and appear once (`fỉe`, `fụw`, `fdfaÂhĂ`, `pdÔiiespa` and
+        // a word carrying literal digits stay English and go back to keys).
+        let mut runs = 0u32;
+        let mut first_vowel = None;
+        let mut prev_vowel = false;
+        for (i, c) in word.chars().enumerate() {
+            let vowel = crate::bamboo_wrapper::is_vowel(c);
+            if vowel && !prev_vowel {
+                first_vowel.get_or_insert(i);
+                runs += 1;
+            }
+            prev_vowel = vowel;
+        }
+        runs == 1
+            && first_vowel == Some(1)
             && !crate::bamboo_wrapper::has_impossible_tone(word)
             && !crate::bamboo_wrapper::has_impossible_rhyme(word)
             && raw.chars().count() <= word.chars().count() + limit

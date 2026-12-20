@@ -2226,6 +2226,11 @@ fn is_vowel_letter(c: char) -> bool {
     )
 }
 
+/// The same for a letter that may carry a tone (`ắ`, `ự`, `ở`).
+pub(crate) fn is_vowel(c: char) -> bool {
+    is_vowel_letter(strip_tone_char(c))
+}
+
 /// The method's tone-key characters. Horn/breve/circumflex keys (`w`, `6`,
 /// `ow`...) are not tone keys — a tone skip must keep the vowel shape.
 pub(crate) fn tone_keys(method: Method) -> &'static [char] {
