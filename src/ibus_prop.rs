@@ -58,22 +58,13 @@ pub const KEY_MODERN_TONE: &str = "modern_tone";
 pub const KEY_HIDE_UNDERLINE: &str = "hide_underline";
 pub const KEY_EMOJI_SHORTCODE: &str = "emoji_enabled";
 
-/// The panel's "fix a typed mark" group: one radio sets both stored fields, so
-/// each key carries the pair (`<mode>_<scope>`, `off` alone).
+/// The panel's "fix a typed mark" group: one radio per `RetoneMode`, so the
+/// panel and the settings window list the same four answers.
 pub const RETONE_ENTRIES: &[(&str, &str, &str)] = &[
     ("off", "Tắt", "Off"),
-    ("mark_word_end", "Cuối từ, giữ chỗ", "Word end, in place"),
-    ("mark_anywhere", "Trong từ, giữ chỗ", "Inside too, in place"),
-    (
-        "mark_line_end_word_end",
-        "Cuối từ, về cuối",
-        "Word end, line end",
-    ),
-    (
-        "mark_line_end_anywhere",
-        "Trong từ, về cuối",
-        "Inside, line end",
-    ),
+    ("mark", "Về cuối từ", "Word end"),
+    ("mark_line_end", "Về cuối dòng", "Line end"),
+    ("keep_position", "Giữ vị trí", "Keep position"),
 ];
 
 /// The panel's injection-backend group (trial).
@@ -85,32 +76,18 @@ pub const BACKEND_ENTRIES: &[(&str, &str, &str)] = &[
     ("libei", "libei", "libei"),
 ];
 
-/// The radio key for a stored retone pair, and back again: the panel writes
-/// one key, the config keeps two fields.
-pub fn retone_menu_key(
-    mode: crate::config::RetoneMode,
-    scope: crate::config::RetoneScope,
-) -> &'static str {
-    use crate::config::{RetoneMode, RetoneScope};
-    match (mode, scope) {
-        (RetoneMode::Off, _) => "off",
-        (RetoneMode::Mark, RetoneScope::WordEnd) => "mark_word_end",
-        (RetoneMode::Mark, RetoneScope::Anywhere) => "mark_anywhere",
-        (RetoneMode::MarkLineEnd, RetoneScope::WordEnd) => "mark_line_end_word_end",
-        (RetoneMode::MarkLineEnd, RetoneScope::Anywhere) => "mark_line_end_anywhere",
-    }
+/// The radio key for a stored retone mode, and back again.
+pub fn retone_menu_key(mode: crate::config::RetoneMode) -> &'static str {
+    mode.key()
 }
 
-pub fn retone_from_menu_key(
-    key: &str,
-) -> Option<(crate::config::RetoneMode, crate::config::RetoneScope)> {
-    use crate::config::{RetoneMode, RetoneScope};
+pub fn retone_from_menu_key(key: &str) -> Option<crate::config::RetoneMode> {
+    use crate::config::RetoneMode;
     Some(match key {
-        "off" => (RetoneMode::Off, RetoneScope::WordEnd),
-        "mark_word_end" => (RetoneMode::Mark, RetoneScope::WordEnd),
-        "mark_anywhere" => (RetoneMode::Mark, RetoneScope::Anywhere),
-        "mark_line_end_word_end" => (RetoneMode::MarkLineEnd, RetoneScope::WordEnd),
-        "mark_line_end_anywhere" => (RetoneMode::MarkLineEnd, RetoneScope::Anywhere),
+        "off" => RetoneMode::Off,
+        "mark" => RetoneMode::Mark,
+        "mark_line_end" => RetoneMode::MarkLineEnd,
+        "keep_position" => RetoneMode::KeepPosition,
         _ => return None,
     })
 }
@@ -509,10 +486,10 @@ mod experimental_toggle_tests {
     /// entry follows the stored pair, and the gate greys the group out.
     #[test]
     fn the_trial_radio_groups_follow_the_config_and_the_gate() {
-        use crate::config::{Config, RetoneMode, RetoneScope};
+        use crate::config::{Config, RetoneMode};
         for (key, ..) in RETONE_ENTRIES {
-            let (mode, scope) = retone_from_menu_key(key).expect("a known key");
-            assert_eq!(retone_menu_key(mode, scope), *key, "{key} round-trips");
+            let mode = retone_from_menu_key(key).expect("a known key");
+            assert_eq!(retone_menu_key(mode), *key, "{key} round-trips");
         }
         assert!(retone_from_menu_key("nonsense").is_none());
         let rendered = |config: &Config, group: &str| {
@@ -527,7 +504,6 @@ mod experimental_toggle_tests {
         let on = Config {
             experimental_features: true,
             retone_committed: RetoneMode::Mark,
-            retone_scope: RetoneScope::Anywhere,
             ..Config::default()
         };
         let retone = group(&on, "retone");
@@ -538,11 +514,7 @@ mod experimental_toggle_tests {
             .filter(|p| p.state == STATE_CHECKED)
             .map(|p| p.key.as_str())
             .collect();
-        assert_eq!(
-            checked,
-            ["retone:mark_anywhere"],
-            "the stored pair is ticked"
-        );
+        assert_eq!(checked, ["retone:mark"], "the stored mode is ticked");
 
         let off = Config {
             experimental_features: false,
@@ -715,7 +687,7 @@ fn build_menu(config: &Config, nodes: &[MenuNode], depth: usize) -> Vec<Prop> {
                                 "Sửa dấu từ đã gõ"
                             },
                             RETONE_ENTRIES,
-                            retone_menu_key(config.retone_committed, config.retone_scope),
+                            retone_menu_key(config.retone_committed),
                         ),
                         "backend" => (
                             KEY_BACKEND,

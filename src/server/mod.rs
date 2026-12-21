@@ -2137,6 +2137,12 @@ fn emit_with(
                     push_forward_keys(out, keymap::RIGHT, RIGHT_KEYCODE, 0);
                 }
             }
+            Action::ForwardLeft(n) => {
+                debug_log::log(&format!("buf retone caret=back n={n}"));
+                for _ in 0..*n {
+                    push_forward_keys(out, keymap::LEFT, LEFT_KEYCODE, 0);
+                }
+            }
             Action::ForwardBackspaces(n) => {
                 let extra = if engine.marker_delete() {
                     send_marker(t, engine.marker_wait_ms());

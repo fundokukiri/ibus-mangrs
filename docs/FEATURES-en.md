@@ -81,10 +81,7 @@ included**, for further editing; the next Backspace drops the tone per the dropd
 
 ### Fix the mark of a typed word (trial)
 
-Turn it on on the *Experimental* page. Put the caret in or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark in place (chao + f gives chào). One
-row, five choices: *Off*, *Word end, in place* (the default), *Inside too, in place*, *Word end,
-line end*, *Inside, line end*: "in place" keeps the caret where you typed, "line end" moves it past
-the repaired word. The rule is the typing rule itself: pressing the mark the word already has
+Turn it on on the *Experimental* page. Put the caret inside or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark (chao + f gives chào). The caret must not stand at the word's start (`|chao`). One row, four choices: *Off*, *Word end* (default, the caret ends at the word's end), *Line end* (the caret walks to the end of the line), and *Keep position* (the caret stays where you typed inside the word). The rule is the typing rule itself: pressing the mark the word already has
 **drops the mark and keeps the letter** (chào + f gives chaof), a different tone key changes the
 mark (chào + s gives cháo), and a mark comes off without a letter with the remove-mark key: z for Telex, 0 for VNI/VIQR (chào + z gives chao). Only the mark changes, never the letters, and only when the app sends the text around the caret.
 

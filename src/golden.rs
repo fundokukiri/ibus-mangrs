@@ -616,6 +616,9 @@ impl FakeClient {
                         self.caret += 1;
                     }
                 }
+                Action::ForwardLeft(n) => {
+                    self.caret = self.caret.saturating_sub(*n as usize);
+                }
                 // The per-key batch's parked commit: delivered as text.
                 Action::CommitNow(t) => {
                     self.buf
@@ -1032,7 +1035,6 @@ mod sweep {
                 Config {
                     experimental_features: true,
                     retone_committed: crate::config::RetoneMode::Mark,
-                    retone_scope: crate::config::RetoneScope::WordEnd,
                     ..Config::default()
                 },
             ),

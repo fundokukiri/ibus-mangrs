@@ -9,6 +9,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
+- **Gọn lại "Sửa dấu từ đã gõ" còn bốn lựa chọn và thêm Giữ vị trí:** thay năm mục
+  cũ bằng Tắt, Về cuối từ, Về cuối dòng, Giữ vị trí; mọi mục đều sửa được khi con trỏ
+  trong hoặc cuối từ (bỏ kiểu chỉ sửa ở cuối từ). Giữ vị trí để con trỏ đứng nguyên chỗ
+  vừa gõ, ví dụ gõ `chao`, đưa con trỏ vào giữa từ rồi gõ phím dấu thì con trỏ vẫn ở đó.
 - **Backspace xoá dấu kết thúc từ mở lại từ trước để sửa tiếp ở mọi chế độ:** gõ
   `tin0`, Backspace, `s` giờ ra `tín` ở cả Preedit, Surrounding, Flow và Forward
   Backspace (trước đây chỉ Flow làm vậy, các chế độ khác ra `tins`); tương tự

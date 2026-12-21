@@ -355,6 +355,7 @@ impl App {
                 Action::ForwardRight(n) => {
                     self.cursor = (self.cursor + *n as usize).min(self.buf.len())
                 }
+                Action::ForwardLeft(n) => self.cursor = self.cursor.saturating_sub(*n as usize),
                 Action::UpdatePreedit { text, .. } => self.preedit = text.clone(),
                 Action::HidePreedit => self.preedit.clear(),
                 Action::Forward
@@ -1778,4 +1779,5 @@ mod reopen_word_after_backspace;
 mod restored_word_word_end;
 mod retone_after_edit_key;
 mod retone_at_word_start;
+mod retone_keep_position;
 mod whole_char_backspace;

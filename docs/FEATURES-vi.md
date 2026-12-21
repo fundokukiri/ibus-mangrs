@@ -79,9 +79,7 @@ sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một t
 ### Sửa dấu từ đã gõ (thử nghiệm)
 
 Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã gõ xong, bằng phím mũi tên, bấm
-chuột, hoặc **Backspace lùi qua các từ sau từ đó** (Xin chao các bạn nhé + Backspace về `Xin chao|`) rồi gõ phím dấu: cả từ được sửa dấu (chao + f → chào). Một hàng, năm lựa chọn: *Tắt*, *Cuối từ, giữ chỗ*
-(mặc định), *Trong từ, giữ chỗ*, *Cuối từ, về cuối*, *Trong từ, về cuối*: "giữ chỗ" là con trỏ đứng
-yên nơi bạn vừa gõ, "về cuối" là con trỏ tới cuối từ sau khi sửa. Luật giống hệt lúc đang gõ trong
+chuột, hoặc **Backspace lùi qua các từ sau từ đó** (Xin chao các bạn nhé + Backspace về `Xin chao|`) rồi gõ phím dấu: cả từ được sửa dấu (chao + f → chào). Con trỏ không được đứng ở đầu từ (`|chao`). Một hàng, bốn lựa chọn: *Tắt*, *Về cuối từ* (mặc định, con trỏ tới cuối từ sau khi sửa), *Về cuối dòng* (con trỏ tới cuối dòng), và *Giữ vị trí* (con trỏ đứng yên nơi bạn vừa gõ trong từ). Luật giống hệt lúc đang gõ trong
 từ: gõ lại đúng dấu đang có thì **dấu bị bỏ và chữ vẫn được gõ** (chào + f → chaof), gõ dấu khác thì
 dấu đổi (chào + s → cháo); còn muốn gỡ dấu mà không thêm chữ thì dùng phím gỡ dấu: z với Telex, 0
 với VNI/VIQR (chào + z → chao). Chỉ đổi dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh

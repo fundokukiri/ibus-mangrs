@@ -2,14 +2,12 @@
 // Copyright (C) 2026 Fundoku
 //! An arrow key at the end of a word is the documented way to put the caret
 //! behind that word, so the next tone key repairs its mark in every mode even
-//! when the caret cannot move further. Surrounding, Flow and Forward Backspace
-//! used to refuse that arm; Preedit only fired it because its preedit commit
-//! looked like a caret move. Delete is not a navigation key and still starts a
-//! new word.
+//! when the caret cannot move further. Delete is not a navigation key and
+//! still starts a new word.
 //! Run: cargo test --lib harness_test::retone_after_edit_key
 
 use super::*;
-use crate::config::{RetoneMode, RetoneScope};
+use crate::config::RetoneMode;
 
 const ALL_MODES: [Mode; 5] = [
     Mode::Preedit,
@@ -19,13 +17,7 @@ const ALL_MODES: [Mode; 5] = [
     Mode::Off,
 ];
 
-fn screen(
-    method: Method,
-    mode: Mode,
-    retone: RetoneMode,
-    scope: RetoneScope,
-    script: &str,
-) -> String {
+fn screen(method: Method, mode: Mode, retone: RetoneMode, script: &str) -> String {
     let mut app = new_app_method(
         method,
         mode,
@@ -37,7 +29,6 @@ fn screen(
         method: method_config(method),
         mode: mode.into(),
         retone_committed: retone,
-        retone_scope: scope,
         ..Config::default()
     });
     for c in script.chars() {
@@ -52,30 +43,24 @@ fn screen(
 fn an_arrow_at_the_word_end_arms_retone_in_every_mode() {
     for mode in ALL_MODES {
         for method in [Method::Telex, Method::TelexW] {
-            let want = if mode == Mode::Off { "chaos" } else { "cháo" };
-            assert_eq!(
-                screen(
-                    method,
-                    mode,
-                    RetoneMode::Mark,
-                    RetoneScope::Anywhere,
-                    "chao>s"
-                ),
-                want,
-                "{method:?} Trong từ, giữ chỗ in {mode:?}"
-            );
+            for retone in [
+                RetoneMode::Mark,
+                RetoneMode::MarkLineEnd,
+                RetoneMode::KeepPosition,
+            ] {
+                let want = if mode == Mode::Off { "chaos" } else { "cháo" };
+                assert_eq!(
+                    screen(method, mode, retone, "chao>s"),
+                    want,
+                    "{method:?} {retone:?} in {mode:?}"
+                );
+            }
         }
         let want = if mode == Mode::Off { "ayx" } else { "ãy" };
         assert_eq!(
-            screen(
-                Method::Telex,
-                mode,
-                RetoneMode::MarkLineEnd,
-                RetoneScope::WordEnd,
-                "ay>x"
-            ),
+            screen(Method::Telex, mode, RetoneMode::MarkLineEnd, "ay>x"),
             want,
-            "Cuối từ, về cuối in {mode:?}"
+            "Về cuối dòng in {mode:?}"
         );
     }
 }
@@ -83,17 +68,17 @@ fn an_arrow_at_the_word_end_arms_retone_in_every_mode() {
 #[test]
 fn delete_does_not_arm_retone() {
     for mode in ALL_MODES {
-        assert_eq!(
-            screen(
-                Method::Telex,
-                mode,
-                RetoneMode::Mark,
-                RetoneScope::Anywhere,
-                "chao\u{7f}s"
-            ),
-            "chaos",
-            "{mode:?}"
-        );
+        for retone in [
+            RetoneMode::Mark,
+            RetoneMode::MarkLineEnd,
+            RetoneMode::KeepPosition,
+        ] {
+            assert_eq!(
+                screen(Method::Telex, mode, retone, "chao\u{7f}s"),
+                "chaos",
+                "{retone:?} in {mode:?}"
+            );
+        }
     }
 }
 
@@ -103,21 +88,21 @@ fn delete_does_not_arm_retone() {
 #[test]
 fn a_real_caret_move_still_arms_retone_in_every_mode() {
     for mode in ALL_MODES {
-        let want = if mode == Mode::Off {
-            "chaos "
-        } else {
-            "cháo "
-        };
-        assert_eq!(
-            screen(
-                Method::Telex,
-                mode,
-                RetoneMode::Mark,
-                RetoneScope::Anywhere,
-                "chao <s"
-            ),
-            want,
-            "{mode:?}"
-        );
+        for retone in [
+            RetoneMode::Mark,
+            RetoneMode::MarkLineEnd,
+            RetoneMode::KeepPosition,
+        ] {
+            let want = if mode == Mode::Off {
+                "chaos "
+            } else {
+                "cháo "
+            };
+            assert_eq!(
+                screen(Method::Telex, mode, retone, "chao <s"),
+                want,
+                "{retone:?} in {mode:?}"
+            );
+        }
     }
 }

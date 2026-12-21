@@ -134,14 +134,13 @@ pub(super) fn the_trial_rows_follow_the_trial_gate() {
 /// Every choice row lists the settings window's own items, and every value it
 /// carries is a spelling `config.toml` accepts — a typo here would silently
 /// pick nothing.
-/// The retone row carries the fix and its scope as one choice, so the stored
-/// pair has to come back as the same entry and go out as the same pair.
-pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
+/// The retone row lists the four options, the stored mode comes back as its
+/// choice, and every choice round-trips through read().
+pub(super) fn the_retone_row_lists_the_four_choices() {
     let ui = widgets();
     let macros = crate::gui::Macros::load();
     let off = crate::config::Config {
         retone_committed: crate::config::RetoneMode::Off,
-        retone_scope: crate::config::RetoneScope::WordEnd,
         experimental_features: true,
         ..crate::config::Config::default()
     };
@@ -154,31 +153,13 @@ pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
         "and the row says the keys type as usual"
     );
 
-    for (index, mode, scope) in [
-        (
-            1u32,
-            crate::config::RetoneMode::Mark,
-            crate::config::RetoneScope::WordEnd,
-        ),
-        (
-            2,
-            crate::config::RetoneMode::Mark,
-            crate::config::RetoneScope::Anywhere,
-        ),
-        (
-            3,
-            crate::config::RetoneMode::MarkLineEnd,
-            crate::config::RetoneScope::WordEnd,
-        ),
-        (
-            4,
-            crate::config::RetoneMode::MarkLineEnd,
-            crate::config::RetoneScope::Anywhere,
-        ),
+    for (index, mode) in [
+        (1u32, crate::config::RetoneMode::Mark),
+        (2, crate::config::RetoneMode::MarkLineEnd),
+        (3, crate::config::RetoneMode::KeepPosition),
     ] {
         let config = crate::config::Config {
             retone_committed: mode,
-            retone_scope: scope,
             experimental_features: true,
             ..crate::config::Config::default()
         };
@@ -186,18 +167,16 @@ pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
         assert_eq!(
             ui.retone_choice.selected(),
             index,
-            "the pair shows as one choice"
+            "the stored mode shows as its choice"
         );
         let back = ui.read();
         assert_eq!(back.retone_committed, mode, "the mode round-trips");
-        assert_eq!(back.retone_scope, scope, "the scope round-trips");
     }
 
     // The row is a normal setting now: closing the trial gate neither locks
     // it nor swaps in a default.
     let saved = crate::config::Config {
         retone_committed: crate::config::RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: false,
         ..crate::config::Config::default()
     };
@@ -210,8 +189,8 @@ pub(super) fn the_retone_row_carries_one_choice_for_the_pair() {
     );
     assert_eq!(
         ui.retone_choice.selected(),
-        2,
-        "with the saved pair showing"
+        1,
+        "with the saved mode showing"
     );
     crate::config::Config::default()
         .save()
@@ -689,30 +668,18 @@ pub(super) fn the_restore_switch_saves_its_key() {
     assert!(ui.read().auto_correct, "on lands in the file");
 }
 
-/// The committed-word retone row sits on the tuning page, offers five
-/// choices, and lands both config keys through the same funnel as the other
-/// combos.
+/// The committed-word retone row sits on the tuning page, offers four
+/// choices, and lands the mode through the same funnel as the other combos.
 pub(super) fn the_retone_switch_saves_its_key() {
     let ui = widgets();
     let _page = crate::gui::pages::tune::build(&ui);
     assert_eq!(ui.retone_choice.selected(), 0, "the feature ships off");
     ui.retone_choice.set_selected(1);
     assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
-    assert_eq!(
-        ui.read().retone_scope,
-        crate::config::RetoneScope::WordEnd,
-        "the in-place choice keeps the word-end scope"
-    );
     ui.retone_choice.set_selected(2);
-    assert_eq!(ui.read().retone_committed, RetoneMode::Mark);
-    assert_eq!(
-        ui.read().retone_scope,
-        crate::config::RetoneScope::Anywhere,
-        "the inside choice carries its own scope"
-    );
-    ui.retone_choice.set_selected(4);
     assert_eq!(ui.read().retone_committed, RetoneMode::MarkLineEnd);
-    assert_eq!(ui.read().retone_scope, crate::config::RetoneScope::Anywhere);
+    ui.retone_choice.set_selected(3);
+    assert_eq!(ui.read().retone_committed, RetoneMode::KeepPosition);
     assert_eq!(ui.read().mode, ModeConfig::default(), "nothing else moved");
 }
 

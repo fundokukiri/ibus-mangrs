@@ -427,7 +427,8 @@ có trên màn hình:
   lệ và chỉ số con trỏ trong báo cáo trước phím không có nghĩa.
 - Một lần nạp từ cú nhấp (Reset) bỏ qua phép kiểm tra có từ tại con trỏ. Báo cáo của phím mũi
   tên đúng, nên nó vẫn đòi có một từ tại con trỏ; con trỏ có thể đứng yên ở cuối từ (`chao` +
-  → + `s` -> `cháo`) mà vẫn tính là đã đặt tới đó.
+  → + `s` -> `cháo`) mà vẫn tính là đã đặt tới đó. Con trỏ trước chữ đầu của từ (`|chao`) là đầu
+  từ, không phải trong hay sau từ, và không bao giờ sửa dấu từ đó.
 - Mọi phím chỉnh sửa, Reset, đổi focus hay ký tự khác đều bỏ lần nạp và phím đang chờ; một lần nạp
   sống sót qua Enter sẽ để ký tự đầu của từ sau đi qua thành chữ thường.
 - Trong một từ, các chữ sau con trỏ thuộc về từ đó, nên lệnh xoá bắt đầu trước con trỏ
@@ -448,15 +449,17 @@ có trên màn hình:
   tài liệu như một vùng chọn, bị luật trên bỏ, hoặc chỉ một dấu gạch dưới từ textarea ẩn, không bao
   giờ là cửa sổ chữ thẳng hàng con trỏ, nên không có từ để sửa. Dòng nhật ký: buf retone skipped
   why=no_key_at_caret ok=0 key=…
-- Hàng này có ba lựa chọn (RetoneMode): Off, Mark và MarkLineEnd. Tệp từ thời công tắc bật tắt chứa
-  true hoặc false vẫn nạp qua retone_mode_from_toml, vì lệch kiểu sẽ đưa cả cấu hình về mặc định.
-  RetoneScope chọn chỉ ở cuối từ (mặc định) hoặc mọi nơi con trỏ tới được; nó không có tác dụng khi
-  retone_committed tắt.
-- MarkLineEnd đi con trỏ tới cuối dòng bằng các phím Right chuyển tiếp (Action::ForwardRight,
-  keycode evdev 106). Giao thức không có cách nào di chuyển con trỏ, và một lần nhấn Right tự dừng ở
-  cuối dòng. Số phím là số ký tự của báo cáo từ cuối đoạn viết lại tới ký tự xuống dòng tiếp theo,
-  nên cửa sổ báo cáo bị cắt hoặc xuống dòng mềm chỉ có thể đếm thiếu. Commit tới trước các phím
-  trên cùng kết nối, điều đó giữ thứ tự.
+- Hàng này có bốn lựa chọn (RetoneMode): Off, Mark, MarkLineEnd và KeepPosition. Mọi lựa chọn đang
+  bật sửa được khi con trỏ ở trong hoặc ở cuối từ, không bao giờ ở đầu từ; khoá retone_scope cũ đã
+  bỏ. Tệp từ thời công tắc bật tắt chứa true hoặc false vẫn nạp qua retone_mode_from_toml, vì lệch
+  kiểu sẽ đưa cả cấu hình về mặc định.
+- Mark để con trỏ ở cuối từ vừa sửa. MarkLineEnd đi con trỏ tới cuối dòng bằng các phím Right
+  chuyển tiếp (Action::ForwardRight, keycode evdev 106). KeepPosition đi ngược con trỏ qua các chữ
+  sau con trỏ trong từ bằng các phím Left chuyển tiếp (Action::ForwardLeft, keycode evdev 105), trở
+  về chỗ người dùng đã gõ. Giao thức không có cách nào di chuyển con trỏ, và các phím mũi tên tự
+  dừng ở cuối dòng. Số phím về cuối dòng là số ký tự của báo cáo từ cuối đoạn viết lại tới ký tự
+  xuống dòng tiếp theo, nên cửa sổ báo cáo bị cắt hoặc xuống dòng mềm chỉ có thể đếm thiếu. Commit
+  tới trước các phím trên cùng kết nối, điều đó giữ thứ tự.
 - Dấu được tính lại trên phần gốc không dấu của từ qua một BambooWrapper tạm (retrack_from_screen).
   Nếu dựng lại từ màn hình đã có dấu, bộ mã hoá lại viết dấu cũ vào phím gốc và phím thêm một chữ.
   Chỉ được đổi dấu, và các kiểu gõ MsLayout cùng VNI tiếng Pháp giữ chữ thường. Dòng nhật ký: buf
@@ -672,7 +675,7 @@ chúng như cài đặt thường.
 
 experimental_features (mặc định false) là cổng chung cho auto_capitalize_after, extra_url_chars,
 macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words, suggest_language,
-flow_atomic_rewrite, retone_committed, retone_scope và wholechar_restore. Khi cổng tắt, bộ gõ ép
+flow_atomic_rewrite, retone_committed và wholechar_restore. Khi cổng tắt, bộ gõ ép
 mặc định đã phát; giá trị đã lưu vẫn nằm trong tệp và áp lại khi cổng mở. flow_per_key_delay_ms và
 flow_backspace_restore_delay_ms nằm ngoài cổng. nav_key_while_preedit đã ra khỏi cổng, nên giá trị
 đã lưu áp dụng như mọi giá trị cấu hình.

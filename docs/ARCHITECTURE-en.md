@@ -435,7 +435,8 @@ starting a new word. Every rule below protects text already on screen:
   refuses valid clicks and the caret index in a pre-key report means nothing.
 - An arm from a click (Reset) skips the word-at-caret check. An arrow key's report is truthful,
   so it requires a word at the caret; the caret may stand still at the word's end (`chao` + Right
-  + `s` -> `cháo`) and still counts as putting it there.
+  + `s` -> `cháo`) and still counts as putting it there. A caret before the word's first letter
+  (`|chao`) is the word's start, not inside or after it, and never repairs it.
 - Any editing key, Reset, focus change or another character drops the arm and the pending key; an
   arm that outlived Enter would let the first letter of the next word through as plain text.
 - Inside a word the letters after the caret belong to it, so the delete starts before the caret
@@ -456,15 +457,18 @@ starting a new word. Every rule below protects text already on screen:
   document as a selection, which the rule above drops, or a lone underscore from the hidden
   textarea, never a caret-aligned window around the caret, so there is no word to repair. Log
   line: buf retone skipped why=no_key_at_caret ok=0 key=…
-- The row has three choices (RetoneMode): Off, Mark, and MarkLineEnd. A file from the on/off era
-  holds true or false and still loads through retone_mode_from_toml, because a type mismatch would
-  send the whole config back to its defaults. RetoneScope chooses word end only (the default) or
-  anywhere the caret can reach; it has no effect while retone_committed is off.
-- MarkLineEnd walks the caret to the end of the line with forwarded Right presses
-  (Action::ForwardRight, evdev keycode 106). Nothing in the protocol moves a caret, and a Right
-  press stops at the line end by itself. The count is the report's characters from the rewritten
-  run's end to the next newline, so a truncated report window or a soft wrap can only under-count.
-  The commit lands before the keys on the same connection, which keeps the order.
+- The row has four choices (RetoneMode): Off, Mark, MarkLineEnd, and KeepPosition. Every active
+  choice repairs a caret inside or at the end of the word, never at its start, and the old
+  retone_scope key is gone. A file from the on/off era holds true or false and still loads through
+  retone_mode_from_toml, because a type mismatch would send the whole config back to its defaults.
+- Mark leaves the caret at the end of the repaired word. MarkLineEnd walks the caret to the end of
+  the line with forwarded Right presses (Action::ForwardRight, evdev keycode 106). KeepPosition
+  walks it back over the word's letters after the caret with forwarded Left presses
+  (Action::ForwardLeft, evdev keycode 105), returning to the place the user typed. Nothing in the
+  protocol moves a caret, and the arrow presses stop at the line ends by themselves. The line-end
+  count is the report's characters from the rewritten run's end to the next newline, so a truncated
+  report window or a soft wrap can only under-count. The commit lands before the keys on the same
+  connection, which keeps the order.
 - The mark is recomputed on the word's untoned base through a scratch BambooWrapper
   (retrack_from_screen). Rebuilt from the toned screen, the re-encoder spells the old mark into the
   raw keys and the key appends a letter. Only the mark may change, and the MsLayout and VNI-French
@@ -695,7 +699,7 @@ engine reads them as plain settings.
 
 experimental_features (default false) is the master gate for auto_capitalize_after,
 extra_url_chars, macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words,
-suggest_language, flow_atomic_rewrite, retone_committed, retone_scope and wholechar_restore. With
+suggest_language, flow_atomic_rewrite, retone_committed and wholechar_restore. With
 the gate off the engine forces the shipped default; saved values stay in the file and reapply when
 the gate opens. flow_per_key_delay_ms and flow_backspace_restore_delay_ms sit outside the gate.
 nav_key_while_preedit graduated from the gate, so its saved value applies like every config value.

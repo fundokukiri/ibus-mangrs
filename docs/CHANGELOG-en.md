@@ -12,6 +12,10 @@ sections are never edited.
 
 ### Changed
 
+- **Retone shrinks to four choices and gains Keep position:** the five old items
+  become Off, Word end, Line end and Keep position; every active choice repairs a
+  caret inside or at the end of the word (the word-end-only mode is gone). Keep
+  position leaves the caret where you typed inside the word while the mark changes.
 - **Backspace erasing a word terminator reopens the previous word for editing in
   every mode:** `tin0`, Backspace, `s` now gives `tín` in Preedit, Surrounding,
   Flow and Forward Backspace (only Flow did that before, the other modes gave

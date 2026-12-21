@@ -75,13 +75,11 @@ fn retone_no_longer_rides_the_experimental_gate() {
 #[test]
 fn retone_repairs_a_word_from_a_caret_inside_it() {
     // A caret inside the word (a click or an arrow key between two letters)
-    // repairs the whole word, with the scope that allows it: the key lands in
-    // the middle, and the letters after it belong to the word as much as the
-    // ones before.
+    // repairs the whole word: the key lands in the middle, and the letters
+    // after it belong to the word as much as the ones before.
     let mut e = retone_setup_mid("chào", 2);
     e.apply_config(&Config {
         retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: true,
         ..Config::default()
     });
@@ -108,7 +106,6 @@ fn retone_mark_choice_leaves_the_caret_after_the_word() {
     let mut e = retone_setup_mid("nghiêng", 3);
     e.apply_config(&Config {
         retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: true,
         ..Config::default()
     });
@@ -123,45 +120,20 @@ fn retone_mark_choice_leaves_the_caret_after_the_word() {
         "{actions:?}"
     );
     assert!(
-        !actions.iter().any(|a| matches!(a, Action::ForwardRight(_))),
-        "the default choice never moves the caret: {actions:?}"
+        !actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardRight(_) | Action::ForwardLeft(_))),
+        "the word-end choice never moves the caret: {actions:?}"
     );
 }
 
 #[test]
-fn retone_word_end_scope_leaves_a_key_typed_inside_the_word_alone() {
-    // The shipped scope: the caret must sit right after the word, so a key
-    // typed inside it is an edit. The word keeps its mark and the letter
-    // stays where the application put it (`chà|o` + `f` -> `chàfo`) instead of
-    // the whole word being rewritten without its mark (`chafo`).
-    let mut e = retone_setup_mid("chào", 2);
-    assert_eq!(e.retone_scope, crate::config::RetoneScope::WordEnd);
-    let actions = e.process_char('f');
-    assert!(
-        !actions.iter().any(|a| matches!(
-            a,
-            Action::DeleteBefore(_) | Action::DeleteSurrounding { .. }
-        )),
-        "the key types as a plain letter: {actions:?}"
-    );
-    assert!(
-        e.pending_retone.is_none(),
-        "nothing was armed for a rewrite"
-    );
-    assert!(
-        e.set_surrounding("chfào".into(), 3).is_empty(),
-        "the word must stay exactly as the application shows it"
-    );
-}
-
-#[test]
-fn retone_anywhere_scope_rewrites_from_inside_the_word() {
-    // The opt-in scope keeps the old reach: the same key inside the word
-    // repairs it (`chà|o` + `s` -> `cháo`).
+fn retone_keep_position_leaves_the_caret_inside_the_word() {
+    // "Giữ vị trí": the commit lands at the word's end, so the caret walks
+    // back over the letters that followed it inside the word.
     let mut e = retone_setup_mid("chào", 2);
     e.apply_config(&Config {
-        retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
+        retone_committed: RetoneMode::KeepPosition,
         experimental_features: true,
         ..Config::default()
     });
@@ -170,7 +142,30 @@ fn retone_anywhere_scope_rewrites_from_inside_the_word() {
         e.set_surrounding("chsào".into(), 3),
         vec![
             Action::DeleteSurrounding { offset: -3, n: 5 },
-            Action::Commit("cháo".into())
+            Action::Commit("cháo".into()),
+            Action::ForwardLeft(2)
+        ]
+    );
+}
+
+#[test]
+fn retone_keep_position_rewrites_a_digit_tone_inside_the_word() {
+    // VNI's digit tone key is not a letter: the word spans both sides of it.
+    let mut e = retone_setup_mid("chào", 2);
+    e.apply_config(&Config {
+        method: crate::config::MethodConfig::Vni,
+        retone_committed: RetoneMode::KeepPosition,
+        experimental_features: true,
+        ..Config::default()
+    });
+    e.set_method(Method::Vni);
+    assert_eq!(e.process_char('1'), vec![Action::Forward]);
+    assert_eq!(
+        e.set_surrounding("ch1ào".into(), 3),
+        vec![
+            Action::DeleteSurrounding { offset: -3, n: 5 },
+            Action::Commit("cháo".into()),
+            Action::ForwardLeft(2)
         ]
     );
 }
@@ -355,7 +350,6 @@ fn retone_same_key_inside_the_word_keeps_its_letter() {
     let mut e = retone_setup_mid("chào", 2);
     e.apply_config(&Config {
         retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: true,
         ..Config::default()
     });
@@ -595,7 +589,6 @@ fn retone_refuses_a_caret_at_the_start_of_a_word() {
     arrow.apply_config(&Config {
         mode: Mode::Preedit.into(),
         retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: true,
         ..Config::default()
     });
@@ -612,7 +605,6 @@ fn retone_refuses_a_caret_at_the_start_of_a_word() {
     click.apply_config(&Config {
         mode: Mode::Preedit.into(),
         retone_committed: RetoneMode::Mark,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         experimental_features: true,
         ..Config::default()
     });

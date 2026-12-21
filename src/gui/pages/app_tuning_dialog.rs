@@ -235,8 +235,9 @@ pub(crate) const GROUPS: &[Group] = &[
         key: "groups.tune.retone",
         title: "Sửa dấu từ đã gõ",
         experimental: false,
-        rows: &[Row::PickPair {
-            keys: ("retone_committed", "retone_scope"),
+        rows: &[Row::Pick {
+            key: "retone_committed",
+            text: "retone_committed",
             title: "Sửa dấu từ đã gõ",
             pairs: crate::gui::RETONE_CHOICES,
             values: crate::gui::RETONE_CHOICE_VALUES,

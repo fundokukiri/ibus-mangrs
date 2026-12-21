@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! The per-app dialog's Backspace choice and retone scope apply to the app.
+//! The per-app dialog's Backspace choice and retone choice apply to the app.
 //!
-//! The dialog stores these two dropdowns per app (`app_tuning.<pattern>`):
-//! the second half of "Xoá dấu bằng Backspace" (`backspace_tone_follow_style`)
-//! and the retone's range (`retone_scope`). Both reach the effective config
-//! but the engine's rule-override pass never copied them, so the app kept the
-//! global answer.
+//! The dialog stores these per app (`app_tuning.<pattern>`): the second half
+//! of "Xoá dấu bằng Backspace" (`backspace_tone_follow_style`) and the
+//! committed-word retone (`retone_committed`). Both reach the effective
+//! config but the engine's rule-override pass once missed them, so the app
+//! kept the global answer.
 //! Run: cargo test --lib harness_test::app_rule_tuning
 
 use super::*;
@@ -87,15 +87,12 @@ fn the_global_backspace_choice_still_takes_the_tone_key_back() {
     assert_eq!(app.screen(), "tiêng");
 }
 
-/// "Trong từ, giữ chỗ" for one app, chosen while the global row is off: the
-/// pair the dialog writes is both keys. A tone key typed inside a committed
-/// word must repair the whole word (the default scope only acts at the word
-/// end, where both entries give the same answer).
+/// The retone turned on for one app while the global answer is off: a tone
+/// key typed inside a committed word repairs the whole word for that app.
 #[test]
 fn a_rule_lets_the_retone_act_inside_the_word() {
     let tuning = crate::app_tuning::Tuning {
         retone_committed: Some(crate::config::RetoneMode::Mark),
-        retone_scope: Some(crate::config::RetoneScope::Anywhere),
         ..Default::default()
     };
     for mode in [
@@ -106,7 +103,6 @@ fn a_rule_lets_the_retone_act_inside_the_word() {
     ] {
         let mut cfg = rule_config(mode);
         cfg.retone_committed = crate::config::RetoneMode::Off;
-        cfg.retone_scope = crate::config::RetoneScope::WordEnd;
         cfg.app_tuning.insert("fooapp".into(), tuning.clone());
         let mut e = Engine::new(Method::Telex, mode);
         e.set_client(Some("gtk4-im:test".into()));

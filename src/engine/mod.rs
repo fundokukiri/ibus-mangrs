@@ -151,6 +151,10 @@ pub enum Action {
     /// the experimental retone's "caret to end of line", which only the
     /// protocol can move (nothing else can set a caret position).
     ForwardRight(u32),
+    /// Walk the caret `n` characters left through IBus `ForwardKeyEvent` —
+    /// the experimental retone's "keep position", returning from the end of
+    /// the rewritten word to the place the user typed.
+    ForwardLeft(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
@@ -455,9 +459,6 @@ pub struct Engine {
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
-    /// Where `retone` may act: the word's end only (the shipped default) or
-    /// inside the word too. Read per key; no effect while `retone` is off.
-    retone_scope: crate::config::RetoneScope,
     /// The caret move waiting for a tone key: when it happened. Only written
     /// while the feature is on.
     retone_armed_at: Option<Instant>,
@@ -842,7 +843,6 @@ impl Engine {
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
             retone: crate::config::RetoneMode::Off,
-            retone_scope: crate::config::RetoneScope::WordEnd,
             retone_armed_at: None,
             retone_armed_click: false,
             pending_retone: None,
@@ -1048,7 +1048,6 @@ impl Engine {
         self.suggest_words = config.suggest_words;
         self.suggest_language = config.suggest_language;
         self.retone = config.retone_committed;
-        self.retone_scope = config.retone_scope;
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -2053,7 +2052,6 @@ impl Engine {
         self.suggest_words = effective.suggest_words;
         self.suggest_language = effective.suggest_language;
         self.retone = effective.retone_committed;
-        self.retone_scope = effective.retone_scope;
         self.suggest_learn = self.suggest_words;
         if self.suggest_learn {
             let keep = self.picks.take();
@@ -2562,6 +2560,10 @@ impl Engine {
         // tracked (unikey convention: Backspace undoes the last raw key).
         if mode == Mode::Flow {
             let mut actions = self.backspace_per_key();
+            // Experimental retone: every Flow path that leaves the caret
+            // behind a committed word arms it, including the early plain
+            // pass-through returns inside `backspace_per_key`.
+            self.note_retone_after_backspace();
             // The erased word is still on screen and still served per key, so
             // the word-mode lock has to hold: the word end released it, and
             // everything downstream reads it — the pick's erase transport and

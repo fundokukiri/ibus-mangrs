@@ -111,7 +111,7 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
-    the_retone_row_carries_one_choice_for_the_pair();
+    the_retone_row_lists_the_four_choices();
     the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();

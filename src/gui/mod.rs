@@ -329,15 +329,15 @@ pub(crate) fn backspace_tone_value(choice: u32) -> (BackspaceToneConfig, bool) {
     };
     (model, follow)
 }
-/// The merged retone row's choices: a fix mode and its scope read as one
-/// answer, so one dropdown carries both. The scope means nothing while the
-/// fix is off, which is why "Tắt" has none.
+/// The retone row's choices: off, then where the caret lands after the word
+/// is repaired (at the word's end, at the line's end, or where it stood).
+/// Every active choice repairs a caret anywhere inside or at the end of the
+/// word, never at its start.
 pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
-    ("Cuối từ, giữ chỗ", "Word end, in place"),
-    ("Trong từ, giữ chỗ", "Inside too, in place"),
-    ("Cuối từ, về cuối", "Word end, line end"),
-    ("Trong từ, về cuối", "Inside, line end"),
+    ("Về cuối từ", "Word end"),
+    ("Về cuối dòng", "Line end"),
+    ("Giữ vị trí", "Keep position"),
 ];
 /// One heading of a picker list: the entries that belong together, under a
 /// title and a rule — the shape both the panel menu's add list and the
@@ -378,31 +378,14 @@ pub(crate) fn suggest_language_at(index: u32) -> crate::config::SuggestLanguageC
     }
 }
 
-/// The two config values behind each entry of `RETONE_CHOICES`.
-pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
-    ("off", "word_end"),
-    ("mark", "word_end"),
-    ("mark", "anywhere"),
-    ("mark_line_end", "word_end"),
-    ("mark_line_end", "anywhere"),
-];
-/// Two config keys, one dropdown: the stored pair maps back to its choice.
-pub(crate) fn retone_choice_index(
-    mode: crate::config::RetoneMode,
-    scope: crate::config::RetoneScope,
-) -> u32 {
-    let mode = match mode {
-        crate::config::RetoneMode::Off => "off",
-        crate::config::RetoneMode::Mark => "mark",
-        crate::config::RetoneMode::MarkLineEnd => "mark_line_end",
-    };
-    let scope = match scope {
-        crate::config::RetoneScope::WordEnd => "word_end",
-        crate::config::RetoneScope::Anywhere => "anywhere",
-    };
+/// The config value behind each entry of `RETONE_CHOICES`.
+pub(crate) const RETONE_CHOICE_VALUES: &[&str] = &["off", "mark", "mark_line_end", "keep_position"];
+/// The stored mode maps back to its combo choice.
+pub(crate) fn retone_choice_index(mode: crate::config::RetoneMode) -> u32 {
+    let key = mode.key();
     RETONE_CHOICE_VALUES
         .iter()
-        .position(|pair| *pair == (mode, scope))
+        .position(|value| *value == key)
         .unwrap_or(0) as u32
 }
 /// The nav-key behaviors while a preedit commit is pending, in
@@ -1010,7 +993,7 @@ impl Ui {
         self.flow_report_wait.set_active(config.flow_report_wait);
         self.forward_report_delete
             .set_active(config.forward_report_delete);
-        let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
+        let retone_choice = retone_choice_index(config.retone_committed);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
             .set_subtitle(&crate::gui::pages::tune::retone_line(retone_choice));
@@ -1201,17 +1184,13 @@ impl Ui {
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
         config.forward_report_delete = self.forward_report_delete.is_active();
-        let (mode, scope) = RETONE_CHOICE_VALUES
+        let mode = RETONE_CHOICE_VALUES
             [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
         config.retone_committed = match mode {
             "mark" => RetoneMode::Mark,
             "mark_line_end" => RetoneMode::MarkLineEnd,
+            "keep_position" => RetoneMode::KeepPosition,
             _ => RetoneMode::Off,
-        };
-        config.retone_scope = if scope == "anywhere" {
-            crate::config::RetoneScope::Anywhere
-        } else {
-            crate::config::RetoneScope::WordEnd
         };
         config.suggest_words = self.suggest_words.is_active();
         config.suggest_language = suggest_language_at(self.suggest_language.selected());

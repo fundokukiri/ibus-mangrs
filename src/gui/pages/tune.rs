@@ -11,11 +11,19 @@ use super::*;
 /// language. The index is the dropdown's order (`RETONE_CHOICES`).
 pub(crate) fn retone_line(choice: u32) -> String {
     let (key, vi) = match choice {
-        1 => ("rows.retone_committed.sub.mark_end", "sửa, ở cuối từ"),
-        2 => ("rows.retone_committed.sub.mark_any", "sửa trong từ"),
-        3 => ("rows.retone_committed.sub.line_end", "sửa, về cuối dòng"),
-        4 => ("rows.retone_committed.sub.line_any", "trong từ, về cuối"),
-        _ => ("rows.retone_committed.sub.off", "gõ như bình thường"),
+        1 => (
+            "rows.retone_committed.sub.word_end",
+            "Sửa, con trỏ về cuối từ",
+        ),
+        2 => (
+            "rows.retone_committed.sub.line_end",
+            "Sửa, con trỏ về cuối dòng",
+        ),
+        3 => (
+            "rows.retone_committed.sub.keep_position",
+            "Sửa, con trỏ giữ nguyên vị trí",
+        ),
+        _ => ("rows.retone_committed.sub.off", "Không sửa"),
     };
     t(key, vi)
 }

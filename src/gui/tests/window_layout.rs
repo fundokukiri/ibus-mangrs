@@ -24,7 +24,6 @@ pub(super) fn refresh_round_trips_every_widget() {
         enabled: false,
         method: MethodConfig::Vni,
         mode: ModeConfig::ForwardBackspace,
-        retone_scope: crate::config::RetoneScope::Anywhere,
         charset: CharsetConfig::Tcvn3,
         modern_tone_style: false,
         free_tone_marking: true,
