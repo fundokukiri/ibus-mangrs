@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thêm
+
+- **Phím tắt mở tùy chỉnh riêng cho ứng dụng:** thêm phím tắt mặc định mới, để trống
+  sẵn trên trang Phím tắt; gán tổ hợp để mở bảng tùy chỉnh của ứng dụng đang dùng.
+
 ### Thay đổi
 
 - **Gọn lại "Sửa dấu từ đã gõ" còn bốn lựa chọn và thêm Giữ vị trí:** thay năm mục

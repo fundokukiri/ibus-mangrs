@@ -59,6 +59,7 @@ pub(super) fn refresh_round_trips_every_widget() {
         cycle_mode_hotkey: "Control+Alt+v".into(),
         enabled_hotkey: "Control+Alt+space".into(),
         app_rule_hotkey: String::new(),
+        app_tuning_hotkey: "Control+Alt+n".into(),
         emoji_hotkey: "Control+Alt+e".into(),
         emoji_enabled: true,
         hide_underline: true,

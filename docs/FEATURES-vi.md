@@ -128,7 +128,7 @@ Chrome và Firefox trên GNOME Wayland chỉ hiện với IBus như một ứng 
 
 ### Phím tắt
 
-Cả bốn phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, bảng emoji) mặc định chưa gán phím. Đặt trên trang *Phím tắt*. Ngoài ra **13 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
+Các phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, mở tùy chỉnh riêng cho ứng dụng đang dùng, bảng emoji) đặt trên trang *Phím tắt*; phím mở tùy chỉnh riêng mặc định để trống. Ngoài ra **13 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
 
 ### Menu trên panel và cửa sổ cài đặt
 

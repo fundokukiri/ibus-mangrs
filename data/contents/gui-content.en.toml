@@ -198,6 +198,10 @@ subtitle = "Assign a combo to toggle Vietnamese"
 title = "Per-app rule shortcut"
 subtitle = "Opens the mode menu at your caret"
 
+[rows.hotkey_app_tuning]
+title = "Per-app tuning shortcut"
+subtitle = "Opens the focused app's tuning window"
+
 [rows.hide_underline]
 title = "Hide underline"
 subtitle = "No underline on the word being typed"
@@ -816,6 +820,7 @@ flow_backspace_retrack = "Erase one letter of a finished word and type a new mar
 flow_backspace_restore = "A new mark key removes the tone, Backspace brings it back. The number is the wait before the word is drawn again, default 1."
 nav_key_while_preedit = "With a word still underlined, the arrow key moves the caret right away. If text lands in the wrong place, choose Swallow so the first press only commits the word."
 hotkey_app_rule = "Opens the mode picker right at the caret. Assign the combo on the Shortcuts page."
+hotkey_app_tuning = "Opens the tuning window for the focused app. Assign the combo on the Shortcuts page."
 show_toasts = "Small bubbles on add, delete, export, import or extension install. Off stays silent, errors still show a dialog."
 learn_clear = "Only the suggestions you pick are recorded, never the keys you type. Erasing makes the engine learn from zero."
 backspace_tone = "This row picks how one Backspace edits the mark of the word being typed. The six entries are six ways to handle the mark. The line below the row shows an example of the entry you picked. Default: Delete and restore the mark."

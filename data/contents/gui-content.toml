@@ -200,6 +200,10 @@ subtitle = "Gán tổ hợp để bật hoặc tắt tiếng Việt"
 title = "Phím tắt chọn luật theo ứng dụng"
 subtitle = "Mở menu chế độ ngay ở vị trí con trỏ"
 
+[rows.hotkey_app_tuning]
+title = "Phím tắt mở tùy chỉnh riêng cho ứng dụng"
+subtitle = "Mở tùy chỉnh của ứng dụng đang dùng"
+
 [rows.hide_underline]
 title = "Ẩn gạch chân"
 subtitle = "Chữ đang gõ sẽ không có gạch chân"
@@ -819,6 +823,7 @@ flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ
 flow_backspace_restore = "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi vẽ lại từ, mặc định 1."
 nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên di chuyển con trỏ ngay. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ chốt từ."
 hotkey_app_rule = "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt."
+hotkey_app_tuning = "Mở bảng tùy chỉnh riêng cho ứng dụng đang dùng. Gán tổ hợp ở trang Phím tắt."
 show_toasts = "Thông báo ngắn khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại."
 learn_clear = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Xoá xong bộ gõ học lại từ đầu."
 backspace_tone = "Mục này chọn cách một phím Backspace sửa dấu của từ đang gõ. Sáu mục là sáu cách xử lý dấu; dòng mô tả bên dưới hiện ví dụ của mục đang chọn. Mặc định: Xoá & hoàn dấu."

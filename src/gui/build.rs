@@ -90,6 +90,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Phím tắt chọn luật theo ứng dụng",
     ));
     let app_rule_hotkey_value = Rc::new(RefCell::new(String::new()));
+    let app_tuning_hotkey_display = ShortcutDisplay::new(&t(
+        "rows.hotkey_app_tuning.title",
+        "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+    ));
+    let app_tuning_hotkey_value = Rc::new(RefCell::new(String::new()));
     let modern = switch_row(
         &t("rows.modern.title", "Kiểu dấu mới"),
         &t(
@@ -725,6 +730,8 @@ pub(super) fn widgets() -> Rc<Ui> {
         enabled_hotkey_value,
         app_rule_hotkey_display,
         app_rule_hotkey_value,
+        app_tuning_hotkey_display,
+        app_tuning_hotkey_value,
         modern,
         free,
         auto_correct,

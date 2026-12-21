@@ -160,6 +160,8 @@ pub struct Config {
     /// Hotkey opening the per-app rule picker. Reserved — the picker
     /// window is a later round; empty = unassigned.
     pub app_rule_hotkey: String,
+    /// Hotkey opening the focused app's tuning window. Empty = unassigned.
+    pub app_tuning_hotkey: String,
     /// Hotkey opening the emoji picker. Reserved the same way; empty =
     /// unassigned.
     pub emoji_hotkey: String,
@@ -290,7 +292,7 @@ pub struct Config {
         skip_serializing_if = "crate::app_tuning::AppTuning::is_empty"
     )]
     pub app_tuning: crate::app_tuning::AppTuning,
-    /// Shortcuts the user assigned beyond the four built-in hotkeys (those
+    /// Shortcuts the user assigned beyond the five built-in hotkeys (those
     /// are the defaults). Unknown actions or unusable specs are skipped
     /// when the engine builds its shortcut registry.
     pub custom_hotkeys: Vec<CustomHotkey>,
@@ -1208,6 +1210,7 @@ impl Default for Config {
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),
             app_rule_hotkey: "Shift+~".into(),
+            app_tuning_hotkey: String::new(),
             emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
             hide_underline: false,
@@ -1567,6 +1570,7 @@ mod tests {
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
         assert!(c.enabled_hotkey.is_empty());
+        assert!(c.app_tuning_hotkey.is_empty());
     }
 
     #[test]
@@ -2699,7 +2703,7 @@ children = ["preedit", "flow"]
         // unknown key — which resurrected a block the user had switched off.
         let existing = "enabled = true\n\n[app_tuning.\"chrome\"]\npost_delay_ms = 5000\n";
         let text = merge(existing, &Config::default()).unwrap();
-        assert!(!text.contains("app_tuning"), "{text}");
+        assert!(!text.contains("[app_tuning"), "{text}");
         // A block that still has keys overwrites the old one as before.
         let mut c = Config::default();
         c.app_tuning.insert(
@@ -2717,6 +2721,6 @@ children = ["preedit", "flow"]
     #[test]
     fn an_untuned_config_writes_no_app_tuning_table() {
         let text = toml::to_string(&Config::default()).unwrap();
-        assert!(!text.contains("app_tuning"), "{text}");
+        assert!(!text.contains("[app_tuning"), "{text}");
     }
 }

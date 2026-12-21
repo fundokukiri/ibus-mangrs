@@ -134,11 +134,11 @@ Chrome and Firefox on GNOME Wayland reach IBus only as an unnamed relay: matchin
 
 ### Shortcuts
 
-All four built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, emoji
-picker) ship unassigned. Set them on the _Shortcuts_ page. Beyond them, **13 functions** are
-assignable: input method switching, charset cycling, opening the settings window on a chosen page,
-and the text switches (--, double space, auto-capitalize, ...). Super+Space is GNOME's input-source
-switcher, not a MăngRS shortcut.
+Built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, focused app's
+tuning window, emoji picker) are set on the _Shortcuts_ page; the per-app tuning slot ships
+unassigned. Beyond them, **13 functions** are assignable: input method switching, charset cycling,
+opening the settings window on a chosen page, and the text switches (--, double space,
+auto-capitalize, ...). Super+Space is GNOME's input-source switcher, not a MăngRS shortcut.
 
 ### Panel menu and settings window
 

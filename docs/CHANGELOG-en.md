@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Added
+
+- **Shortcut for the focused app's tuning window:** a new built-in slot on the
+  Shortcuts page, unassigned by default; assign a combo to open that app's tuning window.
+
 ### Changed
 
 - **Retone shrinks to four choices and gains Keep position:** the five old items

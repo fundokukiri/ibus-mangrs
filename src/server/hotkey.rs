@@ -20,6 +20,8 @@ pub(super) enum HotkeyAction {
     CycleMethod,
     /// Open the per-app rule picker for the focused application.
     AppRulePicker,
+    /// Open the focused application's tuning window.
+    AppTuning,
     /// Open the emoji picker window (`-emoji`).
     OpenEmoji,
     /// Flip one quick toggle, by the panel registry's key.
@@ -47,10 +49,15 @@ pub(super) fn hotkey_registry(config: &Config) -> Vec<HotkeyBinding> {
     {
         out.push((mods, key, HotkeyAction::AppRulePicker));
     }
+    if let Some((mods, key)) =
+        parse_hotkey(&config.app_tuning_hotkey).filter(|(mods, _)| *mods != 0)
+    {
+        out.push((mods, key, HotkeyAction::AppTuning));
+    }
     if let Some((mods, key)) = parse_hotkey(&config.emoji_hotkey).filter(|(mods, _)| *mods != 0) {
         out.push((mods, key, HotkeyAction::OpenEmoji));
     }
-    // The user's own shortcuts, after the four built-ins: the same parse,
+    // The user's own shortcuts, after the five built-ins: the same parse,
     // the action key picked from the fixed table (quick toggles reuse the
     // panel registry's keys). Unknown actions or unusable specs register
     // nothing; a spec colliding with an earlier entry loses (the first
@@ -206,6 +213,7 @@ impl EngineHandler {
             HotkeyAction::CycleCharset => self.cycle_charset(out),
             HotkeyAction::CycleMethod => self.cycle_method(out),
             HotkeyAction::AppRulePicker => self.open_app_rule_picker(out),
+            HotkeyAction::AppTuning => self.open_app_tuning(out),
             HotkeyAction::OpenEmoji => self.open_emoji_picker(out),
             HotkeyAction::QuickToggle(key) => self.quick_toggle_key(key, out),
             HotkeyAction::OpenSettings(page) => prop::open_settings(page),

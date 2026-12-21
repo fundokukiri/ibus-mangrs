@@ -173,17 +173,10 @@ fn rule_target(engine: &Engine) -> Option<String> {
 pub(super) const PICKER_EXT_TIMEOUT_MS: i32 = 800;
 
 impl EngineHandler {
-    /// Open the picker for the focused application. The target is the same
-    /// string the rules will match against: the focus extension/xprop name
-    /// (`wayland:<class>`, prefix stripped here) or the client's prgname.
-    pub(super) fn open_app_rule_picker(&mut self, out: &mut Vec<Message>) {
-        // Second press of the hotkey while the menu is up closes it — the
-        // combo is a toggle, like bamboo's.
-        if self.picker.take().is_some() {
-            out.push(signal("HideLookupTable"));
-            out.push(signal("HideAuxiliaryText"));
-            return;
-        }
+    /// Resolve the focused app target for a hotkey action, retrying the
+    /// focus extension with the longer hotkey timeout when the focus path
+    /// did not get an answer.
+    fn resolve_hotkey_target(&mut self) -> (Option<String>, bool) {
         let (mut target, mut extension_answered) = {
             let engine = lock_engine(&self.engine);
             (rule_target(&engine), engine.extension_answered())
@@ -216,6 +209,45 @@ impl EngineHandler {
                 debug_log::log("ext ok=0 why=timeout");
             }
         }
+        (target, extension_answered)
+    }
+
+    /// Open the tuning window for the focused application. Unlike the rule
+    /// picker there is no global fallback: a window that cannot name the app
+    /// has no per-app table to show, so the hotkey does nothing.
+    pub(super) fn open_app_tuning(&mut self, out: &mut Vec<Message>) {
+        self.close_picker(out);
+        let (target, extension_answered) = self.resolve_hotkey_target();
+        if target.is_none() && !extension_answered {
+            debug_log::log("ext hotkey=tuning why=no_app");
+            return;
+        }
+        let target = target
+            .filter(|target| !target.is_empty())
+            .unwrap_or_else(|| {
+                debug_log::log("ext hotkey=tuning target=none rule=none");
+                crate::config::UNNAMED_PATTERN.to_string()
+            });
+        {
+            let mut engine = lock_engine(&self.engine);
+            let actions = engine.end_word_for_picker();
+            emit(&mut engine, &self.injection, &actions, out);
+        }
+        self.open_tuning_for_target(Some(&target));
+    }
+
+    /// Open the picker for the focused application. The target is the same
+    /// string the rules will match against: the focus extension/xprop name
+    /// (`wayland:<class>`, prefix stripped here) or the client's prgname.
+    pub(super) fn open_app_rule_picker(&mut self, out: &mut Vec<Message>) {
+        // Second press of the hotkey while the menu is up closes it — the
+        // combo is a toggle, like bamboo's.
+        if self.picker.take().is_some() {
+            out.push(signal("HideLookupTable"));
+            out.push(signal("HideAuxiliaryText"));
+            return;
+        }
+        let (target, extension_answered) = self.resolve_hotkey_target();
         // Nothing names this app and there is no extension to ask. The menu
         // still opens, on the global mode: a rule written against an app nobody
         // can name would land on the wrong one.
@@ -420,29 +452,37 @@ impl EngineHandler {
     /// consumes (it is single-instance, so a second launch would lose its
     /// arguments); the global scope just asks for the tuning page.
     fn open_tuning_window(&self, state: &PickerState) {
-        let global = state.is_global();
-        if !global && crate::config::request_app_tuning(&state.target).is_err() {
-            debug_log::log("ext picker ok=0 why=tuning_request");
+        self.open_tuning_for_target((!state.is_global()).then_some(state.target.as_str()));
+    }
+
+    fn open_tuning_for_target(&self, target: Option<&str>) {
+        if let Some(target) = target {
+            if crate::config::request_app_tuning(target).is_err() {
+                debug_log::log("ext picker ok=0 why=tuning_request");
+            }
         }
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
         let mut cmd = std::process::Command::new(exe);
         cmd.arg("-gui");
-        if global {
-            // No rule to name, and no per-app dialog to show: the whole table
-            // is the only global editor, so this one opens the window.
-            cmd.arg("--page=tune");
-        } else {
-            // Show the popup and nothing else — the settings window stays shut.
-            cmd.arg("--tuning-window");
+        match target {
+            Some(_) => {
+                // Show the popup and nothing else — the settings window stays shut.
+                cmd.arg("--tuning-window");
+            }
+            None => {
+                // No rule to name, and no per-app dialog to show: the whole table
+                // is the only global editor, so this one opens the window.
+                cmd.arg("--page=tune");
+            }
         }
         if cmd.spawn().is_err() {
             debug_log::log("ext picker ok=0 why=gui_spawn");
         }
         debug_log::log(&format!(
             "ext picker verbose=tuning scope={}",
-            if global { "global" } else { "app" }
+            if target.is_some() { "app" } else { "global" }
         ));
     }
 

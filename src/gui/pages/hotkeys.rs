@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! Page "Phím tắt": the four built-in shortcuts as activatable rows, the
+//! Page "Phím tắt": the five built-in shortcuts as activatable rows, the
 //! user's own shortcuts above an add row, and the mode-cycle order as an
 //! expander. Capture happens in the shared dialog (`gui/hotkey.rs`); the
 //! rows only open it. The page hosts its own ToastOverlay for the delete
@@ -36,6 +36,13 @@ impl Ui {
                 t(
                     "rows.hotkey_app_rule.title",
                     "Phím tắt chọn luật theo ứng dụng",
+                ),
+            ),
+            (
+                self.app_tuning_hotkey_value.borrow().clone(),
+                t(
+                    "rows.hotkey_app_tuning.title",
+                    "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
                 ),
             ),
             (
@@ -366,7 +373,7 @@ fn open_add_dialog(ui: &Rc<Ui>, parent: &impl IsA<gtk4::Widget>) {
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let page = adw::PreferencesPage::new();
 
-    // The four built-ins: whole-row activation replaces the old pencil.
+    // The five built-ins: whole-row activation replaces the old pencil.
     let group = adw::PreferencesGroup::builder()
         .title(t("groups.hotkeys.keys.title", "Phím tắt mặc định"))
         .description(t(
@@ -409,6 +416,23 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         )),
         &ui.app_rule_hotkey_value,
         ui.app_rule_hotkey_display.clone(),
+    ));
+    group.add(&default_row(
+        ui,
+        &t(
+            "rows.hotkey_app_tuning.title",
+            "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+        ),
+        &t(
+            "rows.hotkey_app_tuning.subtitle",
+            "Mở tùy chỉnh của ứng dụng đang dùng",
+        ),
+        Some((
+            "tips.hotkey_app_tuning",
+            "Mở bảng tùy chỉnh riêng cho ứng dụng đang dùng. Gán tổ hợp ở trang Phím tắt.",
+        )),
+        &ui.app_tuning_hotkey_value,
+        ui.app_tuning_hotkey_display.clone(),
     ));
     group.add(&default_row(
         ui,

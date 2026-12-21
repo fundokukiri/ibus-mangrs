@@ -539,6 +539,8 @@ struct Ui {
     enabled_hotkey_value: Rc<RefCell<String>>,
     app_rule_hotkey_display: ShortcutDisplay,
     app_rule_hotkey_value: Rc<RefCell<String>>,
+    app_tuning_hotkey_display: ShortcutDisplay,
+    app_tuning_hotkey_value: Rc<RefCell<String>>,
     modern: adw::SwitchRow,
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
@@ -955,6 +957,9 @@ impl Ui {
         self.enabled_hotkey_display.render(&config.enabled_hotkey);
         *self.app_rule_hotkey_value.borrow_mut() = config.app_rule_hotkey.clone();
         self.app_rule_hotkey_display.render(&config.app_rule_hotkey);
+        *self.app_tuning_hotkey_value.borrow_mut() = config.app_tuning_hotkey.clone();
+        self.app_tuning_hotkey_display
+            .render(&config.app_tuning_hotkey);
         self.modern.set_active(config.modern_tone_style);
         self.free.set_active(config.free_tone_marking);
         self.auto_correct.set_active(config.auto_correct);
@@ -1133,6 +1138,7 @@ impl Ui {
         config.cycle_mode_hotkey = self.hotkey_value.borrow().clone();
         config.enabled_hotkey = self.enabled_hotkey_value.borrow().clone();
         config.app_rule_hotkey = self.app_rule_hotkey_value.borrow().clone();
+        config.app_tuning_hotkey = self.app_tuning_hotkey_value.borrow().clone();
         config.debug_log = self.debug_log.is_active();
         let (debug_text, debug_keys) = *self.debug_tiers.borrow();
         config.debug_log_text = debug_text;
