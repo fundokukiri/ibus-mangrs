@@ -2,20 +2,20 @@
 // Copyright (C) 2026 Fundoku
 //! Experimental (`retone_committed`): a tone key typed at the end of a word
 //! that is already committed repairs that word's mark instead of starting a
-//! new word. The caret has to be moved there first — an arrow key or a click —
-//! so plain typing after a word lands exactly as it always did.
+//! new word. The caret has to be put there first — an arrow key, a click or a
+//! Backspace — so plain typing after a word lands exactly as it always did.
 
 use super::*;
 
 impl Engine {
-    /// The caret moved through the application's text (an arrow key, or the
-    /// client's `Reset`, which GTK fires on a click). Only the next tone key
-    /// may start a retone, only if the client reports the caret afterwards,
-    /// and only while the feature is on — with it off this writes nothing.
+    /// The caret was put at a word's end with an arrow key (the client's
+    /// report after the key decides where it sits) or with `note_caret_click`.
+    /// Only the next tone key may start a retone, only if the client reports
+    /// the caret afterwards, and only while the feature is on — with it off
+    /// this writes nothing.
     pub fn note_caret_move(&mut self) {
         if self.retone.is_on() {
             self.retone_armed_at = Some(Instant::now());
-            self.retone_armed_cursor = self.surrounding.as_ref().map(|(_, cursor)| *cursor);
             self.retone_armed_click = false;
         }
     }
@@ -28,9 +28,6 @@ impl Engine {
     pub(super) fn note_retone_after_backspace(&mut self) {
         if self.retone.is_on() && !self.wrapper.has_composition() {
             self.retone_armed_at = Some(Instant::now());
-            // The report the caret is read from arrives after the key lands,
-            // so the pre-delete cursor is only the "it moved" baseline.
-            self.retone_armed_cursor = self.surrounding.as_ref().map(|(_, cursor)| *cursor);
             self.retone_armed_click = false;
         }
     }
@@ -41,7 +38,6 @@ impl Engine {
     pub(super) fn note_caret_click(&mut self) {
         if self.retone.is_on() {
             self.retone_armed_at = Some(Instant::now());
-            self.retone_armed_cursor = None;
             self.retone_armed_click = true;
         }
     }
@@ -113,7 +109,6 @@ impl Engine {
         // One key may start a retone; a second tone key keeps the chain alive
         // (below), any other key ends it.
         let armed_at = self.retone_armed_at.take();
-        let armed_cursor = self.retone_armed_cursor.take();
         let click = std::mem::take(&mut self.retone_armed_click);
         armed_at?;
         if !click && self.surrounding.is_none() {
@@ -123,15 +118,12 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_report ok=0");
             return None;
         }
-        // An arrow key's report describes the caret it moved to, so the move
-        // must be real (a click where the caret already sat is the user about
-        // to type something else) and a word we could repair must be there. A
-        // click's report is stale, so both checks are skipped for it.
-        if !click {
-            let cursor = self.surrounding.as_ref()?.1;
-            if armed_cursor == Some(cursor) {
-                return None;
-            }
+        // An arrow key's report is truthful, so a word we can repair must be
+        // at the caret; the caret may stand still at the word's end (`chao` +
+        // Right + `s` -> `cháo`) and still counts as putting it there. A
+        // click's report is stale, so that check is skipped for it.
+        if !click && self.word_at_caret().is_none() {
+            return None;
         }
         // The caret's place decides for the shipped scope: a key typed
         // inside the word is an edit, not a repair. A click's report is
@@ -287,9 +279,8 @@ impl Engine {
         }
         self.last_committed_word = Some(landed.clone());
         // Another tone key fixes the mark again, as it does inside a word: the
-        // report behind this rewrite is its evidence, so no cursor to compare.
+        // report behind this rewrite is its evidence.
         self.retone_armed_at = Some(Instant::now());
-        self.retone_armed_cursor = None;
         let mode = self.key_mode();
         let caret = at as i32 + 1;
         let offset = start as i32 - caret;

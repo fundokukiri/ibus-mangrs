@@ -433,9 +433,9 @@ starting a new word. Every rule below protects text already on screen:
 - Nothing before the key may be compared. A click's report can carry the caret from before the
   click, and an application's report window can change between reports, so full-text diffing
   refuses valid clicks and the caret index in a pre-key report means nothing.
-- An arm from a click (Reset) skips both report-reading checks (a word at the caret, the caret
-  having moved). An arrow key's report is truthful, so it keeps those checks, which also stops a
-  click where the caret already stood from retoning after the next new word starts.
+- An arm from a click (Reset) skips the word-at-caret check. An arrow key's report is truthful,
+  so it requires a word at the caret; the caret may stand still at the word's end (`chao` + Right
+  + `s` -> `cháo`) and still counts as putting it there.
 - Any editing key, Reset, focus change or another character drops the arm and the pending key; an
   arm that outlived Enter would let the first letter of the next word through as plain text.
 - Inside a word the letters after the caret belong to it, so the delete starts before the caret

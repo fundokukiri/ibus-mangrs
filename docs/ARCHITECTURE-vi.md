@@ -425,9 +425,9 @@ có trên màn hình:
 - Không được so phần chữ trước phím. Báo cáo của một cú nhấp có thể mang con trỏ từ trước cú nhấp,
   và cửa sổ báo cáo của ứng dụng có thể đổi giữa hai lần báo, nên so cả văn bản từ chối cú nhấp hợp
   lệ và chỉ số con trỏ trong báo cáo trước phím không có nghĩa.
-- Một lần nạp từ cú nhấp (Reset) bỏ qua cả hai phép kiểm tra báo cáo (có từ tại con trỏ, con trỏ
-  đã di chuyển). Báo cáo của phím mũi tên đúng, nên nó giữ hai phép kiểm tra đó, và điều này cũng
-  chặn việc nhấp đúng chỗ con trỏ đang đứng rồi gõ phím đầu của từ mới lại sửa dấu từ cũ.
+- Một lần nạp từ cú nhấp (Reset) bỏ qua phép kiểm tra có từ tại con trỏ. Báo cáo của phím mũi
+  tên đúng, nên nó vẫn đòi có một từ tại con trỏ; con trỏ có thể đứng yên ở cuối từ (`chao` +
+  → + `s` -> `cháo`) mà vẫn tính là đã đặt tới đó.
 - Mọi phím chỉnh sửa, Reset, đổi focus hay ký tự khác đều bỏ lần nạp và phím đang chờ; một lần nạp
   sống sót qua Enter sẽ để ký tự đầu của từ sau đi qua thành chữ thường.
 - Trong một từ, các chữ sau con trỏ thuộc về từ đó, nên lệnh xoá bắt đầu trước con trỏ

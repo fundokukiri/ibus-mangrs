@@ -463,14 +463,19 @@ fn retone_repairs_a_second_click_that_reports_nothing() {
 }
 
 #[test]
-fn retone_needs_the_caret_to_actually_move() {
-    // A click where the caret already stands is the user about to type a new
-    // word, not to fix the one behind it (`bạn` + `s` became `bán` live).
+fn retone_arms_on_an_arrow_at_the_word_end_without_moving() {
+    // Pressing Right at the end of a word still puts the caret behind it for
+    // the feature: the tone key repairs the word even though the cursor index
+    // did not change.
     let mut e = retone_setup("chào", Mode::Preedit, true, false);
     e.set_surrounding("chào".into(), 4);
     e.note_caret_move();
     e.set_surrounding("chào".into(), 4);
-    assert!(!e.process_char('s').contains(&Action::Forward));
+    assert_eq!(e.process_char('s'), vec![Action::Forward]);
+    assert_eq!(
+        land_key(&mut e, "chào", 's'),
+        vec![Action::DeleteBefore(5), Action::Commit("cháo".into())]
+    );
 }
 
 #[test]

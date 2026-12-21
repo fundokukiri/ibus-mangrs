@@ -22,6 +22,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Sửa dấu từ đã gõ sau phím mũi tên ở cuối từ hoạt động ở mọi chế độ:** bật
+  "Sửa dấu từ đã gõ", gõ `chao`, bấm mũi tên phải ở cuối dòng rồi `s` giờ ra `cháo`
+  ở cả Preedit, Surrounding, Flow và Forward Backspace, thay vì ba chế độ kia ra `chaos`.
 - **Âm đầu mở rộng không ghép từ có chữ số:** với Microsoft layout và bật "Cả z,
   p, f, j & w", gõ `ja)8` hay `fa)8` giờ giữ phím thô ở cả Preedit như các chế
   độ khác, thay vì Preedit ghép thành `jaĐ8` / `faĐ8`.

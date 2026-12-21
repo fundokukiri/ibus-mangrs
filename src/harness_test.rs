@@ -505,7 +505,7 @@ impl App {
                     }
                     _ => {}
                 }
-                if matches!(key, Key::Left | Key::Right | Key::Home | Key::Delete) {
+                if matches!(key, Key::Left | Key::Right | Key::Home) {
                     self.e.note_caret_move();
                 }
             }
@@ -1775,4 +1775,5 @@ mod ms_layout_abbrev_override;
 mod ms_layout_digit_types_a_letter;
 mod reopen_word_after_backspace;
 mod restored_word_word_end;
+mod retone_after_edit_key;
 mod whole_char_backspace;

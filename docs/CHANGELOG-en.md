@@ -25,6 +25,10 @@ sections are never edited.
 
 ### Fixed
 
+- **Fixing a mark after an arrow at the end of a word works in every mode:** with
+  "Fix a typed word's mark" on, `chao`, Right at the line end, then `s` now gives
+  `cháo` in Preedit, Surrounding, Flow and Forward Backspace, instead of `chaos` in
+  the other three.
 - **Extended onsets no longer compose a word carrying digits:** with Microsoft
   layout and "All z, p, f, j & w" on, `ja)8` and `fa)8` now keep their raw keys
   in Preedit as in the other modes, instead of composing `jaĐ8` / `faĐ8`.

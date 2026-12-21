@@ -458,10 +458,9 @@ pub struct Engine {
     /// Where `retone` may act: the word's end only (the shipped default) or
     /// inside the word too. Read per key; no effect while `retone` is off.
     retone_scope: crate::config::RetoneScope,
-    /// The caret move waiting for a tone key: when it happened, and the caret
-    /// the engine believed then. Both only written while the feature is on.
+    /// The caret move waiting for a tone key: when it happened. Only written
+    /// while the feature is on.
     retone_armed_at: Option<Instant>,
-    retone_armed_cursor: Option<u32>,
     /// The arm came from a click. A click's report still carries the caret
     /// from before the click (measured live), so the two pre-checks that read
     /// it mean nothing there: only the report after the key decides.
@@ -844,7 +843,6 @@ impl Engine {
             retone: crate::config::RetoneMode::Off,
             retone_scope: crate::config::RetoneScope::WordEnd,
             retone_armed_at: None,
-            retone_armed_cursor: None,
             retone_armed_click: false,
             pending_retone: None,
             delete_dropped: false,
@@ -2949,7 +2947,6 @@ impl Engine {
         self.pending_retone = None;
         if self.retone.is_on() {
             self.retone_armed_at = None;
-            self.retone_armed_cursor = None;
             self.retone_armed_click = false;
         }
         self.prev_committed_word = None;
