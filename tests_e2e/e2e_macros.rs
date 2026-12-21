@@ -68,9 +68,11 @@ fn forwarded_macro(s: &mut common::Sess) {
         buf, "Tôi tên là Tùng ",
         "the deletes must erase the raw key before the expansion lands: {sigs:?}"
     );
+    // The last key lands the shorthand by replacing it, so it is not
+    // forwarded as a commit of its own before the expansion.
     assert_eq!(
         commits(&sigs),
-        ["t", "t", "l", "t", "Tôi tên là Tùng"],
+        ["t", "t", "l", "Tôi tên là Tùng"],
         "{sigs:?}"
     );
 }
