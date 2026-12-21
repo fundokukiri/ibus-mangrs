@@ -232,8 +232,7 @@ Unsure whether it is a bug, or want to discuss a proposal first:
   algorithm, [MIT](https://github.com/bamboo-vi/bamboo-core?tab=MIT-1-ov-file).
 - [**bamboo-core (Go)**](https://github.com/BambooEngine/bamboo-core): Copyright (C) 2018 Luong
   Thanh Lam, [MIT](https://github.com/BambooEngine/bamboo-core?tab=MIT-1-ov-file).
-- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus): Copyright (C) 2025 Võ Ngô
-  Hoàng Thành, 2026 Nguyễn Hoàng Kỳ,
+- [**fcitx5-lotus**](https://github.com/LotusInputMethod/fcitx5-lotus): Copyright (C) 2025 Vo Ngo Hoang Thanh, 2026 Nguyen Hoang Ky,
   [GPL-3.0](https://github.com/LotusInputMethod/fcitx5-lotus?tab=GPL-3.0-1-ov-file).
 
 ## License
