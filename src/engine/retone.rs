@@ -254,7 +254,14 @@ impl Engine {
         debug_log::log(&format!("buf retone len={n} mode=confirmed"));
         let after = end - (at + 1);
         let keep = self.retone == crate::config::RetoneMode::KeepPosition;
-        self.tail = if keep {
+        let mode = self.key_mode();
+        // Flow holds the word only in the application here: the wrapper has
+        // no raw keys for it, so leaving `tail` non-empty made the next
+        // Backspace rebuild a live composition from the screen and the key
+        // after that auto-restore its derived raw keys (`chasq` for `cháq`).
+        self.tail = if mode == Mode::Flow {
+            String::new()
+        } else if keep {
             // The ForwardLeft presses leave the caret inside the word, so the
             // text the engine believes sits before the caret is only that
             // prefix; the whole word would make the next Backspace or repair
@@ -273,7 +280,6 @@ impl Engine {
         // Another tone key fixes the mark again, as it does inside a word: the
         // report behind this rewrite is its evidence.
         self.retone_armed_at = Some(Instant::now());
-        let mode = self.key_mode();
         let caret = at as i32 + 1;
         let offset = start as i32 - caret;
         // The key inside the word leaves letters behind the caret, so the
