@@ -1002,7 +1002,11 @@ impl Engine {
         // later one replaced still do not belong in the text.
         let keys = self.wrapper.restore_raw();
         if word == raw && keys != raw {
-            self.preedit_shows_keys = false;
+            // The preedit shows the keys, not bamboo's raw output (`ifxj}`
+            // shows `ij}`): a Backspace must shorten those shown keys, not
+            // commit the full raw output and eat one char of it.
+            self.wrapper.note_screen_raw();
+            self.preedit_shows_keys = true;
             return keys;
         }
         let valid = self.wrapper.is_valid();

@@ -22,6 +22,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Backspace sau từ hiện phím thô trong Gạch chân xoá đúng chữ đang thấy:** với
+  Telex W và "[ ] thành ơ ư" bật, gõ `ifxj}` rồi Backspace giờ ra `ij` ở mọi chế độ
+  thay vì Gạch chân ra `ifxj`.
 - **Dấu ngoặc sau khi Backspace mở lại từ không còn khác ở Gạch chân:** với
   "[ ] thành ơ ư" bật, gõ `e][`, Backspace, `]` giờ ra `e]]` ở mọi chế độ thay vì
   Gạch chân ra `e]ư`.

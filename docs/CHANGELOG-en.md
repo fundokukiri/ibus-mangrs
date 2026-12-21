@@ -25,6 +25,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Backspace after a shown raw word in Preedit deletes the shown letters:** with
+  Telex W and "[ ] thành ơ ư" on, `ifxj}` then Backspace now gives `ij` in every mode
+  instead of `ifxj` in Preedit.
 - **A bracket after Backspace reopens a word in Preedit too:** with "[ ] thành ơ ư" on,
   `e][`, Backspace, `]` now gives `e]]` in every mode instead of `e]ư` in Preedit.
 - **Fixing a mark after an arrow at the end of a word works in every mode:** with
