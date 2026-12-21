@@ -205,6 +205,9 @@ fn flow_backspace_retrack_works_without_the_switch() {
     // Backspace over the `g`: the pop search matches now (unikey walk).
     e.backspace();
     assert_eq!(e.tail, "tùn");
+    // The key is released before the next character arrives: injected
+    // deletes sent while Backspace is down never reach the application.
+    e.note_backspace_released();
     // The tone key replaces the mark; the word end delivers `tún ` as
     // screen math: the app holds `tùns`, so the rewrite erases the `ns`
     // inline and the parked batch inserts `ún ` right after the `tù`.
@@ -294,8 +297,9 @@ fn flow_per_key_tonefirst_fold_keeps_every_screen_char() {
     assert_eq!(actions, vec![Action::Forward], "{actions:?}");
     assert!(e.deferred_fix.is_some(), "the tone fix must be scheduled");
     assert_eq!(e.tail, "tùn");
-    // Fast `s` lands inside the window: the fix folds into this key's
-    // batch and the screen keeps every character.
+    // Fast `s` lands inside the window after the key is up: the fix folds
+    // into this key's batch and the screen keeps every character.
+    e.note_backspace_released();
     let actions = type_str(&mut e, "s");
     assert_eq!(actions, vec![Action::InjectBackspaces(2)], "{actions:?}");
     assert_eq!(e.tail, "túng");

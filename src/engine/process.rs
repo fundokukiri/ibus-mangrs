@@ -1738,9 +1738,13 @@ impl Engine {
         // focus-bounce stash reads it while the batch is parked.
         self.in_flight_landed = h.clone();
         // Experimental: one dispatch instead of a delete and a parked commit.
-        if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
-            self.tail = region;
-            return actions;
+        // While Backspace is down the delete has to wait for the release, so
+        // the per-key parked route carries it instead.
+        if !self.backspace_down {
+            if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
+                self.tail = region;
+                return actions;
+            }
         }
         let common = h
             .chars()
@@ -1754,16 +1758,16 @@ impl Engine {
             // This word rewrites through the per-key route: no later keystroke
             // may switch it to the protocol delete mid-word.
             self.atomic_word = Some(false);
-            if self.completion_selection_stands() {
+            let action = if self.completion_selection_stands() {
                 // The per-key route faces the same completion selection as the
                 // one-shot one: the first Backspace takes it, the rest remove
                 // our own characters. Flow used to skip this branch entirely and
                 // kept Chrome's suggestion, so `đóc` came out `dđóc` in both
                 // styles (owner, 09/12 10:5x).
                 if self.marker_delete() {
-                    actions.push(Action::InjectMarkerBackspaces(d as u32 + 1));
+                    Action::InjectMarkerBackspaces(d as u32 + 1)
                 } else {
-                    actions.push(Action::InjectBackspaces(d as u32 + 1));
+                    Action::InjectBackspaces(d as u32 + 1)
                 }
             } else {
                 // Never the protocol delete here: this route exists because the
@@ -1771,7 +1775,15 @@ impl Engine {
                 // dropped one turns the rewrite into an append — Chrome's search
                 // box showed `pus` + `ú` = `pusú` from a `DeleteBefore(2)` that
                 // never landed (log 09/12 12:08).
-                actions.push(Action::InjectBackspaces(d as u32));
+                Action::InjectBackspaces(d as u32)
+            };
+            if self.backspace_down {
+                self.held_inject_actions.push(action);
+                if self.held_inject_at.is_none() {
+                    self.held_inject_at = Some(Instant::now());
+                }
+            } else {
+                actions.push(action);
             }
         }
         if insert.is_empty() {

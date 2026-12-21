@@ -528,6 +528,12 @@ pub struct Engine {
     /// it is (the deferred fix included) never reach the application, so the
     /// fix waits for the release — the server reports it.
     backspace_down: bool,
+    /// Flow injected deletes produced while Backspace is still down: the
+    /// input stack drops injected Backspaces until the key is up, so they
+    /// wait for the tick after the release (or the deferred timeout when the
+    /// release never arrives). The parked commit waits behind them.
+    held_inject_actions: Vec<Action>,
+    held_inject_at: Option<Instant>,
     /// Raw-key count at the moment a key undid a mark. The restore only fires
     /// while nothing has been typed or deleted since: `undo_in_word` stays set
     /// for the whole word (the wrapper's poison guard), so without this every
@@ -934,6 +940,8 @@ impl Engine {
             region_plain: false,
             deferred_fix: None,
             backspace_down: false,
+            held_inject_actions: Vec::new(),
+            held_inject_at: None,
             undo_key_at: None,
             tail_ends_word: false,
             tail_prefix: String::new(),
@@ -1499,6 +1507,9 @@ impl Engine {
     /// lost — a focus change or a real key arriving means delivering late is
     /// better than never).
     pub fn flush_deferred(&mut self) -> Vec<String> {
+        if !self.held_inject_actions.is_empty() {
+            return Vec::new();
+        }
         let mut all: Vec<String> = self
             .deferred
             .drain(..)
@@ -1540,7 +1551,10 @@ impl Engine {
     }
 
     pub fn has_deferred(&self) -> bool {
-        !self.deferred.is_empty() || !self.timed_commits.is_empty() || self.per_key_park.is_some()
+        !self.deferred.is_empty()
+            || !self.timed_commits.is_empty()
+            || !self.held_inject_actions.is_empty()
+            || self.per_key_park.is_some()
     }
 
     /// The commit texts still parked (deferred behind echoes, timed parks,
@@ -1645,6 +1659,9 @@ impl Engine {
     /// only prove the keys reached IBus, not that the application applied
     /// them before a D-Bus commit overtakes the last one (owner's `chàao`).
     fn take_due_per_key_commit(&mut self) -> Option<Action> {
+        if !self.held_inject_actions.is_empty() {
+            return None;
+        }
         let now = Instant::now();
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
@@ -1739,6 +1756,8 @@ impl Engine {
     /// protocol `DeleteSurroundingText` to a context that never reported a
     /// buffer, which segfaults mutter (the GNOME Shell search-bar logout).
     pub fn clear_buffer_state(&mut self) {
+        self.held_inject_actions.clear();
+        self.held_inject_at = None;
         self.surrounding = None;
         self.repair_delete = None;
         self.delete_dropped = false;
@@ -3004,6 +3023,8 @@ impl Engine {
         self.macro_revert = None;
         self.deferred_macro_revert = None;
         self.deferred_inline_backspace = None;
+        self.held_inject_actions.clear();
+        self.held_inject_at = None;
         // The experimental retone belongs to the caret move that just happened:
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).
@@ -3717,6 +3738,18 @@ impl Engine {
             picks.flush();
             picks.reload_if_changed();
         }
+        let mut held_flushed = false;
+        if !self.held_inject_actions.is_empty() {
+            let overdue = self
+                .held_inject_at
+                .is_some_and(|at| at.elapsed() >= Duration::from_millis(Self::DEFERRED_FIX_MS * 4));
+            if !self.backspace_down || overdue {
+                let held = std::mem::take(&mut self.held_inject_actions);
+                self.held_inject_at = None;
+                actions.extend(held);
+                held_flushed = true;
+            }
+        }
         // Parked commits past their deadline become deliverable here —
         // the main loop woke for exactly this deadline (ms_until_tick).
         for text in self.take_due_commits() {
@@ -3724,9 +3757,11 @@ impl Engine {
             debug_log::log_text(&format!("buf flush=timed text={:?}", text));
             actions.push(Action::Commit(text));
         }
-        if let Some(action) = self.take_due_per_key_commit() {
-            debug_log::log("buf flush=per_key");
-            actions.push(action);
+        if !held_flushed {
+            if let Some(action) = self.take_due_per_key_commit() {
+                debug_log::log("buf flush=per_key");
+                actions.push(action);
+            }
         }
         // The Flow Backspace's correction: by now the user's own
         // Backspace has landed, so injected deletes reach the application —
@@ -3835,6 +3870,17 @@ impl Engine {
         if self.pending_injected > 0 {
             if let Some(t) = self.last_inject {
                 deadlines.push(stale_ms as u64 - t.elapsed().as_millis().min(stale_ms) as u64);
+            }
+        }
+        if !self.held_inject_actions.is_empty() {
+            if !self.backspace_down {
+                deadlines.push(1);
+            } else if let Some(at) = self.held_inject_at {
+                let wait = Duration::from_millis(Self::DEFERRED_FIX_MS * 4)
+                    .saturating_sub(at.elapsed())
+                    .as_millis()
+                    .max(1) as u64;
+                deadlines.push(wait);
             }
         }
         // The idle-commit deadline: a paused preedit word must wake the loop.

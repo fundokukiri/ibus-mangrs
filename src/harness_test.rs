@@ -1796,6 +1796,7 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
 
 mod app_rule_tuning;
 mod auto_capitalize;
+mod backspace_held_char;
 mod backspace_models;
 mod bracket_keys;
 mod cancelled_mark_literal_tail;
