@@ -2478,20 +2478,28 @@ impl Engine {
         // with raw codepoints at its last step (TCVN3 typed `®­îc` and
         // committed `được`).
         let text = encode(self.charset, text);
-        let want = match terminator {
+        let want_word = match terminator {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
         };
         // A terminator typed inside the park window makes the parked insert
-        // span an earlier word end: its text is then the whole region, not
-        // this word alone, and a park built from the word would replace that
-        // earlier text. `pending == tail` proves none of the region landed.
+        // span an earlier word end: the parked text then holds a prefix that
+        // belongs before this word. Two shapes:
+        // - nothing of the region landed yet (`pending == tail`): the prefix
+        //   stays in the parked commit and the tracked region is this word's,
+        //   which the strip and the terminator erase read.
+        // - an earlier word already landed while the rest stayed parked
+        //   (`tail` = landed text + parked): the full tail target keeps the
+        //   landed text and that prefix before the word and its terminator,
+        //   or the prefix pending text is lost (`a1a1` in one burst came out
+        //   `a1`).
         let pending = self
             .per_key_park
             .as_ref()
             .map_or(0, |(_, t)| t.chars().count());
-        let prefix: String = match &self.per_key_park {
-            Some((_, parked))
+        let parked_text = self.per_key_park.as_ref().map(|(_, t)| t.clone());
+        let prefix: String = match &parked_text {
+            Some(parked)
                 if self.park_spans_word
                     && pending > word_chars
                     && pending == self.tail.chars().count() =>
@@ -2499,6 +2507,24 @@ impl Engine {
                 parked.chars().take(pending - word_chars).collect()
             }
             _ => String::new(),
+        };
+        let landed_prefix: String = match &parked_text {
+            Some(parked)
+                if word_chars > 0
+                    && pending > word_chars
+                    && pending < self.tail.chars().count()
+                    && self.tail.ends_with(parked.as_str()) =>
+            {
+                parked.chars().take(pending - word_chars).collect()
+            }
+            _ => String::new(),
+        };
+        let want = if landed_prefix.is_empty() {
+            want_word
+        } else {
+            let landed_len = self.tail.chars().count() - pending;
+            let landed: String = self.tail.chars().take(landed_len).collect();
+            format!("{landed}{landed_prefix}{want_word}")
         };
         let actions = self.per_key_coalesce(want);
         // The prefix stays in the parked commit only: the tracked region is
