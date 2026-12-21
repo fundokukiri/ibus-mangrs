@@ -22,6 +22,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Dấu ngoặc sau khi Backspace mở lại từ không còn khác ở Gạch chân:** với
+  "[ ] thành ơ ư" bật, gõ `e][`, Backspace, `]` giờ ra `e]]` ở mọi chế độ thay vì
+  Gạch chân ra `e]ư`.
 - **Sửa dấu từ đã gõ sau phím mũi tên ở cuối từ hoạt động ở mọi chế độ:** bật
   "Sửa dấu từ đã gõ", gõ `chao`, bấm mũi tên phải ở cuối dòng rồi `s` giờ ra `cháo`
   ở cả Preedit, Surrounding, Flow và Forward Backspace, thay vì ba chế độ kia ra `chaos`.

@@ -627,7 +627,7 @@ fn idle_commit_disabled_by_default_and_terminators_reset_reentry() {
     // A report that never saw the committed word (stale, 1 char): the
     // un-commit delete cannot be proven in range, so no re-entry.
     e.set_surrounding("v".into(), 1);
-    e.idle_committed = Some(("viet".into(), "viet".into()));
+    e.idle_committed = Some(("viet".into(), "viet".into(), false));
     let actions = e.process_char('n');
     assert!(
         !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),

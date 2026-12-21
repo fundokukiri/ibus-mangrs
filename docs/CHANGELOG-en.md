@@ -25,6 +25,8 @@ sections are never edited.
 
 ### Fixed
 
+- **A bracket after Backspace reopens a word in Preedit too:** with "[ ] thành ơ ư" on,
+  `e][`, Backspace, `]` now gives `e]]` in every mode instead of `e]ư` in Preedit.
 - **Fixing a mark after an arrow at the end of a word works in every mode:** with
   "Fix a typed word's mark" on, `chao`, Right at the line end, then `s` now gives
   `cháo` in Preedit, Surrounding, Flow and Forward Backspace, instead of `chaos` in

@@ -122,3 +122,44 @@ fn the_reopened_word_follows_every_backspace_model() {
         }
     }
 }
+
+/// A terminator typed right after the reopened word still sees the reopened
+/// word, exactly like the Surrounding, Flow and Forward Backspace modes whose
+/// wrapper kept it live. Preedit's re-entry skipped terminators (to protect
+/// idle-commit), so a bracket after Backspace composed from an empty word
+/// instead of staying literal (`e][` Backspace `]` gave `e]ư` against `e]]`).
+#[test]
+fn a_terminator_after_reopening_edits_the_reopened_word() {
+    for mode in ALL_MODES {
+        for (method, script, ime) in [
+            (Method::Telex, "e][\u{8}]", "e]]"),
+            (Method::Telex2, "j'\u{8}]", "j]"),
+            (Method::Viqr, "a,\u{8}[", "a["),
+        ] {
+            let want = if mode == Mode::Off {
+                raw_after_backspaces(script)
+            } else {
+                ime.to_string()
+            };
+            let mut app = new_app_method(
+                method,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(method),
+                mode: mode.into(),
+                bracket: crate::config::BracketConfig::Everywhere,
+                ..Config::default()
+            });
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{method:?} {script:?} in {mode:?}");
+        }
+    }
+}

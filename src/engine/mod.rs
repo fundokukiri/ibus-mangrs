@@ -538,12 +538,13 @@ pub struct Engine {
     /// When the last key reached the engine — the idle-commit clock. Only
     /// stamped while the feature is on, so the off path costs nothing.
     last_key_at: Option<Instant>,
-    /// The word an idle commit just committed: `(raw keys, encoded word)`.
-    /// The next word character re-enters the composition (un-commit with a
-    /// protocol delete, replay the raw keys) so the word continues as if
-    /// the pause never happened. Cleared by any terminator, backspace,
-    /// focus loss or state reset.
-    idle_committed: Option<(String, String)>,
+    /// The word an idle commit just committed: `(raw keys, encoded word,
+    /// reopened)`. The next word character re-enters the composition
+    /// (un-commit with a protocol delete, replay the raw keys) so the word
+    /// continues as if the pause never happened. `reopened` marks a word a
+    /// Backspace brought back, which also re-enters on a terminator. Cleared
+    /// by any terminator, backspace, focus loss or state reset.
+    idle_committed: Option<(String, String, bool)>,
     /// Display mode locked for the word being typed. The daemon flips
     /// capabilities 1ms apart around focus changes and not at all on quick
     /// refocus; re-resolving the mode mid-word flips preedit↔non-preedit
@@ -2634,7 +2635,7 @@ impl Engine {
                             self.tail.clear();
                             self.landed_region.clear();
                             self.region_plain = false;
-                            self.idle_committed = Some((raw, word));
+                            self.idle_committed = Some((raw, word, true));
                             self.note_backspace_forwarded();
                             self.note_retone_after_backspace();
                             return None;
@@ -2662,7 +2663,7 @@ impl Engine {
             // waiting: erase the committed word and show the shortened
             // composition, so the next key keeps editing it. Without the
             // protocol delete the plain pass-through below stays.
-            if let Some((raw, committed)) = self.idle_committed.take() {
+            if let Some((raw, committed, reopened)) = self.idle_committed.take() {
                 let need = committed.chars().count() as u32;
                 if mode == Mode::Preedit
                     && self.protocol_delete_ok()
@@ -2689,7 +2690,7 @@ impl Engine {
                     }
                     self.wrapper.reset();
                 } else {
-                    self.idle_committed = Some((raw, committed));
+                    self.idle_committed = Some((raw, committed, reopened));
                 }
             }
             let forward_repeat =
@@ -3747,6 +3748,7 @@ impl Engine {
             self.idle_committed = Some((
                 self.wrapper.raw().to_string(),
                 encode(self.charset, &pending),
+                false,
             ));
             self.wrapper.reset();
             self.tail.clear();

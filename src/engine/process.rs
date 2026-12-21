@@ -92,9 +92,9 @@ impl Engine {
         // clamp hard rule): otherwise the commit stays final and the key
         // starts a fresh word. Any terminator discards the re-entry instead.
         let mut reentry_delete: Option<Action> = None;
-        if let Some((raw, committed)) = self.idle_committed.take() {
+        if let Some((raw, committed, reopened)) = self.idle_committed.take() {
             let need = committed.chars().count() as u32;
-            if !crate::bamboo_wrapper::is_word_terminator(c)
+            if (reopened || !crate::bamboo_wrapper::is_word_terminator(c))
                 && self.effective_mode() == Mode::Preedit
                 && self.protocol_delete_ok()
                 && self.clamp_delete(need) == need
