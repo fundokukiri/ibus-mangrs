@@ -976,7 +976,7 @@ impl Engine {
         let word = self.wrapper.output();
         let valid = self.wrapper.is_valid();
         let exp = self.instant_macro(&raw, &word, valid)?;
-        let word_chars = word.chars().count();
+        let old_word_chars = encode(self.charset, &word).chars().count();
         let (word, _keys, _valid, _prefix) = self.wrapper.finish_word();
         if !word.is_empty() {
             self.prev_committed_word = self.last_committed_word.take();
@@ -986,7 +986,7 @@ impl Engine {
         self.strip_landing = false;
         let shown = encode(self.charset, &exp);
         self.arm_macro_revert(&shown, &raw, mode);
-        let mut actions = self.uinput_rewrite(&exp, None, word_chars);
+        let mut actions = self.uinput_rewrite(&exp, None, old_word_chars);
         actions.extend(self.suggest_step());
         Some(actions)
     }
@@ -1527,7 +1527,12 @@ impl Engine {
                 // A correction still pending when the word breaks is the
                 // word: the wrapper popped a key the screen still shows
                 // (`việt` + two Backspaces + space is `viê `).
-                let word_chars = word.chars().count();
+                let old_word = if word == keys.raw && keys.restore != keys.raw {
+                    keys.restore.clone()
+                } else {
+                    word.clone()
+                };
+                let old_word_chars = encode(self.charset, &old_word).chars().count();
                 let word = match &folded_fix {
                     Some((_, fix)) => fix.clone(),
                     None => word,
@@ -1542,7 +1547,7 @@ impl Engine {
                     keys,
                     (valid, valid_prefix),
                     Some(c),
-                    word_chars,
+                    old_word_chars,
                 ));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
@@ -2306,7 +2311,7 @@ impl Engine {
         keys: crate::bamboo_wrapper::WordKeys,
         validity: (bool, bool),
         c: Option<char>,
-        word_chars: usize,
+        old_word_chars: usize,
     ) -> Vec<Action> {
         let (valid, valid_prefix) = validity;
         self.landed_after_finish = None;
@@ -2358,7 +2363,7 @@ impl Engine {
         // key is the emoji path's own lookup.
         if !raw.is_empty() && !candidate {
             if let Some(exp) = self.expand_macro(&raw, &word, valid) {
-                return self.uinput_rewrite(&exp, c, word.chars().count());
+                return self.uinput_rewrite(&exp, c, old_word_chars);
             }
         }
 
@@ -2433,7 +2438,7 @@ impl Engine {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
             // the pending commit.
-            return self.uinput_rewrite(&word, c, word_chars);
+            return self.uinput_rewrite(&word, c, old_word_chars);
         }
 
         // A Backspace left the keys in the application and no key composed
@@ -2481,13 +2486,13 @@ impl Engine {
             } else {
                 restore
             };
-            return self.uinput_rewrite(&text, c, word_chars);
+            return self.uinput_rewrite(&text, c, old_word_chars);
         }
 
         // No app-autofill hold-back here: the per-key rewrites are
         // backward-only (the suggestion sits after the caret), so a rewrite
         // cannot eat the text the app appended.
-        self.uinput_rewrite(&word, c, word_chars)
+        self.uinput_rewrite(&word, c, old_word_chars)
     }
 
     /// The word-end delivery: coalesce `text` plus `terminator` (the key
@@ -2502,7 +2507,7 @@ impl Engine {
         &mut self,
         text: &str,
         terminator: Option<char>,
-        word_chars: usize,
+        old_word_chars: usize,
     ) -> Vec<Action> {
         // The whole rewrite coalesces into the in-flight batch — the diff
         // against what the app certainly holds becomes extra Backspaces
@@ -2519,8 +2524,11 @@ impl Engine {
         };
         // A terminator typed inside the park window makes the batch span
         // earlier words: the pending text before this word has to stay, and
-        // only the word's own `word_chars` characters at the end of the
-        // tracked text are replaced. Three shapes share the rule:
+        // only the word's own `old_word_chars` characters at the end of the
+        // tracked text are replaced. The count is in encoded characters: a
+        // legacy charset can hold two characters for one marked letter
+        // (`e` plus its mark), which is what the screen and `tail` hold.
+        // Three shapes share the rule:
         // - the parked insert holds the whole region (`tail` was cut to the
         //   last word by an earlier word end, `xin chao `: parked is longer);
         // - the parked insert fills `tail` (nothing has landed);
@@ -2540,13 +2548,14 @@ impl Engine {
             _ => (self.tail.clone(), false),
         };
         let base_chars: Vec<char> = base.chars().collect();
-        // `word_chars == 0` with a non-empty text is a forced replacement of
-        // the whole region (an emoji miss restoring the raw keys); an empty
-        // text is a bare terminator that extends the region instead.
-        let keep = if word_chars == 0 && !text.is_empty() {
+        // `old_word_chars == 0` with a non-empty text is a forced
+        // replacement of the whole region (an emoji miss restoring the raw
+        // keys); an empty text is a bare terminator that extends the region
+        // instead.
+        let keep = if old_word_chars == 0 && !text.is_empty() {
             0
         } else {
-            base_chars.len().saturating_sub(word_chars)
+            base_chars.len().saturating_sub(old_word_chars)
         };
         let mut full_want: String = base_chars[..keep].iter().collect();
         full_want.push_str(&want_word);

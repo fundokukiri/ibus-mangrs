@@ -2878,14 +2878,13 @@ impl Engine {
         // A Flow Backspace correction is still waiting for its delay: the
         // editing key ends the word now, so the corrected form is the word
         // to finish, not the pre-correction text on screen.
-        let pending = if mode == Mode::Flow {
-            self.deferred_fix
-                .take()
-                .map(|(_, fix)| fix)
-                .unwrap_or_else(|| self.wrapper.output().to_string())
+        let deferred_fix = if mode == Mode::Flow {
+            self.deferred_fix.take().map(|(_, fix)| fix)
         } else {
-            self.wrapper.output().to_string()
+            None
         };
+        let pending_fix = deferred_fix.is_some();
+        let pending = deferred_fix.unwrap_or_else(|| self.wrapper.output().to_string());
         debug_log::log(&format!(
             "ctx reset preedit={} pending={} commit_preedit={commit_preedit}",
             self.preedit_visible,
@@ -2938,13 +2937,18 @@ impl Engine {
                     // coalesce as a space, without the terminator, so a
                     // pending correction or auto-restore rewrites the screen
                     // instead of appending the word a second time.
+                    let old_word_chars = if pending_fix {
+                        pending.chars().count()
+                    } else {
+                        encode(self.charset, &pending).chars().count()
+                    };
                     self.on_finish_uinput(
                         mode,
                         pending.clone(),
                         keys,
                         (valid, valid_prefix),
                         None,
-                        pending.chars().count(),
+                        old_word_chars,
                     )
                 } else {
                     let candidate = if self.emoji_word {
