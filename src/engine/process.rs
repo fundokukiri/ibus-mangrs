@@ -2890,6 +2890,9 @@ impl Engine {
     /// `use`).
     pub(super) fn backspace_restored(&mut self, mode: Mode) -> Vec<Action> {
         let raw = self.wrapper.restore_raw();
+        // A literal prefix the word sits after (`{ier` under "not at word
+        // start") stays on screen: the press deletes only the word's keys.
+        let prefix = self.tail.strip_suffix(&raw).unwrap_or_default().to_string();
         let mut keys = raw.clone();
         keys.pop();
         if keys.is_empty() {
@@ -2933,6 +2936,7 @@ impl Engine {
         self.word_keys_on_screen = true;
         let text = keys.clone();
         let encoded = encode(self.charset, &text);
+        let full = format!("{prefix}{encoded}");
         if mode == Mode::Flow {
             // Same transport, same reason: the forwarded press erases the
             // letter on screen (the short keys are the rest of the word) and
@@ -2940,7 +2944,7 @@ impl Engine {
             // pair per press that the client dropped.
             let mut actions = Vec::new();
             self.land_parked_batch(&mut actions);
-            let screen_keys = encode(self.charset, &raw);
+            let screen_keys = format!("{prefix}{}", encode(self.charset, &raw));
             if self.tail != screen_keys {
                 // A key after the restore composed the word again (`đnaa`),
                 // so the application holds that composed text and a forwarded
@@ -2948,7 +2952,7 @@ impl Engine {
                 // rewrites the screen to the keys instead.
                 let base = self.tail.clone();
                 let on_screen = self.flow_restore_base_on_screen(&base);
-                if let Some(atomic) = self.atomic_rewrite_to(&base, &encoded, on_screen) {
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen) {
                     debug_log::log("del mode=per_key fix=restored atomic=1");
                     self.note_backspace_forwarded();
                     return atomic;
@@ -2961,11 +2965,11 @@ impl Engine {
                                 .flow_backspace_restore_delay_ms
                                 .unwrap_or(self.flow_backspace_restore_delay_ms),
                         ),
-                    encoded,
+                    full,
                 ));
                 debug_log::log("del mode=per_key fix=restored");
             } else {
-                self.tail = encoded;
+                self.tail = full;
             }
             if let Some(c) = self.tail.chars().last() {
                 self.note_char(c);
@@ -2980,12 +2984,12 @@ impl Engine {
             return vec![Action::UpdatePreedit { text, cursor }];
         }
         let mut actions = Vec::new();
-        if !self.tail.is_empty() {
-            let erased = self.tail.chars().count() as u32;
-            actions.push(self.delete_action(mode, erased, encoded.chars().count()));
+        let erased = raw.chars().count() as u32;
+        if !self.tail.is_empty() && erased > 0 {
+            actions.push(self.delete_action(mode, erased, keys.chars().count()));
         }
         actions.push(Action::Commit(encoded.clone()));
-        self.tail = encoded;
+        self.tail = full;
         if let Some(c) = self.tail.chars().last() {
             self.note_char(c);
         }

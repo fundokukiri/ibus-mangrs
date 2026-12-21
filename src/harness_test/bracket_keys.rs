@@ -128,6 +128,28 @@ fn a_literal_bracket_at_word_start_stays_before_the_word() {
     }
 }
 
+/// A Backspace inside a word that sits after a literal bracket keeps the
+/// bracket: the restored-keys path erased the whole tracked tail (bracket
+/// included) and wrote back only the word (`{ier` + Backspace gave `ie` in
+/// Surrounding and Forward Backspace against `{ie` in Preedit and Flow).
+#[test]
+fn a_backspace_in_a_restored_word_keeps_a_literal_bracket_before_it() {
+    use crate::config::BracketConfig as B;
+    for mode in MODES {
+        for (script, want) in [
+            ("{ier\u{8}", "{ie"),
+            ("{ier\u{8}\u{8}", "{i"),
+            ("{ier\u{8} ", "{ie "),
+        ] {
+            assert_eq!(
+                typed(Method::Telex, mode, B::NonStart, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}
+
 /// A bracket bamboo breaks on mid-word (an opening bracket under "not at word
 /// start", a closing bracket after a raw-reverted word under "everywhere")
 /// ends the word: the word before it stays and the next letter starts fresh
