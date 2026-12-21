@@ -1849,6 +1849,26 @@ impl Engine {
     /// reproduces (no raw keys at all — the rebuild repair path — or an
     /// encoding that changes character counts) is released — plain text
     /// from there, the accepted cost of dropping the injection.
+    /// The Flow screen target after erasing one visible character and the
+    /// extra Backspaces that character needs beyond the physical key: one
+    /// physical Backspace removes one codepoint, while a legacy encoding can
+    /// spell one marked letter as two or three codepoints (NFD `e` plus its
+    /// mark, VNI `e` plus `ø`).
+    fn flow_backspace_erase(&self) -> (String, u32) {
+        let width = self
+            .wrapper
+            .output()
+            .chars()
+            .last()
+            .map(|c| encode(self.charset, &c.to_string()).chars().count())
+            .unwrap_or(1)
+            .max(1);
+        (
+            replace_tail(&self.tail, width, ""),
+            width.saturating_sub(1) as u32,
+        )
+    }
+
     pub(super) fn backspace_per_key(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         // A second Backspace that beats the first correction is one more
@@ -2187,7 +2207,7 @@ impl Engine {
         // screen: land the in-flight batch first, or the key deletes a
         // character the batch was still going to add.
         self.land_parked_batch(&mut actions);
-        let target = replace_tail(&self.tail, 1, "");
+        let (target, extra) = self.flow_backspace_erase();
         // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
         // (`push`) alone: no recomposition, no correction queued for it.
         // Plain text on screen (`push`) is not the only press this model owns:
@@ -2238,6 +2258,9 @@ impl Engine {
                 self.tail = target.clone();
                 self.idle_committed = None;
                 self.note_backspace_forwarded();
+                if extra > 0 {
+                    actions.push(Action::InjectBackspaces(extra));
+                }
                 debug_log::log("del mode=per_key fix=plain why=not_matched");
                 actions.push(Action::Forward);
                 return actions;
@@ -2259,6 +2282,9 @@ impl Engine {
                         self.tail = target.clone();
                         self.idle_committed = None;
                         self.note_backspace_forwarded();
+                        if extra > 0 {
+                            actions.push(Action::InjectBackspaces(extra));
+                        }
                         debug_log::log("del mode=per_key fix=released");
                         actions.push(Action::Forward);
                         return actions;
@@ -2273,6 +2299,9 @@ impl Engine {
                     self.tail = target.clone();
                     self.idle_committed = None;
                     self.note_backspace_forwarded();
+                    if extra > 0 {
+                        actions.push(Action::InjectBackspaces(extra));
+                    }
                     actions.push(Action::Forward);
                     return actions;
                 }
@@ -2302,10 +2331,16 @@ impl Engine {
                 self.release_word_mode();
             }
             self.note_backspace_forwarded();
+            if extra > 0 {
+                actions.push(Action::InjectBackspaces(extra));
+            }
             actions.push(Action::Forward);
             return actions;
         }
         self.note_backspace_forwarded();
+        if extra > 0 {
+            actions.push(Action::InjectBackspaces(extra));
+        }
         actions.push(Action::Forward);
         actions
     }

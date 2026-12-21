@@ -59,3 +59,32 @@ fn a_legacy_word_end_lands_the_word_once_in_every_mode() {
         }
     }
 }
+
+/// Backspace in Flow erases the whole letter, not one code unit of the
+/// legacy encoding: a marked letter is two characters in NFD, VNI, VIQR and
+/// Windows 1258, and one forwarded Backspace only took the mark away
+/// (`ef` Backspace left `e` in Flow against an empty field elsewhere).
+#[test]
+fn a_legacy_backspace_erases_the_whole_letter_in_every_mode() {
+    use CharsetConfig as C;
+    for mode in MODES {
+        for (charset, script, want) in [
+            (C::Nfd, "ef\u{8}", ""),
+            (C::Nfd, "as\u{8}", ""),
+            (C::Nfd, "ef\u{8}q", "q"),
+            (C::Nfd, "ef\u{8} ", " "),
+            (C::Vni, "ef\u{8}", ""),
+            (C::Vni, "as\u{8}", ""),
+            (C::Vni, "aa\u{8}", ""),
+            (C::Viqr, "ef\u{8}", ""),
+            (C::Viqr, "dd\u{8}", ""),
+            (C::Cp1258, "ef\u{8}", ""),
+        ] {
+            assert_eq!(
+                typed(Method::Telex, mode, charset, script),
+                want,
+                "{script:?} in {charset:?} {mode:?}"
+            );
+        }
+    }
+}
