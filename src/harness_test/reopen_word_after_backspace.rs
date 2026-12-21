@@ -225,3 +225,32 @@ fn a_digit_that_closed_the_word_still_reopens_it() {
         }
     }
 }
+
+/// A word released to the application closes the reopen window: the screen
+/// holds committed text between the terminator and the caret, so a later
+/// Backspace must not reopen the word before the terminator. The record
+/// outlived the released `ixfy` (after the digit `4` ended `g`), and
+/// `g4ixfy` + two Backspaces + `g` gave Preedit `g4igg` against `g4ixg` in
+/// the other modes.
+#[test]
+fn a_released_word_drops_the_reopen_record() {
+    for mode in ALL_MODES {
+        for (method, keys, ime) in [
+            (Method::Telex, "g4ixfy\u{8}\u{8}g", "g4ixg"),
+            (Method::Telex, "g4ixfy\u{8}\u{8} ", "g4ix "),
+            (Method::Telex, "g4ixfy\u{8}\u{8}a", "g4ixa"),
+            (Method::Telex, "g4ixy\u{8}\u{8}g", "g4ig"),
+        ] {
+            let want = if mode == Mode::Off {
+                raw_after_backspaces(keys)
+            } else {
+                ime.to_string()
+            };
+            assert_eq!(
+                screen(method, mode, keys),
+                want,
+                "{keys:?} with {method:?} in {mode:?}"
+            );
+        }
+    }
+}

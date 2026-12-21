@@ -2613,6 +2613,11 @@ impl Engine {
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
                 self.region_plain = false;
+                // The released text sits between the old terminator and the
+                // caret now: the word before that terminator can no longer
+                // be reopened by a later Backspace.
+                self.reopen_word = None;
+                self.reopen_literals = 0;
                 self.release_word_mode();
                 self.note_backspace_forwarded();
                 if mode == Mode::Preedit {
