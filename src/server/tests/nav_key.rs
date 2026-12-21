@@ -486,7 +486,7 @@ fn picker_retry_child_probe() {
     );
     let members = member_names(&out);
     assert!(members.iter().any(|m| m == "UpdateLookupTable"));
-    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(!members.iter().any(|m| m == "UpdateAuxiliaryText"));
 
     let mut out = Vec::new();
     handler.open_app_tuning(&mut out);
@@ -499,7 +499,7 @@ fn picker_retry_child_probe() {
     );
     let members = member_names(&out);
     assert!(members.iter().any(|m| m == "UpdateLookupTable"));
-    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(!members.iter().any(|m| m == "UpdateAuxiliaryText"));
     let mut dismiss = Vec::new();
     assert!(
         handler.picker_key(65307, 0, &mut dismiss),
@@ -513,8 +513,8 @@ fn picker_retry_child_probe() {
 }
 
 #[test]
-fn every_extension_state_has_a_two_line_notice_in_both_languages() {
-    use super::picker::{extension_notice_lines, PickerState};
+fn every_extension_state_has_a_short_one_line_notice_in_both_languages() {
+    use super::picker::{extension_notice_line, PickerState};
     use crate::focus_extension::Status;
     for status in [
         Status::Missing,
@@ -522,11 +522,17 @@ fn every_extension_state_has_a_two_line_notice_in_both_languages() {
         Status::Disabled,
         Status::NeedsLogout,
     ] {
-        let (title_vi, hint_vi) = extension_notice_lines(status, false);
-        let (title_en, hint_en) = extension_notice_lines(status, true);
-        assert!(!title_vi.is_empty() && !hint_vi.is_empty(), "{status:?}");
-        assert!(!title_en.is_empty() && !hint_en.is_empty(), "{status:?}");
-        assert_ne!(title_vi, title_en, "{status:?}");
+        let vi = extension_notice_line(status, false);
+        let en = extension_notice_line(status, true);
+        assert!(
+            !vi.is_empty() && vi.chars().count() <= 40,
+            "{status:?}: {vi}"
+        );
+        assert!(
+            !en.is_empty() && en.chars().count() <= 40,
+            "{status:?}: {en}"
+        );
+        assert_ne!(vi, en, "{status:?}");
         assert!(PickerState::notice(status).notice_state() == Some(status));
     }
 }

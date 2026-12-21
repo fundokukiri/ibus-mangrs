@@ -51,49 +51,22 @@ fn picker_rows(visible_len: usize) -> usize {
     visible_len + 1
 }
 
-/// The two lines of the extension-state notice shown at the caret.
-pub(super) fn extension_notice_lines(
-    status: crate::focus_extension::Status,
-    en: bool,
-) -> (String, String) {
+/// The one-line extension-state notice shown at the caret.
+pub(super) fn extension_notice_line(status: crate::focus_extension::Status, en: bool) -> String {
     use crate::focus_extension::Status;
-    let (title, hint) = match (status, en) {
-        (Status::Missing, false) => (
-            "Extension MăngRS Focus chưa cài",
-            "Cài extension trong Cài đặt nâng cao",
-        ),
-        (Status::Stale, false) => (
-            "Extension MăngRS Focus cần cập nhật",
-            "Cập nhật extension trong Cài đặt nâng cao",
-        ),
-        (Status::Disabled, false) => (
-            "Extension MăngRS Focus đang tắt",
-            "Bật extension trong Cài đặt nâng cao",
-        ),
-        (Status::NeedsLogout, false) => (
-            "Extension MăngRS Focus cần đăng xuất",
-            "Đăng xuất rồi đăng nhập lại",
-        ),
-        (Status::Missing, true) => (
-            "MăngRS Focus extension not installed",
-            "Install it in Advanced settings",
-        ),
-        (Status::Stale, true) => (
-            "MăngRS Focus extension needs an update",
-            "Update it in Advanced settings",
-        ),
-        (Status::Disabled, true) => (
-            "MăngRS Focus extension is off",
-            "Turn it on in Advanced settings",
-        ),
-        (Status::NeedsLogout, true) => (
-            "MăngRS Focus extension needs a logout",
-            "Log out and back in",
-        ),
-        (Status::Running, false) => ("Extension MăngRS Focus đang chạy", ""),
-        (Status::Running, true) => ("MăngRS Focus extension is running", ""),
+    let line = match (status, en) {
+        (Status::Missing, false) => "Chưa cài extension MăngRS Focus",
+        (Status::Stale, false) => "Extension MăngRS Focus cần cập nhật",
+        (Status::Disabled, false) => "Extension MăngRS Focus đang tắt",
+        (Status::NeedsLogout, false) => "Extension MăngRS Focus cần đăng xuất",
+        (Status::Missing, true) => "MăngRS Focus extension not installed",
+        (Status::Stale, true) => "MăngRS Focus extension outdated",
+        (Status::Disabled, true) => "MăngRS Focus extension is off",
+        (Status::NeedsLogout, true) => "MăngRS Focus extension needs logout",
+        (Status::Running, false) => "Extension MăngRS Focus đang chạy",
+        (Status::Running, true) => "MăngRS Focus extension is running",
     };
-    (title.to_string(), hint.to_string())
+    line.to_string()
 }
 
 /// The mode a picker row resolves to right now: the rule/app mode, else the
@@ -353,19 +326,11 @@ impl EngineHandler {
         let config = Config::load();
         let en = config.language == "en";
         if let Some(notice) = state.notice_state() {
-            let (title, hint) = extension_notice_lines(notice, en);
-            let entries = vec![title, hint];
-            let labels = vec![String::new(), String::new()];
-            let table = ibus_prop::lookup_table_variant(2, 0, &entries, &labels);
+            let entries = vec![extension_notice_line(notice, en)];
+            let labels = vec![String::new()];
+            let table = ibus_prop::lookup_table_variant(1, 0, &entries, &labels);
             out.push(signal("UpdateLookupTable").append2(table, true));
-            let footer = if en {
-                "Notice · Esc to close"
-            } else {
-                "Thông báo · Esc để đóng"
-            };
-            out.push(
-                signal("UpdateAuxiliaryText").append2(crate::ibus_text::plain_text(footer), true),
-            );
+            out.push(signal("HideAuxiliaryText"));
             return;
         }
         let current = if state.is_global() {
