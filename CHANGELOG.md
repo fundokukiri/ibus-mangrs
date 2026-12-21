@@ -26,6 +26,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Sửa dấu đặt riêng cho ứng dụng hoạt động ngay khi quay lại cửa sổ:** mục toàn cục
+  Tắt, click vào từ rồi gõ phím dấu giờ sửa được ngay lần đầu thay vì chèn thừa phím dấu.
 - **Đổi lựa chọn trong cửa sổ cài đặt có hiệu lực ngay:** chọn lại "Sửa dấu từ đã gõ"
   (hay các mục chọn khác) giờ được ghi vào cấu hình ngay, không phải chuyển sang cửa sổ
   khác rồi quay lại mới dùng được; trước đây từ đầu tiên vẫn theo mục cũ.

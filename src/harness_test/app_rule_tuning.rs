@@ -89,6 +89,39 @@ fn the_global_backspace_choice_still_takes_the_tone_key_back() {
 
 /// The retone turned on for one app while the global answer is off: a tone
 /// key typed inside a committed word repairs the whole word for that app.
+/// The per-app retone is already in force when FocusIn finishes loading the
+/// config: a click (client Reset) that arrives before the first key must arm
+/// retone, or the tone key types raw and only a second try repairs the word.
+#[test]
+fn a_rule_retone_arms_on_a_click_right_after_focus_in() {
+    let tuning = crate::app_tuning::Tuning {
+        retone_committed: Some(crate::config::RetoneMode::KeepPosition),
+        ..Default::default()
+    };
+    for mode in [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+    ] {
+        let mut cfg = rule_config(mode);
+        cfg.retone_committed = crate::config::RetoneMode::Off;
+        cfg.app_tuning.insert("fooapp".into(), tuning.clone());
+        let mut app = app_with_rule(cfg, mode);
+        app.buf = "chào".chars().collect();
+        app.cursor = 2;
+        app.report();
+        // The click after FocusIn sends Reset before any key has resolved
+        // the app's rule tuning.
+        let actions = app.e.on_client_reset();
+        app.emit(&actions);
+        app.key(Key::Char('s'));
+        app.settle();
+        assert_eq!(app.screen(), "cháo", "{mode:?}");
+        assert_eq!(app.cursor, 2, "{mode:?} keeps the caret");
+    }
+}
+
 #[test]
 fn a_rule_lets_the_retone_act_inside_the_word() {
     let tuning = crate::app_tuning::Tuning {

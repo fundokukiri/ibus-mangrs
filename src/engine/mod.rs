@@ -1135,6 +1135,10 @@ impl Engine {
         }
         self.set_mode(mode);
         self.set_charset(config.charset.into());
+        // Apply the focused app's tuning now: a Reset/click that arrives
+        // before the first key must see the per-app retone (and every other
+        // override), not the global value until effective_mode runs.
+        let _ = self.client_rule_mode();
         // A reload can close the strip's gate (switch off, a mode without a
         // pick transport): a strip left open would accept selections the gate
         // no longer allows.

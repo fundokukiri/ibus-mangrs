@@ -29,6 +29,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Per-app retone works at once after returning to the window:** with the global
+  choice Off, clicking a word then typing a tone key repairs it on the first try instead of
+  inserting the raw key.
 - **A choice picked in the settings window takes effect at once:** changing "Fix a
   typed word's mark" (or another dropdown) now writes the config immediately, so
   switching straight back to the app no longer keeps the previous option for the first word.
