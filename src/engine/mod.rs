@@ -2795,6 +2795,10 @@ impl Engine {
             // Erasing the whole candidate word drops the shortcode flag.
             self.emoji_word = false;
         }
+        // A Backspace that emptied the composition leaves the caret right
+        // after a committed word: the next tone key repairs that word, as it
+        // already does in Flow.
+        self.note_retone_after_backspace();
         match mode {
             Mode::Preedit => {
                 let text = self.preedit_text();

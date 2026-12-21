@@ -106,3 +106,73 @@ fn a_real_caret_move_still_arms_retone_in_every_mode() {
         }
     }
 }
+
+fn screen_seeded(
+    method: Method,
+    mode: Mode,
+    retone: RetoneMode,
+    seed: &str,
+    cursor: usize,
+    script: &str,
+) -> String {
+    let mut app = new_app_method(
+        method,
+        mode,
+        Client::Direct,
+        BackspaceToneConfig::WholeChar,
+        false,
+    );
+    app.e.apply_config(&Config {
+        method: method_config(method),
+        mode: mode.into(),
+        retone_committed: retone,
+        ..Config::default()
+    });
+    app.buf = seed.chars().collect();
+    app.cursor = cursor.min(app.buf.len());
+    app.report();
+    for c in script.chars() {
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    app.screen()
+}
+
+/// A Backspace that empties the new word leaves the caret right after the
+/// committed word before it; the next tone key must repair that word in the
+/// inline modes too, as Flow already does (`chào` + `a` Backspace + `s` gave
+/// `chàos` in Preedit, Surrounding and Forward against `cháo` in Flow).
+#[test]
+fn a_backspace_that_erases_the_new_word_arms_retone_in_every_mode() {
+    for mode in ALL_MODES {
+        for retone in [
+            RetoneMode::Mark,
+            RetoneMode::MarkLineEnd,
+            RetoneMode::KeepPosition,
+        ] {
+            for (method, seed, script, want) in [
+                (Method::Telex, "chào", "a\u{8}s", "cháo"),
+                (Method::Telex, "chào", "b\u{8}f", "chaof"),
+                (Method::Vni, "chào", "a\u{8}1", "cháo"),
+                (Method::Viqr, "chào", "a\u{8}?", "chảo"),
+            ] {
+                let want = if mode == Mode::Off {
+                    match (method, script) {
+                        (Method::Telex, "a\u{8}s") => "chàos",
+                        (Method::Telex, "b\u{8}f") => "chàof",
+                        (Method::Vni, "a\u{8}1") => "chào1",
+                        _ => "chào?",
+                    }
+                } else {
+                    want
+                };
+                assert_eq!(
+                    screen_seeded(method, mode, retone, seed, seed.chars().count(), script),
+                    want,
+                    "{method:?} {retone:?} {script:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}
