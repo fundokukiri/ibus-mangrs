@@ -485,8 +485,8 @@ fn picker_retry_child_probe() {
         "the caret shows the extension notice, not the mode menu"
     );
     let members = member_names(&out);
-    assert!(members.iter().any(|m| m == "UpdateLookupTable"));
-    assert!(!members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(!members.iter().any(|m| m == "UpdateLookupTable"));
 
     let mut out = Vec::new();
     handler.open_app_tuning(&mut out);
@@ -498,8 +498,8 @@ fn picker_retry_child_probe() {
         "the tuning hotkey shows the same notice"
     );
     let members = member_names(&out);
-    assert!(members.iter().any(|m| m == "UpdateLookupTable"));
-    assert!(!members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    assert!(!members.iter().any(|m| m == "UpdateLookupTable"));
     let mut dismiss = Vec::new();
     assert!(
         handler.picker_key(65307, 0, &mut dismiss),

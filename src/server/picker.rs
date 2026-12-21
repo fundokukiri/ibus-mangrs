@@ -326,11 +326,13 @@ impl EngineHandler {
         let config = Config::load();
         let en = config.language == "en";
         if let Some(notice) = state.notice_state() {
-            let entries = vec![extension_notice_line(notice, en)];
-            let labels = vec![String::new()];
-            let table = ibus_prop::lookup_table_variant(1, 0, &entries, &labels);
-            out.push(signal("UpdateLookupTable").append2(table, true));
-            out.push(signal("HideAuxiliaryText"));
+            // Show it in the unnumbered title (auxiliary) line, with no
+            // candidate row below it.
+            out.push(signal("HideLookupTable"));
+            out.push(signal("UpdateAuxiliaryText").append2(
+                crate::ibus_text::plain_text(&extension_notice_line(notice, en)),
+                true,
+            ));
             return;
         }
         let current = if state.is_global() {
