@@ -264,11 +264,15 @@ pub struct Engine {
     /// Encoded text the engine believes sits right before the cursor in the
     /// application (the current word, or the macro/restore replacement).
     pub(crate) tail: String,
-    /// The word screen text right before the last terminator key: when the
-    /// next key is Backspace, erasing that terminator brings the word back
-    /// live for editing, as Flow does with its tracked region. Cleared on
-    /// any other key or reset.
+    /// The word screen text right before the last terminator key: erasing
+    /// that terminator with Backspace brings the word back live for editing,
+    /// as Flow does with its tracked region. It survives the keys of a word
+    /// typed after the terminator and erased again; a literal outside a word
+    /// or a reset drops it.
     reopen_word: Option<String>,
+    /// Screen characters typed after that terminator that are not part of a
+    /// live word: a Backspace erases them before the terminator itself.
+    reopen_literals: u32,
     /// Screen word landed by the last `on_finish_inner` call, read by the
     /// terminator key path to arm `reopen_word`.
     landed_after_finish: Option<String>,
@@ -811,6 +815,7 @@ impl Engine {
             charset: Charset::Unicode,
             tail: String::new(),
             reopen_word: None,
+            reopen_literals: 0,
             landed_after_finish: None,
             surrounding: None,
             repair_delete: None,
@@ -2494,7 +2499,6 @@ impl Engine {
         // search box showed why — `push` + Backspace came out `pusú`, because
         // the standing suggestion made the delete spend a character of our own.
         self.completion_selection = false;
-        let reopen = self.reopen_word.take();
         // A press while the key is already down is the auto-repeat of a held
         // Backspace: the one case a relayed client's pass-through drops.
         let repeating = self.backspace_down;
@@ -2632,7 +2636,12 @@ impl Engine {
             // Deleting a word terminator brings the word before it back live,
             // the way Flow's tracked region does: the screen already holds
             // the word, so the next key edits it instead of starting fresh.
-            if let Some(word) = reopen {
+            // Taken only when the press reaches the terminator: a press that
+            // deletes our own composed word, or a literal typed after the
+            // terminator, leaves the record standing.
+            if self.reopen_word.is_some() && self.reopen_literals > 0 {
+                self.reopen_literals -= 1;
+            } else if let Some(word) = self.reopen_word.take() {
                 if !word.is_empty() && !self.wrapper.has_composition() {
                     if mode == Mode::Preedit {
                         if self.wrapper.retrack_from_screen(&word) {

@@ -123,6 +123,40 @@ fn the_reopened_word_follows_every_backspace_model() {
     }
 }
 
+/// A stray key after the terminator, erased again, leaves the word and its
+/// terminator on screen, so the Backspace that then erases the terminator
+/// brings the word back live in every mode as Flow's tracked region does.
+/// Preedit, Surrounding and Forward Backspace dropped the reopen record on
+/// the first key, so `chao ` + `h` + two Backspaces + `s` gave `chaos` while
+/// Flow reopened the word (`cháo`). A literal between the terminator and the
+/// caret has to be erased first: deleting only the stray comma leaves the
+/// space, so the next key starts a new word.
+#[test]
+fn a_stray_key_erased_again_keeps_the_word_reopenable() {
+    for mode in ALL_MODES {
+        for (method, keys, ime) in [
+            (Method::Telex, "chao h\u{8}\u{8}s", "cháo"),
+            (Method::Telex, "chao h\u{8}\u{8}f", "chào"),
+            (Method::Telex, "chao nhi\u{8}\u{8}\u{8}\u{8}s", "cháo"),
+            (Method::Telex, "chao h\u{8}\u{8}\u{8}s", "chá"),
+            (Method::Telex, "chao ,\u{8}\u{8}s", "cháo"),
+            (Method::Telex, "chao ,\u{8}s", "chao s"),
+            (Method::Vni, "i h\u{8}\u{8}4", "ĩ"),
+        ] {
+            let want = if mode == Mode::Off {
+                raw_after_backspaces(keys)
+            } else {
+                ime.to_string()
+            };
+            assert_eq!(
+                screen(method, mode, keys),
+                want,
+                "{keys:?} with {method:?} in {mode:?}"
+            );
+        }
+    }
+}
+
 /// A terminator typed right after the reopened word still sees the reopened
 /// word, exactly like the Surrounding, Flow and Forward Backspace modes whose
 /// wrapper kept it live. Preedit's re-entry skipped terminators (to protect

@@ -71,10 +71,29 @@ impl Engine {
         actions
     }
 
+    /// A terminator key: a landed word becomes the new reopen record for the
+    /// Backspace that may erase this terminator; a terminator typed on an
+    /// empty word is a literal sitting between the record's terminator and
+    /// the caret, so it must be erased first.
+    fn note_reopen(&mut self, mode: Mode, reopen: Option<String>, landed: String) {
+        if mode == Mode::Flow || mode == Mode::Off {
+            return;
+        }
+        if landed.is_empty() {
+            if reopen.is_some() {
+                self.reopen_word = reopen;
+                self.reopen_literals += 1;
+            }
+        } else {
+            self.reopen_word = Some(landed);
+            self.reopen_literals = 0;
+        }
+    }
+
     fn process_char_inner(&mut self, c: char) -> Vec<Action> {
         self.macro_revert = None;
         self.tail_ends_word = false;
-        self.reopen_word = None;
+        let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
@@ -245,6 +264,7 @@ impl Engine {
                 actions.push(Action::Commit("—".into()));
             }
             self.tail = replace_tail(&self.tail, 1, "—");
+            self.reopen_word = reopen;
             self.note_char('—');
             return actions;
         }
@@ -270,6 +290,10 @@ impl Engine {
             // character short and erases the space (`  x` gave `.x` in
             // Surrounding).
             self.tail = replace_tail(&self.tail, 1, ". ");
+            if reopen.is_some() {
+                self.reopen_word = reopen;
+                self.reopen_literals += 1;
+            }
             self.note_char('.');
             self.note_char(' ');
             return actions;
@@ -319,6 +343,16 @@ impl Engine {
                         return actions;
                     }
                 }
+                // A literal inside a live word is erasable like the keys
+                // around it: Backspace removes it before the terminator. One
+                // outside a word sits between the terminator and the caret,
+                // so it has to be erased first.
+                if self.wrapper.has_composition() {
+                    self.reopen_word = reopen;
+                } else if reopen.is_some() {
+                    self.reopen_word = reopen;
+                    self.reopen_literals += 1;
+                }
                 if cap {
                     // The app would insert the raw (lowercase) key itself, so
                     // commit the uppercase letter instead of forwarding.
@@ -365,9 +399,7 @@ impl Engine {
                         CandidateEnd::Close,
                     ));
                     let landed = self.landed_after_finish.take().unwrap_or_default();
-                    if mode != Mode::Flow && mode != Mode::Off && !landed.is_empty() {
-                        self.reopen_word = Some(landed);
-                    }
+                    self.note_reopen(mode, reopen, landed);
                     self.note_char(c);
                     actions.extend(self.suggest_step());
                     return actions;
@@ -383,9 +415,7 @@ impl Engine {
                 self.note_url_pending(&raw, c);
                 actions.extend(self.on_finish(mode, word, keys, valid, valid_prefix, candidate));
                 let landed = self.landed_after_finish.take().unwrap_or_default();
-                if mode != Mode::Flow && mode != Mode::Off && !landed.is_empty() {
-                    self.reopen_word = Some(landed);
-                }
+                self.note_reopen(mode, reopen, landed);
                 // The terminator itself reaches the application last.
                 self.note_char(c);
                 actions.extend(self.suggest_step());
@@ -397,6 +427,11 @@ impl Engine {
                         return actions;
                     }
                 }
+                // The key only composes a word after the terminator: erasing
+                // it again with Backspace leaves the terminator, so the word
+                // before it stays reopenable.
+                self.reopen_word = reopen;
+
                 // Only a real edit changes the in-flight word; a Consumed
                 // no-op must not re-emit the list and reset the server's
                 // page.
@@ -2731,6 +2766,10 @@ impl Engine {
                     // word end. `restore_raw_word` keeps the narrower cases it
                     // alone covers.
                     let word = out;
+                    if std::env::var("MANGRS_DBG_ONEDIT").is_ok() {
+                        eprintln!("DBG on_edit mode={mode:?} out={word:?} raw={:?} vp={} valid={} restore_raw_word={:?} auto={}",
+                            self.wrapper.raw(), self.wrapper.is_valid_prefix(), self.wrapper.is_valid(), self.restore_raw_word(), self.should_auto_restore(&word, self.wrapper.raw(), self.wrapper.is_valid_prefix(), self.wrapper.is_valid(), false));
+                    }
                     let restore = if self.should_auto_restore(
                         &word,
                         self.wrapper.raw(),
