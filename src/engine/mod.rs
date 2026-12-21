@@ -1857,6 +1857,21 @@ impl Engine {
         self.note_char('\n');
     }
 
+    /// After an inline Backspace shortened the composition, the last
+    /// remaining character decides the sentence state again: a composed
+    /// punctuation key erased here (`?` in VIQR) must not keep the next
+    /// word capitalized, while a `?` still on screen keeps its boundary.
+    pub(super) fn note_after_erase(&mut self, last: Option<char>) {
+        match last {
+            Some(c) => self.note_char(c),
+            None => {
+                self.last_char = None;
+                self.capitalize_next = false;
+                self.sentence_end = false;
+            }
+        }
+    }
+
     /// Record a character the application received, updating the
     /// auto-capitalization window (`. `, `! `, `? `, Enter).
     fn note_char(&mut self, c: char) {
@@ -2764,6 +2779,8 @@ impl Engine {
         match mode {
             Mode::Preedit => {
                 let text = self.preedit_text();
+                let last = text.chars().last().or_else(|| self.tail.chars().last());
+                self.note_after_erase(last);
                 let mut actions = if text.is_empty() {
                     self.preedit_visible = false;
                     vec![Action::HidePreedit]
@@ -2824,9 +2841,8 @@ impl Engine {
                 } else {
                     let mut actions = self.rewrite(mode);
                     if !actions.is_empty() && actions != vec![Action::Consumed] {
-                        if let Some(c) = self.tail.chars().last() {
-                            self.note_char(c);
-                        }
+                        let last = self.tail.chars().last();
+                        self.note_after_erase(last);
                     }
                     actions.extend(self.suggest_step_after_erase());
                     actions

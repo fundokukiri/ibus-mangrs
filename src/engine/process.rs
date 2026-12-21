@@ -834,9 +834,8 @@ impl Engine {
             actions.push(Action::Consumed);
         }
         if actions != vec![Action::Consumed] {
-            if let Some(c) = self.tail.chars().last() {
-                self.note_char(c);
-            }
+            let last = self.tail.chars().last();
+            self.note_after_erase(last);
         }
         // The Backspace changed the in-flight word: the strip follows it down
         // (list for the shorter word, or hide once nothing completes it) —

@@ -6,9 +6,13 @@
 use super::*;
 
 fn app(mode: Mode, auto_capitalize: bool) -> App {
-    let mut e = Engine::new(Method::Telex, mode);
+    app_method(Method::Telex, mode, auto_capitalize)
+}
+
+fn app_method(method: Method, mode: Mode, auto_capitalize: bool) -> App {
+    let mut e = Engine::new(method, mode);
     e.apply_config(&Config {
-        method: method_config(Method::Telex),
+        method: method_config(method),
         mode: mode.into(),
         backspace_tone: BackspaceToneConfig::WholeChar,
         auto_capitalize,
@@ -89,5 +93,31 @@ fn a_word_closed_by_enter_is_capitalized_in_every_mode() {
         assert_eq!(typed(mode, true, "chao. tie"), "chao. Tie", "{mode:?}");
         // A transformed first letter still capitalizes: `dd` -> `Đ`.
         assert_eq!(typed(mode, true, "chao. dd "), "chao. Đ ", "{mode:?}");
+    }
+}
+
+/// A punctuation key that stays inside the composition (VIQR keeps `?` as
+/// the hỏi tone key when no vowel precedes it) takes the sentence-start
+/// state with it when Backspace erases it: `?` Backspace `j` gave `J` in
+/// the inline modes while Flow gave `j`.
+#[test]
+fn deleting_a_composed_question_mark_clears_the_capital() {
+    for mode in MODES {
+        let mut app = app_method(Method::Viqr, mode, true);
+        for c in "?\u{8}chao".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "chao", "{mode:?}");
+    }
+    for mode in MODES {
+        let mut app = app_method(Method::Viqr, mode, true);
+        for c in "? chao".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "? Chao", "{mode:?}");
     }
 }
