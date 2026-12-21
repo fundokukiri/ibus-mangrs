@@ -2947,7 +2947,15 @@ impl Engine {
         let raw = self.wrapper.restore_raw();
         // A literal prefix the word sits after (`{ier` under "not at word
         // start") stays on screen: the press deletes only the word's keys.
-        let prefix = self.tail.strip_suffix(&raw).unwrap_or_default().to_string();
+        // A key after the restore can compose the word again (`Ỡ` from `{4`),
+        // and then the screen ends on the composed output, not the raw keys.
+        let old_output = self.wrapper.output();
+        let prefix = self
+            .tail
+            .strip_suffix(&raw)
+            .or_else(|| self.tail.strip_suffix(old_output.as_str()))
+            .unwrap_or_default()
+            .to_string();
         let mut keys = raw.clone();
         keys.pop();
         if keys.is_empty() {
@@ -3039,7 +3047,10 @@ impl Engine {
             return vec![Action::UpdatePreedit { text, cursor }];
         }
         let mut actions = Vec::new();
-        let erased = raw.chars().count() as u32;
+        // Erase what the word occupies on screen, not the raw keys: after a
+        // key composed the restored word again (`{4` shows one `Ỡ`), deleting
+        // the raw key count also took the character before the word.
+        let erased = (self.tail.chars().count() - prefix.chars().count()) as u32;
         if !self.tail.is_empty() && erased > 0 {
             actions.push(self.delete_action(mode, erased, keys.chars().count()));
         }

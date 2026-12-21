@@ -360,3 +360,28 @@ fn an_abbreviation_keeps_its_d_when_a_bracket_breaks_the_word() {
         }
     }
 }
+
+/// A key after the restore composes the word again; Backspace then has to
+/// erase only what the word occupies on screen. With VNI and "[ ] thành ơ ư"
+/// on "Mọi vị trí", the restored path erased the raw keys' two characters
+/// from a one-character composed word and took the quote before it too:
+/// `"` `{` `8` Backspace `4` Backspace gave `{` in Surrounding and Forward
+/// Backspace against `"{` in Preedit and Flow.
+#[test]
+fn backspace_after_a_restore_composes_again_keeps_the_text_before_the_word() {
+    use crate::config::BracketConfig as B;
+    for mode in MODES {
+        for (method, bracket, script, want) in [
+            (Method::Vni, B::Everywhere, "\"{8\u{8}4\u{8}", "\"{"),
+            (Method::Vni, B::Everywhere, "\"[8\u{8}4\u{8}", "\"["),
+            (Method::TelexVni, B::Everywhere, "\"{8\u{8}4\u{8}", "\"{"),
+            (Method::Vni, B::NonStart, " x{8\u{8}4\u{8}", " x{"),
+        ] {
+            assert_eq!(
+                typed(method, mode, bracket, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}
