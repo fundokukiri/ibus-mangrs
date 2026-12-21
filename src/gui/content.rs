@@ -931,6 +931,15 @@ fn build_inner(
             Err(e) => alert(&window_for_save, &e.to_string()),
         })
     };
+    let save_now: Rc<dyn Fn()> = {
+        let ui_for_save = ui.clone();
+        let write_now = Rc::clone(&write_now);
+        Rc::new(move || {
+            if !ui_for_save.suppress_save.get() {
+                write_now();
+            }
+        })
+    };
     {
         let write = Rc::clone(&write_now);
         // One save per burst: a spin button reports every step and a typed
@@ -967,52 +976,65 @@ fn build_inner(
         // The rule rows are created by `refresh`, so they save through this
         // handle instead of a closure captured at build time.
         *ui.save_cb.borrow_mut() = Some(Rc::new(save.clone()));
+        *ui.save_now_cb.borrow_mut() = Some(Rc::clone(&save_now));
         wire_switch_saves(&ui, Rc::new(save.clone()));
         wire_debug_mode(&ui);
         wire_debug_tab(&ui);
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
+            ui.retone_choice.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = Rc::clone(&save_now);
+            ui.suggest_language.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = Rc::clone(&save_now);
+            ui.dodge_fix.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = Rc::clone(&save_now);
             ui.method.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.mode.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.charset.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.preferred_backend.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.w2u.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.extended_onsets.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.backspace_tone.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.nav_key_while_preedit
                 .connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.bracket.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.time_format.connect_selected_notify(move |_| s());
         }
         {
-            let s = save.clone();
+            let s = Rc::clone(&save_now);
             ui.date_format.connect_selected_notify(move |_| s());
         }
         // Picking a language saves through the funnel, then rebuilds the
@@ -1185,12 +1207,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.flow_report_wait);
     on_change!(ui.forward_report_delete);
     {
-        // The subtitle is wired with the row itself (build.rs); this is only
-        // the write.
-        let s = save.clone();
-        ui.retone_choice.connect_selected_notify(move |_| s());
-    }
-    {
         // Suggestions are useless without the model file, and the engine prefers
         // the copy in the user's config directory, so the switch offers to fetch
         // it when none is installed.
@@ -1215,11 +1231,7 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
         let follow = ui.suggest_words.clone();
         picker.set_visible(follow.is_active());
         follow.connect_active_notify(move |row| picker.set_visible(row.is_active()));
-        let s = Rc::clone(&save);
-        ui.suggest_language.connect_selected_notify(move |_| s());
     }
-    let s = Rc::clone(&save);
-    ui.dodge_fix.connect_selected_notify(move |_| s());
     on_change!(ui.emoji_enabled);
     on_change!(ui.hide_underline);
     on_change!(ui.x11_delete);

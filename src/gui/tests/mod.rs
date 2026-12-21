@@ -196,6 +196,7 @@ fn gtk_widget_scenarios() {
     language_switch_rebuilds_the_window();
     language_handler_rebuilds_both_ways();
     save_round_skips_unchanged_files_and_stamps_self_writes();
+    retone_option_saves_immediately();
     poll_reloads_skips_self_writes();
     close_test_windows();
     save_before_poll_keeps_external_change();

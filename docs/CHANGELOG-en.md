@@ -29,6 +29,9 @@ sections are never edited.
 
 ### Fixed
 
+- **A choice picked in the settings window takes effect at once:** changing "Fix a
+  typed word's mark" (or another dropdown) now writes the config immediately, so
+  switching straight back to the app no longer keeps the previous option for the first word.
 - **Fixing a mark no longer edits a word when the caret is at its start:** with "Fix a
   typed word's mark" on, placing the caret before the word (`|chao`) and typing a tone
   key now gives `schao` as plain typing; only a caret inside the word (with "Inside too")

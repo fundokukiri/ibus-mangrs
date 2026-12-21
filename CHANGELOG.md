@@ -26,6 +26,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Đổi lựa chọn trong cửa sổ cài đặt có hiệu lực ngay:** chọn lại "Sửa dấu từ đã gõ"
+  (hay các mục chọn khác) giờ được ghi vào cấu hình ngay, không phải chuyển sang cửa sổ
+  khác rồi quay lại mới dùng được; trước đây từ đầu tiên vẫn theo mục cũ.
 - **Sửa dấu từ đã gõ không còn sửa từ khi con trỏ ở đầu từ:** bật "Sửa dấu từ đã
   gõ", đặt con trỏ trước từ (`|chao`) rồi gõ phím dấu giờ ra `schao` như gõ thường;
   chỉ sửa khi con trỏ ở trong từ (với "Trong từ") hoặc ở cuối từ.

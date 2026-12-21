@@ -444,6 +444,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     );
     let desktop_icon_loading = Rc::new(RefCell::new(false));
     let save_cb: SharedSave = Rc::new(RefCell::new(None));
+    let save_now_cb: SharedSave = Rc::new(RefCell::new(None));
     let suppress_save = Cell::new(false);
     let hide_underline = switch_row(
         &t("rows.hide_underline.title", "Ẩn gạch chân"),
@@ -774,6 +775,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         show_toasts,
         desktop_icon_loading,
         save_cb,
+        save_now_cb,
         suppress_save,
         saved_macros: RefCell::new(None),
         saved_emoji: RefCell::new(None),

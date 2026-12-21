@@ -641,6 +641,10 @@ struct Ui {
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
     save_cb: SharedSave,
+    /// The immediate save callback the combo options use; discrete picks must
+    /// reach config.toml before a focus switch reloads it. `None` in tests
+    /// that only wire `save_cb`.
+    save_now_cb: SharedSave,
     /// The entries last written to macros.toml and emoji.toml. A settings
     /// change usually touches one of them; rewriting a list on every knob
     /// step is what made the window feel sticky.
@@ -1369,6 +1373,20 @@ impl Ui {
         let save = self.save_cb.borrow().clone();
         if let Some(save) = save {
             save();
+        }
+    }
+
+    /// Discrete choices skip the debounce: a focus switch right after the
+    /// pick reloads config.toml, and the old option must not survive it.
+    pub(crate) fn fire_save_now(&self) {
+        if self.suppress_save.get() {
+            return;
+        }
+        let save = self.save_now_cb.borrow().clone();
+        if let Some(save) = save {
+            save();
+        } else {
+            self.fire_save();
         }
     }
 
