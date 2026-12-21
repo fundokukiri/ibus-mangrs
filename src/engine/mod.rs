@@ -2922,7 +2922,14 @@ impl Engine {
                     // coalesce as a space, without the terminator, so a
                     // pending correction or auto-restore rewrites the screen
                     // instead of appending the word a second time.
-                    self.on_finish_uinput(mode, pending.clone(), keys, valid, valid_prefix, None)
+                    self.on_finish_uinput(
+                        mode,
+                        pending.clone(),
+                        keys,
+                        (valid, valid_prefix),
+                        None,
+                        pending.chars().count(),
+                    )
                 } else {
                     let candidate = if self.emoji_word {
                         CandidateEnd::Word

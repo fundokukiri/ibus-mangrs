@@ -1528,6 +1528,7 @@ impl Engine {
                 // A correction still pending when the word breaks is the
                 // word: the wrapper popped a key the screen still shows
                 // (`việt` + two Backspaces + space is `viê `).
+                let word_chars = word.chars().count();
                 let word = match &folded_fix {
                     Some((_, fix)) => fix.clone(),
                     None => word,
@@ -1540,9 +1541,9 @@ impl Engine {
                     mode,
                     word,
                     keys,
-                    valid,
-                    valid_prefix,
+                    (valid, valid_prefix),
                     Some(c),
+                    word_chars,
                 ));
                 // The word ended: the strip closes with it, like the common
                 // path's Finish arm.
@@ -1672,6 +1673,39 @@ impl Engine {
             .per_key_park
             .as_ref()
             .map_or(0, |(_, t)| t.chars().count());
+        // A parked commit that spans earlier words holds a prefix before the
+        // tracked region (`xin chao ` parked while `tail` reads `chao `). The
+        // prefix rides along in the commit target; only the region stays in
+        // `tail`, which the strip and the word-end reads expect.
+        let split_prefix: String = match &self.per_key_park {
+            Some((_, parked))
+                if pending_len > self.tail.chars().count()
+                    && parked.ends_with(self.tail.as_str()) =>
+            {
+                parked
+                    .chars()
+                    .take(pending_len - self.tail.chars().count())
+                    .collect()
+            }
+            _ => String::new(),
+        };
+        let full_want = if split_prefix.is_empty() {
+            want.clone()
+        } else {
+            format!("{split_prefix}{want}")
+        };
+        self.per_key_coalesce_target(full_want, want)
+    }
+
+    /// The same with the commit target and the tracked region named apart:
+    /// `want` is the text the screen must hold once the batch lands,
+    /// `region` is what `tail` reads afterwards (the last word's own region
+    /// when the batch spans earlier words).
+    fn per_key_coalesce_target(&mut self, want: String, region: String) -> Vec<Action> {
+        let pending_len = self
+            .per_key_park
+            .as_ref()
+            .map_or(0, |(_, t)| t.chars().count());
         let h_len = self.tail.chars().count().saturating_sub(pending_len);
         let assumed: String = self.tail.chars().take(h_len).collect();
         // A report that stops short of `assumed` proves the client has not
@@ -1701,6 +1735,7 @@ impl Engine {
         self.in_flight_landed = h.clone();
         // Experimental: one dispatch instead of a delete and a parked commit.
         if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
+            self.tail = region;
             return actions;
         }
         let common = h
@@ -1779,7 +1814,7 @@ impl Engine {
                 self.park_grace_until = None;
             }
         }
-        self.tail = want;
+        self.tail = region;
         if let Some(c) = self.tail.chars().last() {
             self.note_char(c);
         }
@@ -2270,10 +2305,11 @@ impl Engine {
         mode: Mode,
         word: String,
         keys: crate::bamboo_wrapper::WordKeys,
-        valid: bool,
-        valid_prefix: bool,
+        validity: (bool, bool),
         c: Option<char>,
+        word_chars: usize,
     ) -> Vec<Action> {
+        let (valid, valid_prefix) = validity;
         self.landed_after_finish = None;
         let restore_raw = keys.restore;
         let raw = keys.raw;
@@ -2398,7 +2434,7 @@ impl Engine {
             // Nothing was transformed: no rewrite, no flash. The terminator
             // still joins the in-flight batch — a forwarded key would race
             // the pending commit.
-            return self.uinput_rewrite(&word, c, word.chars().count());
+            return self.uinput_rewrite(&word, c, word_chars);
         }
 
         // A Backspace left the keys in the application and no key composed
@@ -2446,13 +2482,13 @@ impl Engine {
             } else {
                 restore
             };
-            return self.uinput_rewrite(&text, c, word.chars().count());
+            return self.uinput_rewrite(&text, c, word_chars);
         }
 
         // No app-autofill hold-back here: the per-key rewrites are
         // backward-only (the suggestion sits after the caret), so a rewrite
         // cannot eat the text the app appended.
-        self.uinput_rewrite(&word, c, word.chars().count())
+        self.uinput_rewrite(&word, c, word_chars)
     }
 
     /// The word-end delivery: coalesce `text` plus `terminator` (the key
@@ -2482,59 +2518,45 @@ impl Engine {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
         };
-        // A terminator typed inside the park window makes the parked insert
-        // span an earlier word end: the parked text then holds a prefix that
-        // belongs before this word. Two shapes:
-        // - nothing of the region landed yet (`pending == tail`): the prefix
-        //   stays in the parked commit and the tracked region is this word's,
-        //   which the strip and the terminator erase read.
-        // - an earlier word already landed while the rest stayed parked
-        //   (`tail` = landed text + parked): the full tail target keeps the
-        //   landed text and that prefix before the word and its terminator,
-        //   or the prefix pending text is lost (`a1a1` in one burst came out
-        //   `a1`).
+        // A terminator typed inside the park window makes the batch span
+        // earlier words: the pending text before this word has to stay, and
+        // only the word's own `word_chars` characters at the end of the
+        // tracked text are replaced. Three shapes share the rule:
+        // - the parked insert holds the whole region (`tail` was cut to the
+        //   last word by an earlier word end, `xin chao `: parked is longer);
+        // - the parked insert fills `tail` (nothing has landed);
+        // - `tail` starts with already landed text before the parked insert
+        //   (`a1a1` in one burst).
         let pending = self
             .per_key_park
             .as_ref()
             .map_or(0, |(_, t)| t.chars().count());
         let parked_text = self.per_key_park.as_ref().map(|(_, t)| t.clone());
-        let prefix: String = match &parked_text {
-            Some(parked)
-                if self.park_spans_word
-                    && pending > word_chars
-                    && pending == self.tail.chars().count() =>
-            {
-                parked.chars().take(pending - word_chars).collect()
+        let tail_len = self.tail.chars().count();
+        let (base, region_only) = match &parked_text {
+            Some(parked) if pending > tail_len && parked.ends_with(self.tail.as_str()) => {
+                (parked.clone(), true)
             }
-            _ => String::new(),
+            Some(_) if pending == tail_len => (self.tail.clone(), true),
+            _ => (self.tail.clone(), false),
         };
-        let landed_prefix: String = match &parked_text {
-            Some(parked)
-                if word_chars > 0
-                    && pending > word_chars
-                    && pending < self.tail.chars().count()
-                    && self.tail.ends_with(parked.as_str()) =>
-            {
-                parked.chars().take(pending - word_chars).collect()
-            }
-            _ => String::new(),
+        let base_chars: Vec<char> = base.chars().collect();
+        // `word_chars == 0` with a non-empty text is a forced replacement of
+        // the whole region (an emoji miss restoring the raw keys); an empty
+        // text is a bare terminator that extends the region instead.
+        let keep = if word_chars == 0 && !text.is_empty() {
+            0
+        } else {
+            base_chars.len().saturating_sub(word_chars)
         };
-        let want = if landed_prefix.is_empty() {
+        let mut full_want: String = base_chars[..keep].iter().collect();
+        full_want.push_str(&want_word);
+        let region = if region_only {
             want_word
         } else {
-            let landed_len = self.tail.chars().count() - pending;
-            let landed: String = self.tail.chars().take(landed_len).collect();
-            format!("{landed}{landed_prefix}{want_word}")
+            full_want.clone()
         };
-        let actions = self.per_key_coalesce(want);
-        // The prefix stays in the parked commit only: the tracked region is
-        // this word's, and the strip and the terminator erase read it.
-        if !prefix.is_empty() {
-            if let Some((_, parked)) = &mut self.per_key_park {
-                parked.insert_str(0, &prefix);
-            }
-        }
-        actions
+        self.per_key_coalesce_target(full_want, region)
     }
 
     /// Word end: macros and auto-restore replace the committed word, preedit

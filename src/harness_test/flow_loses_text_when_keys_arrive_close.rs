@@ -49,3 +49,14 @@ fn a_burst_keeps_a_parked_prefix_before_the_next_word() {
         assert_eq!(flow_screen(script), want, "{script:?}");
     }
 }
+
+/// A bare digit terminator typed after a landed digit keeps the first digit:
+/// `44z4z` in one burst came out `4z4z`. The second digit starts a fresh
+/// tracked region over the landed first one, and the parked insert before
+/// the next word lost it.
+#[test]
+fn a_burst_keeps_a_digit_landed_before_a_bare_terminator() {
+    for (script, want) in [("44z4z", "44z4z"), ("44z4z ", "44z4z "), ("74z4z", "74z4z")] {
+        assert_eq!(flow_screen(script), want, "{script:?}");
+    }
+}
