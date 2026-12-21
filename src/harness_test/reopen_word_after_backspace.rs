@@ -197,3 +197,31 @@ fn a_terminator_after_reopening_edits_the_reopened_word() {
         }
     }
 }
+
+/// A digit that closed a word is a terminator too: erasing it after another
+/// key was typed and erased gives the word back to the composition, so the
+/// next tone key marks it (`ma1 ` + two Backspaces + `r` is `mả`). Flow's
+/// reopened-word branch only knew the punctuation terminators, so the next
+/// key started a new word (`mar`) while the other modes reopened it.
+#[test]
+fn a_digit_that_closed_the_word_still_reopens_it() {
+    for mode in ALL_MODES {
+        for (method, keys, ime) in [
+            (Method::Telex, "ma1 \u{8}\u{8}r", "mả"),
+            (Method::Telex, "ma14\u{8}\u{8}r", "mả"),
+            (Method::Telex, "tin0.\u{8}\u{8}s", "tín"),
+            (Method::Telex, "chao1.\u{8}\u{8}s", "cháo"),
+        ] {
+            let want = if mode == Mode::Off {
+                raw_after_backspaces(keys)
+            } else {
+                ime.to_string()
+            };
+            assert_eq!(
+                screen(method, mode, keys),
+                want,
+                "{keys:?} with {method:?} in {mode:?}"
+            );
+        }
+    }
+}

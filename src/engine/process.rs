@@ -92,6 +92,7 @@ impl Engine {
 
     fn process_char_inner(&mut self, c: char) -> Vec<Action> {
         self.macro_revert = None;
+        let tail_ended_word = self.tail_ends_word;
         self.tail_ends_word = false;
         let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
@@ -232,7 +233,7 @@ impl Engine {
         // terminals and games, where rewriting before the word ends cannot
         // work anyway.
         if mode == Mode::Flow {
-            return self.process_char_uinput(mode, c);
+            return self.process_char_uinput(mode, c, tail_ended_word);
         }
 
         // `--` -> `—`: the first `-` was already forwarded by the terminator
@@ -1320,7 +1321,12 @@ impl Engine {
     /// bamboo transforms internally. The per-key display applies every
     /// composition-changing key immediately through the injected transport;
     /// the word end only lands the terminator.
-    fn process_char_uinput(&mut self, mode: Mode, mut c: char) -> Vec<Action> {
+    fn process_char_uinput(
+        &mut self,
+        mode: Mode,
+        mut c: char,
+        tail_ended_word: bool,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         // `--` -> `—` on the same screen rule as the inline modes, before the
         // wrapper sees the key: a literal `-` may be a live composition there
@@ -1359,12 +1365,14 @@ impl Engine {
                 }
                 self.tail.clear();
                 self.landed_region.clear();
+                self.landed_region_ends_word = false;
                 self.region_plain = true;
             } else if self.per_key_park.is_none() {
                 // Remember the region that just landed: erasing a stray key
                 // from the new one gives the finished word back to the
                 // composition.
                 self.landed_region = std::mem::take(&mut self.tail);
+                self.landed_region_ends_word = tail_ended_word;
                 self.region_plain = true;
                 self.undo_key_at = None;
             } else {
@@ -1432,6 +1440,7 @@ impl Engine {
                         actions.push(Action::CommitNow(text));
                     }
                     self.landed_region = word;
+                    self.landed_region_ends_word = false;
                     self.region_plain = true;
                     self.tail.clear();
                     self.undo_key_at = None;
@@ -1888,16 +1897,18 @@ impl Engine {
         if self.tail.is_empty()
             && !self.landed_region.is_empty()
             && !(self.url_word || self.emoji_word)
-            && self
-                .landed_region
-                .chars()
-                .last()
-                .is_some_and(crate::bamboo_wrapper::is_word_terminator)
+            && (self.landed_region_ends_word
+                || self
+                    .landed_region
+                    .chars()
+                    .last()
+                    .is_some_and(crate::bamboo_wrapper::is_word_terminator))
         {
             let mut behind: Vec<char> = self.landed_region.chars().collect();
             behind.pop();
             let behind: String = behind.into_iter().collect();
             self.landed_region.clear();
+            self.landed_region_ends_word = false;
             self.tail = behind.clone();
             let bare_word = !behind
                 .chars()
@@ -2335,6 +2346,7 @@ impl Engine {
                 let base = if self.tail.ends_with(c) {
                     self.tail.clone()
                 } else if self.landed_region.ends_with(c) {
+                    self.landed_region_ends_word = false;
                     std::mem::take(&mut self.landed_region)
                 } else {
                     String::new()

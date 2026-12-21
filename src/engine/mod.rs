@@ -511,6 +511,10 @@ pub struct Engine {
     /// erased. Filled at every per-key word start, and only consulted by
     /// the Backspace path.
     landed_region: String,
+    /// Whether the last character of `landed_region` closed a word (`1` in
+    /// `ma1`): digits end the word without being terminator characters, so
+    /// the Backspace that erases one has to know from this flag.
+    landed_region_ends_word: bool,
     /// Whether the current per-key region has produced no composition change
     /// yet — a lone key over a finished word (`f`) is litter, not a word, so
     /// erasing it may restore the region behind it. A real word clears this
@@ -922,6 +926,7 @@ impl Engine {
             flow_backspace_restore_delay_ms: crate::config::Config::default()
                 .flow_backspace_restore_delay_ms,
             landed_region: String::new(),
+            landed_region_ends_word: false,
             region_plain: false,
             deferred_fix: None,
             backspace_down: false,
@@ -1104,6 +1109,7 @@ impl Engine {
         // The restore state describes one per-key word boundary; a reload can
         // land mid-word, so it starts clean.
         self.landed_region.clear();
+        self.landed_region_ends_word = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
@@ -2600,6 +2606,7 @@ impl Engine {
                 // `tooos`, not `s`).
                 self.tail.clear();
                 self.landed_region.clear();
+                self.landed_region_ends_word = false;
                 self.region_plain = false;
                 self.release_word_mode();
                 self.note_backspace_forwarded();
@@ -2649,6 +2656,7 @@ impl Engine {
                             self.wrapper.reset();
                             self.tail.clear();
                             self.landed_region.clear();
+                            self.landed_region_ends_word = false;
                             self.region_plain = false;
                             self.idle_committed = Some((raw, word, true));
                             self.note_backspace_forwarded();
@@ -2664,6 +2672,7 @@ impl Engine {
                             self.tail = word;
                             self.word_mode = Some(mode);
                             self.landed_region.clear();
+                            self.landed_region_ends_word = false;
                             self.region_plain = false;
                             self.note_backspace_forwarded();
                             self.note_retone_after_backspace();
@@ -2941,6 +2950,7 @@ impl Engine {
         self.reopen_word = None;
         self.landed_after_finish = None;
         self.landed_region.clear();
+        self.landed_region_ends_word = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
