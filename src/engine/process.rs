@@ -1343,6 +1343,12 @@ impl Engine {
         {
             self.wrapper.reset();
             self.release_word_mode();
+            // A caret key cleared the tracked region while the previous `-`
+            // is still on screen before the caret: rewrite from that one
+            // character, or the commit only adds `—` after it (`-—`).
+            if !self.tail.ends_with('-') {
+                self.tail = "-".to_string();
+            }
             return self.per_key_coalesce(replace_tail(&self.tail, 1, "—"));
         }
         // Auto-capitalize: the first key of a sentence feeds the letter
@@ -2400,6 +2406,7 @@ impl Engine {
         }
         // Taken before `note_char` below updates the flag for the next word.
         let cap = std::mem::take(&mut self.cap_word);
+        let prev_last = self.last_char;
         self.release_word_mode();
         if let Some(c) = c {
             self.note_char(c);
@@ -2443,6 +2450,10 @@ impl Engine {
                 } else if self.landed_region.ends_with(c) {
                     self.landed_region_ends_word = false;
                     std::mem::take(&mut self.landed_region)
+                } else if prev_last == Some(c) {
+                    // The caret key cleared the tracked regions; the previous
+                    // key still sits before the caret.
+                    c.to_string()
                 } else {
                     String::new()
                 };
