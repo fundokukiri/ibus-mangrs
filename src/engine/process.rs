@@ -2778,10 +2778,6 @@ impl Engine {
                     // word end. `restore_raw_word` keeps the narrower cases it
                     // alone covers.
                     let word = out;
-                    if std::env::var("MANGRS_DBG_ONEDIT").is_ok() {
-                        eprintln!("DBG on_edit mode={mode:?} out={word:?} raw={:?} vp={} valid={} restore_raw_word={:?} auto={}",
-                            self.wrapper.raw(), self.wrapper.is_valid_prefix(), self.wrapper.is_valid(), self.restore_raw_word(), self.should_auto_restore(&word, self.wrapper.raw(), self.wrapper.is_valid_prefix(), self.wrapper.is_valid(), false));
-                    }
                     let restore = if self.should_auto_restore(
                         &word,
                         self.wrapper.raw(),
