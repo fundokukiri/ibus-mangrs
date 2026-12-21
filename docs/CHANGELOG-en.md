@@ -17,6 +17,8 @@ sections are never edited.
 
 ### Changed
 
+- **Extension shortcuts report when MăngRS Focus is unavailable:** the per-app rule
+  and tuning shortcuts show a caret notice naming the state (missing, off, outdated, logout).
 - **Retone shrinks to four choices and gains Keep position:** the five old items
   become Off, Word end, Line end and Keep position; every active choice repairs a
   caret inside or at the end of the word (the word-end-only mode is gone). Keep

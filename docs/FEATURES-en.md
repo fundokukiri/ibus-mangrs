@@ -136,7 +136,8 @@ Chrome and Firefox on GNOME Wayland reach IBus only as an unnamed relay: matchin
 
 Built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, focused app's
 tuning window, emoji picker) are set on the _Shortcuts_ page; the per-app tuning slot ships
-unassigned. Beyond them, **13 functions** are assignable: input method switching, charset cycling,
+unassigned. When the MăngRS Focus extension is missing or off, the two per-app shortcuts show a
+small caret notice naming its state instead of opening the menu. Beyond them, **13 functions** are assignable: input method switching, charset cycling,
 opening the settings window on a chosen page, and the text switches (--, double space,
 auto-capitalize, ...). Super+Space is GNOME's input-source switcher, not a MăngRS shortcut.
 

@@ -14,6 +14,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
+- **Báo khi thiếu extension MăngRS Focus:** hai phím tắt theo ứng dụng giờ hiện bảng nhỏ
+  tại con trỏ nêu trạng thái extension (chưa cài, đang tắt, cần cập nhật, cần đăng xuất).
 - **Gọn lại "Sửa dấu từ đã gõ" còn bốn lựa chọn và thêm Giữ vị trí:** thay năm mục
   cũ bằng Tắt, Về cuối từ, Về cuối dòng, Giữ vị trí; mọi mục đều sửa được khi con trỏ
   trong hoặc cuối từ (bỏ kiểu chỉ sửa ở cuối từ). Giữ vị trí để con trỏ đứng nguyên chỗ

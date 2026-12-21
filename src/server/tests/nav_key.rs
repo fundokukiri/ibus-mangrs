@@ -397,16 +397,16 @@ fn hotkey_registry_maps_assigned_specs_in_page_order() {
     );
 }
 
-/// A shell that answers late is not a shell without the extension: the picker
-/// tries once more before it gives up on naming the app, and both attempts are
-/// logged so a report can tell the two apart. Without a name the menu opens on
-/// the global mode rather than refusing to open at all.
+/// A shell that answers late is not a shell without the extension: the
+/// extension hotkeys try once more before giving up, and both attempts are
+/// logged so a report can tell the two apart. Without the extension the
+/// caret gets a notice saying why instead of the menu.
 ///
 /// The scenario needs a process without a session bus: libdbus caches the
 /// well-known bus address for the process lifetime (see the libei deny probe),
 /// and on the host the test binary inherits the desktop's live bus.
 #[test]
-fn the_picker_retries_the_extension_before_falling_back_to_the_global_mode() {
+fn extension_hotkeys_retry_then_show_a_notice_without_the_extension() {
     let exe = std::env::current_exe().expect("test binary path");
     let output = std::process::Command::new(exe)
         .args([
@@ -474,17 +474,61 @@ fn picker_retry_child_probe() {
         "the failure is logged as one: {text}"
     );
     assert!(
-        text.contains("ext picker=hotkey why=no_extension scope=global"),
-        "the fallback follows both attempts: {text}"
+        text.contains("ext picker=hotkey notice="),
+        "the notice follows both attempts: {text}"
     );
     assert!(
         handler
             .picker
             .as_ref()
-            .is_some_and(|state| state.is_global()),
-        "the menu opens on the global mode, not on a warning"
+            .is_some_and(|state| state.notice_state().is_some()),
+        "the caret shows the extension notice, not the mode menu"
     );
+    let members = member_names(&out);
+    assert!(members.iter().any(|m| m == "UpdateLookupTable"));
+    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+
+    let mut out = Vec::new();
+    handler.open_app_tuning(&mut out);
+    assert!(
+        handler
+            .picker
+            .as_ref()
+            .is_some_and(|state| state.notice_state().is_some()),
+        "the tuning hotkey shows the same notice"
+    );
+    let members = member_names(&out);
+    assert!(members.iter().any(|m| m == "UpdateLookupTable"));
+    assert!(members.iter().any(|m| m == "UpdateAuxiliaryText"));
+    let mut dismiss = Vec::new();
+    assert!(
+        handler.picker_key(65307, 0, &mut dismiss),
+        "a notice key is consumed to dismiss it"
+    );
+    assert!(handler.picker.is_none(), "the notice closes");
+    let members = member_names(&dismiss);
+    assert!(members.iter().any(|m| m == "HideLookupTable"));
+    assert!(members.iter().any(|m| m == "HideAuxiliaryText"));
     let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn every_extension_state_has_a_two_line_notice_in_both_languages() {
+    use super::picker::{extension_notice_lines, PickerState};
+    use crate::focus_extension::Status;
+    for status in [
+        Status::Missing,
+        Status::Stale,
+        Status::Disabled,
+        Status::NeedsLogout,
+    ] {
+        let (title_vi, hint_vi) = extension_notice_lines(status, false);
+        let (title_en, hint_en) = extension_notice_lines(status, true);
+        assert!(!title_vi.is_empty() && !hint_vi.is_empty(), "{status:?}");
+        assert!(!title_en.is_empty() && !hint_en.is_empty(), "{status:?}");
+        assert_ne!(title_vi, title_en, "{status:?}");
+        assert!(PickerState::notice(status).notice_state() == Some(status));
+    }
 }
 
 #[test]

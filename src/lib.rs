@@ -19,6 +19,7 @@ pub mod config;
 pub mod debug_log;
 pub mod emoji;
 pub mod engine;
+pub mod focus_extension;
 #[cfg(test)]
 mod golden;
 #[cfg(feature = "gui")]

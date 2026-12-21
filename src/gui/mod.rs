@@ -1460,11 +1460,9 @@ fn parse_macros(raw: &str) -> Vec<(String, String)> {
 
 /// The shipped focus extension, embedded so the install button works on a
 /// dev run and needs no separate data file next to the binary.
-const FOCUS_EXTENSION_JS: &str =
-    include_str!("../../data/extension/mangrs-focus@fundokukiri/extension.js");
-const FOCUS_EXTENSION_META: &str =
-    include_str!("../../data/extension/mangrs-focus@fundokukiri/metadata.json");
-const FOCUS_EXT_UUID: &str = "mangrs-focus@fundokukiri";
+const FOCUS_EXTENSION_JS: &str = crate::focus_extension::EXTENSION_JS;
+const FOCUS_EXTENSION_META: &str = crate::focus_extension::EXTENSION_META;
+const FOCUS_EXT_UUID: &str = crate::focus_extension::UUID;
 
 /// What the settings row can say about the shipped focus extension.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -1554,46 +1552,18 @@ pub(super) fn extension_row_for(state: ExtensionState) -> ExtensionRowText {
 
 /// Is the extension installed at all (whatever its enabled state)?
 pub(super) fn focus_extension_installed() -> bool {
-    crate::server::focus_extension_path().is_some()
+    crate::focus_extension::path().is_some()
 }
 
-/// Which of the five situations the extension is in right now. Three cheap
-/// facts, read only when the page is built or an action finishes.
+/// Which of the five situations the extension is in right now.
 pub(super) fn extension_state() -> ExtensionState {
-    let Some(path) = crate::server::focus_extension_path() else {
-        return ExtensionState::Missing;
-    };
-    if !std::fs::read_to_string(&path).is_ok_and(|text| text == FOCUS_EXTENSION_JS) {
-        return ExtensionState::Stale;
+    match crate::focus_extension::state() {
+        crate::focus_extension::Status::Missing => ExtensionState::Missing,
+        crate::focus_extension::Status::Stale => ExtensionState::Stale,
+        crate::focus_extension::Status::Disabled => ExtensionState::Disabled,
+        crate::focus_extension::Status::NeedsLogout => ExtensionState::NeedsLogout,
+        crate::focus_extension::Status::Running => ExtensionState::Running,
     }
-    // The bus answer is decisive: an extension that answers is running,
-    // whatever GNOME's settings say.
-    if crate::server::focus_extension_answers() {
-        return ExtensionState::Running;
-    }
-    if extension_enabled() {
-        ExtensionState::NeedsLogout
-    } else {
-        ExtensionState::Disabled
-    }
-}
-
-/// Is the extension in GNOME's enabled list? The GVariant text from
-/// `gsettings` is machine-readable; `gnome-extensions info` prints
-/// translated prose, and a Vietnamese locale made every extension look
-/// enabled. An unreadable answer counts as off, which only offers "Bật".
-fn extension_enabled() -> bool {
-    let Some(out) = crate::run_command::output_with_timeout(
-        std::process::Command::new("gsettings").args([
-            "get",
-            "org.gnome.shell",
-            "enabled-extensions",
-        ]),
-        std::time::Duration::from_secs(2),
-    ) else {
-        return false;
-    };
-    String::from_utf8_lossy(&out.stdout).contains(FOCUS_EXT_UUID)
 }
 
 /// One `gnome-extensions <verb>` call, with the command's own error text.
@@ -1625,7 +1595,7 @@ pub(super) fn enable_focus_extension() -> Result<(), String> {
     // iterations because a probe can itself block for 300 ms.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     while std::time::Instant::now() < deadline {
-        if crate::server::focus_extension_answers() {
+        if crate::focus_extension::answers() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
