@@ -575,3 +575,28 @@ fn an_extended_onset_tone_with_a_foreign_letter_restores_in_every_mode() {
         }
     }
 }
+
+/// A Backspace that shortens a word to a shape no Vietnamese syllable writes
+/// gives the keys back on the same key, the way typing that shape does.
+/// Flow's recomposition skipped the shape check, so `đnaa` plus one
+/// Backspace showed `đna` against `ddna` in the other three modes, and the
+/// keys typed after stayed composed (`đnas`).
+#[test]
+fn a_backspace_into_an_impossible_shape_returns_the_keys() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("ddnaa\u{8}", "ddna"),
+            ("ddnaa\u{8}\u{8}", "ddn"),
+            ("ddnaa\u{8}s", "ddnas"),
+            ("ddnaa\u{8} ", "ddna "),
+            ("ddnesaa\u{8}", "ddnesa"),
+            ("ddnosaa\u{8}", "ddnosa"),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}
