@@ -22,6 +22,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Sửa dấu từ đã gõ không còn sửa từ khi con trỏ ở đầu từ:** bật "Sửa dấu từ đã
+  gõ", đặt con trỏ trước từ (`|chao`) rồi gõ phím dấu giờ ra `schao` như gõ thường;
+  chỉ sửa khi con trỏ ở trong từ (với "Trong từ") hoặc ở cuối từ.
 - **Backspace sau từ hiện phím thô trong Gạch chân xoá đúng chữ đang thấy:** với
   Telex W và "[ ] thành ơ ư" bật, gõ `ifxj}` rồi Backspace giờ ra `ij` ở mọi chế độ
   thay vì Gạch chân ra `ifxj`.

@@ -587,3 +587,40 @@ fn a_flow_backspace_deletes_one_character_of_raw_text() {
         assert!(e.deferred_fix.is_none(), "{keys}");
     }
 }
+
+#[test]
+fn retone_refuses_a_caret_at_the_start_of_a_word() {
+    // `|chao`: the caret is before the word, not inside it or at its end.
+    let mut arrow = retone_setup("chao", Mode::Preedit, true, false);
+    arrow.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    arrow.set_surrounding("chao".into(), 0);
+    arrow.note_caret_move();
+    arrow.process_char('s');
+    assert!(
+        arrow.pending_retone.is_none(),
+        "an arrow at the word start must not arm retone"
+    );
+
+    // A click's report is stale, so the landing report refuses it instead.
+    let mut click = retone_setup("chao", Mode::Preedit, true, false);
+    click.apply_config(&Config {
+        mode: Mode::Preedit.into(),
+        retone_committed: RetoneMode::Mark,
+        retone_scope: crate::config::RetoneScope::Anywhere,
+        experimental_features: true,
+        ..Config::default()
+    });
+    click.set_surrounding("chao".into(), 0);
+    click.note_caret_click();
+    assert_eq!(click.process_char('s'), vec![Action::Forward]);
+    assert!(
+        click.set_surrounding("schao".into(), 1).is_empty(),
+        "the key typed before the word must stay where the app put it"
+    );
+}

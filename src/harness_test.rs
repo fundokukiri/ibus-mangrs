@@ -1777,4 +1777,5 @@ mod preedit_backspace_shown_keys;
 mod reopen_word_after_backspace;
 mod restored_word_word_end;
 mod retone_after_edit_key;
+mod retone_at_word_start;
 mod whole_char_backspace;

@@ -25,6 +25,10 @@ sections are never edited.
 
 ### Fixed
 
+- **Fixing a mark no longer edits a word when the caret is at its start:** with "Fix a
+  typed word's mark" on, placing the caret before the word (`|chao`) and typing a tone
+  key now gives `schao` as plain typing; only a caret inside the word (with "Inside too")
+  or at its end repairs it.
 - **Backspace after a shown raw word in Preedit deletes the shown letters:** with
   Telex W and "[ ] thành ơ ư" on, `ifxj}` then Backspace now gives `ij` in every mode
   instead of `ifxj` in Preedit.

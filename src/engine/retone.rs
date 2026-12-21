@@ -44,13 +44,15 @@ impl Engine {
 
     /// The word the caret sits in or right after, from the last report. A
     /// caret between two letters is inside the word, and the letters after it
-    /// belong to the word as much as the ones before.
+    /// belong to the word as much as the ones before. A caret before the
+    /// word's first letter (`|chao`) is the word start, not inside or after
+    /// it, and returns `None`.
     fn word_at_caret(&self) -> Option<String> {
         let (text, cursor) = self.surrounding.as_ref()?;
         let chars: Vec<char> = text.chars().collect();
         let at = (*cursor as usize).min(chars.len());
         let (start, end) = run_bounds(&chars, at);
-        (!start.eq(&end)).then(|| chars[start..end].iter().collect())
+        (start < at && start < end).then(|| chars[start..end].iter().collect())
     }
 
     /// Whether the caret sits between the word's letters rather than right
@@ -226,6 +228,13 @@ impl Engine {
         // offset built a DeleteSurrounding outside every clamp, the shape
         // mutter aborts on (the owner's GNOME session died on it).
         let end = end.max(at + 1);
+        // The key landed before the word's first letter (`|chao`): the caret
+        // was at the word start, not inside it or at its end, so the key is
+        // ordinary typing in both scopes.
+        if start == at && end > at + 1 {
+            debug_log::log("buf retone skipped why=word_start ok=0");
+            return Vec::new();
+        }
         // Letters after the key mean it landed inside the word: the "word
         // end only" scope leaves the text exactly as the user sees it
         // (their letter stays where the application put it) instead of
