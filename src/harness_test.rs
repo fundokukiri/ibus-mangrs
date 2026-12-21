@@ -1600,6 +1600,47 @@ fn audit_legacy_charset_replays_the_unicode_screen() {
     }
 }
 
+/// A legacy charset re-encodes the text sent to the application and nothing
+/// else: a literal bracket before the word stays on screen. The legacy
+/// rewrite erased the whole tracked tail and committed only the encoded
+/// word, so `[aa ` gave `© ` under TCVN3 in Surrounding and Forward
+/// Backspace against `[© ` in Preedit and Flow.
+#[test]
+fn a_legacy_charset_keeps_a_literal_bracket_before_the_word() {
+    use crate::config::{BracketConfig, CharsetConfig};
+    for mode in MODES {
+        for (script, want) in [
+            ("[aa ", "[© "),
+            ("[ab ", "[ab "),
+            ("a [aa ", "a [© "),
+            ("[aa. ", "[©. "),
+            ("{aa ", "{© "),
+            ("[aa\u{8} ", "[ "),
+        ] {
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                bracket: BracketConfig::NonStart,
+                charset: CharsetConfig::Tcvn3,
+                ..Config::default()
+            });
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}
+
 /// Typing carries on after the mid-word restore to the raw keys. The modes
 /// that commit every key must not write a character twice: `tired` came out
 /// `tiired` because the key after the restore still counted its delete from

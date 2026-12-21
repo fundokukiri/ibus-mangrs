@@ -538,6 +538,10 @@ pub struct Engine {
     /// digit, for the presets that end a word on one). The Backspace that
     /// erases it deletes a character; it is not an edit of the word under it.
     tail_ends_word: bool,
+    /// The literal text `tail` held when the current word started (`[` for a
+    /// bracket kept literal before the word): the legacy-charset rewrite
+    /// replaces only the word after it.
+    tail_prefix: String,
     /// How Backspace treats a tone-marked word; pushed into the wrapper per
     /// keystroke because the uinput modes force the unikey undo.
     backspace_tone: BackspaceToneConfig,
@@ -932,6 +936,7 @@ impl Engine {
             backspace_down: false,
             undo_key_at: None,
             tail_ends_word: false,
+            tail_prefix: String::new(),
             backspace_tone: BackspaceToneConfig::ToneFirst,
             backspace_tone_follow_style: true,
             last_key_at: None,

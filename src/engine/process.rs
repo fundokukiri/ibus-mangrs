@@ -337,6 +337,11 @@ impl Engine {
             c
         };
 
+        // The literal text before this word (`[` kept literal at the word
+        // start) is not the word's: the legacy-charset rewrite keeps it.
+        if !self.wrapper.has_composition() {
+            self.tail_prefix = self.tail.clone();
+        }
         match self.wrapper.process_char(c) {
             Outcome::PassThrough => {
                 if mode != Mode::Preedit {
@@ -3004,18 +3009,25 @@ impl Engine {
     /// so bamboo-core's Unicode delta is unusable.
     pub(super) fn rewrite(&mut self, mode: Mode) -> Vec<Action> {
         let text = encode(self.charset, &self.wrapper.output());
+        // A literal prefix the word sits after (`[aa` under "not at word
+        // start") stays on screen: only the word's own characters are
+        // replaced. A stale record keeps the old whole-tail erase.
+        let (prefix, old_word) = match self.tail.strip_prefix(self.tail_prefix.as_str()) {
+            Some(rest) => (self.tail_prefix.clone(), rest.to_string()),
+            None => (String::new(), self.tail.clone()),
+        };
         let mut actions = Vec::new();
-        if !self.tail.is_empty() {
+        if !old_word.is_empty() {
             actions.push(self.delete_action(
                 mode,
-                self.tail.chars().count() as u32,
+                old_word.chars().count() as u32,
                 text.chars().count(),
             ));
         }
         if !text.is_empty() {
             actions.push(Action::Commit(text.clone()));
         }
-        self.tail = text;
+        self.tail = format!("{prefix}{text}");
         actions
     }
 }
