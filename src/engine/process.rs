@@ -518,9 +518,18 @@ impl Engine {
             actions.extend(self.hide_if_visible());
             actions.push(self.delete_action(mode, 1, encoded.chars().count()));
         } else {
+            // The screen shows the raw keys while the wrapper composes the
+            // shortcode word (`:ghost` shows `ghost`, the wrapper holds
+            // `ghót`): erase by the tracked screen text, not the composed
+            // output, or the leading ':' stays behind (`:👻`).
+            let screen_chars = if self.tail.is_empty() {
+                shown.chars().count()
+            } else {
+                self.tail.chars().count()
+            };
             actions.push(self.delete_action(
                 mode,
-                (1 + shown.chars().count()) as u32,
+                (1 + screen_chars) as u32,
                 encoded.chars().count(),
             ));
         }

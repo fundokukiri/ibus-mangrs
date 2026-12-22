@@ -1805,6 +1805,7 @@ mod double_space;
 mod doubled_tone_key_raw;
 mod em_dash;
 mod em_dash_vni_french;
+mod emoji_close_inline;
 mod english_word_end;
 mod extended_finals;
 mod flow_atomic_first_word;
