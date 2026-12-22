@@ -77,3 +77,25 @@ fn flow_backspace_walks_back_a_telex_repeated_shape_key() {
         }
     }
 }
+
+/// A Telex shape key that lands after a final consonant (`ccaya` -> `ccây`)
+/// still has to walk back one raw key under "Gỡ dấu trước" with
+/// "Khôi phục từ không phải tiếng Việt" off: the other modes erase the last
+/// raw `a` back to `ccay`, while Flow deletes the visible `y` and leaves
+/// `ccâ`.
+#[test]
+fn flow_backspace_walks_back_a_shape_key_after_a_final_consonant() {
+    for mode in MODES {
+        for (method, script, want) in [
+            (Method::Telex, "ccaya\u{8}", "ccay"),
+            (Method::Telex, "ccaya\u{8} ", "ccay "),
+            (Method::TelexVni, "ccaya\u{8}", "ccay"),
+        ] {
+            assert_eq!(
+                typed_tone(method, mode, BackspaceToneConfig::ToneFirst, script),
+                want,
+                "{method:?} {script:?} in {mode:?}"
+            );
+        }
+    }
+}

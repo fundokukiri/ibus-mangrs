@@ -1930,6 +1930,17 @@ impl Engine {
             return false;
         };
         let prev = chars.next();
+        // A shape key that changed an earlier vowel instead of landing as
+        // the last output character (`ccaya` -> `ccây`: the final `a` is a
+        // Telex shape key behind the final `y`).
+        let shaped = self
+            .wrapper
+            .output()
+            .chars()
+            .last()
+            .is_some_and(|out| !out.eq_ignore_ascii_case(&last));
+        let telex_shape = matches!(last.to_ascii_lowercase(), 'a' | 'e' | 'o' | 'd' | 'w')
+            && (shaped || prev.is_some_and(|p| p.eq_ignore_ascii_case(&last)));
         match method {
             Method::Vni
             | Method::VniFrench
@@ -1940,15 +1951,8 @@ impl Engine {
             {
                 true
             }
-            Method::Telex | Method::TelexW | Method::TelexVni | Method::TelexVniViqr => {
-                last.eq_ignore_ascii_case(&'w')
-                    || prev.is_some_and(|p| p.eq_ignore_ascii_case(&last))
-            }
-            Method::Telex2 => {
-                last.eq_ignore_ascii_case(&'w')
-                    || matches!(last, '[' | ']' | '{' | '}')
-                    || prev.is_some_and(|p| p.eq_ignore_ascii_case(&last))
-            }
+            Method::Telex | Method::TelexW | Method::TelexVni | Method::TelexVniViqr => telex_shape,
+            Method::Telex2 => telex_shape || matches!(last, '[' | ']' | '{' | '}'),
             _ => false,
         }
     }
