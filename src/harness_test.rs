@@ -1798,6 +1798,7 @@ mod app_rule_tuning;
 mod auto_capitalize;
 mod backspace_held_char;
 mod backspace_models;
+mod bracket_backspace_recompose;
 mod bracket_keys;
 mod cancelled_mark_literal_tail;
 mod charset_flow_word_end;

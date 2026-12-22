@@ -300,6 +300,13 @@ enum Backspace {
     Unikey,
 }
 
+/// Raw keys holding a bracket vowel need the live replay path: their case
+/// and the per-key undo/bracket state live in the wrapper around
+/// `process_char`, not in `feed_compose` alone.
+fn has_bracket_key(keys: &str) -> bool {
+    keys.chars().any(|c| matches!(c, '[' | ']' | '{' | '}'))
+}
+
 impl BambooWrapper {
     pub fn new(method: Method, config: Config) -> Self {
         Self {
@@ -425,6 +432,10 @@ impl BambooWrapper {
     /// the word — `rebuild_from_text` cannot, it builds marks without
     /// keystrokes and a following tone key starts a fresh word.
     pub fn replay_raw(&mut self, raw: &str) {
+        if has_bracket_key(raw) {
+            self.replay_live_keys(raw, false);
+            return;
+        }
         self.engine.reset();
         self.raw = raw.to_string();
         self.composing = !raw.is_empty();
@@ -450,6 +461,46 @@ impl BambooWrapper {
             let _ = self.pending_commit.take();
         }
         self.last_output = output;
+    }
+
+    /// Replay keys holding a bracket vowel through the live key path: the
+    /// bracket's case and the per-key undo/bracket state come from
+    /// `process_char`, and a fresh engine keeps an earlier uppercase bracket
+    /// from turning `{` into lowercase `ơ` on recompose. Direct
+    /// `feed_compose` replay is kept for ordinary words because the fallback
+    /// word contract relies on it.
+    fn replay_live_keys(&mut self, keys: &str, preserve_repeat: bool) -> String {
+        let keep_repeats = self.keep_repeats_raw;
+        let saved_repeat = self.repeat_watch.take();
+        self.keep_repeats_raw = false;
+        self.engine = Engine::with_config(self.method.to_bamboo(), self.config);
+        self.raw.clear();
+        self.raw_superseded.clear();
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.output_override = None;
+        self.undo_in_word = false;
+        self.undo_from_repeat = false;
+        self.literal_tail = false;
+        self.undid_mark = false;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.reverted_live = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.screen_raw = false;
+        self.composing = false;
+        self.pending_commit = None;
+        self.last_output.clear();
+        for r in keys.chars() {
+            let _ = self.process_char(r);
+            let _ = self.pending_commit.take();
+        }
+        self.keep_repeats_raw = keep_repeats;
+        if preserve_repeat {
+            self.repeat_watch = saved_repeat;
+        }
+        self.output()
     }
 
     /// `abbreviations` config: keep the đ in reverted non-syllable
@@ -1467,6 +1518,19 @@ impl BambooWrapper {
             && matches!(&self.repeat_watch, Some(w) if w.latched)
             && self.output() == self.raw;
         self.raw.pop();
+        let keys = self.raw.clone();
+        if has_bracket_key(&keys) {
+            let mut new = self.replay_live_keys(&keys, true);
+            if raw_trail {
+                new = self.raw.clone();
+                self.output_override = Some(new.clone());
+            }
+            self.last_output = new;
+            if self.raw.is_empty() {
+                self.composing = false;
+            }
+            return;
+        }
         self.engine.reset();
         // The recomposition re-derives every guard from scratch — except the
         // hold detector: the finger may still be down, and a second Backspace
@@ -1833,6 +1897,11 @@ impl BambooWrapper {
     /// them: a Backspace inside a word the restore gave back deletes one key
     /// and the rest recomposes. The caller owns the screen state.
     pub fn reload_raw(&mut self, keys: &str) {
+        if has_bracket_key(keys) {
+            self.replay_live_keys(keys, true);
+            self.last_output = self.output();
+            return;
+        }
         self.raw.clear();
         self.raw_superseded.clear();
         self.engine.reset();
