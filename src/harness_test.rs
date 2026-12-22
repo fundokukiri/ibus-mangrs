@@ -159,6 +159,12 @@ struct App {
     swallowed: u32,
 }
 
+thread_local! {
+    /// X.com/Chrome on the Wayland relay leaves the caret at the character
+    /// before the delete start after a negative-offset delete crosses it.
+    static RELAY_OFFSET_CARET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Whether the stand-in keeps the action lists for the trace probe.
 static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -325,11 +331,15 @@ impl App {
                     if !self.swallow && self.e.surrounding_data_ok() {
                         let start = (self.cursor as i64 + *offset as i64).max(0) as usize;
                         let end = (start + *n as usize).min(self.buf.len());
+                        let crossed = self.cursor >= start && self.cursor < end;
                         self.buf.drain(start..end);
                         if self.cursor > end {
                             self.cursor -= *n as usize;
                         } else {
                             self.cursor = self.cursor.min(start);
+                        }
+                        if RELAY_OFFSET_CARET.with(|flag| flag.get()) && *offset < 0 && crossed {
+                            self.cursor = start.saturating_sub(1);
                         }
                     } else {
                         self.dropped += *n;
@@ -1832,6 +1842,7 @@ mod retone_after_edit_key;
 mod retone_at_word_start;
 mod retone_flow_backspace;
 mod retone_keep_position;
+mod retone_relay_inside_word;
 mod viqr_backspace_duplicate;
 mod whole_char_backspace;
 mod x11_no_surrounding_report;

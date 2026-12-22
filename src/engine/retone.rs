@@ -282,12 +282,35 @@ impl Engine {
         self.retone_armed_at = Some(Instant::now());
         let caret = at as i32 + 1;
         let offset = start as i32 - caret;
+        let mut actions = Vec::new();
         // The key inside the word leaves letters behind the caret, so the
         // delete starts before it: only the protocol delete can reach those,
         // and only a client that takes it (never one proven to drop it) should
         // see it. The key transports press Backspace at the caret, which this
         // feature leaves alone rather than eat the wrong characters.
-        let delete = if offset == -(n as i32) {
+        // A relayed client (Wayland mutter/gnome-shell) puts the caret one
+        // character early after that negative-offset delete, so the commit
+        // landed before the space (`xin cha|fo` + `f` became `xinchào  các
+        // bạn`). Walk the caret to the word end first and delete the whole
+        // word as a plain before-caret delete, which every client clamps the
+        // same way; the chosen mode then moves the caret from there.
+        let delete = if after > 0
+            && self.relay_context()
+            && self.protocol_delete_ok()
+            && !self.drops_deletes()
+        {
+            debug_log::log(&format!("buf retone caret=end n={after}"));
+            actions.push(Action::ForwardRight(after as u32));
+            // The delete count is safe from the moved caret, not from the
+            // report's old one, which would clamp it short.
+            let saved = self.surrounding.clone();
+            if let Some((_, cursor)) = self.surrounding.as_mut() {
+                *cursor += after as u32;
+            }
+            let delete = self.delete_action(mode, n, landed.chars().count());
+            self.surrounding = saved;
+            delete
+        } else if offset == -(n as i32) {
             self.delete_action(mode, n, landed.chars().count())
         } else if self.protocol_delete_ok() && !self.drops_deletes() {
             Action::DeleteSurrounding {
@@ -298,7 +321,8 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_reaching_delete");
             return Vec::new();
         };
-        let mut actions = vec![delete, Action::Commit(encode(self.charset, &landed))];
+        actions.push(delete);
+        actions.push(Action::Commit(encode(self.charset, &landed)));
         // The word is rewritten as one commit, which leaves the caret right
         // after it. The chosen mode decides where it lands next.
         match self.retone {

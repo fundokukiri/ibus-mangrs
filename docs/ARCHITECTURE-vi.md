@@ -435,6 +435,12 @@ có trên màn hình:
   (DeleteSurrounding với offset âm). Các đường phím nhấn Backspace tại con trỏ và không với tới
   những chữ đó, nên ứng dụng đã bị phát hiện nuốt lệnh xoá giao thức bị bỏ qua với dòng nhật ký
   buf retone skipped why=no_reaching_delete.
+- Client đi qua relay (gnome-shell/mutter, Chrome trên Wayland) đặt con trỏ lùi một ký tự sau lệnh
+  xoá offset âm đó, nên lệnh commit rơi trước dấu cách (`xin cha|fo` + `f` thành `xinchào  các
+  bạn`). Trên ngữ cảnh relay có lệnh xoá giao thức dùng được, tính năng sửa dấu đưa con trỏ tới cuối
+  từ trước (ForwardRight(after), dòng nhật ký buf retone caret=end n=…) rồi xoá cả từ bằng lệnh xoá
+  thuần trước con trỏ; lựa chọn vị trí con trỏ sau đó di chuyển tiếp từ đó. Client trực tiếp vẫn
+  dùng dạng offset âm.
 - Terminal cũng ngoài tầm với: phím mũi tên di chuyển con trỏ của readline, nhưng trình mô phỏng
   terminal không bao giờ gửi SetSurroundingText và từ năng lực của nó thiếu bit đó, nên không có
   báo cáo để giữ phím. Một cú nhấp ở đó chọn chữ thay vì di chuyển con trỏ, nên Reset cũng không

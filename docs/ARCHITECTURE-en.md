@@ -443,6 +443,12 @@ starting a new word. Every rule below protects text already on screen:
   (DeleteSurrounding with a negative offset). Key transports press Backspace at the caret and
   cannot reach those letters, so a client proven to drop the protocol delete is skipped with
   buf retone skipped why=no_reaching_delete.
+- A relayed client (gnome-shell/mutter, Chrome on Wayland) puts the caret one character early after
+  that negative-offset delete, so the commit landed before the space (`xin cha|fo` + `f` became
+  `xinchào  các bạn`). On a relay context with a working protocol delete the retone walks the
+  caret to the word end first (ForwardRight(after), log line buf retone caret=end n=…) and deletes
+  the whole word as a plain before-caret delete; the chosen caret option then moves it from there.
+  Direct clients keep the negative-offset form.
 - Terminals are out of reach: an arrow key moves readline's cursor, but the emulator never sends
   SetSurroundingText and its capability word omits the bit, so there is no report to hold the key.
   A click there selects text instead of moving the cursor, so no Reset arms either. Log line: buf
