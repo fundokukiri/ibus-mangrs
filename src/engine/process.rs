@@ -1616,10 +1616,13 @@ impl Engine {
         base: &str,
         want: &str,
         base_is_on_screen: bool,
+        typing_key: bool,
     ) -> Option<Vec<Action>> {
-        // A real report is required, not only the permission to send a delete:
-        // without one the server turns the delete into injected key presses,
-        // which is the two-channel route this switch exists to avoid.
+        // A real report is required, except for the direct-X11 opt-in: the
+        // server keeps its DeleteBefore on the protocol channel there (it
+        // checks the same x11_delete_without_report_ok guard), so the delete
+        // and the commit stay in one dispatch instead of going through
+        // injected keys.
         if !self.flow_atomic_rewrite {
             return None;
         }
@@ -1629,8 +1632,10 @@ impl Engine {
         // The safety facts are re-read every keystroke even for a locked word:
         // a report that vanished or a client that just swallowed a delete must
         // never get another protocol delete sent blind.
+        let x11_no_report =
+            typing_key && self.x11_delete_without_report_ok() && !self.backspace_down;
         let reachable = self.protocol_delete_ok()
-            && self.surrounding_data_ok()
+            && (self.surrounding_data_ok() || x11_no_report)
             && !self.key_delete_only()
             && !self.drops_deletes();
         if !reachable {
@@ -1649,8 +1654,9 @@ impl Engine {
             None => {
                 // Only a client that proved it holds our own text, never
                 // swallowed a delete, and reports around the caret may take
-                // the protocol route.
-                let usable = self.report_describes_our_word();
+                // the protocol route — or a direct X11 client whose protocol
+                // delete is the same D-Bus channel as this commit.
+                let usable = self.report_describes_our_word() || x11_no_report;
                 // No report yet is not a verdict about this word: the route
                 // locks when a rewrite actually happens (see the per-key arm),
                 // so a report arriving mid-word cannot switch it.
@@ -1713,6 +1719,16 @@ impl Engine {
     /// the deadline, so deletes can never overtake it and fast typing
     /// coalesces instead of mis-ordering. An empty diff cancels the park.
     pub(super) fn per_key_coalesce(&mut self, want: String) -> Vec<Action> {
+        self.per_key_coalesce_with(want, true)
+    }
+
+    /// The deferred Flow Backspace correction: the key belonged to Backspace,
+    /// so it keeps the per-key route even on the X11 direct client.
+    pub(super) fn per_key_coalesce_after_backspace(&mut self, want: String) -> Vec<Action> {
+        self.per_key_coalesce_with(want, false)
+    }
+
+    fn per_key_coalesce_with(&mut self, want: String, typing_key: bool) -> Vec<Action> {
         let pending_len = self
             .per_key_park
             .as_ref()
@@ -1738,14 +1754,19 @@ impl Engine {
         } else {
             format!("{split_prefix}{want}")
         };
-        self.per_key_coalesce_target(full_want, want)
+        self.per_key_coalesce_target(full_want, want, typing_key)
     }
 
     /// The same with the commit target and the tracked region named apart:
     /// `want` is the text the screen must hold once the batch lands,
     /// `region` is what `tail` reads afterwards (the last word's own region
     /// when the batch spans earlier words).
-    fn per_key_coalesce_target(&mut self, want: String, region: String) -> Vec<Action> {
+    fn per_key_coalesce_target(
+        &mut self,
+        want: String,
+        region: String,
+        typing_key: bool,
+    ) -> Vec<Action> {
         let pending_len = self
             .per_key_park
             .as_ref()
@@ -1781,7 +1802,8 @@ impl Engine {
         // While Backspace is down the delete has to wait for the release, so
         // the per-key parked route carries it instead.
         if !self.backspace_down {
-            if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen) {
+            if let Some(actions) = self.atomic_rewrite_to(&h, &want, base_is_on_screen, typing_key)
+            {
                 self.tail = region;
                 return actions;
             }
@@ -2018,7 +2040,7 @@ impl Engine {
                 let want = encode(self.charset, &self.wrapper.output());
                 let base = self.tail.clone();
                 let on_screen = self.flow_restore_base_on_screen(&base);
-                if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
                     self.undo_key_at = None;
                     if restore_by_flag
                         && !matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
@@ -2156,7 +2178,8 @@ impl Engine {
                     if differs {
                         let base = self.tail.clone();
                         let on_screen = self.flow_restore_base_on_screen(&base);
-                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false)
+                        {
                             debug_log::log("del mode=per_key fix=tone_first atomic=1");
                             if !self.wrapper.has_composition() {
                                 self.release_word_mode();
@@ -2206,7 +2229,7 @@ impl Engine {
                 if want != target {
                     let base = self.tail.clone();
                     let on_screen = self.flow_restore_base_on_screen(&base);
-                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
                         debug_log::log("del mode=per_key fix=reverted atomic=1");
                         if !self.wrapper.has_composition() {
                             self.release_word_mode();
@@ -2268,7 +2291,7 @@ impl Engine {
                 } else {
                     let base = self.tail.clone();
                     let on_screen = self.flow_restore_base_on_screen(&base);
-                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
                         debug_log::log("del mode=per_key fix=mark atomic=1");
                         if !self.wrapper.has_composition() {
                             self.release_word_mode();
@@ -2406,7 +2429,7 @@ impl Engine {
             };
             let base = self.tail.clone();
             let on_screen = self.flow_restore_base_on_screen(&base);
-            if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen) {
+            if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
                 debug_log::log("del mode=per_key fix=recompose atomic=1");
                 if !self.wrapper.has_composition() {
                     self.release_word_mode();
@@ -2722,7 +2745,7 @@ impl Engine {
         } else {
             full_want.clone()
         };
-        self.per_key_coalesce_target(full_want, region)
+        self.per_key_coalesce_target(full_want, region, false)
     }
 
     /// Word end: macros and auto-restore replace the committed word, preedit
@@ -3220,7 +3243,7 @@ impl Engine {
                 // rewrites the screen to the keys instead.
                 let base = self.tail.clone();
                 let on_screen = self.flow_restore_base_on_screen(&base);
-                if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen) {
+                if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen, false) {
                     debug_log::log("del mode=per_key fix=restored atomic=1");
                     self.note_backspace_forwarded();
                     return atomic;

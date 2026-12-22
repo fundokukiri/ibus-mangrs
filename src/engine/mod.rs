@@ -3810,7 +3810,7 @@ impl Engine {
                 self.deferred_fix = None;
                 self.fix_from_tone_key = false;
                 debug_log::log("del mode=backspace why=deferred_fix");
-                actions.extend(self.per_key_coalesce(want));
+                actions.extend(self.per_key_coalesce_after_backspace(want));
             }
         }
         if let Some((deadline, revert)) = self.deferred_macro_revert.clone() {
