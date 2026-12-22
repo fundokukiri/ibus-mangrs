@@ -1815,6 +1815,7 @@ mod flow_reset_pending;
 mod held_keys;
 mod keep_repeats_flow;
 mod kept_word_bracket_break;
+mod legacy_midword_restore;
 mod mark_key_repeated_apart_from_its_twin;
 mod ms_layout_abbrev_override;
 mod ms_layout_digit_types_a_letter;

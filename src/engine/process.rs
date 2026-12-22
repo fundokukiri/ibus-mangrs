@@ -1493,7 +1493,12 @@ impl Engine {
                 // only speak for this word, so a tail holding punctuation or
                 // an earlier word keeps its word end decision (`"(chao) "`
                 // lost its text when this arm fired on it).
-                if !self.park_spans_word && self.wrapper.output() == want {
+                let same_shape = if self.charset == Charset::Unicode {
+                    self.wrapper.output() == want
+                } else {
+                    want == encode(self.charset, &self.wrapper.output())
+                };
+                if !self.park_spans_word && same_shape {
                     // Same one decision as the inline modes and the preedit.
                     let word = self.wrapper.output();
                     let restore = if self.should_auto_restore(
@@ -2992,6 +2997,44 @@ impl Engine {
                 actions
             }
             _ => {
+                if self.deletes_allowed() || forwards_delete(mode) {
+                    let out = self.wrapper.output();
+                    let restore = if self.should_auto_restore(
+                        &out,
+                        self.wrapper.raw(),
+                        self.wrapper.is_valid_prefix(),
+                        self.wrapper.is_valid(),
+                        false,
+                    ) {
+                        Some(self.wrapper.restore_raw())
+                    } else {
+                        self.restore_raw_word()
+                    };
+                    if let Some(raw) = restore {
+                        let (prefix, old_word) =
+                            match self.tail.strip_prefix(self.tail_prefix.as_str()) {
+                                Some(rest) => (self.tail_prefix.clone(), rest.to_string()),
+                                None => (String::new(), self.tail.clone()),
+                            };
+                        let encoded = encode(self.charset, &raw);
+                        if !old_word.is_empty() {
+                            actions.push(self.delete_action(
+                                mode,
+                                old_word.chars().count() as u32,
+                                encoded.chars().count(),
+                            ));
+                        }
+                        if !encoded.is_empty() {
+                            actions.push(Action::Commit(encoded.clone()));
+                        }
+                        self.wrapper.resync_output_to(&raw);
+                        self.tail = format!("{prefix}{encoded}");
+                        if let Some(c) = self.tail.chars().last() {
+                            self.note_char(c);
+                        }
+                        return actions;
+                    }
+                }
                 actions.extend(self.rewrite(mode));
                 if let Some(c) = self.tail.chars().last() {
                     self.note_char(c);
