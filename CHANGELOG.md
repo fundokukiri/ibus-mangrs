@@ -33,6 +33,53 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Sửa dấu từ đã gõ ở giữa từ trên Chrome/Wayland không còn lệch dấu cách hay nhân chữ:** click
+  giữa từ trên X.com rồi gõ phím dấu giờ sửa đúng với cả Về cuối từ, Về cuối dòng và Giữ vị trí.
+- **Flow + VIQR + "Gỡ dấu trước" giữ chữ nền khi Backspace:** gõ `os` rồi Backspace giờ ra `o`
+  thay vì xoá trắng.
+- **Microsoft layout + "Xóa & nhả phím" không lấy chữ số làm phím dấu:** gõ `42` rồi Backspace
+  giờ ra `4` thay vì `ô`.
+- **Backspace sau khi khôi phục phím thô có ngoặc giữ đúng chữ:** Telex 2 `{a⌫` và Telex + VNI +
+  VIQR `aaa[.⌫` giữ đúng chữ hoa và chỉ xoá dấu vừa gõ.
+- **Mở lại từ sau Backspace với bảng mã cũ không nhân đôi chữ:** VIQR `u?e⌫6⌫e` ra `u?e`;
+  VNI/TCVN3 `ky2 ` Backspace `q` ra `ky2q` ở mọi chế độ.
+- **XIM và X11 Flow sửa dấu không lệch chữ:** `a ` Backspace `s` trên XIM ra `á` thay vì `as`;
+  Flow trên X11 không còn `caá` cho `các` hay `cạậ` cho `cậu`.
+- **X11 không báo vùng chữ giữ đúng thứ tự xoá và dấu kết thúc:** Sublime Text X11 không còn
+  lệch chữ, và `life ` không còn thành ` life` sau khi sửa dấu.
+- **Flow giữ chữ trước trong loạt gõ nhanh:** `a1a1` không còn ra `a1`, `44z4z` không mất số, và
+  `a b c ` không mất `a `.
+- **Flow giữ từ đầu khi Backspace sau khi khôi phục phím thô:** `ddnaa⌫` ra `ddna`, và
+  `d2a⌫g⌫e⌫⌫d` ra `đ` như các chế độ khác.
+- **Flow "Lùi từng phím" và "Gỡ dấu trước" đi đúng phím hình:** `foo⌫` ra `fo`, `4A6⌫` ra `4A`,
+  `ccaya⌫` ra `ccay` như các chế độ khác.
+- **Flow Backspace với bảng mã cũ xoá đúng ký tự mã hoá:** NFD/VNI/VIQR/Windows 1258 `ef⌫` ra
+  trống, `bats⌫e` ra `base`, `ef ` không nhân đôi chữ.
+- **Bảng mã cũ giữa từ giữ đúng phím thô:** gõ `sure` với Telex và bảng mã cũ giữ `sure` như
+  Gạch chân thay vì ghép `sũe`/`suûe`.
+- **Bảng mã cũ giữ dấu ngoặc thô trước từ:** `[aa ` với TCVN3 ra `[© ` thay vì mất `[`.
+- **Gạch chân không mở lại từ cũ sau khi từ khác đã chốt:** `g4ixfy` Backspace Backspace `g` ra
+  `g4ixg` thay vì `g4igg`.
+- **Backspace sau dấu kết thúc mở lại từ khi có phím lạ hoặc dấu số:** `chao ` `h` Backspace
+  Backspace `s` ra `cháo`; `ma1 ` Backspace Backspace `r` ra `mả` ở mọi chế độ.
+- **Backspace trong từ sau dấu ngoặc thô giữ dấu ngoặc:** `{ier⌫` ra `{ie` thay vì `ie`.
+- **Backspace xoá dấu câu không còn tự viết hoa từ sau:** VIQR + tự viết hoa, `?` Backspace
+  `chao` ra `chao` thay vì `Chao`.
+- **Backspace không ăn ký tự trước từ sau khi khôi phục phím thô:** VNI + ngoặc, `"` `{` `8`
+  Backspace `4` Backspace giữ dấu `"`.
+- **Flow "Gỡ dấu trước" với từ không phải âm tiết không xoá nguyên âm:** `xuf{⌫` ra `xuƠ` như
+  các chế độ khác thay vì `xu`.
+- **Flow giữ Backspace đang nhấn không làm mất chữ vừa gõ:** gõ thêm chữ khi Backspace còn nhấn
+  ra `câ` thay vì `caâ`.
+- **Sửa dấu từ đã gõ hoạt động sau Backspace xoá hết từ mới:** `chào` `a` Backspace `s` ra
+  `cháo` thay vì `chàos`; Flow giữ `cháq` khi gõ tiếp.
+- **Flow "Gạch ngang dài" và "hai dấu cách" chạy sau phím mũi tên:** `-` Right `-` ra `—` và hai
+  dấu cách sau Right vẫn ra `. `.
+- **Emoji Telex không còn sót dấu `:`:** `:ghost:` ra `👻` ở mọi chế độ thay vì `:👻`.
+- **Gạch chân cập nhật đúng viết hoa đầu câu:** `a!` Backspace ` o` ra `a o`; Microsoft + Flow
+  `a ! d` ra `a ! D`.
+- **Gạch chân VNI + ngoặc không nhân đôi dấu ngoặc:** `}6⌫} ` ra `}} ` thay vì `}}} `.
+
 - **Sửa dấu đặt riêng cho ứng dụng hoạt động ngay khi quay lại cửa sổ:** mục toàn cục
   Tắt, click vào từ rồi gõ phím dấu giờ sửa được ngay lần đầu thay vì chèn thừa phím dấu.
 - **Đổi lựa chọn trong cửa sổ cài đặt có hiệu lực ngay:** chọn lại "Sửa dấu từ đã gõ"

@@ -36,6 +36,57 @@ sections are never edited.
 
 ### Fixed
 
+- **Fixing a mark inside a word on Chrome/Wayland no longer shifts spaces or duplicates text:**
+  clicking inside a word on X.com and typing a tone key works with every caret option.
+- **Flow + VIQR + "Remove the mark first" keeps the base letter on Backspace:** typing `os` then
+  Backspace now gives `o` instead of erasing it.
+- **Microsoft layout + "Delete & release the key" no longer takes a digit as a tone key:** `42`
+  then Backspace now gives `4` instead of `ô`.
+- **Backspace after a raw-key restore with brackets keeps the text:** Telex 2 `{a⌫` and Telex +
+  VNI + VIQR `aaa[.⌫` keep the uppercase letter and delete only the key just typed.
+- **Reopening a word after Backspace in a legacy charset no longer duplicates text:** VIQR
+  `u?e⌫6⌫e` gives `u?e`; VNI/TCVN3 `ky2 ` Backspace `q` gives `ky2q` in every mode.
+- **XIM and X11 Flow mark fixes no longer corrupt text:** `a ` Backspace `s` on XIM gives `á`
+  instead of `as`; Flow on X11 no longer gives `caá` for `các` or `cạậ` for `cậu`.
+- **X11 without surrounding reports keeps deletes and terminators in order:** Sublime Text on
+  X11 no longer misplaces text, and `life ` no longer becomes ` life` after a mark fix.
+- **Flow keeps earlier text in a fast burst:** `a1a1` no longer gives `a1`, `44z4z` no longer
+  loses a digit, and `a b c ` keeps `a `.
+- **Flow keeps the first word on Backspace after a raw-key restore:** `ddnaa⌫` gives `ddna`, and
+  `d2a⌫g⌫e⌫⌫d` gives `đ` as in the other modes.
+- **Flow "Walk back key by key" and "Remove the mark first" handle shape keys:** `foo⌫` gives
+  `fo`, `4A6⌫` gives `4A`, `ccaya⌫` gives `ccay` as in the other modes.
+- **Flow Backspace in a legacy charset erases the right encoded letter:** NFD/VNI/VIQR/Windows
+  1258 `ef⌫` gives empty, `bats⌫e` gives `base`, and `ef ` no longer doubles the letter.
+- **Legacy charsets keep raw keys mid-word:** typing `sure` with Telex and a legacy charset
+  keeps `sure` as in Preedit instead of composing `sũe`/`suûe`.
+- **Legacy charsets keep a literal bracket before the word:** `[aa ` with TCVN3 gives `[© `
+  instead of losing the `[`.
+- **Preedit no longer reopens an old word after another word has closed:** `g4ixfy` Backspace
+  Backspace `g` gives `g4ixg` instead of `g4igg`.
+- **Backspace after a terminator reopens the word even after a stray key or digit:** `chao ` `h`
+  Backspace Backspace `s` gives `cháo`; `ma1 ` Backspace Backspace `r` gives `mả` in every mode.
+- **Backspace inside a word after a literal bracket keeps the bracket:** `{ier⌫` gives `{ie`
+  instead of `ie`.
+- **Backspace erasing punctuation no longer capitalizes the next word:** VIQR with
+  auto-capitalize on, `?` Backspace `chao` gives `chao` instead of `Chao`.
+- **Backspace no longer eats the character before the word after a raw-key restore:** VNI with
+  brackets, `"` `{` `8` Backspace `4` Backspace keeps the `"`.
+- **Flow "Remove the mark first" on a non-syllable keeps the vowel:** `xuf{⌫` gives `xuƠ` as in
+  the other modes instead of `xu`.
+- **Flow with Backspace held no longer loses the letter just typed:** typing another letter
+  while Backspace is down gives `câ` instead of `caâ`.
+- **Fixing a typed word's mark works after Backspace empties the new word:** `chào` `a`
+  Backspace `s` gives `cháo` instead of `chàos`; Flow keeps `cháq` on the next key.
+- **Flow em dash and double-space period work after an arrow key:** `-` Right `-` gives `—`, and
+  two spaces after Right still give `. `.
+- **Telex emoji no longer leaves a stray `:`:** `:ghost:` gives `👻` in every mode instead of
+  `:👻`.
+- **Preedit updates sentence capitalization correctly:** `a!` Backspace ` o` gives `a o`;
+  Microsoft + Flow `a ! d` gives `a ! D`.
+- **Preedit with VNI and brackets no longer doubles a bracket:** `}6⌫} ` gives `}} ` instead of
+  `}}} `.
+
 - **Per-app retone works at once after returning to the window:** with the global
   choice Off, clicking a word then typing a tone key repairs it on the first try instead of
   inserting the raw key.
