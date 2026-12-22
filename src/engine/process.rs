@@ -1874,18 +1874,25 @@ impl Engine {
     /// physical Backspace removes one codepoint, while a legacy encoding can
     /// spell one marked letter as two or three codepoints (NFD `e` plus its
     /// mark, VNI `e` plus `ø`).
-    fn flow_backspace_erase(&self) -> (String, u32) {
-        let width = self
-            .wrapper
-            .output()
+    fn flow_backspace_erase(&self) -> (String, u32, Option<String>) {
+        let output = self.wrapper.output();
+        let width = output
             .chars()
             .last()
             .map(|c| encode(self.charset, &c.to_string()).chars().count())
             .unwrap_or(1)
             .max(1);
+        // The wrapper re-tracks Unicode screen text, not the legacy-encoded
+        // form the application holds.
+        let unicode = (!output.is_empty()).then(|| {
+            let mut chars: Vec<char> = output.chars().collect();
+            chars.pop();
+            chars.into_iter().collect::<String>()
+        });
         (
             replace_tail(&self.tail, width, ""),
             width.saturating_sub(1) as u32,
+            unicode,
         )
     }
 
@@ -2227,7 +2234,7 @@ impl Engine {
         // screen: land the in-flight batch first, or the key deletes a
         // character the batch was still going to add.
         self.land_parked_batch(&mut actions);
-        let (target, extra) = self.flow_backspace_erase();
+        let (target, extra, target_unicode) = self.flow_backspace_erase();
         // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
         // (`push`) alone: no recomposition, no correction queued for it.
         // Plain text on screen (`push`) is not the only press this model owns:
@@ -2254,7 +2261,8 @@ impl Engine {
             // tone outlives its key (`tùng` -> `tùn`) never matches. The
             // re-encoder rebuilds a live composition for it instead, so the
             // next mark key keeps editing here too.
-            matched = self.wrapper.retrack_from_screen(&target);
+            let screen_target = target_unicode.as_deref().unwrap_or(&target);
+            matched = self.wrapper.retrack_from_screen(screen_target);
         }
         if matched {
             // Tracking survives: the recomposition IS the post-delete
@@ -2271,7 +2279,8 @@ impl Engine {
             // `ýe`). "Xóa từng ký tự" wants the character deleted there; the
             // other models keep the correction.
             if screen_model {
-                if !self.wrapper.retrack_from_screen(&target) {
+                let screen_target = target_unicode.as_deref().unwrap_or(&target);
+                if !self.wrapper.retrack_from_screen(screen_target) {
                     self.wrapper.reset();
                     self.release_word_mode();
                 }
