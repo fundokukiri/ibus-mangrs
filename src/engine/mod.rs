@@ -2298,6 +2298,20 @@ impl Engine {
                     || self.injection_relay_safe))
     }
 
+    /// Whether a Preedit re-entry may erase the committed word it is
+    /// reopening: the protocol delete with a report that proves the word is
+    /// still there (clamped), or — when an XIM client sent no report at all
+    /// and uinput can press keys — the Backspace injection on the word a
+    /// Backspace just reopened.
+    pub(super) fn preedit_reentry_delete_ok(&self, need: u32, reopened: bool) -> bool {
+        (self.protocol_delete_ok() && self.clamp_delete(need) == need)
+            || (reopened
+                && need > 0
+                && self.surrounding.is_none()
+                && self.uinput_available
+                && self.injection_reaches_client())
+    }
+
     /// Whether the protocol delete may be sent right now.
     ///
     /// A report is the proof that mutter knows the client's buffer, and a
@@ -2751,10 +2765,7 @@ impl Engine {
             // protocol delete the plain pass-through below stays.
             if let Some((raw, committed, reopened)) = self.idle_committed.take() {
                 let need = committed.chars().count() as u32;
-                if mode == Mode::Preedit
-                    && self.protocol_delete_ok()
-                    && self.clamp_delete(need) == need
-                {
+                if mode == Mode::Preedit && self.preedit_reentry_delete_ok(need, reopened) {
                     self.wrapper.replay_raw(&raw);
                     if let Some(edit) = self.wrapper.backspace() {
                         let text = self.preedit_text();

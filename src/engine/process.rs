@@ -116,8 +116,7 @@ impl Engine {
             let need = committed.chars().count() as u32;
             if (reopened || !crate::bamboo_wrapper::is_word_terminator(c))
                 && self.effective_mode() == Mode::Preedit
-                && self.protocol_delete_ok()
-                && self.clamp_delete(need) == need
+                && self.preedit_reentry_delete_ok(need, reopened)
             {
                 debug_log::log("buf commit=reentry");
                 self.wrapper.replay_raw(&raw);

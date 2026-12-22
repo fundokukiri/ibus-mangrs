@@ -210,3 +210,33 @@ fn a_restored_word_waits_for_its_commit_without_surrounding_capability() {
         }
     }
 }
+
+/// An XIM client on X11 (caps 0, never reports surrounding text) in Preedit
+/// must reopen the word before the erased terminator like the other modes:
+/// `a` space Backspace `s` is `á` everywhere, not `as` in Preedit.
+#[test]
+fn a_xim_preedit_reopens_the_word_after_backspace_without_reports() {
+    for (script, want) in [("a \u{8}s", "á"), ("a \u{8}s ", "á "), ("y \u{8}x", "ỹ")] {
+        let cfg = Config {
+            method: method_config(Method::Telex),
+            mode: ModeConfig::Preedit,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Preedit,
+            Client::Direct,
+            cfg.backspace_tone,
+            !cfg.backspace_tone_follow_style,
+        );
+        app.e.apply_config(&cfg);
+        app.e.set_client(Some("xim".into()));
+        app.e.set_capabilities(0);
+        let mut held = Vec::new();
+        for ch in script.chars() {
+            key_no_report(&mut app, script_key(ch), &mut held);
+            settle_no_report(&mut app, &mut held);
+        }
+        assert_eq!(app.screen(), want, "{script:?} in XIM Preedit");
+    }
+}
