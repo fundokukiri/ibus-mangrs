@@ -1801,6 +1801,7 @@ mod backspace_models;
 mod bracket_backspace_recompose;
 mod bracket_keys;
 mod cancelled_mark_literal_tail;
+mod charset_flow_tone_removal;
 mod charset_flow_word_end;
 mod double_space;
 mod doubled_tone_key_raw;

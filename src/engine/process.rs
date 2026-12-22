@@ -1918,12 +1918,18 @@ impl Engine {
     /// mark, VNI `e` plus `ø`).
     fn flow_backspace_erase(&self) -> (String, u32, Option<String>) {
         let output = self.wrapper.output();
-        let width = output
-            .chars()
-            .last()
-            .map(|c| encode(self.charset, &c.to_string()).chars().count())
-            .unwrap_or(1)
-            .max(1);
+        let width = match self.backspace_tone {
+            // Tone-first and unikey walk remove one raw key, which can be a
+            // lone encoded tone mark (`o'` in VIQR -> `o`); erasing the whole
+            // encoded letter here took the base letter too.
+            BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk => 1,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore => output
+                .chars()
+                .last()
+                .map(|c| encode(self.charset, &c.to_string()).chars().count())
+                .unwrap_or(1)
+                .max(1),
+        };
         let target = replace_tail(&self.tail, width, "");
         // The wrapper re-tracks Unicode screen text, not the legacy-encoded
         // form the application holds. With no live composition (a terminator
