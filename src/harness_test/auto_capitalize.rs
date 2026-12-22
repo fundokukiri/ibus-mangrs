@@ -121,3 +121,25 @@ fn deleting_a_composed_question_mark_clears_the_capital() {
         assert_eq!(app.screen(), "? Chao", "{mode:?}");
     }
 }
+
+/// A punctuation key that composes into a word (Microsoft layout maps `!`
+/// to ă) is restored to the typed key at the word end; the next sentence
+/// still starts capitalized in Flow, not only in the inline modes.
+#[test]
+fn a_restored_punctuation_word_keeps_the_capital_in_flow() {
+    for mode in MODES {
+        for (script, want) in [
+            ("a ! d", "a ! D"),
+            ("a ! dg", "a ! Dg"),
+            ("xin ! d", "xin ! D"),
+        ] {
+            let mut app = app_method(Method::MsLayout, mode, true);
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}

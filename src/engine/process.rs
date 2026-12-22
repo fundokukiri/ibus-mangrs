@@ -2630,6 +2630,14 @@ impl Engine {
         // with raw codepoints at its last step (TCVN3 typed `®­îc` and
         // committed `được`).
         let text = encode(self.charset, text);
+        // The word landed before the terminator can end a sentence itself
+        // (a restored raw `!`), so record it before the terminator's own
+        // note keeps that sentence state (`a ! d` stayed lowercase in Flow).
+        if terminator.is_some() {
+            if let Some(ch) = text.chars().last() {
+                self.note_char(ch);
+            }
+        }
         let want_word = match terminator {
             Some(c) => format!("{text}{c}"),
             None => text.to_string(),
