@@ -1897,18 +1897,20 @@ impl Engine {
             .map(|c| encode(self.charset, &c.to_string()).chars().count())
             .unwrap_or(1)
             .max(1);
+        let target = replace_tail(&self.tail, width, "");
         // The wrapper re-tracks Unicode screen text, not the legacy-encoded
-        // form the application holds.
-        let unicode = (!output.is_empty()).then(|| {
+        // form the application holds. With no live composition (a terminator
+        // just landed) the shortened tail is the only screen text.
+        let unicode = if !output.is_empty() {
             let mut chars: Vec<char> = output.chars().collect();
             chars.pop();
-            chars.into_iter().collect::<String>()
-        });
-        (
-            replace_tail(&self.tail, width, ""),
-            width.saturating_sub(1) as u32,
-            unicode,
-        )
+            Some(chars.into_iter().collect::<String>())
+        } else if self.charset == Charset::Unicode {
+            None
+        } else {
+            Some(crate::bamboo_wrapper::decode(self.charset, &target))
+        };
+        (target, width.saturating_sub(1) as u32, unicode)
     }
 
     /// A raw key that composes a shape (`ô` from `oo`, `đ` from `dd`, `ư`
@@ -2066,7 +2068,12 @@ impl Engine {
                 .chars()
                 .last()
                 .is_some_and(crate::bamboo_wrapper::is_word_terminator);
-            if bare_word && self.wrapper.retrack_from_screen(&behind) {
+            let screen = if self.charset == Charset::Unicode {
+                behind
+            } else {
+                crate::bamboo_wrapper::decode(self.charset, &behind)
+            };
+            if bare_word && self.wrapper.retrack_from_screen(&screen) {
                 self.region_plain = false;
             } else {
                 // A failed rebuild leaves the replayed keys composed: reset

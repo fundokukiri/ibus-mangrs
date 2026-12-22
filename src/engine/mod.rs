@@ -2695,7 +2695,12 @@ impl Engine {
             } else if let Some(word) = self.reopen_word.take() {
                 if !word.is_empty() && !self.wrapper.has_composition() {
                     if mode == Mode::Preedit {
-                        if self.wrapper.retrack_from_screen(&word) {
+                        let screen = if self.charset == Charset::Unicode {
+                            word.clone()
+                        } else {
+                            crate::bamboo_wrapper::decode(self.charset, &word)
+                        };
+                        if self.wrapper.retrack_from_screen(&screen) {
                             let raw = self.wrapper.raw().to_string();
                             self.wrapper.reset();
                             self.tail.clear();

@@ -254,3 +254,47 @@ fn a_released_word_drops_the_reopen_record() {
         }
     }
 }
+
+/// Reopening a word after a terminator under a legacy charset rebuilds the
+/// composition from the Unicode word, not from its encoded screen bytes.
+/// With VNI and TCVN3, `ky2` space Backspace `q` keeps the stale encoded
+/// `kỳ` (`ku1q`) in Preedit and Flow against the raw keys `ky2q` in
+/// Surrounding and Forward Backspace.
+#[test]
+fn a_reopened_word_in_a_legacy_charset_uses_the_unicode_screen() {
+    use crate::config::CharsetConfig as C;
+    for mode in MODES {
+        for charset in [C::Tcvn3, C::Viscii, C::Vps] {
+            for (script, want) in [
+                ("ky2 \u{8}q", "ky2q"),
+                ("ky2 \u{8}q ", "ky2q "),
+                ("ky2 \u{8}e ", "ky2e "),
+            ] {
+                let mut app = new_app_method(
+                    Method::Vni,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeChar,
+                    false,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(Method::Vni),
+                    mode: mode.into(),
+                    charset,
+                    backspace_tone: BackspaceToneConfig::WholeChar,
+                    ..Config::default()
+                });
+                for c in script.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(
+                    app.screen(),
+                    want,
+                    "{script:?} with {charset:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}

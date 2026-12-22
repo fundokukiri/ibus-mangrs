@@ -143,6 +143,12 @@ pub fn encode(charset: Charset, text: &str) -> String {
     bamboo_core::encode_charset(charset.to_bamboo(), text).into_owned()
 }
 
+/// Decode screen text from a legacy charset back to Unicode (the form the
+/// wrapper's re-tracker reads).
+pub fn decode(charset: Charset, text: &str) -> String {
+    bamboo_core::decode_charset(charset.to_bamboo(), text).into_owned()
+}
+
 /// What the caller should do with a keystroke.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
