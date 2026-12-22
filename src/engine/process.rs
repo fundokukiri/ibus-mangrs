@@ -3232,6 +3232,9 @@ impl Engine {
         }
         if mode == Mode::Preedit {
             self.preedit_visible = true;
+            // The screen now ends on the shortened key text: a restored `.`
+            // arms the next capital, an erased `!` drops it.
+            self.note_after_erase(text.chars().last());
             let cursor = text.chars().count() as u32;
             return vec![Action::UpdatePreedit { text, cursor }];
         }

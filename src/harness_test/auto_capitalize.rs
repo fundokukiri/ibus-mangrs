@@ -143,3 +143,27 @@ fn a_restored_punctuation_word_keeps_the_capital_in_flow() {
         }
     }
 }
+
+/// A Preedit Backspace that shortens a word the restore gave back to its
+/// keys must update the sentence state from what stays on screen: an erased
+/// `!` stops the capital (`a!` Backspace ` o` is `a o`), a restored `.`
+/// starts it (`do.o` Backspace ` o` is `do. O`).
+#[test]
+fn backspace_in_a_restored_preedit_word_updates_the_sentence_state() {
+    for mode in MODES {
+        for (method, script, want) in [
+            (Method::MsLayout, "a!\u{8} o", "a o"),
+            (Method::MsLayout, "a!\u{8} b", "a b"),
+            (Method::Viqr, "do.o\u{8} o", "do. O"),
+            (Method::Viqr, "do.o\u{8} b", "do. B"),
+        ] {
+            let mut app = app_method(method, mode, true);
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{method:?} {script:?} in {mode:?}");
+        }
+    }
+}
