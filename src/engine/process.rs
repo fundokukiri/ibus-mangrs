@@ -2925,6 +2925,14 @@ impl Engine {
             let committed = encode(self.charset, text);
             actions.push(Action::Commit(committed.clone()));
             self.landed_after_finish = Some(committed);
+        } else if (self.word_keys_on_screen || self.wrapper.screen_holds_raw_keys())
+            && !restore_raw.is_empty()
+        {
+            // The screen holds the keys a Backspace restored, not the
+            // composition the terminator reads: reopening must remember the
+            // raw text or the next key deletes against the composed length
+            // and duplicates the word (`u?e` Backspace `6` Backspace `e`).
+            self.landed_after_finish = Some(encode(self.charset, &restore_raw));
         } else {
             self.landed_after_finish = Some(word.clone());
         }

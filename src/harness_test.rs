@@ -1829,5 +1829,6 @@ mod retone_after_edit_key;
 mod retone_at_word_start;
 mod retone_flow_backspace;
 mod retone_keep_position;
+mod viqr_backspace_duplicate;
 mod whole_char_backspace;
 mod x11_no_surrounding_report;
