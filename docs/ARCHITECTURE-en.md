@@ -448,7 +448,10 @@ starting a new word. Every rule below protects text already on screen:
   `xinchào  các bạn`). On a relay context with a working protocol delete the retone walks the
   caret to the word end first (ForwardRight(after), log line buf retone caret=end n=…) and deletes
   the whole word as a plain before-caret delete; the chosen caret option then moves it from there.
-  Direct clients keep the negative-offset form.
+  The delete and commit wait for the report that shows the moved caret: the relay forwards keys
+  on another channel than the protocol delete, and deleting in the same batch could arrive while
+  the caret sat inside the word and be dropped (`xisnxín chào các cậu`). Direct clients keep the
+  negative-offset form.
 - Terminals are out of reach: an arrow key moves readline's cursor, but the emulator never sends
   SetSurroundingText and its capability word omits the bit, so there is no report to hold the key.
   A click there selects text instead of moving the cursor, so no Reset arms either. Log line: buf

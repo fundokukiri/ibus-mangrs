@@ -144,7 +144,7 @@ impl Engine {
             self.retoned_word(&word, key)?;
         }
         debug_log::log(&format!("buf retone mode={mode:?} click={click} pending=1"));
-        self.pending_retone = Some(PendingRetone { key });
+        self.pending_retone = Some(PendingRetone::Key { key });
         // The key goes out as plain text. Only the report behind it proves
         // where the application put it, and the rewrite waits for that proof:
         // deleting from a believed caret removed the wrong characters, twice in
@@ -165,6 +165,22 @@ impl Engine {
         let Some(pending) = self.pending_retone.take() else {
             return Vec::new();
         };
+        let key = match pending {
+            PendingRetone::Key { key } => key,
+            PendingRetone::Move(move_state) => {
+                let moved = self
+                    .surrounding
+                    .as_ref()
+                    .is_some_and(|(_, cursor)| *cursor == move_state.expected_cursor);
+                if !moved {
+                    // A report from before the Right key landed: wait for the
+                    // one that shows the caret at the word end.
+                    self.pending_retone = Some(PendingRetone::Move(move_state));
+                    return Vec::new();
+                }
+                return self.finish_retone_move(move_state);
+            }
+        };
         let Some((text, cursor)) = self.surrounding.clone() else {
             return Vec::new();
         };
@@ -178,14 +194,14 @@ impl Engine {
         if at == 0
             || chars
                 .get(at - 1)
-                .is_none_or(|c| c.to_ascii_lowercase() != pending.key)
+                .is_none_or(|c| c.to_ascii_lowercase() != key)
         {
             // A canvas editor reports its hidden textarea instead of the
             // document (Google Docs sends "_" or the whole document as a
             // selection), so this is the line that names the reason.
             debug_log::log(&format!(
                 "buf retone skipped why=no_key_at_caret ok=0 key={}",
-                pending.key
+                key
             ));
             return Vec::new();
         }
@@ -225,7 +241,7 @@ impl Engine {
         if word.is_empty() || (word.chars().count() == 1 && word.is_ascii()) {
             return Vec::new();
         }
-        let Some(toned) = self.retoned_word(&word, pending.key) else {
+        let Some(toned) = self.retoned_word(&word, key) else {
             return Vec::new();
         };
         // Only the mark may change: a key that would rewrite letters is not
@@ -242,7 +258,7 @@ impl Engine {
         // The remove-mark key is the one exception: it drops the mark without
         // leaving its letter.
         let remover = crate::bamboo_wrapper::remove_mark_keys(self.wrapper.method())
-            .contains(&pending.key.to_ascii_lowercase());
+            .contains(&key.to_ascii_lowercase());
         let mut landed = toned.clone();
         if toned == crate::bamboo_wrapper::without_tone(&word) && !remover {
             let mut chars: Vec<char> = toned.chars().collect();
@@ -255,6 +271,31 @@ impl Engine {
         let after = end - (at + 1);
         let keep = self.retone == crate::config::RetoneMode::KeepPosition;
         let mode = self.key_mode();
+        if after > 0 && self.relay_context() && self.protocol_delete_ok() && !self.drops_deletes() {
+            // The relay forwards the Right key on a different channel than
+            // the protocol delete, so the delete cannot ride the same batch:
+            // it could arrive while the caret still sits inside the word and
+            // be dropped as out of range (`xisnxín chào các cậu`). Send the
+            // move now and finish on the report that proves it landed.
+            let rest = chars
+                .get(end..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|c| **c != '\n')
+                .count();
+            debug_log::log(&format!("buf retone caret=end n={after}"));
+            self.pending_retone = Some(PendingRetone::Move(PendingRetoneMove {
+                expected_cursor: end as u32,
+                start,
+                end,
+                n,
+                landed,
+                after,
+                rest,
+                mode,
+            }));
+            return vec![Action::ForwardRight(after as u32)];
+        }
         // Flow holds the word only in the application here: the wrapper has
         // no raw keys for it, so leaving `tail` non-empty made the next
         // Backspace rebuild a live composition from the screen and the key
@@ -282,35 +323,12 @@ impl Engine {
         self.retone_armed_at = Some(Instant::now());
         let caret = at as i32 + 1;
         let offset = start as i32 - caret;
-        let mut actions = Vec::new();
         // The key inside the word leaves letters behind the caret, so the
         // delete starts before it: only the protocol delete can reach those,
         // and only a client that takes it (never one proven to drop it) should
         // see it. The key transports press Backspace at the caret, which this
         // feature leaves alone rather than eat the wrong characters.
-        // A relayed client (Wayland mutter/gnome-shell) puts the caret one
-        // character early after that negative-offset delete, so the commit
-        // landed before the space (`xin cha|fo` + `f` became `xinchào  các
-        // bạn`). Walk the caret to the word end first and delete the whole
-        // word as a plain before-caret delete, which every client clamps the
-        // same way; the chosen mode then moves the caret from there.
-        let delete = if after > 0
-            && self.relay_context()
-            && self.protocol_delete_ok()
-            && !self.drops_deletes()
-        {
-            debug_log::log(&format!("buf retone caret=end n={after}"));
-            actions.push(Action::ForwardRight(after as u32));
-            // The delete count is safe from the moved caret, not from the
-            // report's old one, which would clamp it short.
-            let saved = self.surrounding.clone();
-            if let Some((_, cursor)) = self.surrounding.as_mut() {
-                *cursor += after as u32;
-            }
-            let delete = self.delete_action(mode, n, landed.chars().count());
-            self.surrounding = saved;
-            delete
-        } else if offset == -(n as i32) {
+        let delete = if offset == -(n as i32) {
             self.delete_action(mode, n, landed.chars().count())
         } else if self.protocol_delete_ok() && !self.drops_deletes() {
             Action::DeleteSurrounding {
@@ -321,8 +339,7 @@ impl Engine {
             debug_log::log("buf retone skipped why=no_reaching_delete");
             return Vec::new();
         };
-        actions.push(delete);
-        actions.push(Action::Commit(encode(self.charset, &landed)));
+        let mut actions = vec![delete, Action::Commit(encode(self.charset, &landed))];
         // The word is rewritten as one commit, which leaves the caret right
         // after it. The chosen mode decides where it lands next.
         match self.retone {
@@ -363,6 +380,65 @@ impl Engine {
             updated.extend_from_slice(&chars[end..]);
             let caret = start + landed.chars().count() - after;
             self.surrounding = Some((updated.iter().collect(), caret as u32));
+        }
+        actions
+    }
+
+    /// Finish a relay retone after the report proved the Right key moved the
+    /// caret to the word end: delete the whole word before the caret, commit
+    /// the repaired word, then apply the caret option.
+    fn finish_retone_move(&mut self, moved: PendingRetoneMove) -> Vec<Action> {
+        let keep = self.retone == crate::config::RetoneMode::KeepPosition;
+        // Flow holds the word only in the application here: the wrapper has
+        // no raw keys for it, so leaving `tail` non-empty made the next
+        // Backspace rebuild a live composition from the screen and the key
+        // after that auto-restore its derived raw keys (`chasq` for `cháq`).
+        self.tail = if moved.mode == Mode::Flow {
+            String::new()
+        } else if keep {
+            moved
+                .landed
+                .chars()
+                .take(moved.landed.chars().count().saturating_sub(moved.after))
+                .collect()
+        } else {
+            moved.landed.clone()
+        };
+        if let Some(last) = self.tail.chars().last() {
+            self.note_char(last);
+        }
+        self.last_committed_word = Some(moved.landed.clone());
+        // Another tone key fixes the mark again, as it does inside a word: the
+        // report behind this rewrite is its evidence.
+        self.retone_armed_at = Some(Instant::now());
+        let delete = self.delete_action(moved.mode, moved.n, moved.landed.chars().count());
+        let mut actions = vec![delete, Action::Commit(encode(self.charset, &moved.landed))];
+        match self.retone {
+            crate::config::RetoneMode::MarkLineEnd if moved.rest > 0 => {
+                debug_log::log(&format!("buf retone caret=line_end n={}", moved.rest));
+                actions.push(Action::ForwardRight(moved.rest as u32));
+            }
+            crate::config::RetoneMode::KeepPosition if moved.after > 0 => {
+                debug_log::log(&format!("buf retone caret=keep n={}", moved.after));
+                actions.push(Action::ForwardLeft(moved.after as u32));
+            }
+            _ => {}
+        }
+        if keep {
+            // Keep the engine's own report in step with the screen the delete,
+            // commit and ForwardLeft presses create; the report that settled
+            // the move still shows the pre-rewrite text and would feed the
+            // stale-drift repair on the next key.
+            if let Some((text, _)) = self.surrounding.clone() {
+                let chars: Vec<char> = text.chars().collect();
+                let start = moved.start.min(chars.len());
+                let end = moved.end.min(chars.len());
+                let mut updated: Vec<char> = chars[..start].to_vec();
+                updated.extend(moved.landed.chars());
+                updated.extend_from_slice(&chars[end..]);
+                let caret = start + moved.landed.chars().count() - moved.after;
+                self.surrounding = Some((updated.iter().collect(), caret as u32));
+            }
         }
         actions
     }

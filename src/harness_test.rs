@@ -163,6 +163,9 @@ thread_local! {
     /// X.com/Chrome on the Wayland relay leaves the caret at the character
     /// before the delete start after a negative-offset delete crosses it.
     static RELAY_OFFSET_CARET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The relay forwards a Right press on a different channel than the
+    /// protocol delete and commit, so the delete can arrive before the move.
+    static RELAY_RIGHT_RACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether the stand-in keeps the action lists for the trace probe.
@@ -294,9 +297,15 @@ impl App {
         let inject = self.e.uinput_available() && self.e.may_inject();
         let mut since_commit = 0u32;
         let mut injected = 0u32;
+        let race = RELAY_RIGHT_RACE.with(|flag| flag.get());
+        let mut deferred_right = 0usize;
         for a in actions {
             match a {
                 Action::Commit(text) => {
+                    if deferred_right > 0 {
+                        self.cursor = (self.cursor + deferred_right).min(self.buf.len());
+                        deferred_right = 0;
+                    }
                     if since_commit > 0 {
                         // Held until the Backspaces before it have echoed.
                         self.e.defer_commit(since_commit, text.clone());
@@ -313,7 +322,11 @@ impl App {
                 }
                 Action::DeleteBefore(n) => {
                     if !self.swallow && self.e.protocol_delete_ok() {
-                        self.backspaces(*n);
+                        if race && *n as usize > self.cursor {
+                            self.dropped += *n;
+                        } else {
+                            self.backspaces(*n);
+                        }
                     } else {
                         self.dropped += *n;
                         self.swallowed += 1;
@@ -363,7 +376,11 @@ impl App {
                 }
                 Action::ForwardBackspaces(n) => self.backspaces(*n),
                 Action::ForwardRight(n) => {
-                    self.cursor = (self.cursor + *n as usize).min(self.buf.len())
+                    if race {
+                        deferred_right += *n as usize;
+                    } else {
+                        self.cursor = (self.cursor + *n as usize).min(self.buf.len());
+                    }
                 }
                 Action::ForwardLeft(n) => self.cursor = self.cursor.saturating_sub(*n as usize),
                 Action::UpdatePreedit { text, .. } => self.preedit = text.clone(),
@@ -374,6 +391,9 @@ impl App {
                 | Action::UpdateCandidates { .. }
                 | Action::HideCandidates => {}
             }
+        }
+        if deferred_right > 0 {
+            self.cursor = (self.cursor + deferred_right).min(self.buf.len());
         }
         // The server accounts the batch, then every injected Backspace comes
         // back as an echo the engine forwards.

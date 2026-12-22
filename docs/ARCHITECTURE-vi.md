@@ -439,8 +439,10 @@ có trên màn hình:
   xoá offset âm đó, nên lệnh commit rơi trước dấu cách (`xin cha|fo` + `f` thành `xinchào  các
   bạn`). Trên ngữ cảnh relay có lệnh xoá giao thức dùng được, tính năng sửa dấu đưa con trỏ tới cuối
   từ trước (ForwardRight(after), dòng nhật ký buf retone caret=end n=…) rồi xoá cả từ bằng lệnh xoá
-  thuần trước con trỏ; lựa chọn vị trí con trỏ sau đó di chuyển tiếp từ đó. Client trực tiếp vẫn
-  dùng dạng offset âm.
+  thuần trước con trỏ; lựa chọn vị trí con trỏ sau đó di chuyển tiếp từ đó. Lệnh xoá và commit chờ
+  báo cáo cho thấy con trỏ đã dời: relay chuyển phím đi đường khác với lệnh xoá giao thức, và xoá
+  cùng gói có thể tới khi con trỏ còn giữa từ rồi bị bỏ (`xisnxín chào các cậu`). Client trực tiếp
+  vẫn dùng dạng offset âm.
 - Terminal cũng ngoài tầm với: phím mũi tên di chuyển con trỏ của readline, nhưng trình mô phỏng
   terminal không bao giờ gửi SetSurroundingText và từ năng lực của nó thiếu bit đó, nên không có
   báo cáo để giữ phím. Một cú nhấp ở đó chọn chữ thay vì di chuyển con trỏ, nên Reset cũng không

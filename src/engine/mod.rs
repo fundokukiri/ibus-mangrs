@@ -194,12 +194,32 @@ struct RuleCache {
 /// `retone_committed`: a tone key typed at the end of a committed
 /// word, out with the application as plain text until its report proves where
 /// it landed (see `retone`).
-struct PendingRetone {
-    /// The key as typed. The word, the delete count and the proof that the key
-    /// landed all come from the report *after* it: a click's report carries the
-    /// caret from before the click, and the application's report window changes
-    /// between reports, so nothing before the key can be compared.
-    key: char,
+enum PendingRetone {
+    Key {
+        /// The key as typed. The word, the delete count and the proof that the
+        /// key landed all come from the report *after* it: a click's report
+        /// carries the caret from before the click, and the application's
+        /// report window changes between reports, so nothing before the key
+        /// can be compared.
+        key: char,
+    },
+    Move(PendingRetoneMove),
+}
+
+/// A relay retone whose Right key was sent to put the caret at the word end:
+/// the delete and commit wait for the report that proves the move landed. The
+/// relay forwards keys on a different channel than the protocol delete, so a
+/// delete in the same batch can arrive first and be dropped as out of range
+/// (`xisnxín chào các cậu`).
+struct PendingRetoneMove {
+    expected_cursor: u32,
+    start: usize,
+    end: usize,
+    n: u32,
+    landed: String,
+    after: usize,
+    rest: usize,
+    mode: Mode,
 }
 
 /// What a rewrite delete should look like in the next report: `healthy` when
