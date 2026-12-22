@@ -2052,7 +2052,23 @@ impl Engine {
             // A word that visibly carries a tone still takes the tone first,
             // valid syllable or not (`xuỜ` + Backspace is `xuƠ`).
             && (self.wrapper.is_valid()
-                || crate::bamboo_wrapper::has_tone_marker(&self.wrapper.output()))
+                || crate::bamboo_wrapper::has_tone_marker(&self.wrapper.output())
+                // A shape key (`6`..`9` in the VNI family) leaves a letter
+                // with a circumflex, horn, breve or đ but no tone mark; the
+                // Unikey walk still undoes that key on an invalid word.
+                || (matches!(
+                    self.wrapper.method(),
+                    Method::Vni
+                        | Method::VniFrench
+                        | Method::MsLayout
+                        | Method::TelexVni
+                        | Method::TelexVniViqr
+                ) && self
+                    .wrapper
+                    .raw()
+                    .chars()
+                    .last()
+                    .is_some_and(|k| matches!(k, '6' | '7' | '8' | '9'))))
             && !(self.url_word || self.emoji_word)
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its
