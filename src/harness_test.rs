@@ -300,7 +300,7 @@ impl App {
                     }
                 }
                 Action::CommitNow(text) => self.insert(text),
-                Action::DeleteBefore(n) if inject => {
+                Action::DeleteBefore(n) if inject && !self.e.x11_delete_without_report_ok() => {
                     self.backspaces(*n);
                     injected += *n;
                     since_commit += *n;
@@ -1830,3 +1830,4 @@ mod retone_at_word_start;
 mod retone_flow_backspace;
 mod retone_keep_position;
 mod whole_char_backspace;
+mod x11_no_surrounding_report;

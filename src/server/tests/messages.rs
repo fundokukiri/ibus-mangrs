@@ -167,6 +167,13 @@ fn no_surrounding_data_routes_deletes_to_injection() {
     // DeleteSurroundingText (mutter segfaults on contexts whose buffer it
     // never saw — the search-bar logout); uinput is the delete transport.
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    // Pin the X11 direct-client opt-in off: this is the default client whose
+    // buffer mutter never saw, so injection is its only safe transport.
+    e.apply_config(&Config {
+        mode: Mode::Surrounding.into(),
+        x11_delete_without_report: false,
+        ..Config::default()
+    });
     e.set_client(Some("gtk4-im:test".into()));
     e.set_capabilities(32); // CAP_SURROUNDING_TEXT, but no data reported
     e.set_uinput_available(true);

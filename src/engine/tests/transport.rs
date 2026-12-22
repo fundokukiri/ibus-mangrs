@@ -505,3 +505,47 @@ fn x11_delete_without_report_is_opt_in() {
         "XIM clients report no capabilities: {actions:?}"
     );
 }
+
+#[test]
+fn x11_no_report_forward_backspace_takes_the_protocol_delete() {
+    // The direct-client opt-in applies to ForwardBackspace too: with no
+    // surrounding report, a rewrite on Sublime-style X11 uses the protocol
+    // delete instead of forwarded Backspaces, so the commit never races
+    // the forwarded key events. The Wayland relay keeps forwarded keys.
+    for mode in [Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut e = Engine::new(Method::Telex, mode);
+        e.apply_config(&Config {
+            mode: mode.into(),
+            ..Config::default()
+        });
+        e.set_uinput_available(true);
+        e.set_client(Some("x11:Sublime_text".into()));
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        let actions = type_raw(&mut e, "chaof life ");
+        assert!(
+            actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{mode:?} must use the protocol delete: {actions:?}"
+        );
+        assert!(
+            !actions
+                .iter()
+                .any(|a| matches!(a, Action::ForwardBackspaces(_))),
+            "{mode:?} must not forward Backspaces: {actions:?}"
+        );
+    }
+    let mut relay = Engine::new(Method::Telex, Mode::ForwardBackspace);
+    relay.apply_config(&Config {
+        mode: Mode::ForwardBackspace.into(),
+        ..Config::default()
+    });
+    relay.set_uinput_available(true);
+    relay.set_client(Some("gnome-shell".into()));
+    relay.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let actions = type_raw(&mut relay, "chaof");
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::ForwardBackspaces(_))),
+        "relay still forwards keys: {actions:?}"
+    );
+}

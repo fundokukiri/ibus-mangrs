@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
+//! An X11 client that advertises surrounding text but never reports it
+//! (`x11_delete_without_report`): a word rewrite at the word end must land
+//! before the terminator the user typed.
+//!
+//! With Telex and Surrounding text, typing `life ` on such a client gave
+//! ` life` (the space arrived before the restored word) while Preedit, Flow
+//! and Forward Backspace gave `life `.
+//! Run: cargo test --lib harness_test::x11_no_surrounding_report
+
+use super::*;
+use crate::config::*;
+use crate::engine::{CAP_PREEDIT_TEXT, CAP_SURROUNDING_TEXT};
+use std::time::{Duration, Instant};
+
+fn settle_no_report(app: &mut App) {
+    for _ in 0..8 {
+        let mut pending = false;
+        if let Some((at, _)) = app.e.per_key_park.as_mut() {
+            *at = Instant::now() - Duration::from_millis(1);
+            pending = true;
+        }
+        if let Some(at) = app.e.park_grace_until.as_mut() {
+            *at = Instant::now() - Duration::from_millis(1);
+            pending = true;
+        }
+        if let Some((at, _)) = app.e.deferred_fix.as_mut() {
+            *at = Instant::now() - Duration::from_millis(1);
+            pending = true;
+        }
+        for (at, _) in app.e.timed_commits.iter_mut() {
+            *at = Instant::now() - Duration::from_millis(1);
+            pending = true;
+        }
+        if !pending {
+            break;
+        }
+        let actions = app.e.tick();
+        app.emit(&actions);
+    }
+}
+
+fn key_no_report(app: &mut App, key: Key) {
+    match key {
+        Key::Char(c) => {
+            let actions = app.e.process_char(c);
+            let forwarded = actions.contains(&Action::Forward);
+            app.emit(&actions);
+            if forwarded {
+                app.insert(&c.to_string());
+            }
+        }
+        Key::Backspace => {
+            let actions = app.e.backspace();
+            match actions {
+                Some(actions) => {
+                    let forwarded = actions.contains(&Action::Forward);
+                    app.emit(&actions);
+                    if forwarded {
+                        app.backspaces(1);
+                    }
+                }
+                None => app.backspaces(1),
+            }
+            app.e.note_backspace_released();
+        }
+        Key::Left => app.cursor = app.cursor.saturating_sub(1),
+        Key::Right => app.cursor = (app.cursor + 1).min(app.buf.len()),
+        Key::Home => app.cursor = 0,
+        _ => {}
+    }
+    let actions = app.e.note_human_key_released();
+    app.emit(&actions);
+}
+
+fn x11_no_report_caps(method: Method, mode: Mode, pace: Pace, caps: u32, script: &str) -> String {
+    let cfg = Config {
+        method: method_config(method),
+        mode: mode.into(),
+        ..Config::default()
+    };
+    let mut app = new_app_method(
+        method,
+        mode,
+        Client::Direct,
+        cfg.backspace_tone,
+        !cfg.backspace_tone_follow_style,
+    );
+    app.e.apply_config(&cfg);
+    app.e.set_client(Some("x11:Sublime_text".into()));
+    app.e.set_capabilities(caps);
+    for ch in script.chars() {
+        key_no_report(&mut app, script_key(ch));
+        if pace != Pace::Fast || ch == ' ' {
+            settle_no_report(&mut app);
+        }
+    }
+    settle_no_report(&mut app);
+    app.screen()
+}
+
+fn x11_no_report(method: Method, mode: Mode, pace: Pace, script: &str) -> String {
+    x11_no_report_caps(
+        method,
+        mode,
+        pace,
+        CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT,
+        script,
+    )
+}
+
+#[test]
+fn a_restored_word_stays_before_the_terminator_without_reports() {
+    for mode in MODES {
+        for (method, pace, script, want) in [
+            (Method::Telex, Pace::Slow, "life ", "life "),
+            (Method::Telex, Pace::Fast, "as ", "á "),
+            (Method::Vni, Pace::Fast, "nak8 h", "năk h"),
+        ] {
+            assert_eq!(
+                x11_no_report(method, mode, pace, script),
+                want,
+                "{method:?} {pace:?} {script:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// The user's full sentence on Sublime Text X11, all four modes: the last
+/// word's restore and the accented words before it must land after the
+/// word, never before or shifted.
+#[test]
+fn a_full_sentence_lands_in_order_without_reports() {
+    let script = "xin chaof cacs caauj nhes life ";
+    let want = "xin chào các cậu nhé life ";
+    for mode in MODES {
+        assert_eq!(
+            x11_no_report(Method::Telex, mode, Pace::Slow, script),
+            want,
+            "Surrounding/X11 {mode:?}"
+        );
+    }
+    // Sublime advertises no preedit capability, so the Preedit rule falls
+    // back to commit-as-you-type; it must still land the sentence in order.
+    assert_eq!(
+        x11_no_report_caps(
+            Method::Telex,
+            Mode::Preedit,
+            Pace::Slow,
+            CAP_SURROUNDING_TEXT,
+            script,
+        ),
+        want,
+        "Preedit fallback on Sublime X11"
+    );
+}

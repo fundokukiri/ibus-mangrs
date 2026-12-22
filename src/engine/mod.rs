@@ -2318,6 +2318,17 @@ impl Engine {
                 && !self.relay_context())
     }
 
+    /// The direct-client X11 opt-in without a report: protocol deletes are
+    /// allowed, no delete has been seen swallowed, and no report exists.
+    pub fn x11_delete_without_report_ok(&self) -> bool {
+        self.x11_delete_without_report
+            && self.caps & CAP_SURROUNDING_TEXT != 0
+            && !self.relay_context()
+            && !self.key_delete_only()
+            && !self.drops_deletes()
+            && !self.surrounding_data_ok()
+    }
+
     /// Resolve the mode actually used for the focused client: the capability
     /// fallback walk. Rules feed `requested` like the configured mode does;
     /// the walk then serves the request with the best delete transport the

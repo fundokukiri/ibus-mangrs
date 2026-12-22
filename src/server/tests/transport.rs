@@ -274,3 +274,43 @@ fn inject_failure_keeps_the_protocol_fallback_for_healthy_clients() {
         "healthy clients keep injection marked"
     );
 }
+
+#[test]
+fn x11_no_report_delete_prefers_protocol_over_injection() {
+    // With uinput available and no surrounding report, the engine's x11
+    // opt-in allows the protocol delete; it must reach the wire instead of
+    // injecting backspaces and parking the commit behind them.
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config::default());
+    e.set_mode(Mode::Surrounding);
+    e.set_client(Some("gtk3-im:sublime_text".into()));
+    e.set_capabilities(1 << 5);
+    e.set_uinput_available(true);
+    let calls = std::cell::Cell::new(0);
+    let count = |_: u32, _: u64| {
+        calls.set(calls.get() + 1);
+        true
+    };
+    let t = fake_transports(&count);
+    let mut out = Vec::new();
+    emit_with(
+        &mut e,
+        &[Action::DeleteBefore(4), Action::Commit("life".into())],
+        &mut out,
+        &t,
+    );
+    assert!(
+        out.iter().any(|m| {
+            m.member()
+                .map(|x| x == "DeleteSurroundingText")
+                .unwrap_or(false)
+        }),
+        "protocol delete on the wire: {out:?}"
+    );
+    assert_eq!(calls.get(), 0, "no injected backspaces");
+    assert!(
+        out.iter()
+            .any(|m| { m.member().map(|x| x == "CommitText").unwrap_or(false) }),
+        "commit lands in order: {out:?}"
+    );
+}

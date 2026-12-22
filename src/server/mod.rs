@@ -1911,7 +1911,7 @@ fn emit_with(
                 &mut delete_failed,
                 &mut injected_since_commit,
             ),
-            Action::DeleteBefore(n) if inject => {
+            Action::DeleteBefore(n) if inject && !engine.x11_delete_without_report_ok() => {
                 // No usable protocol delete here; press real Backspace keys
                 // at the cursor instead. If the device cannot be opened
                 // (permissions lost mid-session), fall back to the protocol

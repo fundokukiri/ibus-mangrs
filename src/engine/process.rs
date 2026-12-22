@@ -641,7 +641,9 @@ impl Engine {
         let browser_forward = self.client_cannot_delete_surrounding()
             && !(self.forward_report_delete && self.report_describes_our_word());
         forwards_delete(mode)
-            && (self.report_prefix_len() == 0 || self.drops_deletes() || browser_forward)
+            && (self.drops_deletes()
+                || browser_forward
+                || (self.report_prefix_len() == 0 && !self.x11_delete_without_report_ok()))
     }
 
     /// Delete count for this keystroke. The forward modes delete with real key
