@@ -385,3 +385,27 @@ fn backspace_after_a_restore_composes_again_keeps_the_text_before_the_word() {
         }
     }
 }
+
+/// A bracket forwarded as a literal after a restored key must not stay
+/// doubled in the Preedit screen. With VNI and "[ ] thành ơ ư" on "Mọi vị
+/// trí", `}` `6` Backspace `}` leaves a literal bracket in the application
+/// while the old preedit is still shown; the next key or word end then
+/// committed one extra `}`: `}}} ` in Preedit against `}} ` elsewhere.
+#[test]
+fn a_forwarded_bracket_after_a_restored_key_stays_single_in_preedit() {
+    use crate::config::BracketConfig as B;
+    for mode in MODES {
+        for (method, script, want) in [
+            (Method::Vni, "}6\u{8}} ", "}} "),
+            (Method::Vni, "}6\u{8}}a", "}}a"),
+            (Method::Vni, "}6\u{8}}a ", "}}a "),
+            (Method::TelexVni, "}6\u{8}} ", "}} "),
+        ] {
+            assert_eq!(
+                typed(method, mode, B::Everywhere, script),
+                want,
+                "{method:?} {script:?} in {mode:?}"
+            );
+        }
+    }
+}

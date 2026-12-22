@@ -367,6 +367,21 @@ impl Engine {
                     self.note_char(c);
                     actions.push(Action::Commit(upper));
                     actions
+                } else if mode == Mode::Preedit && self.preedit_visible {
+                    // The preedit still shows the word before this literal
+                    // key. Forwarding it would insert the key into the
+                    // buffer while the old preedit stays on screen and the
+                    // word end commits both (`}}} ` for `}6` Backspace `} `).
+                    self.note_char(c);
+                    let text = self.preedit_text();
+                    if text.is_empty() {
+                        self.preedit_visible = false;
+                        actions.push(Action::HidePreedit);
+                    } else {
+                        let cursor = text.chars().count() as u32;
+                        actions.push(Action::UpdatePreedit { text, cursor });
+                    }
+                    actions
                 } else {
                     self.tail.push(c);
                     self.note_char(c);
