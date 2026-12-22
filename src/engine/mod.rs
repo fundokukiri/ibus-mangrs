@@ -2718,7 +2718,9 @@ impl Engine {
                         self.release_word_mode();
                     } else if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
                         if self.wrapper.retrack_from_screen(&word) {
-                            self.tail = word;
+                            // The screen holds the legacy encoding, not the
+                            // Unicode word: the next edit deletes by it.
+                            self.tail = encode(self.charset, &word);
                             self.word_mode = Some(mode);
                             self.landed_region.clear();
                             self.landed_region_ends_word = false;

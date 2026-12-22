@@ -298,3 +298,46 @@ fn a_reopened_word_in_a_legacy_charset_uses_the_unicode_screen() {
         }
     }
 }
+
+/// In the inline modes the reopened word's screen region must be the
+/// encoded legacy text too, not the Unicode word: with VNI and the VNI
+/// charset, `ky2` space Backspace `q` gave `kky2q` in Surrounding and
+/// Forward Backspace against `ky2q` in Preedit and Flow.
+#[test]
+fn a_reopened_word_in_a_legacy_charset_erases_the_encoded_screen() {
+    use crate::config::CharsetConfig as C;
+    for mode in MODES {
+        for charset in [C::Vni, C::Nfd, C::Viqr, C::Cp1258] {
+            for (script, want) in [
+                ("ky2 \u{8}q", "ky2q"),
+                ("ky2 \u{8}q ", "ky2q "),
+                ("ky2 \u{8}e ", "ky2e "),
+            ] {
+                let mut app = new_app_method(
+                    Method::Vni,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeChar,
+                    false,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(Method::Vni),
+                    mode: mode.into(),
+                    charset,
+                    backspace_tone: BackspaceToneConfig::WholeChar,
+                    ..Config::default()
+                });
+                for c in script.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(
+                    app.screen(),
+                    want,
+                    "{script:?} with {charset:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}
