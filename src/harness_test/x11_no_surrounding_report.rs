@@ -14,7 +14,7 @@ use crate::config::*;
 use crate::engine::{CAP_PREEDIT_TEXT, CAP_SURROUNDING_TEXT};
 use std::time::{Duration, Instant};
 
-fn settle_no_report(app: &mut App) {
+fn settle_no_report(app: &mut App, held: &mut Vec<Key>) {
     for _ in 0..8 {
         let mut pending = false;
         if let Some((at, _)) = app.e.per_key_park.as_mut() {
@@ -39,16 +39,38 @@ fn settle_no_report(app: &mut App) {
         let actions = app.e.tick();
         app.emit(&actions);
     }
+    if !app.e.has_deferred()
+        && !app.e.pending_echoes()
+        && app.e.timed_commits.is_empty()
+        && !held.is_empty()
+    {
+        for key in held.drain(..) {
+            match key {
+                Key::Char(c) => app.insert(&c.to_string()),
+                Key::Backspace => app.backspaces(1),
+                _ => {}
+            }
+        }
+    }
 }
 
-fn key_no_report(app: &mut App, key: Key) {
+fn key_no_report(app: &mut App, key: Key, held: &mut Vec<Key>) {
+    if !held.is_empty() {
+        held.push(key);
+        return;
+    }
     match key {
         Key::Char(c) => {
             let actions = app.e.process_char(c);
             let forwarded = actions.contains(&Action::Forward);
             app.emit(&actions);
             if forwarded {
-                app.insert(&c.to_string());
+                if app.e.has_deferred() || app.e.pending_echoes() || !app.e.timed_commits.is_empty()
+                {
+                    held.push(key);
+                } else {
+                    app.insert(&c.to_string());
+                }
             }
         }
         Key::Backspace => {
@@ -58,7 +80,14 @@ fn key_no_report(app: &mut App, key: Key) {
                     let forwarded = actions.contains(&Action::Forward);
                     app.emit(&actions);
                     if forwarded {
-                        app.backspaces(1);
+                        if app.e.has_deferred()
+                            || app.e.pending_echoes()
+                            || !app.e.timed_commits.is_empty()
+                        {
+                            held.push(key);
+                        } else {
+                            app.backspaces(1);
+                        }
                     }
                 }
                 None => app.backspaces(1),
@@ -90,13 +119,14 @@ fn x11_no_report_caps(method: Method, mode: Mode, pace: Pace, caps: u32, script:
     app.e.apply_config(&cfg);
     app.e.set_client(Some("x11:Sublime_text".into()));
     app.e.set_capabilities(caps);
+    let mut held = Vec::new();
     for ch in script.chars() {
-        key_no_report(&mut app, script_key(ch));
+        key_no_report(&mut app, script_key(ch), &mut held);
         if pace != Pace::Fast || ch == ' ' {
-            settle_no_report(&mut app);
+            settle_no_report(&mut app, &mut held);
         }
     }
-    settle_no_report(&mut app);
+    settle_no_report(&mut app, &mut held);
     app.screen()
 }
 
@@ -154,4 +184,29 @@ fn a_full_sentence_lands_in_order_without_reports() {
         want,
         "Preedit fallback on Sublime X11"
     );
+}
+
+/// A client with Preedit capability but no surrounding capability has no
+/// protocol delete at all: the rewrite injects Backspaces and its commit
+/// parks behind their echoes. The terminator must wait for that commit on
+/// every configured mode.
+#[test]
+fn a_restored_word_waits_for_its_commit_without_surrounding_capability() {
+    for mode in MODES {
+        for (method, script, want) in [
+            (Method::Telex, "life ", "life "),
+            (Method::MsLayout, "3 ka5", "3 kà"),
+            (
+                Method::Telex,
+                "xin chaof cacs caauj nhes life ",
+                "xin chào các cậu nhé life ",
+            ),
+        ] {
+            assert_eq!(
+                x11_no_report_caps(method, mode, Pace::Slow, CAP_PREEDIT_TEXT, script,),
+                want,
+                "{method:?} {script:?} in {mode:?}"
+            );
+        }
+    }
 }

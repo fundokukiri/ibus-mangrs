@@ -102,8 +102,7 @@ pub(super) fn recorded_injection() -> (Injection, Arc<Mutex<Vec<RecordedOp>>>) {
 /// The text a `CommitText` message carries: the IBusText's first field.
 pub(super) fn committed_text(m: &Message) -> Option<String> {
     let variant = m.read1::<Variant<Box<dyn RefArg>>>().ok()?;
-    let text = variant.0.as_iter()?.next()?.as_str().map(str::to_string);
-    text
+    crate::ibus_text::text_from_variant(&variant)
 }
 
 /// Make the echo-apply grace due now, as the main loop's tick would after

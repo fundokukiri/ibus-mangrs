@@ -1290,6 +1290,14 @@ fn process_key(
     // the next word resolves through the walk) — a downgraded Flow word
     // discovered via Backspace re-requests on the next char key.
     flow_fallback_re_request(engine, injection);
+    if !consumed && (injected > 0 || engine.has_deferred()) {
+        // The key is the terminator of a word whose rewrite is still in
+        // flight (`life ` with injected Backspaces): forwarding it now would
+        // land the space before the parked commit. Hold it as forward-only;
+        // the replay sends it after the commit.
+        buffer.push_forward(keyval, keycode, state);
+        return true;
+    }
     consumed
 }
 
@@ -1421,6 +1429,10 @@ const BURST_BUFFER_CAP: usize = 64;
 struct BurstBuffer {
     /// `(keyval, keycode, state)` of each held press, arrival order.
     keys: Vec<(u32, u32, u32)>,
+    /// Parallel to `keys`: the engine already processed this press and its
+    /// actions contained `Forward`; the replay must forward the key after
+    /// the deferred commit, not process the character a second time.
+    forward_only: Vec<bool>,
     /// Log-once gate for the overflow: one line per overflow episode,
     /// reset when the buffer drains.
     overflow_logged: bool,
@@ -1445,6 +1457,21 @@ impl BurstBuffer {
             return;
         }
         self.keys.push((keyval, keycode, state));
+        self.forward_only.push(false);
+    }
+
+    /// Hold a key the engine already handled and asked to forward after the
+    /// in-flight delete/commit batch lands.
+    fn push_forward(&mut self, keyval: u32, keycode: u32, state: u32) {
+        if self.keys.len() >= BURST_BUFFER_CAP {
+            if !self.overflow_logged {
+                self.overflow_logged = true;
+                debug_log::log(&format!("buf ok=0 why=burst_full cap={BURST_BUFFER_CAP}"));
+            }
+            return;
+        }
+        self.keys.push((keyval, keycode, state));
+        self.forward_only.push(true);
     }
 
     /// Whether a keystroke must wait for the rewrite burst: echoes of the
@@ -1458,9 +1485,14 @@ impl BurstBuffer {
 
     /// Drain in arrival order for the replay; the overflow gate resets so
     /// a fresh episode logs again.
-    fn take(&mut self) -> Vec<(u32, u32, u32)> {
+    fn take(&mut self) -> Vec<(u32, u32, u32, bool)> {
         self.overflow_logged = false;
-        std::mem::take(&mut self.keys)
+        let forward_only = std::mem::take(&mut self.forward_only);
+        let keys = std::mem::take(&mut self.keys);
+        keys.into_iter()
+            .zip(forward_only)
+            .map(|((keyval, keycode, state), forward)| (keyval, keycode, state, forward))
+            .collect()
     }
 
     /// How many presses are waiting for the burst to settle (the diagnostic
@@ -1475,6 +1507,7 @@ impl BurstBuffer {
     fn clear(&mut self) {
         self.overflow_logged = false;
         self.keys.clear();
+        self.forward_only.clear();
     }
 }
 
@@ -1539,7 +1572,11 @@ fn replay_buffered_keys(
         return;
     }
     buffer.replaying = true;
-    for (keyval, keycode, state) in buffer.take() {
+    for (keyval, keycode, state, forward_only) in buffer.take() {
+        if forward_only {
+            push_forward_keys(out, keyval, keycode, state);
+            continue;
+        }
         let ev = KeyEvent {
             keyval,
             keycode,
