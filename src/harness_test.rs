@@ -1813,6 +1813,7 @@ mod flow_atomic_first_word;
 mod flow_backspace_legacy_retrack;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
+mod flow_raw_takeback;
 mod flow_reset_pending;
 mod flow_unikey_shape_backspace;
 mod held_keys;

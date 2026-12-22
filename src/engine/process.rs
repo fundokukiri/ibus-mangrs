@@ -2277,6 +2277,10 @@ impl Engine {
             && !(self.url_word || self.emoji_word)
             && !self.tail_ends_word
             && last_key_is_tone
+            // The word on screen is its raw keys (auto-restore): the last
+            // key is literal text, not an acting tone key, so Backspace
+            // deletes it instead of recomposing the letter before it.
+            && self.wrapper.output() != self.wrapper.raw()
             // An undone mark has its own arm above: that word's raw keys are
             // already the user's own deletion trail.
             && !self.wrapper.undo_in_word()
