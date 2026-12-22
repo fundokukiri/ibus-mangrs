@@ -341,3 +341,23 @@ fn a_reopened_word_in_a_legacy_charset_erases_the_encoded_screen() {
         }
     }
 }
+
+/// Flow must reopen the word before a digit terminator when that digit is
+/// erased later too: with Telex default settings, `d2a` Backspace `g`
+/// Backspace `e` Backspace Backspace `d` gives `đ` in Preedit, Surrounding
+/// and Forward Backspace but `dd` in Flow.
+#[test]
+fn flow_reopens_a_digit_terminator_after_intervening_keys() {
+    for mode in MODES {
+        assert_eq!(
+            screen(Method::Telex, mode, "d2a\u{8}g\u{8}e\u{8}\u{8}d"),
+            "đ",
+            "without trailing space, {mode:?}"
+        );
+        assert_eq!(
+            screen(Method::Telex, mode, "d2a\u{8}g\u{8}e\u{8}\u{8}d "),
+            "đ ",
+            "with trailing space, {mode:?}"
+        );
+    }
+}

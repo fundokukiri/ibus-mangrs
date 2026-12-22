@@ -1406,9 +1406,13 @@ impl Engine {
             } else if self.per_key_park.is_none() {
                 // Remember the region that just landed: erasing a stray key
                 // from the new one gives the finished word back to the
-                // composition.
-                self.landed_region = std::mem::take(&mut self.tail);
-                self.landed_region_ends_word = tail_ended_word;
+                // composition. A transient word typed and erased after a
+                // terminator leaves `tail` empty while the screen still
+                // holds the previous region; keep that region.
+                if !self.tail.is_empty() {
+                    self.landed_region = std::mem::take(&mut self.tail);
+                    self.landed_region_ends_word = tail_ended_word;
+                }
                 self.region_plain = true;
                 self.undo_key_at = None;
             } else {
