@@ -1911,6 +1911,40 @@ impl Engine {
         )
     }
 
+    /// A raw key that composes a shape (`ô` from `oo`, `đ` from `dd`, `ư`
+    /// from `w` or `]`) can be walked back on a non-syllable word without
+    /// the plain screen-character delete losing the composed letter.
+    fn flow_backspace_shape_key(&self) -> bool {
+        let method = self.wrapper.method();
+        let raw = self.wrapper.raw();
+        let mut chars = raw.chars().rev();
+        let Some(last) = chars.next() else {
+            return false;
+        };
+        let prev = chars.next();
+        match method {
+            Method::Vni
+            | Method::VniFrench
+            | Method::MsLayout
+            | Method::TelexVni
+            | Method::TelexVniViqr
+                if matches!(last, '6' | '7' | '8' | '9') =>
+            {
+                true
+            }
+            Method::Telex | Method::TelexW | Method::TelexVni | Method::TelexVniViqr => {
+                last.eq_ignore_ascii_case(&'w')
+                    || prev.is_some_and(|p| p.eq_ignore_ascii_case(&last))
+            }
+            Method::Telex2 => {
+                last.eq_ignore_ascii_case(&'w')
+                    || matches!(last, '[' | ']' | '{' | '}')
+                    || prev.is_some_and(|p| p.eq_ignore_ascii_case(&last))
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn backspace_per_key(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         // A second Backspace that beats the first correction is one more
@@ -2068,22 +2102,10 @@ impl Engine {
             // valid syllable or not (`xuỜ` + Backspace is `xuƠ`).
             && (self.wrapper.is_valid()
                 || crate::bamboo_wrapper::has_tone_marker(&self.wrapper.output())
-                // A shape key (`6`..`9` in the VNI family) leaves a letter
-                // with a circumflex, horn, breve or đ but no tone mark; the
-                // Unikey walk still undoes that key on an invalid word.
-                || (matches!(
-                    self.wrapper.method(),
-                    Method::Vni
-                        | Method::VniFrench
-                        | Method::MsLayout
-                        | Method::TelexVni
-                        | Method::TelexVniViqr
-                ) && self
-                    .wrapper
-                    .raw()
-                    .chars()
-                    .last()
-                    .is_some_and(|k| matches!(k, '6' | '7' | '8' | '9'))))
+                // A shape key (`6`..`9` in the VNI family, `oo` in Telex)
+                // leaves a letter without a tone mark; the Unikey walk still
+                // undoes that key on an invalid word.
+                || self.flow_backspace_shape_key())
             && !(self.url_word || self.emoji_word)
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its

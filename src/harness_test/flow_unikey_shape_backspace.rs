@@ -12,19 +12,13 @@
 use super::*;
 use crate::config::{BackspaceToneConfig, Config};
 
-fn typed(method: Method, mode: Mode, script: &str) -> String {
-    let mut app = new_app_method(
-        method,
-        mode,
-        Client::Direct,
-        BackspaceToneConfig::UnikeyWalk,
-        false,
-    );
+fn typed_tone(method: Method, mode: Mode, tone: BackspaceToneConfig, script: &str) -> String {
+    let mut app = new_app_method(method, mode, Client::Direct, tone, false);
     app.e.apply_config(&Config {
         method: method_config(method),
         mode: mode.into(),
         auto_correct: false,
-        backspace_tone: BackspaceToneConfig::UnikeyWalk,
+        backspace_tone: tone,
         ..Config::default()
     });
     for c in script.chars() {
@@ -33,6 +27,10 @@ fn typed(method: Method, mode: Mode, script: &str) -> String {
     }
     app.settle();
     app.screen()
+}
+
+fn typed(method: Method, mode: Mode, script: &str) -> String {
+    typed_tone(method, mode, BackspaceToneConfig::UnikeyWalk, script)
 }
 
 #[test]
@@ -48,6 +46,34 @@ fn flow_backspace_walks_back_one_raw_key_on_a_shape_key() {
                 want,
                 "{method:?} {script:?} in {mode:?}"
             );
+        }
+    }
+}
+
+/// A Telex repeated-vowel shape key (`oo` -> `ô`) on a word that is not a
+/// Vietnamese syllable takes the same raw-key walk: with "Khôi phục từ
+/// không phải tiếng Việt" off and "Lùi từng phím" or "Gỡ dấu trước", `foo`
+/// Backspace is `fo` in the other modes but `f` in Flow.
+#[test]
+fn flow_backspace_walks_back_a_telex_repeated_shape_key() {
+    for tone in [
+        BackspaceToneConfig::UnikeyWalk,
+        BackspaceToneConfig::ToneFirst,
+    ] {
+        for mode in MODES {
+            for (method, script, want) in [
+                (Method::Telex, "foo\u{8}", "fo"),
+                (Method::Telex, "foo\u{8} ", "fo "),
+                (Method::TelexW, "foo\u{8}", "fo"),
+                (Method::Telex2, "foo\u{8}", "fo"),
+                (Method::TelexVni, "foo\u{8}", "fo"),
+            ] {
+                assert_eq!(
+                    typed_tone(method, mode, tone, script),
+                    want,
+                    "{method:?} {tone:?} {script:?} in {mode:?}"
+                );
+            }
         }
     }
 }
