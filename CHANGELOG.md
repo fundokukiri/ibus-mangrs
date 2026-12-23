@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow Backspace sau khi khôi phục phím ngoặc giữ chữ đã ghép:** Telex + VIQR + `[ ] thành ơ
+  ư` Mọi vị trí: `]d⌫` ra `u+`, `[d⌫` ra `o+` ở cả bốn chế độ thay vì Flow giữ `]`/`[`.
 - **Flow giữ hai dấu cách sau khi Backspace xoá từ:** bật Hai dấu cách thành dấu chấm, gõ dấu
   cách, `a`, Backspace, dấu cách giờ ra hai dấu cách ở cả bốn chế độ thay vì Flow ra `. `.
 - **Gạch chân hiện đúng bảng mã ngay khi gõ:** với VNI, VIQR hay bảng mã cũ khác, preedit giờ

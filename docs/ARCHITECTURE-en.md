@@ -744,7 +744,9 @@ drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`,
 the pressed key is consumed and one DeleteBefore removes the whole encoded letter in the same
 dispatch, with no wait for key release. ToneFirst and UnikeyWalk measure the shortened screen by
 popping the trailing raw key instead of a fixed width, so a lone Telex 2 `]` or `w` drops both
-characters of its VIQR letter (`u+`) while `os` drops only the tone mark.
+characters of its VIQR letter (`u+`) while `os` drops only the tone mark. When that pop rearranges
+a raw-restored word at the same length (`]d` to ư, VIQR `u+`), the press forwards one Backspace and
+queues the correction for the key-release tick, matching the other modes.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only

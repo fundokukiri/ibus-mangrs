@@ -2426,6 +2426,7 @@ impl Engine {
         );
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
+        let screen_was_raw = self.wrapper.output() == original;
         let mut matched = false;
         if matches!(
             self.backspace_tone,
@@ -2445,6 +2446,27 @@ impl Engine {
                     extra = (old_len - want_len).saturating_sub(1) as u32;
                     target_unicode = None;
                     matched = true;
+                } else if screen_was_raw
+                    && want_len >= old_len
+                    && want != self.tail
+                    && !crate::bamboo_wrapper::same_base_letters(&self.tail, &want)
+                {
+                    // The pop rearranged the letter instead of only shortening
+                    // the screen (`]d` loses `d` and leaves ư, VIQR `u+`):
+                    // forward the press and correct the screen after release.
+                    self.tail = replace_tail(&self.tail, 1, "");
+                    self.deferred_fix = Some((
+                        Instant::now()
+                            + Duration::from_millis(
+                                self.rule_tuning
+                                    .flow_backspace_restore_delay_ms
+                                    .unwrap_or(self.flow_backspace_restore_delay_ms),
+                            ),
+                        want,
+                    ));
+                    self.note_backspace_forwarded();
+                    self.finish_flow_backspace_forward(&mut actions, 0);
+                    return actions;
                 } else {
                     self.wrapper.replay_raw(&original);
                 }

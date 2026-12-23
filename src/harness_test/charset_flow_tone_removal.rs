@@ -89,3 +89,45 @@ fn a_telex2_bracket_backspace_leaves_no_ghost_letter_in_viqr() {
         }
     }
 }
+
+#[test]
+fn a_bracket_word_restore_keeps_the_legacy_composed_letter_on_backspace() {
+    for tone in [
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::UnikeyWalk,
+    ] {
+        let cfg = Config {
+            method: method_config(Method::Telex),
+            charset: CharsetConfig::Viqr,
+            bracket: BracketConfig::Everywhere,
+            backspace_tone: tone,
+            ..Config::default()
+        };
+        for mode in MODES {
+            for (script, want) in [
+                ("]d\u{8}", "u+"),
+                ("]d\u{8} ", "u+ "),
+                ("]d\u{8}a", "u+a"),
+                ("[d\u{8}", "o+"),
+                ("}d\u{8}", "U+"),
+            ] {
+                let mut app = new_app_method(
+                    Method::Telex,
+                    mode,
+                    Client::Direct,
+                    cfg.backspace_tone,
+                    !cfg.backspace_tone_follow_style,
+                );
+                let mut c = cfg.clone();
+                c.mode = mode.into();
+                app.e.apply_config(&c);
+                for ch in script.chars() {
+                    app.key(script_key(ch));
+                    after_key(&mut app, Pace::Slow, ch);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{tone:?} {script:?} in {mode:?}");
+            }
+        }
+    }
+}

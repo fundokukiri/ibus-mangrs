@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow Backspace after a bracket restore keeps the composed letter:** Telex + VIQR, `[ ] as ơ
+  ư` Everywhere: `]d⌫` gives `u+`, `[d⌫` gives `o+` in every mode, not raw brackets.
 - **Flow keeps two spaces after Backspace erases a word:** with the double-space period on,
   space, `a`, Backspace, space now leaves two spaces in every mode instead of `. ` in Flow.
 - **Preedit shows the chosen charset while typing:** a legacy charset now encodes the preedit on

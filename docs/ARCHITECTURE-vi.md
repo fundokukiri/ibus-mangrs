@@ -716,7 +716,9 @@ Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím ch
 cáo có đủ bề rộng cần xoá, phím nhấn được thu lại và một DeleteBefore xoá cả chữ mã hoá trong cùng
 một lượt, không phải chờ nhả phím. ToneFirst và UnikeyWalk đo màn hình đã ngắn đi bằng cách bỏ phím
 gốc cuối thay vì một bề rộng cố định, nên `]` hoặc `w` đơn lẻ của Telex 2 xoá cả hai ký tự của chữ
-VIQR (`u+`) còn `os` chỉ xoá dấu thanh.
+VIQR (`u+`) còn `os` chỉ xoá dấu thanh. Khi lần bỏ đó sắp xếp lại một từ đã khôi phục phím thô với
+cùng độ dài (`]d` thành ư, VIQR `u+`), phím gửi tiếp một Backspace và xếp lần sửa vào nhịp nhả phím,
+khớp với các chế độ khác.
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ
