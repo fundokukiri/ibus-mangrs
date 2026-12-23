@@ -1918,11 +1918,33 @@ impl Engine {
     /// mark, VNI `e` plus `ø`).
     fn flow_backspace_erase(&self) -> (String, u32, Option<String>) {
         let output = self.wrapper.output();
+        let screen_model = matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+        );
+        // "Delete & release the key" pops a trailing tone key back to the raw
+        // word; a legacy charset spells the marked letter in two characters,
+        // so erasing by the encoded width took the base letter too (`boy1`
+        // Backspace gave `bo`).
+        let take_tone_back =
+            !self.backspace_tone_follow_style && screen_model && !self.wrapper.undid_mark() && {
+                let raw = self.wrapper.raw();
+                let tone_tail = raw.chars().last().is_some_and(|last| {
+                    crate::bamboo_wrapper::tone_keys(self.wrapper.method())
+                        .contains(&last.to_ascii_lowercase())
+                });
+                tone_tail && crate::bamboo_wrapper::has_tone_marker(&output)
+            };
         let width = match self.backspace_tone {
             // Tone-first and unikey walk remove one raw key, which can be a
             // lone encoded tone mark (`o'` in VIQR -> `o`); erasing the whole
             // encoded letter here took the base letter too.
             BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk => 1,
+            BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore
+                if take_tone_back =>
+            {
+                1
+            }
             BackspaceToneConfig::WholeChar | BackspaceToneConfig::WholeCharRestore => output
                 .chars()
                 .last()
@@ -1944,6 +1966,25 @@ impl Engine {
             Some(crate::bamboo_wrapper::decode(self.charset, &target))
         };
         (target, width.saturating_sub(1) as u32, unicode)
+    }
+
+    /// Injected Backspaces emitted during the Backspace press itself must
+    /// wait for the key release: on a Wayland relay they are dropped while the
+    /// physical key is still down (`ins ok=0 why=echo_stale`), so the second
+    /// half of an encoded legacy letter never got erased.
+    fn hold_flow_backspace_inject(&mut self, actions: &mut Vec<Action>, extra: u32) {
+        if extra == 0 {
+            return;
+        }
+        let action = Action::InjectBackspaces(extra);
+        if self.backspace_down {
+            self.held_inject_actions.push(action);
+            if self.held_inject_at.is_none() {
+                self.held_inject_at = Some(Instant::now());
+            }
+        } else {
+            actions.push(action);
+        }
     }
 
     /// A raw key that composes a shape (`ô` from `oo`, `đ` from `dd`, `ư`
@@ -2389,9 +2430,7 @@ impl Engine {
                 self.tail = target.clone();
                 self.idle_committed = None;
                 self.note_backspace_forwarded();
-                if extra > 0 {
-                    actions.push(Action::InjectBackspaces(extra));
-                }
+                self.hold_flow_backspace_inject(&mut actions, extra);
                 debug_log::log("del mode=per_key fix=plain why=not_matched");
                 actions.push(Action::Forward);
                 return actions;
@@ -2413,9 +2452,7 @@ impl Engine {
                         self.tail = target.clone();
                         self.idle_committed = None;
                         self.note_backspace_forwarded();
-                        if extra > 0 {
-                            actions.push(Action::InjectBackspaces(extra));
-                        }
+                        self.hold_flow_backspace_inject(&mut actions, extra);
                         debug_log::log("del mode=per_key fix=released");
                         actions.push(Action::Forward);
                         return actions;
@@ -2430,9 +2467,7 @@ impl Engine {
                     self.tail = target.clone();
                     self.idle_committed = None;
                     self.note_backspace_forwarded();
-                    if extra > 0 {
-                        actions.push(Action::InjectBackspaces(extra));
-                    }
+                    self.hold_flow_backspace_inject(&mut actions, extra);
                     actions.push(Action::Forward);
                     return actions;
                 }
@@ -2462,16 +2497,12 @@ impl Engine {
                 self.release_word_mode();
             }
             self.note_backspace_forwarded();
-            if extra > 0 {
-                actions.push(Action::InjectBackspaces(extra));
-            }
+            self.hold_flow_backspace_inject(&mut actions, extra);
             actions.push(Action::Forward);
             return actions;
         }
         self.note_backspace_forwarded();
-        if extra > 0 {
-            actions.push(Action::InjectBackspaces(extra));
-        }
+        self.hold_flow_backspace_inject(&mut actions, extra);
         actions.push(Action::Forward);
         actions
     }

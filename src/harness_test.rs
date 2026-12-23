@@ -166,6 +166,9 @@ thread_local! {
     /// The relay forwards a Right press on a different channel than the
     /// protocol delete and commit, so the delete can arrive before the move.
     static RELAY_RIGHT_RACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Injected Backspaces sent while the physical Backspace is still down
+    /// are dropped by the relay (measured as ins ok=0 why=echo_stale).
+    static RELAY_BACKSPACE_INJECT_DROP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether the stand-in keeps the action lists for the trace probe.
@@ -298,6 +301,8 @@ impl App {
         let mut since_commit = 0u32;
         let mut injected = 0u32;
         let race = RELAY_RIGHT_RACE.with(|flag| flag.get());
+        let drop_inject_on_backspace = RELAY_BACKSPACE_INJECT_DROP.with(|flag| flag.get())
+            && actions.iter().any(|a| matches!(a, Action::Forward));
         let mut deferred_right = 0usize;
         for a in actions {
             match a {
@@ -371,8 +376,10 @@ impl App {
                     since_commit = 0;
                 }
                 Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) => {
-                    self.backspaces(*n);
-                    injected += *n;
+                    if !drop_inject_on_backspace {
+                        self.backspaces(*n);
+                        injected += *n;
+                    }
                 }
                 Action::ForwardBackspaces(n) => self.backspaces(*n),
                 Action::ForwardRight(n) => {
@@ -439,6 +446,9 @@ impl App {
             }
             for (at, _) in self.e.timed_commits.iter_mut() {
                 *at = Instant::now() - Duration::from_millis(1);
+                pending = true;
+            }
+            if self.e.has_held_inject() {
                 pending = true;
             }
             if !pending {
@@ -1841,6 +1851,7 @@ mod emoji_close_inline;
 mod english_word_end;
 mod extended_finals;
 mod flow_atomic_first_word;
+mod flow_backspace_legacy_model;
 mod flow_backspace_legacy_retrack;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;

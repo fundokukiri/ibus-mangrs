@@ -1469,6 +1469,11 @@ impl Engine {
         self.pending_injected > 0
     }
 
+    /// Injected actions held back while the physical Backspace is down.
+    pub fn has_held_inject(&self) -> bool {
+        !self.held_inject_actions.is_empty()
+    }
+
     /// How many injected-backspace echoes are still owed.
     pub fn pending_echo_count(&self) -> u32 {
         self.pending_injected

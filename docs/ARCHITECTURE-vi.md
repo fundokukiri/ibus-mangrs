@@ -706,7 +706,11 @@ Backspace của chính người dùng xóa, và bộ gõ viết lại vùng đó
 cùng với phím vì phím chèn trong lúc xử lý phím không bao giờ tới ứng dụng; server báo lúc nhả
 Backspace (note_backspace_released) và nhịp chỉ chạy khi phím đã nhả, có dự phòng nếu mất tín hiệu
 nhả. Nếu phím khác tới trước khi hết hạn, lần sửa đang chờ gộp vào phần chênh lệch ghép bình thường
-của phím đó, không chèn thêm.
+của phím đó, không chèn thêm. Khi lựa chọn Backspace nhả phím dấu cuối lại ("Xóa & nhả phím"),
+một chữ có dấu mã hoá bảng cũ tính là một ký tự màn hình chứ không theo bề rộng mã hoá, nên `boy1`
+rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Xóa & hoàn dấu"), bề rộng mã hoá được giữ và phím
+Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím chèn gửi khi Backspace còn nhấn
+(`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`).
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ

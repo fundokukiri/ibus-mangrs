@@ -732,7 +732,12 @@ loop. The correction cannot be emitted with the key because injected presses dur
 never reach the app; the server reports the Backspace key-up (note_backspace_released) and the tick
 fires only when the key is up, with a fallback if the release is missed. If another key arrives
 before the delay ends, the pending correction folds into that key's normal compose delta with no
-extra injection.
+extra injection. When the Backspace model takes a trailing tone key back ("Delete & release the
+key"), a legacy-encoded marked letter counts as one screen character rather than its encoded width,
+so `boy1` Backspace gives `boy`; erasing the whole encoded letter ("Delete & restore the mark")
+keeps the width and holds the extra injected Backspace until the key release, because a relay
+drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`, leaving `boy` for
+`bo`).
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only
