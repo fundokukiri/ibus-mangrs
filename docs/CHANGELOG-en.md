@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **An extra Backspace no longer resurrects the first letter:** legacy TCVN3: `lists`, space,
+  seven Backspaces, `j` gives `j` in all four modes, not `lj`.
 - **Flow matches after Backspacing an em-dash rewrite:** Telex 2/W with Em dash on: `w--0`, two
   Backspaces, `w` now gives `uw` in all four modes, not `ưư` in Flow.
 - **Mark-first Backspace keeps the raw screen:** default Telex, `useo`, space, two Backspaces

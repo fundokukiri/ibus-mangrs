@@ -3451,6 +3451,12 @@ impl Engine {
             };
             self.wrapper.reset();
             self.tail.clear();
+            // The word is gone: a stale reopen record would bring its last
+            // letter back on the next Backspace (`lists` + one extra press).
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.release_word_mode();
             self.note_backspace_forwarded();
             return actions;

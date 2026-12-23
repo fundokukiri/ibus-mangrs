@@ -592,3 +592,46 @@ fn a_restored_word_shortened_under_mark_first_models_keeps_the_raw_screen() {
         }
     }
 }
+
+/// One Backspace too many at an empty line must not resurrect the first
+/// letter of the erased word in a legacy charset: Telex, TCVN3, `lists`
+/// space + seven Backspaces + `j` gives `j`, not `lj`.
+#[test]
+fn an_extra_backspace_at_an_empty_line_does_not_resurrect_a_legacy_word() {
+    use crate::config::CharsetConfig as C;
+    for mode in MODES {
+        for method in [Method::Telex, Method::Telex2, Method::TelexW] {
+            for charset in [C::Tcvn3, C::Vni, C::Viqr] {
+                for (keys, want) in [
+                    ("lists \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}j", "j"),
+                    ("tests \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}j", "j"),
+                ] {
+                    let cfg = Config {
+                        method: method_config(method),
+                        mode: mode.into(),
+                        charset,
+                        ..Config::default()
+                    };
+                    let mut app = new_app_method(
+                        method,
+                        mode,
+                        Client::Direct,
+                        cfg.backspace_tone,
+                        !cfg.backspace_tone_follow_style,
+                    );
+                    app.e.apply_config(&cfg);
+                    for ch in keys.chars() {
+                        app.key(script_key(ch));
+                        after_key(&mut app, Pace::Slow, ch);
+                    }
+                    app.settle();
+                    assert_eq!(
+                        app.screen(),
+                        want,
+                        "{method:?} {charset:?} {keys:?} in {mode:?}"
+                    );
+                }
+            }
+        }
+    }
+}
