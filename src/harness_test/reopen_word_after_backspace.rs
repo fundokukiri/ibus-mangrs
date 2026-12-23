@@ -361,3 +361,26 @@ fn flow_reopens_a_digit_terminator_after_intervening_keys() {
         );
     }
 }
+
+/// Backspacing into a restored non-Vietnamese word down to its first vowel
+/// must leave that letter live for editing, as typing and deleting the
+/// terminator alone did (`u ` + Backspace + `s` gives `ú` in every mode).
+/// Preedit, Surrounding and Forward Backspace kept the restored raw state
+/// and appended `s` (`us`), while Flow recomposed (`ú`).
+#[test]
+fn deleting_into_a_restored_word_keeps_the_letter_live() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("uwuw \u{8}\u{8}\u{8}\u{8}s", "ú"),
+            ("uwuw \u{8}\u{8}\u{8}\u{8}s ", "ú "),
+            ("uwuw \u{8}\u{8}\u{8}\u{8}f", "ù"),
+            ("eror \u{8}\u{8}\u{8}\u{8}s", "é"),
+        ] {
+            assert_eq!(
+                screen(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}

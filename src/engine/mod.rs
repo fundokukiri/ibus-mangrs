@@ -290,6 +290,10 @@ pub struct Engine {
     /// typed after the terminator and erased again; a literal outside a word
     /// or a reset drops it.
     reopen_word: Option<String>,
+    /// The reopen word was a raw-restored screen whose retrack failed
+    /// (`uwuw`): each later Backspace removes one of its characters, and the
+    /// press that leaves a retrackable screen re-arms the word.
+    reopen_restored: bool,
     /// Screen characters typed after that terminator that are not part of a
     /// live word: a Backspace erases them before the terminator itself.
     reopen_literals: u32,
@@ -849,6 +853,7 @@ impl Engine {
             charset: Charset::Unicode,
             tail: String::new(),
             reopen_word: None,
+            reopen_restored: false,
             reopen_literals: 0,
             landed_after_finish: None,
             surrounding: None,
@@ -1041,6 +1046,7 @@ impl Engine {
         if rebuilt {
             self.tail.clear();
             self.reopen_word = None;
+            self.reopen_restored = false;
         }
         self.app_rules = config.app_rules.clone();
         self.app_tuning = config.app_tuning.clone();
@@ -1198,6 +1204,7 @@ impl Engine {
             self.tail.clear();
             self.idle_committed = None;
             self.reopen_word = None;
+            self.reopen_restored = false;
             self.mode = mode;
         }
     }
@@ -1210,6 +1217,7 @@ impl Engine {
         if self.wrapper.set_method(method) {
             self.tail.clear();
             self.reopen_word = None;
+            self.reopen_restored = false;
         }
     }
 
@@ -1219,6 +1227,7 @@ impl Engine {
             self.tail.clear();
             self.idle_committed = None;
             self.reopen_word = None;
+            self.reopen_restored = false;
             self.charset = charset;
         }
     }
@@ -1886,6 +1895,7 @@ impl Engine {
             self.wrapper.reset();
             self.tail.clear();
             self.reopen_word = None;
+            self.reopen_restored = false;
             self.clear_buffer_state();
             // A new client invalidates the previous app's name; the server
             // re-resolves it right after the focus lookup.
@@ -2091,6 +2101,7 @@ impl Engine {
         if self.wrapper.set_config(effective.bamboo_config()) | self.wrapper.set_method(method) {
             self.tail.clear();
             self.reopen_word = None;
+            self.reopen_restored = false;
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
         // The experimental gate governs the shared value only: a per-app
@@ -2590,6 +2601,56 @@ impl Engine {
         }
     }
 
+    /// Bring a landed inline word back live from its screen text. Returns
+    /// true when the screen retracked and the reopen state is armed for the
+    /// next key; Flow and OFF own no reopen record here.
+    fn reopen_inline_word(&mut self, mode: Mode, word: &str) -> bool {
+        if word.is_empty() || self.wrapper.has_composition() {
+            return false;
+        }
+        if mode == Mode::Preedit {
+            let screen = if self.charset == Charset::Unicode {
+                word.to_string()
+            } else {
+                crate::bamboo_wrapper::decode(self.charset, word)
+            };
+            if self.wrapper.retrack_from_screen(&screen) {
+                let raw = self.wrapper.raw().to_string();
+                self.wrapper.reset();
+                self.tail.clear();
+                self.landed_region.clear();
+                self.landed_region_ends_word = false;
+                self.region_plain = false;
+                self.idle_committed = Some((raw, word.to_string(), true));
+                self.note_backspace_forwarded();
+                self.note_retone_after_backspace();
+                return true;
+            }
+            // A failed retrack leaves the wrapper replayed; reset it so the
+            // next key does not compose from it.
+            self.wrapper.reset();
+            self.release_word_mode();
+            return false;
+        }
+        if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
+            if self.wrapper.retrack_from_screen(word) {
+                // The screen holds the legacy encoding, not the Unicode word:
+                // the next edit deletes by it.
+                self.tail = encode(self.charset, word);
+                self.word_mode = Some(mode);
+                self.landed_region.clear();
+                self.landed_region_ends_word = false;
+                self.region_plain = false;
+                self.note_backspace_forwarded();
+                self.note_retone_after_backspace();
+                return true;
+            }
+            self.wrapper.reset();
+            self.release_word_mode();
+        }
+        false
+    }
+
     /// Backspace over the composition. Returns `None` when there is nothing
     /// composed, so the application handles the key itself.
     pub fn backspace(&mut self) -> Option<Vec<Action>> {
@@ -2705,6 +2766,7 @@ impl Engine {
                 // caret now: the word before that terminator can no longer
                 // be reopened by a later Backspace.
                 self.reopen_word = None;
+                self.reopen_restored = false;
                 self.reopen_literals = 0;
                 self.release_word_mode();
                 self.note_backspace_forwarded();
@@ -2747,45 +2809,27 @@ impl Engine {
             if self.reopen_word.is_some() && self.reopen_literals > 0 {
                 self.reopen_literals -= 1;
             } else if let Some(word) = self.reopen_word.take() {
-                if !word.is_empty() && !self.wrapper.has_composition() {
-                    if mode == Mode::Preedit {
-                        let screen = if self.charset == Charset::Unicode {
-                            word.clone()
-                        } else {
-                            crate::bamboo_wrapper::decode(self.charset, &word)
-                        };
-                        if self.wrapper.retrack_from_screen(&screen) {
-                            let raw = self.wrapper.raw().to_string();
-                            self.wrapper.reset();
-                            self.tail.clear();
-                            self.landed_region.clear();
-                            self.landed_region_ends_word = false;
-                            self.region_plain = false;
-                            self.idle_committed = Some((raw, word, true));
-                            self.note_backspace_forwarded();
-                            self.note_retone_after_backspace();
-                            return None;
-                        }
-                        // A failed retrack leaves the wrapper replayed; reset
-                        // it so the next key does not compose from it.
-                        self.wrapper.reset();
-                        self.release_word_mode();
-                    } else if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
-                        if self.wrapper.retrack_from_screen(&word) {
-                            // The screen holds the legacy encoding, not the
-                            // Unicode word: the next edit deletes by it.
-                            self.tail = encode(self.charset, &word);
-                            self.word_mode = Some(mode);
-                            self.landed_region.clear();
-                            self.landed_region_ends_word = false;
-                            self.region_plain = false;
-                            self.note_backspace_forwarded();
-                            self.note_retone_after_backspace();
-                            return None;
-                        }
-                        self.wrapper.reset();
+                if self.reopen_restored {
+                    let remaining = replace_tail(&word, 1, "");
+                    if !remaining.is_empty() && self.reopen_inline_word(mode, &remaining) {
+                        self.reopen_restored = false;
+                        return None;
+                    }
+                    if remaining.is_empty() {
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
                         self.release_word_mode();
                     }
+                } else if self.reopen_inline_word(mode, &word) {
+                    return None;
+                } else {
+                    // The landed word is raw-restored screen text
+                    // (`uwuw`): keep it and shorten it one character per
+                    // Backspace until a retrackable screen remains.
+                    self.reopen_word = Some(word);
+                    self.reopen_restored = true;
+                    self.release_word_mode();
                 }
             }
             // A Backspace over an idle-committed word whose re-entry is

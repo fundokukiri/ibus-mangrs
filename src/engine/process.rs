@@ -94,6 +94,10 @@ impl Engine {
         self.macro_revert = None;
         let tail_ended_word = self.tail_ends_word;
         self.tail_ends_word = false;
+        if self.reopen_restored {
+            self.reopen_word = None;
+            self.reopen_restored = false;
+        }
         let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
         // The strip's landed-word list belongs to the space that ended the

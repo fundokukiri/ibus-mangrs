@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Backspace qua từ đã khôi phục vẫn ghép dấu tiếp được:** gõ `uwuw`, dấu cách, 4 Backspace rồi
+  `s` giờ ra `ú` ở cả bốn chế độ thay vì ba chế độ inline ra `us`.
 - **Flow Backspace trong từ khoá emoji không xoá quá nhiều:** bật Emoji, Backspace Gỡ dấu
   trước/Lùi từng phím: `:aa⌫` giờ ra `:a` ở cả bốn chế độ thay vì Flow còn `:`.
 - **Tự viết hoa đầu câu không viết hoa ngược từ cũ sau Backspace:** bật tùy chọn này, gõ `a.b⌫⌫

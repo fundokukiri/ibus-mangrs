@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Deleting back through a restored word keeps the remaining letter live:** `uwuw`, space, four
+  Backspaces, `s` now gives `ú` in all four modes instead of `us` in the inline modes.
 - **Flow Backspace in an emoji shortcode no longer over-deletes:** Emoji on, Remove the mark
   first or Walk back key by key: `:aa` Backspace gives `:a` in every mode, not `:` in Flow.
 - **Auto-capitalize no longer capitalizes an earlier word after Backspace:** with it on, `a.b⌫⌫
