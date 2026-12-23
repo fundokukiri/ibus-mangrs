@@ -51,3 +51,42 @@ fn an_emoji_shortcode_whose_keys_compose_erases_the_leading_colon() {
         }
     }
 }
+
+/// With Emoji on and a mark-first Backspace model, Backspace inside the
+/// unfinished shortcode drops one raw key in the inline modes (`:aa⌫` gives
+/// `:a`); Flow used to drop both `a`s and leave only `:`.
+#[test]
+fn a_backspace_inside_a_shortcode_candidate_stays_in_step_in_flow() {
+    for tone in [
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::UnikeyWalk,
+    ] {
+        let cfg = Config {
+            method: method_config(Method::Telex),
+            mode: Mode::Preedit.into(),
+            emoji_enabled: true,
+            backspace_tone: tone,
+            ..Config::default()
+        };
+        for mode in MODES {
+            for (script, want) in [(":aa\u{8}", ":a"), (":aa\u{8} ", ":a ")] {
+                let mut app = new_app_method(
+                    Method::Telex,
+                    mode,
+                    Client::Direct,
+                    tone,
+                    !cfg.backspace_tone_follow_style,
+                );
+                let mut c = cfg.clone();
+                c.mode = mode.into();
+                app.e.apply_config(&c);
+                for ch in script.chars() {
+                    app.key(script_key(ch));
+                    after_key(&mut app, Pace::Slow, ch);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{tone:?} {script:?} in {mode:?}");
+            }
+        }
+    }
+}

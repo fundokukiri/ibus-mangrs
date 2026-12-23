@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow Backspace in an emoji shortcode no longer over-deletes:** Emoji on, Remove the mark
+  first or Walk back key by key: `:aa` Backspace gives `:a` in every mode, not `:` in Flow.
 - **Auto-capitalize no longer capitalizes an earlier word after Backspace:** with it on, `a.b⌫⌫
   ` and `a.b⌫⌫5` give `a `/`a5` in every mode instead of `A `/`A5` in Flow.
 - **Flow Backspace after a bracket restore keeps the composed letter:** Telex + VIQR, `[ ] as ơ

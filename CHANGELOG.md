@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow Backspace trong từ khoá emoji không xoá quá nhiều:** bật Emoji, Backspace Gỡ dấu
+  trước/Lùi từng phím: `:aa⌫` giờ ra `:a` ở cả bốn chế độ thay vì Flow còn `:`.
 - **Tự viết hoa đầu câu không viết hoa ngược từ cũ sau Backspace:** bật tùy chọn này, gõ `a.b⌫⌫
   ` hoặc `a.b⌫⌫5` giờ ra `a `/`a5` ở cả bốn chế độ, thay vì Flow ra `A `/`A5`.
 - **Flow Backspace sau khi khôi phục phím ngoặc giữ chữ đã ghép:** Telex + VIQR + `[ ] thành ơ

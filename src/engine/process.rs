@@ -2228,7 +2228,7 @@ impl Engine {
                 // leaves a letter without a tone mark; the Unikey walk still
                 // undoes that key on an invalid word.
                 || self.flow_backspace_shape_key())
-            && !(self.url_word || self.emoji_word)
+            && !self.url_word
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its
             // tone (`chào ` + Backspace must stay `chào`).

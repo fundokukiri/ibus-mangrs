@@ -748,7 +748,9 @@ dispatch, with no wait for key release. ToneFirst and UnikeyWalk measure the sho
 popping the trailing raw key instead of a fixed width, so a lone Telex 2 `]` or `w` drops both
 characters of its VIQR letter (`u+`) while `os` drops only the tone mark. When that pop rearranges
 a raw-restored word at the same length (`]d` to ư, VIQR `u+`), the press forwards one Backspace and
-queues the correction for the key-release tick, matching the other modes.
+queues the correction for the key-release tick, matching the other modes. The same tone-walk branch
+also serves an unfinished emoji shortcode candidate after `:`, so Backspace pops one raw key there
+too instead of erasing the whole encoded letter.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only
