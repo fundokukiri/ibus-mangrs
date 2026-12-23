@@ -3113,16 +3113,18 @@ impl Engine {
                 // Only the word's own characters on screen are erased: the
                 // tracked tail may carry a committed literal prefix (the ". "
                 // of double space, a forwarded bracket) that stays.
+                let encoded_word = encode(self.charset, &word);
+                let encoded_restore = encode(self.charset, &restore);
                 let erase = if self.wrapper.screen_holds_raw_keys()
                     && !restore.is_empty()
-                    && self.tail.ends_with(&restore)
+                    && self.tail.ends_with(&encoded_restore)
                 {
                     // A mid-word restore already put the raw keys on screen.
-                    restore.chars().count() as u32
-                } else if !word.is_empty() && self.tail.ends_with(&word) {
-                    word.chars().count() as u32
-                } else if !restore.is_empty() && self.tail.ends_with(&restore) {
-                    restore.chars().count() as u32
+                    encoded_restore.chars().count() as u32
+                } else if !word.is_empty() && self.tail.ends_with(&encoded_word) {
+                    encoded_word.chars().count() as u32
+                } else if !restore.is_empty() && self.tail.ends_with(&encoded_restore) {
+                    encoded_restore.chars().count() as u32
                 } else {
                     self.tail.chars().count() as u32
                 };

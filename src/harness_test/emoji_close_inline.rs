@@ -124,3 +124,34 @@ fn text_after_a_closed_shortcode_stays_literal_without_a_new_colon() {
         }
     }
 }
+
+/// An unmatched shortcode with a legacy charset stays the raw keys:
+/// Telex + VNI charset with Emoji on, `:aa:` is `:aa:` in every mode, not
+/// `:aaa:` in the committing modes.
+#[test]
+fn an_unmatched_shortcode_with_a_legacy_charset_keeps_the_raw_keys() {
+    for mode in MODES {
+        for (script, want) in [(":aa:", ":aa:"), (":aa:x", ":aa:x")] {
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                charset: crate::config::CharsetConfig::Vni,
+                emoji_enabled: true,
+                ..Config::default()
+            });
+            for ch in script.chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}

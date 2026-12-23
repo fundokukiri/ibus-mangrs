@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **An unmatched emoji shortcode keeps its raw keys in a legacy charset:** Telex, VNI charset,
+  Emoji on: `:aa:` now gives `:aa:` in all four modes, not `:aaa:` in Surrounding and Forward.
 - **Text after a closed emoji shortcode stays literal:** Emoji on: `:ghost:smile:` now gives
   `👻smile:` in all four modes, not `😄` in the inline modes.
 - **Telex keeps composing the remaining letter:** default config, `a`, space, `lists`, six

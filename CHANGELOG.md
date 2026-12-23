@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Mã emoji không khớp giữ đúng phím thô với bảng mã cũ:** Telex, bảng mã VNI, bật Emoji, gõ
+  `:aa:` giờ ra `:aa:` ở cả bốn chế độ thay vì Surrounding và Forward ra `:aaa:`.
 - **Chữ sau mã emoji đã đóng không bị hiểu nhầm thành mã mới:** bật Emoji, gõ `:ghost:smile:`
   giờ ra `👻smile:` ở cả bốn chế độ thay vì ba chế độ inline ra `😄`.
 - **Telex ghép tiếp chữ còn lại sau Backspace:** mặc định, gõ `a`, dấu cách, `lists`, 6
