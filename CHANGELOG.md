@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `xin chao ban`, dấu cách, 10
+  Backspace rồi `s` giờ ra `xín` ở cả bốn chế độ thay vì Flow ra `xins`.
 - **Backspace sau `ddd ` xoá đúng một ký tự với bảng mã VIQR:** gõ `ddd`, dấu cách, 2 Backspace
   rồi `o` giờ ra `do` ở cả bốn chế độ thay vì Gạch chân và Flow ra `o`.
 - **Gạch chân giữ đúng bảng mã sau Backspace:** VNI, bảng mã VNI: gõ `ddd`, Backspace, dấu cách

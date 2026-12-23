@@ -1381,6 +1381,7 @@ impl Engine {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         self.tail_plain = false;
+        self.reopen_erasing = false;
         // `--` -> `—` on the same screen rule as the inline modes, before the
         // wrapper sees the key: a literal `-` may be a live composition there
         // (the French VNI preset marks `-` as nặng), and feeding the second
@@ -2074,6 +2075,48 @@ impl Engine {
         }
     }
 
+    /// Flow: deleting a terminator after a reopened word was fully erased
+    /// brings the word before it back live from the client report, the same
+    /// way the inline modes use `reopen_inline_before_terminator`.
+    fn flow_reopen_before_terminator(&mut self) -> bool {
+        let Some((text, cursor)) = self.surrounding.clone() else {
+            return false;
+        };
+        let prefix: String = text.chars().take(cursor as usize).collect();
+        let mut chars = prefix.chars();
+        let Some(last) = chars.next_back() else {
+            return false;
+        };
+        if !crate::bamboo_wrapper::is_word_terminator(last) {
+            return false;
+        }
+        let behind: String = chars.collect();
+        let bare_word = !behind
+            .chars()
+            .last()
+            .is_some_and(crate::bamboo_wrapper::is_word_terminator);
+        if behind.is_empty() || !bare_word {
+            return false;
+        }
+        let screen = if self.charset == Charset::Unicode || self.tail_plain {
+            behind.clone()
+        } else {
+            crate::bamboo_wrapper::decode(self.charset, &behind)
+        };
+        self.tail = behind;
+        if self.wrapper.retrack_from_screen(&screen) {
+            self.region_plain = false;
+            self.note_backspace_forwarded();
+            return true;
+        }
+        self.wrapper.reset();
+        self.release_word_mode();
+        self.idle_committed = None;
+        self.tail.clear();
+        self.note_backspace_forwarded();
+        false
+    }
+
     pub(super) fn backspace_per_key(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         // A second Backspace that beats the first correction is one more
@@ -2202,6 +2245,7 @@ impl Engine {
             };
             if bare_word && self.wrapper.retrack_from_screen(&screen) {
                 self.region_plain = false;
+                self.reopen_erasing = true;
             } else {
                 // A failed rebuild leaves the replayed keys composed: reset
                 // keeps the wrapper from believing text the screen does not
@@ -2209,10 +2253,22 @@ impl Engine {
                 self.wrapper.reset();
                 self.release_word_mode();
                 self.idle_committed = None;
+                self.reopen_erasing = false;
             }
             self.note_backspace_forwarded();
             actions.push(Action::Forward);
             return actions;
+        }
+        if self.reopen_erasing
+            && self.tail.is_empty()
+            && self.landed_region.is_empty()
+            && !self.wrapper.has_composition()
+        {
+            if self.flow_reopen_before_terminator() {
+                actions.push(Action::Forward);
+                return actions;
+            }
+            self.reopen_erasing = false;
         }
         // "Xoá dấu trước" (ToneFirst) on a live tracked word. The
         // inline modes drop the tone (`tùng` -> `tung`) while a plain
@@ -2507,7 +2563,9 @@ impl Engine {
             // Tracking survives: the recomposition IS the post-delete
             // screen, so the next keys keep transforming the word.
             self.tail = target;
-            if !self.wrapper.has_composition() {
+            if self.wrapper.has_composition() {
+                self.reopen_erasing = true;
+            } else {
                 self.release_word_mode();
             }
         } else {

@@ -474,3 +474,33 @@ fn a_reopened_viqr_word_erases_by_screen_character() {
         }
     }
 }
+
+/// Flow must keep reopening the word as Backspace crosses more than one
+/// word boundary: default Telex, `xin chao ban` space + ten Backspaces
+/// leaves `xin`, and `s` gives `xín` in the inline modes against `xins` in
+/// Flow.
+#[test]
+fn flow_reopens_the_word_after_crossing_two_word_boundaries() {
+    for mode in MODES {
+        for (keys, want) in [
+            (
+                "xin chao ban \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}s",
+                "xín",
+            ),
+            (
+                "toi la nguoi \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}f",
+                "tòi",
+            ),
+            (
+                "khong co gi \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}s",
+                "khón",
+            ),
+        ] {
+            assert_eq!(
+                screen(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}

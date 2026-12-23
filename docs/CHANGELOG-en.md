@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow reopens the word after Backspace crosses several words:** `xin chao ban`, space, ten
+  Backspaces, `s` now gives `xín` in all four modes instead of `xins` in Flow.
 - **Backspace after `ddd ` removes one screen character in the VIQR charset:** `ddd`, space, two
   Backspaces, `o` now gives `do` in all four modes instead of `o` in Preedit and Flow.
 - **Preedit keeps the chosen charset after Backspace:** VNI method and VNI charset: `ddd`,
