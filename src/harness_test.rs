@@ -1867,6 +1867,7 @@ mod ms_layout_abbrev_override;
 mod ms_layout_digit_types_a_letter;
 mod pair_rewrite_after_caret_key;
 mod preedit_backspace_shown_keys;
+mod preedit_legacy_charset_display;
 mod reopen_word_after_backspace;
 mod restored_word_word_end;
 mod retone_after_edit_key;

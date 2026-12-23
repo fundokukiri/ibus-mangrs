@@ -508,10 +508,10 @@ bamboo-core có vài điểm wrapper phải xử lý.
   từ viết thường.
 
 Có 11 bảng mã từ bamboo-core::encode_charset: Unicode (mặc định), NFD, TCVN3, VNI, VIQR, VISCII, VPS,
-CP1258, BKHCM, và hai biến thể Vietware. Việc mã hoá chỉ xảy ra trên chữ gửi tới ứng dụng qua
-Action::Commit, không bao giờ trên preedit. Bảng mã cũ đổi số ký tự (ví dụ VNI â thành aâ), nên cả
-từ hiện tại được viết lại với số ký tự xoá đúng thay vì phát lại phần chênh lệch Unicode. Unicode
-giữ đường phát phần chênh lệch.
+CP1258, BKHCM, và hai biến thể Vietware. Việc mã hoá áp dụng cho chữ gửi tới ứng dụng qua
+Action::Commit và cho chuỗi preedit hiển thị dựng bởi preedit_display; phần ghép từ bên trong vẫn là
+Unicode. Bảng mã cũ đổi số ký tự (ví dụ VNI â thành aâ), nên cả từ hiện tại được viết lại với số ký
+tự xoá đúng thay vì phát lại phần chênh lệch Unicode. Unicode giữ đường phát phần chênh lệch.
 
 ## Sự thật về giao thức IBus
 

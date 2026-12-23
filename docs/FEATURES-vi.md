@@ -48,7 +48,7 @@ vòng. File cấu hình cũ còn mục visible_modes vẫn nạp bình thường
 VIQR, VNI (tie6ng1), VNI bàn phím Pháp, VIQR và bố cục Microsoft (ti3ng8 → tiếng).
 
 **11 bảng mã đầu ra:** Unicode (mặc định), VNI, VIQR, TCVN3, VISCII, VPS, CP1258, BKHCM, Vietware
-X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã hoá; bảng mã cũ làm đổi cả số lượng ký tự nên cả từ được viết lại với số lần xoá đúng.
+X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã hoá, kể cả preedit khi đang gõ; bảng mã cũ làm đổi cả số lượng ký tự nên cả từ được viết lại với số lần xoá đúng.
 
 ### Tùy chọn gõ
 

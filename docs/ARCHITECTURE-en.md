@@ -523,10 +523,11 @@ bamboo-core has several quirks the wrapper must handle.
   a lowercase one.
 
 There are 11 charsets from bamboo-core::encode_charset: Unicode (default), NFD, TCVN3, VNI, VIQR,
-VISCII, VPS, CP1258, BKHCM, and two Vietware variants. Encoding happens only on text sent to the
-application through Action::Commit, never on preedit. Legacy encodings change the character count
-(for example VNI â becomes aâ), so the whole current word is rewritten with a correct delete count
-instead of replaying the Unicode delta. Unicode keeps the delta path.
+VISCII, VPS, CP1258, BKHCM, and two Vietware variants. Encoding applies to text sent to the
+application through Action::Commit and to the preedit display built by preedit_display; the
+internal composition stays Unicode. Legacy encodings change the character count (for example VNI â
+becomes aâ), so the whole current word is rewritten with a correct delete count instead of
+replaying the Unicode delta. Unicode keeps the delta path.
 
 ## IBus protocol facts
 

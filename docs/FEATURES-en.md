@@ -50,7 +50,7 @@ old config file that still carries the visible_modes key loads normally and the 
 + VIQR, VNI (tie6ng1), VNI (French keyboard), VIQR and the Microsoft layout (ti3ng8 → tiếng).
 
 **11 output charsets:** Unicode (default), VNI, VIQR, TCVN3, VISCII, VPS, CP1258, BKHCM, Vietware
-X, Vietware Full, NFD. Only text sent to the app is encoded; legacy encodings change the character
+X, Vietware Full, NFD. Only text sent to the app is encoded, preedit included; legacy encodings change the character
 count, so the whole word is rewritten with the right number of deletes.
 
 ### Typing options

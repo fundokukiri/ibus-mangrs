@@ -2802,6 +2802,7 @@ impl Engine {
                             self.preedit_visible = false;
                         } else {
                             self.preedit_visible = true;
+                            let text = self.preedit_display(&text);
                             let cursor = text.chars().count() as u32;
                             actions.push(Action::UpdatePreedit { text, cursor });
                         }
@@ -2855,13 +2856,14 @@ impl Engine {
         self.note_retone_after_backspace();
         match mode {
             Mode::Preedit => {
-                let text = self.preedit_text();
-                let last = text.chars().last().or_else(|| self.tail.chars().last());
+                let logical = self.preedit_text();
+                let last = logical.chars().last().or_else(|| self.tail.chars().last());
                 self.note_after_erase(last);
-                let mut actions = if text.is_empty() {
+                let mut actions = if logical.is_empty() {
                     self.preedit_visible = false;
                     vec![Action::HidePreedit]
                 } else {
+                    let text = self.preedit_display(&logical);
                     let cursor = text.chars().count() as u32;
                     vec![Action::UpdatePreedit { text, cursor }]
                 };
@@ -3113,7 +3115,8 @@ impl Engine {
     pub fn end_word_for_picker(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         if self.preedit_visible {
-            let text = self.preedit_text();
+            let logical = self.preedit_text();
+            let text = self.preedit_display(&logical);
             if !text.is_empty() {
                 actions.push(Action::Commit(text));
             }

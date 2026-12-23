@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gạch chân hiện đúng bảng mã ngay khi gõ:** với VNI, VIQR hay bảng mã cũ khác, preedit giờ
+  hiện bản mã hoá ngay từng phím (`boy1` ra `boyù`, `]` Telex 2 ra `u+`) thay vì chờ chốt từ.
 - **Flow Backspace với Telex 2 + VIQR không còn để lại `u` thừa:** gõ `]` hoặc `w` rồi
   Backspace với Lùi từng phím hay Gỡ dấu trước giờ ra rỗng ở cả bốn chế độ, thay vì Flow còn `u`.
 

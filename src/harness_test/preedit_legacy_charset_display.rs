@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Fundoku
+//! Preedit displays the chosen legacy charset while typing, matching the
+//! committed modes: VNI `boy1` shows `boyù` on the last key instead of the
+//! Unicode `boý`, and Telex 2 VIQR `]` shows `u+` instead of `ư`.
+//! Run: cargo test --lib harness_test::preedit_legacy_charset_display
+
+use super::*;
+use crate::config::*;
+
+fn typed(method: Method, charset: CharsetConfig, auto_correct: bool, script: &str) -> Vec<String> {
+    let cfg = Config {
+        method: method_config(method),
+        charset,
+        auto_correct,
+        mode: Mode::Preedit.into(),
+        ..Config::default()
+    };
+    let mut app = new_app_method(
+        method,
+        Mode::Preedit,
+        Client::Direct,
+        cfg.backspace_tone,
+        !cfg.backspace_tone_follow_style,
+    );
+    app.e.apply_config(&cfg);
+    let mut screens = Vec::new();
+    for ch in script.chars() {
+        app.key(script_key(ch));
+        after_key(&mut app, Pace::Slow, ch);
+        app.settle();
+        screens.push(app.screen());
+    }
+    screens
+}
+
+#[test]
+fn preedit_shows_the_legacy_encoded_text_while_typing() {
+    assert_eq!(
+        typed(Method::TelexVni, CharsetConfig::Vni, false, "boy1"),
+        vec!["b", "bo", "boy", "boyù"]
+    );
+    assert_eq!(
+        typed(Method::TelexVni, CharsetConfig::Vni, false, "boy1\u{8}"),
+        vec!["b", "bo", "boy", "boyù", "bo"]
+    );
+    assert_eq!(
+        typed(Method::Telex2, CharsetConfig::Viqr, true, "]"),
+        vec!["u+"]
+    );
+    assert_eq!(
+        typed(Method::Telex2, CharsetConfig::Viqr, true, "w"),
+        vec!["u+"]
+    );
+}

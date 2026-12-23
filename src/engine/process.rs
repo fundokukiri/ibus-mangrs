@@ -372,11 +372,12 @@ impl Engine {
                     // buffer while the old preedit stays on screen and the
                     // word end commits both (`}}} ` for `}6` Backspace `} `).
                     self.note_char(c);
-                    let text = self.preedit_text();
-                    if text.is_empty() {
+                    let logical = self.preedit_text();
+                    if logical.is_empty() {
                         self.preedit_visible = false;
                         actions.push(Action::HidePreedit);
                     } else {
+                        let text = self.preedit_display(&logical);
                         let cursor = text.chars().count() as u32;
                         actions.push(Action::UpdatePreedit { text, cursor });
                     }
@@ -1093,6 +1094,17 @@ impl Engine {
         }
         self.preedit_shows_keys = false;
         word
+    }
+
+    /// The preedit string as the application displays and commits it: the
+    /// chosen legacy charset is applied to the visible text while the
+    /// internal composition stays Unicode, matching what the committed modes
+    /// send. Unicode output is already the display form.
+    pub(super) fn preedit_display(&self, text: &str) -> String {
+        match self.charset {
+            Charset::Unicode => text.to_string(),
+            _ => encode(self.charset, text),
+        }
     }
 
     /// Auto Non-VN restore decision: the composed word differs from the raw
@@ -3059,13 +3071,14 @@ impl Engine {
             }
         }
         if mode == Mode::Preedit {
-            let text = self.preedit_text();
+            let logical = self.preedit_text();
+            let text = self.preedit_display(&logical);
             let cursor = text.chars().count() as u32;
             self.preedit_visible = true;
             // The screen holds the preedit, not `tail`: `last_char` must
             // follow what the user sees or the pair rewrites read the space
             // before the word (`a  b  c`).
-            if let Some(ch) = text.chars().last() {
+            if let Some(ch) = logical.chars().last() {
                 self.note_char(ch);
             }
             actions.push(Action::UpdatePreedit { text, cursor });
@@ -3373,8 +3386,12 @@ impl Engine {
             // The screen now ends on the shortened key text: a restored `.`
             // arms the next capital, an erased `!` drops it.
             self.note_after_erase(text.chars().last());
-            let cursor = text.chars().count() as u32;
-            return vec![Action::UpdatePreedit { text, cursor }];
+            let shown = self.preedit_display(&text);
+            let cursor = shown.chars().count() as u32;
+            return vec![Action::UpdatePreedit {
+                text: shown,
+                cursor,
+            }];
         }
         let mut actions = Vec::new();
         // Erase what the word occupies on screen, not the raw keys: after a
