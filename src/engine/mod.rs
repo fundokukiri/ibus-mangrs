@@ -294,6 +294,10 @@ pub struct Engine {
     /// (`uwuw`): each later Backspace removes one of its characters, and the
     /// press that leaves a retrackable screen re-arms the word.
     reopen_restored: bool,
+    /// The reopen word is raw screen text whose legacy decoding would map it
+    /// to another letter (VIQR raw `dd` against encoded `đ`), so retrack it
+    /// without decoding.
+    reopen_plain: bool,
     /// A reopened word is being erased by Backspace; once its composition is
     /// gone, the next Backspace may bring the word before its terminator back.
     reopen_erasing: bool,
@@ -303,6 +307,12 @@ pub struct Engine {
     /// Screen word landed by the last `on_finish_inner` call, read by the
     /// terminator key path to arm `reopen_word`.
     landed_after_finish: Option<String>,
+    /// That landed word is raw screen text whose legacy decoding would map it
+    /// to another letter.
+    landed_plain: bool,
+    /// Flow's tracked tail is raw screen text whose legacy decoding would map
+    /// it to another letter (VIQR raw `dd` against encoded `đ`).
+    tail_plain: bool,
     /// Last `SetSurroundingText(text, cursor_pos)` from the client.
     surrounding: Option<(String, u32)>,
     /// The last repair delete sent, to recognize clients that swallow it.
@@ -857,9 +867,12 @@ impl Engine {
             tail: String::new(),
             reopen_word: None,
             reopen_restored: false,
+            reopen_plain: false,
             reopen_erasing: false,
             reopen_literals: 0,
             landed_after_finish: None,
+            landed_plain: false,
+            tail_plain: false,
             surrounding: None,
             repair_delete: None,
             last_char: None,
@@ -1051,6 +1064,8 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
         }
         self.app_rules = config.app_rules.clone();
@@ -1210,6 +1225,8 @@ impl Engine {
             self.idle_committed = None;
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
             self.mode = mode;
         }
@@ -1224,6 +1241,8 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
         }
     }
@@ -1235,6 +1254,8 @@ impl Engine {
             self.idle_committed = None;
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
             self.charset = charset;
         }
@@ -1904,6 +1925,8 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
             self.clear_buffer_state();
             // A new client invalidates the previous app's name; the server
@@ -2111,6 +2134,8 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.tail_plain = false;
             self.reopen_erasing = false;
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
@@ -2619,7 +2644,7 @@ impl Engine {
             return false;
         }
         if mode == Mode::Preedit {
-            let screen = if self.charset == Charset::Unicode {
+            let screen = if self.charset == Charset::Unicode || self.reopen_plain {
                 word.to_string()
             } else {
                 crate::bamboo_wrapper::decode(self.charset, word)
@@ -2634,6 +2659,7 @@ impl Engine {
                 self.idle_committed = Some((raw, word.to_string(), true));
                 self.reopen_word = None;
                 self.reopen_restored = false;
+                self.reopen_plain = false;
                 self.reopen_erasing = true;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
@@ -2839,6 +2865,7 @@ impl Engine {
                         self.reopen_word = Some(remaining);
                         self.reopen_restored = true;
                     }
+                    self.reopen_plain = false;
                     self.reopen_erasing = false;
                 }
                 self.reopen_literals = 0;

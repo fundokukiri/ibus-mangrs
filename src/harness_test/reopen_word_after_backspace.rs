@@ -437,3 +437,40 @@ fn backspacing_past_a_reopened_word_reopens_the_word_before_the_terminator() {
         }
     }
 }
+
+/// The reopened word in VIQR: `đ` is encoded as two screen characters
+/// (`dd`), so `ddd`, space and two Backspaces leave `d` on screen and the
+/// following `o` makes `do` in every mode. Preedit and Flow erased the whole
+/// encoded letter (`o`).
+#[test]
+fn a_reopened_viqr_word_erases_by_screen_character() {
+    use crate::config::CharsetConfig as C;
+    for mode in MODES {
+        for (script, want) in [
+            ("ddd \u{8}\u{8}", "d"),
+            ("ddd \u{8}\u{8}o", "do"),
+            ("ddd \u{8}\u{8}a", "da"),
+        ] {
+            let cfg = Config {
+                method: method_config(Method::Telex),
+                charset: C::Viqr,
+                mode: mode.into(),
+                ..Config::default()
+            };
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                cfg.backspace_tone,
+                !cfg.backspace_tone_follow_style,
+            );
+            app.e.apply_config(&cfg);
+            for ch in script.chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}

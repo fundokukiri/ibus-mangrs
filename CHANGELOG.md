@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Backspace sau `ddd ` xoá đúng một ký tự với bảng mã VIQR:** gõ `ddd`, dấu cách, 2 Backspace
+  rồi `o` giờ ra `do` ở cả bốn chế độ thay vì Gạch chân và Flow ra `o`.
 - **Gạch chân giữ đúng bảng mã sau Backspace:** VNI, bảng mã VNI: gõ `ddd`, Backspace, dấu cách
   giờ ra `ñ ` ở cả bốn chế độ thay vì Gạch chân hiện `đ `.
 - **Backspace rời từ thô đã nhả vẫn giữ chữ còn lại sống:** sau `owg` và 2 Backspace, gõ `n]`

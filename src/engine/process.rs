@@ -75,7 +75,7 @@ impl Engine {
     /// Backspace that may erase this terminator; a terminator typed on an
     /// empty word is a literal sitting between the record's terminator and
     /// the caret, so it must be erased first.
-    fn note_reopen(&mut self, mode: Mode, reopen: Option<String>, landed: String) {
+    fn note_reopen(&mut self, mode: Mode, reopen: Option<String>, landed: String, plain: bool) {
         if mode == Mode::Flow || mode == Mode::Off {
             return;
         }
@@ -86,6 +86,7 @@ impl Engine {
             }
         } else {
             self.reopen_word = Some(landed);
+            self.reopen_plain = plain;
             self.reopen_literals = 0;
         }
     }
@@ -101,6 +102,7 @@ impl Engine {
         self.reopen_erasing = false;
         let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
+        self.landed_plain = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
         self.strip_key = Some(c);
@@ -425,7 +427,9 @@ impl Engine {
                         CandidateEnd::Close,
                     ));
                     let landed = self.landed_after_finish.take().unwrap_or_default();
-                    self.note_reopen(mode, reopen, landed);
+                    let plain = self.landed_plain;
+                    self.landed_plain = false;
+                    self.note_reopen(mode, reopen, landed, plain);
                     self.note_char(c);
                     actions.extend(self.suggest_step());
                     return actions;
@@ -441,7 +445,9 @@ impl Engine {
                 self.note_url_pending(&raw, c);
                 actions.extend(self.on_finish(mode, word, keys, valid, valid_prefix, candidate));
                 let landed = self.landed_after_finish.take().unwrap_or_default();
-                self.note_reopen(mode, reopen, landed);
+                let plain = self.landed_plain;
+                self.landed_plain = false;
+                self.note_reopen(mode, reopen, landed, plain);
                 // The terminator itself reaches the application last.
                 self.note_char(c);
                 actions.extend(self.suggest_step());
@@ -1374,6 +1380,7 @@ impl Engine {
         tail_ended_word: bool,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
+        self.tail_plain = false;
         // `--` -> `—` on the same screen rule as the inline modes, before the
         // wrapper sees the key: a literal `-` may be a live composition there
         // (the French VNI preset marks `-` as nặng), and feeding the second
@@ -1977,7 +1984,7 @@ impl Engine {
             let mut chars: Vec<char> = output.chars().collect();
             chars.pop();
             Some(chars.into_iter().collect::<String>())
-        } else if self.charset == Charset::Unicode {
+        } else if self.charset == Charset::Unicode || self.tail_plain {
             None
         } else {
             Some(crate::bamboo_wrapper::decode(self.charset, &target))
@@ -2613,6 +2620,7 @@ impl Engine {
     ) -> Vec<Action> {
         let (valid, valid_prefix) = validity;
         self.landed_after_finish = None;
+        self.landed_plain = false;
         let restore_raw = keys.restore;
         let raw = keys.raw;
         // Same shape as the preedit: the composition collapsed to the keys
@@ -2820,7 +2828,10 @@ impl Engine {
         // a word end that flipped back to Unicode rewrote a legacy screen
         // with raw codepoints at its last step (TCVN3 typed `®­îc` and
         // committed `được`).
-        let text = encode(self.charset, text);
+        let source = text;
+        let text = encode(self.charset, source);
+        self.tail_plain = self.charset != Charset::Unicode
+            && crate::bamboo_wrapper::decode(self.charset, &text) != source;
         // The word landed before the terminator can end a sentence itself
         // (a restored raw `!`), so record it before the terminator's own
         // note keeps that sentence state (`a ! d` stayed lowercase in Flow).
@@ -3054,6 +3065,8 @@ impl Engine {
             };
             let committed = encode(self.charset, text);
             actions.push(Action::Commit(committed.clone()));
+            self.landed_plain = self.charset != Charset::Unicode
+                && crate::bamboo_wrapper::decode(self.charset, &committed) != *text;
             self.landed_after_finish = Some(committed);
         } else if (self.word_keys_on_screen || self.wrapper.screen_holds_raw_keys())
             && !restore_raw.is_empty()

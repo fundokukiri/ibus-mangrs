@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Backspace after `ddd ` removes one screen character in the VIQR charset:** `ddd`, space, two
+  Backspaces, `o` now gives `do` in all four modes instead of `o` in Preedit and Flow.
 - **Preedit keeps the chosen charset after Backspace:** VNI method and VNI charset: `ddd`,
   Backspace, space now gives `ñ ` in all four modes instead of `đ ` in Preedit.
 - **Backspacing out of a released raw word keeps the remaining letter live:** after `owg` and
