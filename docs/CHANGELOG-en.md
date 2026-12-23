@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Backspacing past a reopened word reopens the word before it:** `xin chao`, space, six
+  Backspaces, `f` now gives `xìn` in all four modes instead of `xinf` in the inline modes.
 - **Backspacing through a short untypeable word still reopens it:** `tool`, space, three
   Backspaces, `f` now gives `tò` in all four modes instead of `tof` in the inline modes.
 - **Deleting back through a restored word keeps the remaining letter live:** `uwuw`, space, four

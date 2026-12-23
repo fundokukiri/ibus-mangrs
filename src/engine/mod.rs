@@ -294,6 +294,9 @@ pub struct Engine {
     /// (`uwuw`): each later Backspace removes one of its characters, and the
     /// press that leaves a retrackable screen re-arms the word.
     reopen_restored: bool,
+    /// A reopened word is being erased by Backspace; once its composition is
+    /// gone, the next Backspace may bring the word before its terminator back.
+    reopen_erasing: bool,
     /// Screen characters typed after that terminator that are not part of a
     /// live word: a Backspace erases them before the terminator itself.
     reopen_literals: u32,
@@ -854,6 +857,7 @@ impl Engine {
             tail: String::new(),
             reopen_word: None,
             reopen_restored: false,
+            reopen_erasing: false,
             reopen_literals: 0,
             landed_after_finish: None,
             surrounding: None,
@@ -1047,6 +1051,7 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
         }
         self.app_rules = config.app_rules.clone();
         self.app_tuning = config.app_tuning.clone();
@@ -1205,6 +1210,7 @@ impl Engine {
             self.idle_committed = None;
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
             self.mode = mode;
         }
     }
@@ -1218,6 +1224,7 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
         }
     }
 
@@ -1228,6 +1235,7 @@ impl Engine {
             self.idle_committed = None;
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
             self.charset = charset;
         }
     }
@@ -1896,6 +1904,7 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
             self.clear_buffer_state();
             // A new client invalidates the previous app's name; the server
             // re-resolves it right after the focus lookup.
@@ -2102,6 +2111,7 @@ impl Engine {
             self.tail.clear();
             self.reopen_word = None;
             self.reopen_restored = false;
+            self.reopen_erasing = false;
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
         // The experimental gate governs the shared value only: a per-app
@@ -2624,6 +2634,7 @@ impl Engine {
                 self.idle_committed = Some((raw, word.to_string(), true));
                 self.reopen_word = None;
                 self.reopen_restored = false;
+                self.reopen_erasing = true;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
                 return true;
@@ -2648,6 +2659,7 @@ impl Engine {
                 // the composition and keeps shortening the record instead.
                 self.reopen_word = Some(word.to_string());
                 self.reopen_restored = true;
+                self.reopen_erasing = true;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
                 return true;
@@ -2656,6 +2668,40 @@ impl Engine {
             self.release_word_mode();
         }
         false
+    }
+
+    /// Deleting a terminator from the screen with no reopen record left
+    /// (the record belonged to the word just erased) brings the word before
+    /// that terminator back live from the client's report, the way Flow's
+    /// tracked screen already does.
+    fn reopen_inline_before_terminator(&mut self, mode: Mode) -> bool {
+        if self.wrapper.has_composition() || self.reopen_word.is_some() || self.reopen_restored {
+            return false;
+        }
+        let Some((text, cursor)) = self.surrounding.clone() else {
+            return false;
+        };
+        let prefix: String = text.chars().take(cursor as usize).collect();
+        let mut chars = prefix.chars();
+        let Some(last) = chars.next_back() else {
+            return false;
+        };
+        if !crate::bamboo_wrapper::is_word_terminator(last) {
+            return false;
+        }
+        let before: String = chars.collect();
+        let word: String = before
+            .chars()
+            .rev()
+            .take_while(|c| !c.is_whitespace() && !crate::bamboo_wrapper::is_word_terminator(*c))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        if word.is_empty() {
+            return false;
+        }
+        self.reopen_inline_word(mode, &word)
     }
 
     /// Backspace over the composition. Returns `None` when there is nothing
@@ -2784,6 +2830,7 @@ impl Engine {
                 } else {
                     self.reopen_word = None;
                     self.reopen_restored = false;
+                    self.reopen_erasing = false;
                 }
                 self.reopen_literals = 0;
                 self.release_word_mode();
@@ -2890,6 +2937,12 @@ impl Engine {
             }
             let forward_repeat =
                 repeating && self.forward_repeat_delete && self.injection_forbidden();
+            if !forward_repeat && self.reopen_erasing {
+                if self.reopen_inline_before_terminator(mode) {
+                    return None;
+                }
+                self.reopen_erasing = false;
+            }
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
             } else {

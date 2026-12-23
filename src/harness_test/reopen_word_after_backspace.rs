@@ -406,3 +406,34 @@ fn backspacing_through_an_untypeable_prefix_keeps_the_word_live() {
         }
     }
 }
+
+/// Deleting the reopened word and then its preceding terminator must bring
+/// the word before that terminator back live, as Flow's tracked screen does.
+/// `xin chao ` + six Backspaces leaves `xin`; `f` used to append (`xinf`)
+/// in the inline modes against `xìn` in Flow, and `a.b ` + three Backspaces
+/// + `1` gave `a1` against `á`.
+#[test]
+fn backspacing_past_a_reopened_word_reopens_the_word_before_the_terminator() {
+    for mode in MODES {
+        for (method, keys, want) in [
+            (
+                Method::Telex,
+                "xin chao \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}f",
+                "xìn",
+            ),
+            (
+                Method::Telex,
+                "xin chao \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}s",
+                "xí",
+            ),
+            (Method::TelexVni, "a.b \u{8}\u{8}\u{8}1", "á"),
+            (Method::Vni, "a.b \u{8}\u{8}\u{8}1", "á"),
+        ] {
+            assert_eq!(
+                screen(method, mode, keys),
+                want,
+                "{keys:?} {method:?} in {mode:?}"
+            );
+        }
+    }
+}

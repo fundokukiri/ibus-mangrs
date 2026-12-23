@@ -98,6 +98,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
         }
+        self.reopen_erasing = false;
         let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
         // The strip's landed-word list belongs to the space that ended the
