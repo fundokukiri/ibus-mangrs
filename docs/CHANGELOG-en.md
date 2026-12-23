@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow keeps two spaces after Backspace erases a word:** with the double-space period on,
+  space, `a`, Backspace, space now leaves two spaces in every mode instead of `. ` in Flow.
 - **Preedit shows the chosen charset while typing:** a legacy charset now encodes the preedit on
   each key (`boy1` gives `boyù`, Telex 2 `]` gives `u+`), not only at word end.
 - **Flow Backspace with Telex 2 + VIQR no longer leaves a stray `u`:** `]` or `w`, then

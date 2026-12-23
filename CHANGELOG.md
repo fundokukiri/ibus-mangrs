@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow giữ hai dấu cách sau khi Backspace xoá từ:** bật Hai dấu cách thành dấu chấm, gõ dấu
+  cách, `a`, Backspace, dấu cách giờ ra hai dấu cách ở cả bốn chế độ thay vì Flow ra `. `.
 - **Gạch chân hiện đúng bảng mã ngay khi gõ:** với VNI, VIQR hay bảng mã cũ khác, preedit giờ
   hiện bản mã hoá ngay từng phím (`boy1` ra `boyù`, `]` Telex 2 ra `u+`) thay vì chờ chốt từ.
 - **Flow Backspace với Telex 2 + VIQR không còn để lại `u` thừa:** gõ `]` hoặc `w` rồi

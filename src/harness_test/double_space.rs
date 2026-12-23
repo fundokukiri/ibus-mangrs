@@ -147,3 +147,15 @@ fn the_period_survives_an_auto_restore_right_after_it() {
         }
     }
 }
+
+/// Deleting the word between the spaces keeps them as two spaces in the
+/// inline modes; Flow used to make a period from the landed region (`" a⌫ "`
+/// gave `. ` against `  `).
+#[test]
+fn a_double_space_after_deleting_the_word_stays_two_spaces() {
+    for mode in MODES {
+        for (keys, want) in [(" a\u{8} ", "  "), (" e\u{8} a", "  a")] {
+            assert_eq!(typed(mode, true, keys), want, "{keys:?} in {mode:?}");
+        }
+    }
+}

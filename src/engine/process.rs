@@ -2665,7 +2665,7 @@ impl Engine {
             {
                 let base = if self.tail.ends_with(c) {
                     self.tail.clone()
-                } else if self.landed_region.ends_with(c) {
+                } else if self.landed_region.ends_with(c) && prev_last == Some(c) {
                     self.landed_region_ends_word = false;
                     std::mem::take(&mut self.landed_region)
                 } else if prev_last == Some(c) {
