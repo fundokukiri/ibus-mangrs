@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Mark-first Backspace keeps the raw screen:** default Telex, `useo`, space, two Backspaces
+  now gives `use` in all four modes, not `úe` in the inline modes.
 - **Telex 2/W reopen the word after Backspace crosses words:** `hello world`, space, ten
   Backspaces, `s` now gives `hé` in all four modes, not `hes` in the inline modes.
 - **Flow reopens the word after Backspace crosses several words:** `toi la nguoi viet`, space,

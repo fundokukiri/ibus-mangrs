@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gỡ dấu trước/Lùi từng phím không tự ghép lại dấu sau Backspace:** Telex mặc định, gõ `useo`,
+  dấu cách, 2 Backspace giờ ra `use` ở cả bốn chế độ thay vì ba chế độ inline ra `úe`.
 - **Telex 2 và Telex W mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `hello world`, dấu
   cách, 10 Backspace rồi `s` giờ ra `hé` ở cả bốn chế độ thay vì ba chế độ inline ra `hes`.
 - **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `toi la nguoi viet`, dấu cách, 12

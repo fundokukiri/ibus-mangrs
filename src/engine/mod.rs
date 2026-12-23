@@ -298,6 +298,9 @@ pub struct Engine {
     /// to another letter (VIQR raw `dd` against encoded `đ`), so retrack it
     /// without decoding.
     reopen_plain: bool,
+    /// The reopened word was a raw-restored screen, so inline Backspace keeps
+    /// the shortened screen raw instead of recomposing it (`use`, not `úe`).
+    reopen_raw_screen: bool,
     /// A reopened word is being erased by Backspace; once its composition is
     /// gone, the next Backspace may bring the word before its terminator back.
     reopen_erasing: bool,
@@ -310,6 +313,8 @@ pub struct Engine {
     /// That landed word is raw screen text whose legacy decoding would map it
     /// to another letter.
     landed_plain: bool,
+    /// That landed word was the restored raw keys on screen.
+    landed_raw_screen: bool,
     /// Flow's tracked tail is raw screen text whose legacy decoding would map
     /// it to another letter (VIQR raw `dd` against encoded `đ`).
     tail_plain: bool,
@@ -868,10 +873,12 @@ impl Engine {
             reopen_word: None,
             reopen_restored: false,
             reopen_plain: false,
+            reopen_raw_screen: false,
             reopen_erasing: false,
             reopen_literals: 0,
             landed_after_finish: None,
             landed_plain: false,
+            landed_raw_screen: false,
             tail_plain: false,
             surrounding: None,
             repair_delete: None,
@@ -1065,6 +1072,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
         }
@@ -1226,6 +1234,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
             self.mode = mode;
@@ -1242,6 +1251,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
         }
@@ -1255,6 +1265,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
             self.charset = charset;
@@ -1926,6 +1937,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
             self.clear_buffer_state();
@@ -2135,6 +2147,7 @@ impl Engine {
             self.reopen_word = None;
             self.reopen_restored = false;
             self.reopen_plain = false;
+            self.reopen_raw_screen = false;
             self.tail_plain = false;
             self.reopen_erasing = false;
         }
@@ -2660,6 +2673,7 @@ impl Engine {
                 self.reopen_word = None;
                 self.reopen_restored = false;
                 self.reopen_plain = false;
+                self.reopen_raw_screen = false;
                 self.reopen_erasing = true;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
@@ -2677,6 +2691,12 @@ impl Engine {
                 // the next edit deletes by it.
                 self.tail = encode(self.charset, word);
                 self.word_mode = Some(mode);
+                // A raw-restored screen (`useo`) must stay raw through the
+                // mark-first Backspace models, not recompose `s` into `úe`.
+                if self.reopen_raw_screen {
+                    self.wrapper.note_screen_raw();
+                    self.reopen_raw_screen = false;
+                }
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
                 self.region_plain = false;
@@ -2866,6 +2886,7 @@ impl Engine {
                         self.reopen_restored = true;
                     }
                     self.reopen_plain = false;
+                    self.reopen_raw_screen = false;
                     // The released word shrinks as literal screen text; once
                     // it is gone the next Backspace may reopen the word
                     // before its terminator from the report (Telex 2 / W

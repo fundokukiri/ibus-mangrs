@@ -75,7 +75,14 @@ impl Engine {
     /// Backspace that may erase this terminator; a terminator typed on an
     /// empty word is a literal sitting between the record's terminator and
     /// the caret, so it must be erased first.
-    fn note_reopen(&mut self, mode: Mode, reopen: Option<String>, landed: String, plain: bool) {
+    fn note_reopen(
+        &mut self,
+        mode: Mode,
+        reopen: Option<String>,
+        landed: String,
+        plain: bool,
+        raw_screen: bool,
+    ) {
         if mode == Mode::Flow || mode == Mode::Off {
             return;
         }
@@ -87,6 +94,7 @@ impl Engine {
         } else {
             self.reopen_word = Some(landed);
             self.reopen_plain = plain;
+            self.reopen_raw_screen = raw_screen;
             self.reopen_literals = 0;
         }
     }
@@ -103,6 +111,7 @@ impl Engine {
         let reopen = self.reopen_word.take();
         self.landed_after_finish = None;
         self.landed_plain = false;
+        self.landed_raw_screen = false;
         // The strip's landed-word list belongs to the space that ended the
         // word: a later mark (a second space, `.`, `,`) closes it instead.
         self.strip_key = Some(c);
@@ -428,8 +437,10 @@ impl Engine {
                     ));
                     let landed = self.landed_after_finish.take().unwrap_or_default();
                     let plain = self.landed_plain;
+                    let raw_screen = self.landed_raw_screen;
                     self.landed_plain = false;
-                    self.note_reopen(mode, reopen, landed, plain);
+                    self.landed_raw_screen = false;
+                    self.note_reopen(mode, reopen, landed, plain, raw_screen);
                     self.note_char(c);
                     actions.extend(self.suggest_step());
                     return actions;
@@ -446,8 +457,10 @@ impl Engine {
                 actions.extend(self.on_finish(mode, word, keys, valid, valid_prefix, candidate));
                 let landed = self.landed_after_finish.take().unwrap_or_default();
                 let plain = self.landed_plain;
+                let raw_screen = self.landed_raw_screen;
                 self.landed_plain = false;
-                self.note_reopen(mode, reopen, landed, plain);
+                self.landed_raw_screen = false;
+                self.note_reopen(mode, reopen, landed, plain, raw_screen);
                 // The terminator itself reaches the application last.
                 self.note_char(c);
                 actions.extend(self.suggest_step());
@@ -1382,6 +1395,7 @@ impl Engine {
         let mut actions = Vec::new();
         self.tail_plain = false;
         self.reopen_erasing = false;
+        self.landed_raw_screen = self.wrapper.screen_holds_raw_keys() || self.word_keys_on_screen;
         // `--` -> `—` on the same screen rule as the inline modes, before the
         // wrapper sees the key: a literal `-` may be a live composition there
         // (the French VNI preset marks `-` as nặng), and feeding the second
@@ -2112,6 +2126,10 @@ impl Engine {
         self.tail = behind;
         if self.wrapper.retrack_from_screen(&screen) {
             self.region_plain = false;
+            if self.landed_raw_screen {
+                self.wrapper.note_screen_raw();
+                self.landed_raw_screen = false;
+            }
             self.note_backspace_forwarded();
             return true;
         }
@@ -2251,6 +2269,10 @@ impl Engine {
             };
             if bare_word && self.wrapper.retrack_from_screen(&screen) {
                 self.region_plain = false;
+                if self.landed_raw_screen {
+                    self.wrapper.note_screen_raw();
+                    self.landed_raw_screen = false;
+                }
                 self.reopen_erasing = true;
             } else {
                 // A failed rebuild leaves the replayed keys composed: reset
@@ -2569,6 +2591,10 @@ impl Engine {
             // Tracking survives: the recomposition IS the post-delete
             // screen, so the next keys keep transforming the word.
             self.tail = target;
+            if self.landed_raw_screen {
+                self.wrapper.note_screen_raw();
+                self.landed_raw_screen = false;
+            }
             if self.wrapper.has_composition() {
                 self.reopen_erasing = true;
             } else {
@@ -2994,6 +3020,7 @@ impl Engine {
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
+        self.landed_raw_screen = self.wrapper.screen_holds_raw_keys() || self.word_keys_on_screen;
         // Same shape as the preedit: the composition collapsed to the keys
         // themselves, and the replaced tone keys must not reach the screen.
         let word = if word == raw && restore_raw != raw {

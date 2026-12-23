@@ -556,3 +556,39 @@ fn telex2_and_telex_w_reopen_after_crossing_word_boundaries() {
         }
     }
 }
+
+/// Backspacing a restored raw word down under the mark-first Backspace
+/// models leaves the shortened raw screen (`useo` -> `use`), not a fresh
+/// composition that gives `s` its tone (`úe`).
+#[test]
+fn a_restored_word_shortened_under_mark_first_models_keeps_the_raw_screen() {
+    for mode in MODES {
+        for method in [Method::Telex, Method::Telex2, Method::TelexW] {
+            for tone in [
+                BackspaceToneConfig::ToneFirst,
+                BackspaceToneConfig::UnikeyWalk,
+            ] {
+                let cfg = Config {
+                    method: method_config(method),
+                    mode: mode.into(),
+                    backspace_tone: tone,
+                    ..Config::default()
+                };
+                let mut app = new_app_method(
+                    method,
+                    mode,
+                    Client::Direct,
+                    tone,
+                    !cfg.backspace_tone_follow_style,
+                );
+                app.e.apply_config(&cfg);
+                for ch in "useo \u{8}\u{8}".chars() {
+                    app.key(script_key(ch));
+                    after_key(&mut app, Pace::Slow, ch);
+                }
+                app.settle();
+                assert_eq!(app.screen(), "use", "{method:?} {tone:?} in {mode:?}");
+            }
+        }
+    }
+}
