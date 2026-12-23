@@ -53,3 +53,22 @@ fn preedit_shows_the_legacy_encoded_text_while_typing() {
         vec!["u+"]
     );
 }
+
+/// Backspace restoring the raw keys of a marked word must keep showing the
+/// chosen legacy charset: VNI `ddd` Backspace `0` space shows `ñ0 `, not
+/// Unicode `đ0 `, like the committed modes.
+#[test]
+fn preedit_after_backspace_uses_the_legacy_charset() {
+    for (charset, script, want) in [
+        (CharsetConfig::Vni, "ddd\u{8}0 ", "ñ0 "),
+        (CharsetConfig::Vni, "ddd\u{8} ", "ñ "),
+        (CharsetConfig::VietwareX, "ddd\u{8}? ", "â? "),
+    ] {
+        let screens = typed(Method::Vni, charset, true, script);
+        assert_eq!(
+            screens.last().map(String::as_str),
+            Some(want),
+            "{charset:?} {script:?}: {screens:?}"
+        );
+    }
+}

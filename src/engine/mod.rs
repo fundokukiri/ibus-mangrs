@@ -2846,10 +2846,11 @@ impl Engine {
                 self.note_backspace_forwarded();
                 if mode == Mode::Preedit {
                     self.preedit_visible = false;
+                    let committed = encode(self.charset, &text);
                     debug_log::log(&format!("del mode=preedit why=released mode={mode:?}"));
                     return Some(vec![
                         Action::HidePreedit,
-                        Action::Commit(text),
+                        Action::Commit(committed),
                         Action::Forward,
                     ]);
                 }

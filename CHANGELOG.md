@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gạch chân giữ đúng bảng mã sau Backspace:** VNI, bảng mã VNI: gõ `ddd`, Backspace, dấu cách
+  giờ ra `ñ ` ở cả bốn chế độ thay vì Gạch chân hiện `đ `.
 - **Backspace rời từ thô đã nhả vẫn giữ chữ còn lại sống:** sau `owg` và 2 Backspace, gõ `n]`
   giờ ra `on]` ở cả bốn chế độ thay vì ba chế độ inline ra `onư`.
 - **Backspace qua từ đã mở lại vẫn mở được từ trước đó:** gõ `xin chao`, dấu cách, 6 Backspace

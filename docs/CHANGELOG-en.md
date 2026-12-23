@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Preedit keeps the chosen charset after Backspace:** VNI method and VNI charset: `ddd`,
+  Backspace, space now gives `ñ ` in all four modes instead of `đ ` in Preedit.
 - **Backspacing out of a released raw word keeps the remaining letter live:** after `owg` and
   two Backspaces, `n]` now gives `on]` in all four modes instead of `onư` in the inline modes.
 - **Backspacing past a reopened word reopens the word before it:** `xin chao`, space, six
