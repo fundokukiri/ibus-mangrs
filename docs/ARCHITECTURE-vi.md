@@ -410,7 +410,9 @@ rõ ngữ cảnh. Các tính năng ghép cặp theo last_char (-- thành gạch 
 chấm, nhánh emoji :) không bao giờ được chạy trên ký tự đã bị xoá, vì lệnh viết lại sẽ ghép với
 chữ không còn trên màn hình và lệnh xoá đi kèm ăn mất một ký tự thật phía trước. Nhánh emoji chỉ
 đưa dấu : mở vào phần đuôi từ khi nó thật sự trên màn hình; dựng lại từ last_char cũ cho lệnh viết
-lại một dấu : ma trong số ký tự xoá. Lệnh ghép cặp của Flow cũng đòi phím trước khớp khi nền duy
+lại một dấu : ma trong số ký tự xoá. Backspace cũng xoá quyết định viết hoa đang chờ của từ, nên
+một từ cũ được khôi phục không thừa hưởng chữ hoa của từ vừa bị xoá (`a.b`, hai Backspace, dấu cách
+vẫn ra `a `). Lệnh ghép cặp của Flow cũng đòi phím trước khớp khi nền duy
 nhất là vùng đã chốt: xoá từ nằm giữa dấu cách rồi gõ dấu cách giữ hai dấu cách như các chế độ
 inline, không tạo dấu chấm.
 

@@ -167,3 +167,18 @@ fn backspace_in_a_restored_preedit_word_updates_the_sentence_state() {
         }
     }
 }
+
+/// Deleting the sentence boundary and the word after it leaves the earlier
+/// word lowercase; Flow used to capitalize it retroactively on the next key.
+#[test]
+fn flow_does_not_recapitalize_an_earlier_word_after_backspace() {
+    for mode in MODES {
+        for (script, want) in [
+            ("a.b\u{8}\u{8} ", "a "),
+            ("a.b\u{8}\u{8}5", "a5"),
+            ("a.b\u{8}\u{8} c", "a c"),
+        ] {
+            assert_eq!(typed(mode, true, script), want, "{script:?} in {mode:?}");
+        }
+    }
+}

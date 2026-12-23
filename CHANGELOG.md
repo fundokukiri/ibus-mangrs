@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Tự viết hoa đầu câu không viết hoa ngược từ cũ sau Backspace:** bật tùy chọn này, gõ `a.b⌫⌫
+  ` hoặc `a.b⌫⌫5` giờ ra `a `/`a5` ở cả bốn chế độ, thay vì Flow ra `A `/`A5`.
 - **Flow Backspace sau khi khôi phục phím ngoặc giữ chữ đã ghép:** Telex + VIQR + `[ ] thành ơ
   ư` Mọi vị trí: `]d⌫` ra `u+`, `[d⌫` ra `o+` ở cả bốn chế độ thay vì Flow giữ `]`/`[`.
 - **Flow giữ hai dấu cách sau khi Backspace xoá từ:** bật Hai dấu cách thành dấu chấm, gõ dấu

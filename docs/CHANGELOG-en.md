@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Auto-capitalize no longer capitalizes an earlier word after Backspace:** with it on, `a.b⌫⌫
+  ` and `a.b⌫⌫5` give `a `/`a5` in every mode instead of `A `/`A5` in Flow.
 - **Flow Backspace after a bracket restore keeps the composed letter:** Telex + VIQR, `[ ] as ơ
   ư` Everywhere: `]d⌫` gives `u+`, `[d⌫` gives `o+` in every mode, not raw brackets.
 - **Flow keeps two spaces after Backspace erases a word:** with the double-space period on,

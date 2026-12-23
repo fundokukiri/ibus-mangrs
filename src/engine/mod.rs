@@ -2570,6 +2570,10 @@ impl Engine {
         self.last_char = self.tail.chars().last();
         self.tail_ends_word = false;
         self.capitalize_next = false;
+        // A Backspace ends the word whose first key asked for the capital; a
+        // restored earlier word must not inherit that decision (`a.b` two
+        // Backspaces then a key gave `A ` in Flow against `a ` elsewhere).
+        self.cap_word = false;
         self.sentence_end = false;
         // The deleted character invalidates pending URL evidence too.
         self.scheme_pending = false;

@@ -417,7 +417,9 @@ exactly, and it stays empty when the context is unknown. The pair features keyed
 because the rewrite would pair against text that is no longer on screen and its paired delete eats
 a real character in front of it. The emoji arm pushes the opening : into tail only when it is
 really on screen; re-arming from a stale last_char gave the rewrite a phantom : in its delete
-count. Flow's pair rewrite also requires the last key to match when the only base is the landed
+count. Backspace also clears the pending word capitalization, so a restored earlier word does not
+inherit the capital of the word just erased (`a.b`, two Backspaces, space stayed `a `). Flow's pair
+rewrite also requires the last key to match when the only base is the landed
 region: deleting the word between a space and the next space keeps two spaces, like the inline
 modes, instead of making a period.
 
