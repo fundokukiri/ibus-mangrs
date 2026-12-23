@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `toi la nguoi viet`, dấu cách, 12
+  Backspace rồi `a` giờ ra `toi lâ` ở cả bốn chế độ thay vì Flow ra `toi laa`.
 - **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `xin chao ban`, dấu cách, 10
   Backspace rồi `s` giờ ra `xín` ở cả bốn chế độ thay vì Flow ra `xins`.
 - **Backspace sau `ddd ` xoá đúng một ký tự với bảng mã VIQR:** gõ `ddd`, dấu cách, 2 Backspace

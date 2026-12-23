@@ -504,3 +504,28 @@ fn flow_reopens_the_word_after_crossing_two_word_boundaries() {
         }
     }
 }
+
+/// Flow keeps reopening across a third word boundary too: default Telex,
+/// `toi la nguoi viet` space + twelve Backspaces leaves `toi la`, and `a`
+/// makes `toi lâ` in every mode.
+#[test]
+fn flow_reopens_the_word_after_crossing_three_word_boundaries() {
+    for mode in MODES {
+        for (keys, want) in [
+            (
+                "toi la nguoi viet \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}a",
+                "toi lâ",
+            ),
+            (
+                "toi la nguoi viet \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}a ",
+                "toi lâ ",
+            ),
+        ] {
+            assert_eq!(
+                screen(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}

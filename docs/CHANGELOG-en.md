@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow reopens the word after Backspace crosses several words:** `toi la nguoi viet`, space,
+  twelve Backspaces, `a` now gives `toi lâ` in all four modes instead of `toi laa` in Flow.
 - **Flow reopens the word after Backspace crosses several words:** `xin chao ban`, space, ten
   Backspaces, `s` now gives `xín` in all four modes instead of `xins` in Flow.
 - **Backspace after `ddd ` removes one screen character in the VIQR charset:** `ddd`, space, two

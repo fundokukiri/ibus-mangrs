@@ -2090,12 +2090,18 @@ impl Engine {
         if !crate::bamboo_wrapper::is_word_terminator(last) {
             return false;
         }
-        let behind: String = chars.collect();
-        let bare_word = !behind
+        let before: String = chars.collect();
+        // The report holds the whole screen before the caret: only the
+        // trailing word before the terminator is reopened (`toi la ` -> `la`).
+        let behind: String = before
             .chars()
-            .last()
-            .is_some_and(crate::bamboo_wrapper::is_word_terminator);
-        if behind.is_empty() || !bare_word {
+            .rev()
+            .take_while(|c| !c.is_whitespace() && !crate::bamboo_wrapper::is_word_terminator(*c))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        if behind.is_empty() {
             return false;
         }
         let screen = if self.charset == Charset::Unicode || self.tail_plain {
