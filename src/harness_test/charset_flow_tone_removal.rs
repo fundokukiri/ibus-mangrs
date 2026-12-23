@@ -43,3 +43,49 @@ fn a_tone_first_flow_backspace_on_viqr_keeps_the_base_letter() {
         }
     }
 }
+
+#[test]
+fn a_telex2_bracket_backspace_leaves_no_ghost_letter_in_viqr() {
+    for tone in [
+        BackspaceToneConfig::ToneFirst,
+        BackspaceToneConfig::UnikeyWalk,
+    ] {
+        for client in [Client::Direct, Client::Relay] {
+            let cfg = Config {
+                method: method_config(Method::Telex2),
+                charset: CharsetConfig::Viqr,
+                backspace_tone: tone,
+                ..Config::default()
+            };
+            for mode in MODES {
+                for (script, want) in [
+                    ("]\u{8}", ""),
+                    ("]\u{8} ", " "),
+                    ("]\u{8}x", "x"),
+                    ("w\u{8}", ""),
+                ] {
+                    let mut app = new_app_method(
+                        Method::Telex2,
+                        mode,
+                        client,
+                        cfg.backspace_tone,
+                        !cfg.backspace_tone_follow_style,
+                    );
+                    let mut c = cfg.clone();
+                    c.mode = mode.into();
+                    app.e.apply_config(&c);
+                    for ch in script.chars() {
+                        app.key(script_key(ch));
+                        after_key(&mut app, Pace::Slow, ch);
+                    }
+                    app.settle();
+                    assert_eq!(
+                        app.screen(),
+                        want,
+                        "{tone:?} {client:?} {script:?} in {mode:?}"
+                    );
+                }
+            }
+        }
+    }
+}

@@ -36,6 +36,9 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow Backspace with Telex 2 + VIQR no longer leaves a stray `u`:** `]` or `w`, then
+  Backspace under Walk back key by key or Remove the mark first gives empty in every mode.
+
 - **Flow Backspace in a legacy charset follows the Backspace model:** Telex + VNI output:
   `boy1` Backspace gives `boy` with Delete & release the key, `bo` at once with Delete & restore the mark.
 - **Fixing a mark inside a word on Chrome/Wayland no longer shifts spaces or duplicates text:**

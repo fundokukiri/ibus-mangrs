@@ -739,7 +739,9 @@ keeps the width and holds the extra injected Backspace until the key release, be
 drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`, leaving `boy` for
 `bo`). When the client accepts the protocol delete and its report holds at least the erased width,
 the pressed key is consumed and one DeleteBefore removes the whole encoded letter in the same
-dispatch, with no wait for key release.
+dispatch, with no wait for key release. ToneFirst and UnikeyWalk measure the shortened screen by
+popping the trailing raw key instead of a fixed width, so a lone Telex 2 `]` or `w` drops both
+characters of its VIQR letter (`u+`) while `os` drops only the tone mark.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only

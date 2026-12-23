@@ -33,6 +33,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow Backspace với Telex 2 + VIQR không còn để lại `u` thừa:** gõ `]` hoặc `w` rồi
+  Backspace với Lùi từng phím hay Gỡ dấu trước giờ ra rỗng ở cả bốn chế độ, thay vì Flow còn `u`.
+
 - **Flow Backspace bảng mã cũ theo đúng lựa chọn xoá dấu:** Telex + VNI, bảng mã VNI: `boy1`
   Backspace ra `boy` với Xóa & nhả phím, ra `bo` ngay với Xóa & hoàn dấu, kể cả trên relay.
 - **Sửa dấu từ đã gõ ở giữa từ trên Chrome/Wayland không còn lệch dấu cách hay nhân chữ:** click

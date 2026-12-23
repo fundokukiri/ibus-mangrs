@@ -2402,7 +2402,7 @@ impl Engine {
         // screen: land the in-flight batch first, or the key deletes a
         // character the batch was still going to add.
         self.land_parked_batch(&mut actions);
-        let (target, extra, target_unicode) = self.flow_backspace_erase();
+        let (mut target, mut extra, mut target_unicode) = self.flow_backspace_erase();
         // "Xóa từng ký tự" leaves a word that is on screen as its raw keys
         // (`push`) alone: no recomposition, no correction queued for it.
         // Plain text on screen (`push`) is not the only press this model owns:
@@ -2415,13 +2415,38 @@ impl Engine {
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
         let mut matched = false;
-        for _ in 0..raw_len {
-            if self.wrapper.backspace().is_none() {
-                break;
+        if matches!(
+            self.backspace_tone,
+            BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk
+        ) && raw_len > 0
+        {
+            // These models pop the trailing raw key rather than erasing a
+            // fixed encoded width: `foo` loses one shape mark while a lone
+            // Telex 2 `]` or `w` loses the whole two-character VIQR letter
+            // `u+`. Measure the screen after the pop itself.
+            if self.wrapper.backspace().is_some() {
+                let want = encode(self.charset, &self.wrapper.output());
+                let old_len = self.tail.chars().count();
+                let want_len = want.chars().count();
+                if want_len < old_len && self.tail.starts_with(&want) {
+                    target = want;
+                    extra = (old_len - want_len).saturating_sub(1) as u32;
+                    target_unicode = None;
+                    matched = true;
+                } else {
+                    self.wrapper.replay_raw(&original);
+                }
             }
-            if encode(self.charset, &self.wrapper.output()) == target {
-                matched = true;
-                break;
+        }
+        if !matched {
+            for _ in 0..raw_len {
+                if self.wrapper.backspace().is_none() {
+                    break;
+                }
+                if encode(self.charset, &self.wrapper.output()) == target {
+                    matched = true;
+                    break;
+                }
             }
         }
         if !matched {

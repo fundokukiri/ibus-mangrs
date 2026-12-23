@@ -712,7 +712,9 @@ rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Xóa & hoàn dấu"), 
 Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím chèn gửi khi Backspace còn nhấn
 (`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`). Khi client nhận lệnh xoá giao thức và báo
 cáo có đủ bề rộng cần xoá, phím nhấn được thu lại và một DeleteBefore xoá cả chữ mã hoá trong cùng
-một lượt, không phải chờ nhả phím.
+một lượt, không phải chờ nhả phím. ToneFirst và UnikeyWalk đo màn hình đã ngắn đi bằng cách bỏ phím
+gốc cuối thay vì một bề rộng cố định, nên `]` hoặc `w` đơn lẻ của Telex 2 xoá cả hai ký tự của chữ
+VIQR (`u+`) còn `os` chỉ xoá dấu thanh.
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ
