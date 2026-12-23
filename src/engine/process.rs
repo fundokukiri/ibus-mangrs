@@ -3409,6 +3409,7 @@ impl Engine {
     /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
     /// `use`).
     pub(super) fn backspace_restored(&mut self, mode: Mode) -> Vec<Action> {
+        self.reopen_erasing = true;
         let raw = self.wrapper.restore_raw();
         // A literal prefix the word sits after (`{ier` under "not at word
         // start") stays on screen: the press deletes only the word's keys.

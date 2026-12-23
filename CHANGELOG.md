@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Telex ghép tiếp chữ còn lại sau Backspace:** mặc định, gõ `a`, dấu cách, `lists`, 6
+  Backspace rồi `a` giờ ra `â` ở cả bốn chế độ thay vì ba chế độ inline ra `aa`.
 - **Backspace thừa không làm sống lại chữ đầu tiên:** bảng mã cũ như TCVN3: `lists`, dấu cách, 7
   Backspace, `j` giờ ra `j` ở cả bốn chế độ thay vì `lj`.
 - **Flow xử lý đúng sau khi Backspace qua gạch ngang dài:** Telex 2/W, bật Gạch ngang dài: gõ

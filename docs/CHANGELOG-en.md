@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Telex keeps composing the remaining letter:** default config, `a`, space, `lists`, six
+  Backspaces, `a` now gives `â` in all four modes, not `aa` in the inline modes.
 - **An extra Backspace no longer resurrects the first letter:** legacy TCVN3: `lists`, space,
   seven Backspaces, `j` gives `j` in all four modes, not `lj`.
 - **Flow matches after Backspacing an em-dash rewrite:** Telex 2/W with Em dash on: `w--0`, two

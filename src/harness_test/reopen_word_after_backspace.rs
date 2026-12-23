@@ -635,3 +635,38 @@ fn an_extra_backspace_at_an_empty_line_does_not_resurrect_a_legacy_word() {
         }
     }
 }
+
+/// Backspacing an English word after a Vietnamese word leaves the earlier
+/// letter live so Telex composes it: default Telex, `a lists` + six
+/// Backspaces leaves `a`, and the next `a` makes `â` in every mode.
+#[test]
+fn a_prefix_letter_left_after_backspace_stays_live() {
+    for mode in MODES {
+        for method in [
+            Method::Telex,
+            Method::Telex2,
+            Method::TelexW,
+            Method::TelexVni,
+        ] {
+            let cfg = Config {
+                method: method_config(method),
+                mode: mode.into(),
+                ..Config::default()
+            };
+            let mut app = new_app_method(
+                method,
+                mode,
+                Client::Direct,
+                cfg.backspace_tone,
+                !cfg.backspace_tone_follow_style,
+            );
+            app.e.apply_config(&cfg);
+            for ch in "a lists\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}a".chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "â", "{method:?} in {mode:?}");
+        }
+    }
+}
