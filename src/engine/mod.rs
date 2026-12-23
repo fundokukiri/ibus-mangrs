@@ -2828,8 +2828,17 @@ impl Engine {
                         self.reopen_word = Some(remaining);
                     }
                 } else {
-                    self.reopen_word = None;
-                    self.reopen_restored = false;
+                    // Keep the shorter screen word so the next Backspace can
+                    // retrack what remains live (`owg` -> `ow` -> `o`), as
+                    // Flow's tracked screen already does. A typed key drops it.
+                    let remaining = replace_tail(&text, 1, "");
+                    if remaining.is_empty() {
+                        self.reopen_word = None;
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
+                        self.reopen_restored = true;
+                    }
                     self.reopen_erasing = false;
                 }
                 self.reopen_literals = 0;

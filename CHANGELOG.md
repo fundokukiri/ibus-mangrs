@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Backspace rời từ thô đã nhả vẫn giữ chữ còn lại sống:** sau `owg` và 2 Backspace, gõ `n]`
+  giờ ra `on]` ở cả bốn chế độ thay vì ba chế độ inline ra `onư`.
 - **Backspace qua từ đã mở lại vẫn mở được từ trước đó:** gõ `xin chao`, dấu cách, 6 Backspace
   rồi `f` giờ ra `xìn` ở cả bốn chế độ thay vì ba chế độ inline ra `xinf`.
 - **Backspace qua từ ngắn không ghép được vẫn mở lại từ:** gõ `tool`, dấu cách, 3 Backspace rồi

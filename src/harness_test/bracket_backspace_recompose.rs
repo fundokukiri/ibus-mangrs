@@ -67,3 +67,28 @@ fn backspace_after_a_dot_in_a_bracket_composition_only_removes_the_dot() {
         }
     }
 }
+
+/// Backspacing out of a released raw-restored word leaves the remaining
+/// letter live, as Flow already tracks it: `owg` + two Backspaces keeps `o`
+/// in the word, so the following `n]` is `on]` in every mode (a bracket
+/// cannot attach after the final `n`), not `onư` in the inline modes.
+#[test]
+fn a_released_word_shortened_by_backspace_stays_live_in_the_inline_modes() {
+    let cfg = Config {
+        bracket: BracketConfig::Everywhere,
+        ..Config::default()
+    };
+    for mode in MODES {
+        for (script, want) in [
+            ("owg\u{8}\u{8}n]", "on]"),
+            ("owg\u{8}\u{8}n}", "on}"),
+            ("owg\u{8}\u{8}n{", "on{"),
+        ] {
+            assert_eq!(
+                run(Method::Telex, mode, Pace::Slow, &cfg, script),
+                want,
+                "{script:?} in {mode:?}"
+            );
+        }
+    }
+}

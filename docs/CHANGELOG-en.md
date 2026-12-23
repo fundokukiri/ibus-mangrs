@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Backspacing out of a released raw word keeps the remaining letter live:** after `owg` and
+  two Backspaces, `n]` now gives `on]` in all four modes instead of `onư` in the inline modes.
 - **Backspacing past a reopened word reopens the word before it:** `xin chao`, space, six
   Backspaces, `f` now gives `xìn` in all four modes instead of `xinf` in the inline modes.
 - **Backspacing through a short untypeable word still reopens it:** `tool`, space, three
