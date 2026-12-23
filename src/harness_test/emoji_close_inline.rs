@@ -90,3 +90,37 @@ fn a_backspace_inside_a_shortcode_candidate_stays_in_step_in_flow() {
         }
     }
 }
+
+/// A closed shortcode followed directly by text without a new opening colon
+/// keeps that text literal: `:ghost:smile:` is `👻smile:` in every mode,
+/// not `😄` in the inline modes.
+#[test]
+fn text_after_a_closed_shortcode_stays_literal_without_a_new_colon() {
+    for mode in MODES {
+        for (script, want) in [
+            (":ghost:smile:", "👻smile:"),
+            (":ghost:smile:aa", "👻smile:â"),
+            (":ghost:smile: ", "👻smile: "),
+        ] {
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                emoji_enabled: true,
+                ..Config::default()
+            });
+            for ch in script.chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}

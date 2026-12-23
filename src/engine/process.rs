@@ -572,11 +572,19 @@ impl Engine {
                 encoded.chars().count(),
             ));
         }
+        let last = encoded.chars().last();
         actions.push(Action::Commit(encoded));
         // The word is gone from the screen: a stale tail made the next
         // Backspace and word model operate on text that is no longer there.
         self.tail.clear();
-        self.note_char(':');
+        // The closing ':' is consumed by the shortcode, not left on screen:
+        // remembering it armed the next word as a shortcode candidate
+        // (`:ghost:smile:` turned the following text into an emoji).
+        if let Some(ch) = last {
+            self.note_char(ch);
+        } else {
+            self.last_char = None;
+        }
         Some(actions)
     }
 

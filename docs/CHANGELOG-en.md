@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Text after a closed emoji shortcode stays literal:** Emoji on: `:ghost:smile:` now gives
+  `👻smile:` in all four modes, not `😄` in the inline modes.
 - **Telex keeps composing the remaining letter:** default config, `a`, space, `lists`, six
   Backspaces, `a` now gives `â` in all four modes, not `aa` in the inline modes.
 - **An extra Backspace no longer resurrects the first letter:** legacy TCVN3: `lists`, space,

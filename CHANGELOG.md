@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Chữ sau mã emoji đã đóng không bị hiểu nhầm thành mã mới:** bật Emoji, gõ `:ghost:smile:`
+  giờ ra `👻smile:` ở cả bốn chế độ thay vì ba chế độ inline ra `😄`.
 - **Telex ghép tiếp chữ còn lại sau Backspace:** mặc định, gõ `a`, dấu cách, `lists`, 6
   Backspace rồi `a` giờ ra `â` ở cả bốn chế độ thay vì ba chế độ inline ra `aa`.
 - **Backspace thừa không làm sống lại chữ đầu tiên:** bảng mã cũ như TCVN3: `lists`, dấu cách, 7
