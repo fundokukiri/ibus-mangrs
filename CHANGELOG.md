@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Telex 2 và Telex W mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `hello world`, dấu
+  cách, 10 Backspace rồi `s` giờ ra `hé` ở cả bốn chế độ thay vì ba chế độ inline ra `hes`.
 - **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `toi la nguoi viet`, dấu cách, 12
   Backspace rồi `a` giờ ra `toi lâ` ở cả bốn chế độ thay vì Flow ra `toi laa`.
 - **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `xin chao ban`, dấu cách, 10

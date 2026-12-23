@@ -2866,7 +2866,11 @@ impl Engine {
                         self.reopen_restored = true;
                     }
                     self.reopen_plain = false;
-                    self.reopen_erasing = false;
+                    // The released word shrinks as literal screen text; once
+                    // it is gone the next Backspace may reopen the word
+                    // before its terminator from the report (Telex 2 / W
+                    // restored words often never retrack on the way down).
+                    self.reopen_erasing = self.reopen_restored;
                 }
                 self.reopen_literals = 0;
                 self.release_word_mode();
@@ -2974,11 +2978,9 @@ impl Engine {
             }
             let forward_repeat =
                 repeating && self.forward_repeat_delete && self.injection_forbidden();
-            if !forward_repeat && self.reopen_erasing {
-                if self.reopen_inline_before_terminator(mode) {
-                    return None;
-                }
-                self.reopen_erasing = false;
+            if !forward_repeat && self.reopen_erasing && self.reopen_inline_before_terminator(mode)
+            {
+                return None;
             }
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));

@@ -529,3 +529,30 @@ fn flow_reopens_the_word_after_crossing_three_word_boundaries() {
         }
     }
 }
+
+/// Telex 2 and Telex W reopen the remaining word after Backspace crosses
+/// several words like Telex does: default config, `hello world` space and
+/// ten Backspaces leaves `he`, and `s` makes `hé` in every mode.
+#[test]
+fn telex2_and_telex_w_reopen_after_crossing_word_boundaries() {
+    for mode in MODES {
+        for method in [Method::Telex2, Method::TelexW] {
+            for (keys, want) in [
+                (
+                    "hello world \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}s",
+                    "hé",
+                ),
+                (
+                    "hello world \u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}s ",
+                    "hé ",
+                ),
+            ] {
+                assert_eq!(
+                    screen(method, mode, keys),
+                    want,
+                    "{keys:?} {method:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}

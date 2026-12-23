@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Telex 2/W reopen the word after Backspace crosses words:** `hello world`, space, ten
+  Backspaces, `s` now gives `hé` in all four modes, not `hes` in the inline modes.
 - **Flow reopens the word after Backspace crosses several words:** `toi la nguoi viet`, space,
   twelve Backspaces, `a` now gives `toi lâ` in all four modes instead of `toi laa` in Flow.
 - **Flow reopens the word after Backspace crosses several words:** `xin chao ban`, space, ten
