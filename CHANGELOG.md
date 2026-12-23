@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Flow xử lý đúng sau khi Backspace qua gạch ngang dài:** Telex 2/W, bật Gạch ngang dài: gõ
+  `w--0`, 2 Backspace rồi `w` giờ ra `uw` ở cả bốn chế độ thay vì Flow ra `ưư`.
 - **Gỡ dấu trước/Lùi từng phím không tự ghép lại dấu sau Backspace:** Telex mặc định, gõ `useo`,
   dấu cách, 2 Backspace giờ ra `use` ở cả bốn chế độ thay vì ba chế độ inline ra `úe`.
 - **Telex 2 và Telex W mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `hello world`, dấu

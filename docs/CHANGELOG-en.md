@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Flow matches after Backspacing an em-dash rewrite:** Telex 2/W with Em dash on: `w--0`, two
+  Backspaces, `w` now gives `uw` in all four modes, not `ưư` in Flow.
 - **Mark-first Backspace keeps the raw screen:** default Telex, `useo`, space, two Backspaces
   now gives `use` in all four modes, not `úe` in the inline modes.
 - **Telex 2/W reopen the word after Backspace crosses words:** `hello world`, space, ten

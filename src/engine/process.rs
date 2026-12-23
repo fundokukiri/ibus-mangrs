@@ -2245,12 +2245,6 @@ impl Engine {
         if self.tail.is_empty()
             && !self.landed_region.is_empty()
             && !(self.url_word || self.emoji_word)
-            && (self.landed_region_ends_word
-                || self
-                    .landed_region
-                    .chars()
-                    .last()
-                    .is_some_and(crate::bamboo_wrapper::is_word_terminator))
         {
             let mut behind: Vec<char> = self.landed_region.chars().collect();
             behind.pop();
