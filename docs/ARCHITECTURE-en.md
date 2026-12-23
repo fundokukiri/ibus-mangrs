@@ -737,7 +737,9 @@ key"), a legacy-encoded marked letter counts as one screen character rather than
 so `boy1` Backspace gives `boy`; erasing the whole encoded letter ("Delete & restore the mark")
 keeps the width and holds the extra injected Backspace until the key release, because a relay
 drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`, leaving `boy` for
-`bo`).
+`bo`). When the client accepts the protocol delete and its report holds at least the erased width,
+the pressed key is consumed and one DeleteBefore removes the whole encoded letter in the same
+dispatch, with no wait for key release.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only

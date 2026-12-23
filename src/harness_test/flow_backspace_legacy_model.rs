@@ -105,3 +105,41 @@ fn flow_backspace_restore_waits_for_the_key_release_on_a_relay() {
         }
     }
 }
+
+#[test]
+fn flow_backspace_erases_a_legacy_letter_in_one_dispatch() {
+    let cfg = Config {
+        method: method_config(Method::TelexVni),
+        charset: CharsetConfig::Vni,
+        backspace_tone: BackspaceToneConfig::WholeCharRestore,
+        backspace_tone_follow_style: true,
+        auto_correct: false,
+        mode: Mode::Flow.into(),
+        ..Config::default()
+    };
+    let mut app = new_app_method(
+        Method::TelexVni,
+        Mode::Flow,
+        Client::Relay,
+        cfg.backspace_tone,
+        !cfg.backspace_tone_follow_style,
+    );
+    app.e
+        .set_app_name(Some("wayland:org.gnome.TextEditor".into()));
+    app.e.apply_config(&cfg);
+    for ch in "boy1".chars() {
+        app.key(script_key(ch));
+        after_key(&mut app, Pace::Slow, ch);
+    }
+    app.settle();
+    assert_eq!(app.screen(), "boyù");
+    app.key(Key::Backspace);
+    // The whole encoded letter must be gone on the press, not after release.
+    assert_eq!(app.screen(), "bo");
+    app.settle();
+    assert_eq!(app.screen(), "bo");
+    app.key(script_key('n'));
+    after_key(&mut app, Pace::Slow, 'n');
+    app.settle();
+    assert_eq!(app.screen(), "bon");
+}

@@ -37,7 +37,7 @@ sections are never edited.
 ### Fixed
 
 - **Flow Backspace in a legacy charset follows the Backspace model:** Telex + VNI output:
-  `boy1` Backspace gives `boy` with Delete & release the key, `bo` with Delete & restore the mark.
+  `boy1` Backspace gives `boy` with Delete & release the key, `bo` at once with Delete & restore the mark.
 - **Fixing a mark inside a word on Chrome/Wayland no longer shifts spaces or duplicates text:**
   clicking inside a word on X.com and typing a tone key works with every caret option.
 - **Flow + VIQR + "Remove the mark first" keeps the base letter on Backspace:** typing `os` then

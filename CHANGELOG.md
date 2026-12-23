@@ -34,7 +34,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 ### Sửa lỗi
 
 - **Flow Backspace bảng mã cũ theo đúng lựa chọn xoá dấu:** Telex + VNI, bảng mã VNI: `boy1`
-  Backspace ra `boy` với Xóa & nhả phím, ra `bo` với Xóa & hoàn dấu, kể cả trên relay.
+  Backspace ra `boy` với Xóa & nhả phím, ra `bo` ngay với Xóa & hoàn dấu, kể cả trên relay.
 - **Sửa dấu từ đã gõ ở giữa từ trên Chrome/Wayland không còn lệch dấu cách hay nhân chữ:** click
   giữa từ trên X.com rồi gõ phím dấu giờ sửa đúng với cả Về cuối từ, Về cuối dòng và Giữ vị trí.
 - **Flow + VIQR + "Gỡ dấu trước" giữ chữ nền khi Backspace:** gõ `os` rồi Backspace giờ ra `o`

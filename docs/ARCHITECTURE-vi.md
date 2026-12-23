@@ -710,7 +710,9 @@ của phím đó, không chèn thêm. Khi lựa chọn Backspace nhả phím d�
 một chữ có dấu mã hoá bảng cũ tính là một ký tự màn hình chứ không theo bề rộng mã hoá, nên `boy1`
 rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Xóa & hoàn dấu"), bề rộng mã hoá được giữ và phím
 Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím chèn gửi khi Backspace còn nhấn
-(`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`).
+(`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`). Khi client nhận lệnh xoá giao thức và báo
+cáo có đủ bề rộng cần xoá, phím nhấn được thu lại và một DeleteBefore xoá cả chữ mã hoá trong cùng
+một lượt, không phải chờ nhả phím.
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ

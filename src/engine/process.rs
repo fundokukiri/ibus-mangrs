@@ -1987,6 +1987,31 @@ impl Engine {
         }
     }
 
+    /// Finish a Flow Backspace that erased part of an encoded legacy letter:
+    /// consume the key and remove the whole letter with one protocol delete
+    /// when the client reports enough text before the caret, so the screen
+    /// changes in one dispatch instead of one character now and the rest
+    /// after the key release. Clients without a usable protocol delete keep
+    /// the forwarded press plus the held injected Backspace.
+    fn finish_flow_backspace_forward(&mut self, actions: &mut Vec<Action>, extra: u32) {
+        if extra > 0 {
+            let width = extra + 1;
+            if actions.is_empty()
+                && self.protocol_delete_ok()
+                && !self.drops_deletes()
+                && !self.autocomplete_selection()
+                && !self.completion_selection_stands()
+                && self.clamp_delete(width) == width
+            {
+                debug_log::log(&format!("del mode=flow backspace=protocol n={width}"));
+                actions.push(Action::DeleteBefore(width));
+                return;
+            }
+            self.hold_flow_backspace_inject(actions, extra);
+        }
+        actions.push(Action::Forward);
+    }
+
     /// A raw key that composes a shape (`ô` from `oo`, `đ` from `dd`, `ư`
     /// from `w` or `]`) can be walked back on a non-syllable word without
     /// the plain screen-character delete losing the composed letter.
@@ -2430,9 +2455,9 @@ impl Engine {
                 self.tail = target.clone();
                 self.idle_committed = None;
                 self.note_backspace_forwarded();
-                self.hold_flow_backspace_inject(&mut actions, extra);
+                self.finish_flow_backspace_forward(&mut actions, extra);
                 debug_log::log("del mode=per_key fix=plain why=not_matched");
-                actions.push(Action::Forward);
+
                 return actions;
             }
             self.wrapper.replay_raw(&original);
@@ -2452,9 +2477,9 @@ impl Engine {
                         self.tail = target.clone();
                         self.idle_committed = None;
                         self.note_backspace_forwarded();
-                        self.hold_flow_backspace_inject(&mut actions, extra);
+                        self.finish_flow_backspace_forward(&mut actions, extra);
                         debug_log::log("del mode=per_key fix=released");
-                        actions.push(Action::Forward);
+
                         return actions;
                     }
                     want
@@ -2467,8 +2492,8 @@ impl Engine {
                     self.tail = target.clone();
                     self.idle_committed = None;
                     self.note_backspace_forwarded();
-                    self.hold_flow_backspace_inject(&mut actions, extra);
-                    actions.push(Action::Forward);
+                    self.finish_flow_backspace_forward(&mut actions, extra);
+
                     return actions;
                 }
             };
@@ -2497,13 +2522,13 @@ impl Engine {
                 self.release_word_mode();
             }
             self.note_backspace_forwarded();
-            self.hold_flow_backspace_inject(&mut actions, extra);
-            actions.push(Action::Forward);
+            self.finish_flow_backspace_forward(&mut actions, extra);
+
             return actions;
         }
         self.note_backspace_forwarded();
-        self.hold_flow_backspace_inject(&mut actions, extra);
-        actions.push(Action::Forward);
+        self.finish_flow_backspace_forward(&mut actions, extra);
+
         actions
     }
 
