@@ -384,3 +384,25 @@ fn deleting_into_a_restored_word_keeps_the_letter_live() {
         }
     }
 }
+
+/// Backspacing from a reopened word into a shortened screen the wrapper
+/// cannot compose (`tool` -> `too`) released the word and lost the reopen
+/// state, so `to` + `f` appended in the inline modes (`tof`) while Flow
+/// recomposed (`tò`). The raw-restored shorten path has to keep going.
+#[test]
+fn backspacing_through_an_untypeable_prefix_keeps_the_word_live() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("tool \u{8}\u{8}\u{8}f", "tò"),
+            ("tool \u{8}\u{8}\u{8}s", "tó"),
+            ("tool \u{8}\u{8}\u{8}x", "tõ"),
+            ("toool \u{8}\u{8}\u{8}f", "tò"),
+        ] {
+            assert_eq!(
+                screen(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}

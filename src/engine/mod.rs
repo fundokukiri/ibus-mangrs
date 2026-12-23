@@ -2622,6 +2622,8 @@ impl Engine {
                 self.landed_region_ends_word = false;
                 self.region_plain = false;
                 self.idle_committed = Some((raw, word.to_string(), true));
+                self.reopen_word = None;
+                self.reopen_restored = false;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
                 return true;
@@ -2641,6 +2643,11 @@ impl Engine {
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
                 self.region_plain = false;
+                // Remember the screen word while it is still live: a
+                // Backspace that cannot compose the shortened screen releases
+                // the composition and keeps shortening the record instead.
+                self.reopen_word = Some(word.to_string());
+                self.reopen_restored = true;
                 self.note_backspace_forwarded();
                 self.note_retone_after_backspace();
                 return true;
@@ -2764,9 +2771,20 @@ impl Engine {
                 self.region_plain = false;
                 // The released text sits between the old terminator and the
                 // caret now: the word before that terminator can no longer
-                // be reopened by a later Backspace.
-                self.reopen_word = None;
-                self.reopen_restored = false;
+                // be reopened by a later Backspace. A reopened word being
+                // shortened instead keeps its raw record for the next press.
+                if self.reopen_restored {
+                    let word = self.reopen_word.take().unwrap_or_default();
+                    let remaining = replace_tail(&word, 1, "");
+                    if remaining.is_empty() {
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
+                    }
+                } else {
+                    self.reopen_word = None;
+                    self.reopen_restored = false;
+                }
                 self.reopen_literals = 0;
                 self.release_word_mode();
                 self.note_backspace_forwarded();
@@ -2812,7 +2830,6 @@ impl Engine {
                 if self.reopen_restored {
                     let remaining = replace_tail(&word, 1, "");
                     if !remaining.is_empty() && self.reopen_inline_word(mode, &remaining) {
-                        self.reopen_restored = false;
                         return None;
                     }
                     if remaining.is_empty() {
@@ -2860,6 +2877,13 @@ impl Engine {
                         return Some(actions);
                     }
                     self.wrapper.reset();
+                    if reopened {
+                        let remaining = replace_tail(&committed, 1, "");
+                        if !remaining.is_empty() {
+                            self.reopen_word = Some(remaining);
+                            self.reopen_restored = true;
+                        }
+                    }
                 } else {
                     self.idle_committed = Some((raw, committed, reopened));
                 }
@@ -2893,6 +2917,10 @@ impl Engine {
             }
             return None;
         };
+        if self.reopen_restored {
+            self.reopen_word = None;
+            self.reopen_restored = false;
+        }
         if !self.wrapper.has_composition() {
             self.release_word_mode();
             // Erasing the whole candidate word drops the shortcode flag.

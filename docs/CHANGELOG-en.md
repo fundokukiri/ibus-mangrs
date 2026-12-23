@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Backspacing through a short untypeable word still reopens it:** `tool`, space, three
+  Backspaces, `f` now gives `tò` in all four modes instead of `tof` in the inline modes.
 - **Deleting back through a restored word keeps the remaining letter live:** `uwuw`, space, four
   Backspaces, `s` now gives `ú` in all four modes instead of `us` in the inline modes.
 - **Flow Backspace in an emoji shortcode no longer over-deletes:** Emoji on, Remove the mark

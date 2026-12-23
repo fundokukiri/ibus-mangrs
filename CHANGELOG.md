@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Backspace qua từ ngắn không ghép được vẫn mở lại từ:** gõ `tool`, dấu cách, 3 Backspace rồi
+  `f` giờ ra `tò` ở cả bốn chế độ thay vì ba chế độ inline ra `tof`.
 - **Backspace qua từ đã khôi phục vẫn ghép dấu tiếp được:** gõ `uwuw`, dấu cách, 4 Backspace rồi
   `s` giờ ra `ú` ở cả bốn chế độ thay vì ba chế độ inline ra `us`.
 - **Flow Backspace trong từ khoá emoji không xoá quá nhiều:** bật Emoji, Backspace Gỡ dấu
