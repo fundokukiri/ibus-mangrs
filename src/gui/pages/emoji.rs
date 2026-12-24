@@ -23,7 +23,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     // The picker shortcut: the same stored combo the Phím tắt page assigns,
     // drawn as keys, with the go arrow that leads there.
     let shortcut = adw::ActionRow::builder()
-        .title(t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"))
+        .title(t("rows.hotkey_emoji.title", "Mở bảng emoji"))
         .subtitle(t("groups.emoji.shortcut.subtitle", "Gán ở trang Phím tắt"))
         .activatable(true)
         .build();
@@ -50,7 +50,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
             row.set_subtitle(&t("groups.emoji.shortcut.subtitle", "Gán ở trang Phím tắt"));
             row.update_property(&[gtk4::accessible::Property::Description(&format!(
                 "{}, {}",
-                t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"),
+                t("rows.hotkey_emoji.title", "Mở bảng emoji"),
                 label
             ))]);
         };
@@ -78,6 +78,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
                 "Mỗi dòng một mục, dạng khoá = nội dung.",
             ),
             open_tooltip: t("groups.emoji.raw.open_tooltip", "Mở emoji.toml"),
+            open_path: crate::emoji::UserEmoji::path(),
             empty_hint: t("editor.empty.emoji", "Thêm khóa và emoji, ví dụ vui → 😄."),
         },
         Some(&ui.emoji_enabled),

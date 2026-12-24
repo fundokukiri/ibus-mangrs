@@ -72,7 +72,7 @@ pub(crate) fn apply(ui: &Rc<Ui>, source: &str, target: &str, steps: &Resets) {
     }
 }
 
-/// Build and present the window; `done` receives the summary line the caller
+/// Build and present the dialog; `done` receives the summary line the caller
 /// shows once it closes.
 pub(crate) fn open(
     ui: &Rc<Ui>,
@@ -81,22 +81,9 @@ pub(crate) fn open(
     readable: &str,
     steps: Resets,
     done: Rc<dyn Fn(String)>,
-) -> adw::Window {
+) -> adw::AlertDialog {
     let sources = plan(ui, target);
 
-    let window = adw::Window::builder()
-        .modal(true)
-        .default_width(460)
-        .default_height(520)
-        .build();
-    let title = adw::WindowTitle::new(
-        &t("app_tuning.import.window", "Lấy bộ cài từ app khác"),
-        &t("app_tuning.import.into", "Áp dụng vào {app}").replace("{app}", readable),
-    );
-    let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&title));
-
-    let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     let list = gtk4::ListBox::new();
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk4::SelectionMode::None);
@@ -137,39 +124,88 @@ pub(crate) fn open(
             radios
                 .borrow_mut()
                 .push((source.pattern.clone(), radio.clone()));
+            let readable = crate::appname::display_name(&source.pattern);
             let row = adw::ActionRow::builder()
-                .title(source.pattern.as_str())
+                .title(readable.as_str())
                 .activatable_widget(&radio)
                 .build();
+            if readable != source.pattern {
+                row.set_subtitle(&source.pattern);
+            }
             if grouped {
                 row.set_margin_start(18);
             }
             row.add_prefix(&radio);
             list.append(&row);
             if let Some(list_row) = row.parent().and_downcast::<gtk4::ListBoxRow>() {
-                searchable.push((list_row, source.pattern.clone()));
+                searchable.push((list_row, format!("{} {}", source.pattern, readable)));
             }
         }
         index = end;
+    }
+    if sources.is_empty() {
+        let empty = gtk4::Label::new(Some(&t(
+            "app_tuning.import.empty",
+            "Chưa có ứng dụng nào có tùy chỉnh riêng để lấy",
+        )));
+        empty.add_css_class("dim-label");
+        empty.set_margin_top(24);
+        empty.set_margin_bottom(24);
+        empty.set_margin_start(12);
+        empty.set_margin_end(12);
+        list.append(&empty);
     }
 
     let count = gtk4::Label::new(Some(&t("app_tuning.import.none", "Chưa chọn app nguồn")));
     count.set_hexpand(true);
     count.set_xalign(0.0);
     count.add_css_class("dim-label");
-    let run = gtk4::Button::with_label(&t("app_tuning.import.apply", "Áp dụng"));
-    run.add_css_class("suggested-action");
-    run.set_sensitive(false);
-    let cancel = gtk4::Button::with_label(&t("app_tuning.import.cancel", "Huỷ"));
+
+    let body = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+    body.append(&count);
+    // A short list needs no search field; a long one cannot be scanned without.
+    if sources.len() > 8 {
+        let search = gtk4::SearchEntry::new();
+        search.set_placeholder_text(Some(&t("app_tuning.import.search", "Tìm app hoặc luật…")));
+        search.add_css_class("search");
+        body.append(&search);
+        let searchable = Rc::new(searchable.clone());
+        search.connect_search_changed(move |entry| {
+            let query = entry.text().to_lowercase();
+            for (row, text) in searchable.iter() {
+                row.set_visible(query.is_empty() || text.to_lowercase().contains(&query));
+            }
+        });
+    }
+    let scroll = gtk4::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk4::PolicyType::Never)
+        .height_request(240)
+        .hscrollbar_policy(gtk4::PolicyType::Never)
+        .child(&list)
+        .build();
+    body.append(&scroll);
+
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("app_tuning.import.window", "Lấy bộ cài từ app khác"))
+        .body(t("app_tuning.import.into", "Áp dụng vào {app}").replace("{app}", readable))
+        .extra_child(&body)
+        .build();
+    dialog.add_response("cancel", &t("app_tuning.import.cancel", "Huỷ"));
+    dialog.add_response("apply", &t("app_tuning.import.apply", "Áp dụng"));
+    dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
+    dialog.set_response_enabled("apply", false);
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
 
     {
         let radios = radios.clone();
         let count = count.clone();
+        let dialog = dialog.clone();
         for (pattern, radio) in radios.borrow().iter() {
             let pattern = pattern.clone();
             let radios = radios.clone();
             let count = count.clone();
-            let run = run.clone();
+            let dialog = dialog.clone();
             radio.connect_toggled(move |radio| {
                 if !radio.is_active() {
                     return;
@@ -182,64 +218,18 @@ pub(crate) fn open(
                 }
                 count.set_label(
                     &t("app_tuning.import.picked", "Sẽ lấy bộ cài của {app}")
-                        .replace("{app}", &pattern),
+                        .replace("{app}", &crate::appname::display_name(&pattern)),
                 );
-                run.set_sensitive(true);
+                dialog.set_response_enabled("apply", true);
             });
         }
     }
-    // A short list needs no search field; a long one cannot be scanned without.
-    if sources.len() > 8 {
-        let search = gtk4::SearchEntry::new();
-        search.set_placeholder_text(Some(&t("app_tuning.import.search", "Tìm app hoặc luật…")));
-        search.add_css_class("search");
-        search.set_margin_bottom(6);
-        body.append(&search);
-        let searchable = Rc::new(searchable.clone());
-        search.connect_search_changed(move |entry| {
-            let query = entry.text().to_lowercase();
-            for (row, text) in searchable.iter() {
-                row.set_visible(query.is_empty() || text.to_lowercase().contains(&query));
-            }
-        });
-    }
-
-    let scroll = gtk4::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk4::PolicyType::Never)
-        .vexpand(true)
-        .child(&list)
-        .build();
-    body.append(&scroll);
-
-    let footer = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
-    footer.set_margin_top(8);
-    footer.set_margin_bottom(8);
-    footer.set_margin_start(12);
-    footer.set_margin_end(12);
-    footer.append(&count);
-    footer.append(&run);
-    footer.append(&cancel);
-    body.append(&footer);
-
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&header);
-    view.set_content(Some(&body));
-    window.set_content(Some(&view));
-
-    if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
-        window.set_transient_for(Some(&root));
-    }
-
-    {
-        let window = window.clone();
-        cancel.connect_clicked(move |_| window.close());
-    }
     {
         let ui = ui.clone();
-        let window = window.clone();
         let target = target.to_string();
         let radios = radios.clone();
-        run.connect_clicked(move |_| {
+        let dialog = dialog.clone();
+        dialog.connect_response(Some("apply"), move |_, _| {
             let Some((source, _)) = radios
                 .borrow()
                 .iter()
@@ -249,11 +239,22 @@ pub(crate) fn open(
                 return;
             };
             apply(&ui, &source, &target, &steps);
-            done(t("app_tuning.import.done", "Đã lấy bộ cài của {app}").replace("{app}", &source));
-            window.close();
+            done(
+                t("app_tuning.import.done", "Đã lấy bộ cài của {app}")
+                    .replace("{app}", &crate::appname::display_name(&source)),
+            );
         });
     }
 
-    window.present();
-    window
+    if let Some(root) = parent.root().and_downcast::<gtk4::Window>() {
+        root.set_resizable(false);
+        let closable = root.clone();
+        adw::prelude::AdwDialogExt::connect_closed(&dialog, move |_| {
+            closable.set_resizable(true);
+        });
+        dialog.present(Some(&root));
+    } else {
+        dialog.present(None::<&gtk4::Widget>);
+    }
+    dialog
 }

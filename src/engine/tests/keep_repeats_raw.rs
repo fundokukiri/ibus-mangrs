@@ -154,7 +154,7 @@ fn keep_repeats_raw_fast_double_still_composes() {
 #[test]
 fn keep_repeats_raw_slow_double_stays_raw() {
     // The documented trade: a deliberate pair slower than the threshold
-    // comes out raw ("too" instead of "tô").
+    // comes out raw ("too" instead of "tô") when the client sends no release.
     let mut e = engine(
         Mode::Preedit,
         Config {
@@ -694,7 +694,7 @@ fn keep_repeats_raw_a_hold_drops_the_mark_from_its_first_repeat() {
         let flushed = flush_per_key(&mut e);
         apply_to_field(&mut buf, &mut injected, flushed, None);
         if mode == Mode::Flow {
-            assert_eq!(buf, "ôo", "{mode:?}: the hold appends raw");
+            assert_eq!(buf, "ô", "{mode:?}: no raw pair flashes before the repeat");
         } else {
             assert_eq!(buf, "ooo", "{mode:?}: the hold takes the mark off");
         }

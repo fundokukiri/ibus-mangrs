@@ -88,6 +88,12 @@ pub(super) const TOOLS_CSS: &str = "
 .log-view, .log-view > text {
   background-color: transparent;
 }
+.log-actions {
+  background-color: @card_bg_color;
+  border: 1px solid alpha(@window_fg_color, 0.18);
+  border-radius: 999px;
+  padding: 4px;
+}
 ";
 
 /// The column's fixed parts, so the page can wire the typing test and re-read
@@ -276,7 +282,7 @@ fn backend_cell(sections: &[Section]) -> Option<Cell> {
 
 /// The grid's reading order: the local facts first, then the machine, then the
 /// session they were typed in.
-const TILES: [&str; 6] = ["ibus", "extension", "os", "kernel", "desktop", "session"];
+const TILES: [&str; 4] = ["ibus", "extension", "os", "desktop"];
 
 /// Fill the three blocks from one reading of the facts.
 fn fill_blocks(

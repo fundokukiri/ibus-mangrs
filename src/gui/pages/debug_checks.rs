@@ -26,22 +26,6 @@ pub(super) struct Check {
 pub(super) fn checks(facts: &Facts) -> Vec<Check> {
     let mut out = Vec::new();
 
-    match facts.engine {
-        Some(engine) => out.push(Check {
-            title: t("checks.engine_ok", "Bộ gõ đang chạy"),
-            subtitle: format!("PID {}", engine.pid),
-            ok: true,
-        }),
-        None => out.push(Check {
-            title: t("checks.engine_missing", "Bộ gõ chưa chạy"),
-            subtitle: t(
-                "checks.engine_missing_note",
-                "IBus chỉ khởi động bộ gõ khi bạn nhấn phím. Gõ thử một chữ trong ô Gõ thử.",
-            ),
-            ok: false,
-        }),
-    }
-
     let running = facts.extension.2;
     out.push(Check {
         title: if running {
@@ -123,6 +107,23 @@ pub(super) fn checks(facts: &Facts) -> Vec<Check> {
         },
     });
 
+    if let Some(moved) = facts.adaptive {
+        out.push(Check {
+            title: t("rows.debug_info.adaptive", "Tự điều chỉnh thời gian chờ"),
+            subtitle: moved.to_string(),
+            ok: true,
+        });
+    } else {
+        out.push(Check {
+            title: t("rows.debug_info.adaptive", "Tự điều chỉnh thời gian chờ"),
+            subtitle: t(
+                "checks.adaptive_none",
+                "Chưa cần tăng thời gian chờ trên máy này.",
+            ),
+            ok: true,
+        });
+    }
+
     if facts.engine.is_some_and(|engine| engine.stale) {
         out.push(Check {
             title: format!(
@@ -171,6 +172,7 @@ pub(super) fn group(checks: &[Check]) -> adw::PreferencesGroup {
             "diag-dot-warn"
         });
         row.add_prefix(&dot);
+        row.set_tooltip_text(Some(&check.subtitle));
         let accessible = format!("{}: {}", check.title, check.subtitle);
         row.update_property(&[gtk4::accessible::Property::Label(&accessible)]);
         group.add(&row);
@@ -258,8 +260,8 @@ mod tests {
         ));
         assert_eq!(
             bad.iter().filter(|check| !check.ok).count(),
-            3,
-            "the engine, the extension and the backend, each on its own row"
+            2,
+            "the extension and the backend, each on its own row"
         );
     }
 

@@ -198,8 +198,8 @@ pub(super) fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
     let at = |name: &str| siblings.iter().position(|kind| kind == name);
     let menu_at = at("GtkDropDown").expect("the dropdown");
     assert!(
-        at("GtkSearchEntry").is_some_and(|box_| box_ < menu_at),
-        "the dropdown sits to the right of the search box: {siblings:?}"
+        at("GtkSearchEntry").is_some_and(|box_| menu_at < box_),
+        "the dropdown sits to the left of the search box: {siblings:?}"
     );
     // The pause toggle carries an icon, not a word, and the clear button keeps
     // the far edge.
@@ -240,10 +240,10 @@ pub(super) fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         .into_iter()
         .map(|row| row.title().to_string())
         .collect();
-    let model_row = crate::gui::text::t("misc.debug_model_title", "Model gợi ý từ");
+    let info_row = crate::gui::text::t("rows.debug_machine.arch", "Kiến trúc");
     assert!(
-        rows.iter().any(|row| row == &model_row),
-        "{model_row} vanished with its header: {rows:?}"
+        rows.iter().any(|row| row == &info_row),
+        "{info_row} vanished with its header: {rows:?}"
     );
     assert!(
         titles.iter().any(|title| title == "Kiểm tra nhanh"),
@@ -290,34 +290,6 @@ pub(super) fn the_debug_page_shows_the_log_the_two_tabs_and_the_facts() {
         descendants::<adw::StatusPage>(overlay.upcast_ref()).len() == 1,
         "an empty log says so instead of showing a blank pane"
     );
-    // The download button belongs to a model that is missing: with the file in
-    // place it would read as "update me" while fetching the same version.
-    let model_title = crate::gui::text::t("misc.debug_model_title", "Model gợi ý từ");
-    let model_row = |overlay: &adw::ToastOverlay| {
-        descendants::<adw::ActionRow>(overlay.upcast_ref())
-            .into_iter()
-            .find(|row| row.title() == model_title)
-            .expect("the model row")
-    };
-    let has_button =
-        |row: &adw::ActionRow| !descendants::<gtk4::Button>(row.upcast_ref()).is_empty();
-    assert!(
-        has_button(&model_row(&overlay)),
-        "no model installed, so the row offers the download"
-    );
-    // Install one (a stand-in file: only its presence is read here) and rebuild.
-    let config = std::path::PathBuf::from(std::env::var("XDG_CONFIG_HOME").expect("sandbox"));
-    let model_dir = config.join("ibus-mangrs").join("model");
-    std::fs::create_dir_all(&model_dir).unwrap();
-    let stand_in = model_dir.join("mangrs-ngram-v1.1.bin");
-    std::fs::write(&stand_in, b"x").unwrap();
-    let installed = pages::debug::build(&ui);
-    let row = model_row(&installed);
-    assert!(
-        !has_button(&row),
-        "an installed model keeps its row but offers no download"
-    );
-    std::fs::remove_file(&stand_in).unwrap();
 }
 
 /// The general tab's last row is the only on-demand check: the sidebar badge
@@ -479,7 +451,7 @@ pub(super) fn the_debug_toggles_survive_the_live_reload() {
     pump(1200);
     assert_eq!(eye.is_active(), before, "the eye follows its own click");
     // The reload rebuilt both mode dropdowns: they still list every mode.
-    let lists: Vec<u32> = descendants::<adw::ComboRow>(win.upcast_ref())
+    let lists: Vec<u32> = descendants::<gtk4::DropDown>(win.upcast_ref())
         .into_iter()
         .filter_map(|row| row.model().map(|model| model.n_items()))
         .collect();

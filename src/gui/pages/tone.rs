@@ -22,6 +22,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .build();
     tones.add(&ui.modern);
     tones.add(&ui.free);
+    tones.add(&ui.retone_choice.row);
     page.add(&tones);
 
     let spelling = adw::PreferencesGroup::builder()
@@ -32,36 +33,30 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         ))
         .build();
     spelling.add(&ui.auto_correct);
-    spelling.add(&ui.extended_finals);
-    spelling.add(&ui.extended_onsets);
-    spelling.add(&ui.bypass_url);
     spelling.add(&ui.abbrev);
+    spelling.add(&ui.bypass_url);
+    spelling.add(&ui.extended_finals);
+    spelling.add(&ui.extended_onsets.row);
     page.add(&spelling);
 
     let automatic = adw::PreferencesGroup::builder()
-        .title(t("groups.tone.auto.title", "Tự động"))
+        .title(t(
+            "groups.tone.auto_special.title",
+            "Tự động &amp; ký tự đặc biệt",
+        ))
         .description(t(
-            "groups.tone.auto.description",
-            "Viết hoa và dấu câu tự động",
+            "groups.tone.auto_special.description",
+            "Viết hoa, dấu câu và chuyển đổi ký tự",
         ))
         .build();
     automatic.add(&ui.auto_capitalize);
     automatic.add(&ui.double_space);
+    automatic.add(&ui.em_dash);
+    automatic.add(&ui.w2u.row);
+    automatic.add(&ui.bracket.row);
     // double_space graduated: no "Thử nghiệm" badge, not gated by the
     // experimental master switch.
     page.add(&automatic);
-
-    let special = adw::PreferencesGroup::builder()
-        .title(t("groups.tone.special.title", "Ký tự đặc biệt"))
-        .description(t(
-            "groups.tone.special.description",
-            "Chuyển đổi phím tắt ký tự",
-        ))
-        .build();
-    special.add(&ui.w2u);
-    special.add(&ui.bracket);
-    special.add(&ui.em_dash);
-    page.add(&special);
 
     page
 }

@@ -350,9 +350,9 @@ pub(crate) struct PickSection {
 /// Which languages the suggestion strip may offer, in the order the combo
 /// shows them (`suggest_language` config value order: both, vi, en).
 pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[
-    ("Cả tiếng Anh và tiếng Việt", "English and Vietnamese"),
-    ("Chỉ tiếng Việt", "Vietnamese only"),
-    ("Chỉ tiếng Anh", "English only"),
+    ("Cả hai", "Both"),
+    ("Tiếng Việt", "Vietnamese"),
+    ("Tiếng Anh", "English"),
 ];
 /// The config value behind each entry of `SUGGEST_LANGUAGE_CHOICES`.
 pub(crate) const SUGGEST_LANGUAGE_VALUES: &[&str] = &["both", "vi", "en"];
@@ -525,12 +525,12 @@ const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
 
 struct Ui {
     enabled: adw::SwitchRow,
-    method: adw::ComboRow,
-    mode: adw::ComboRow,
+    method: Combo,
+    mode: Combo,
     /// The modes every picker renders, in `ModeConfig::ALL` order; `read`
     /// maps dropdown positions through it.
     mode_choices: Rc<RefCell<Vec<ModeConfig>>>,
-    charset: adw::ComboRow,
+    charset: Combo,
     /// Built-in shortcut rows: the value is the stored spec, the display
     /// renders it as keycaps (see `ShortcutDisplay`).
     hotkey_display: ShortcutDisplay,
@@ -545,17 +545,17 @@ struct Ui {
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
     extended_finals: adw::SwitchRow,
-    extended_onsets: adw::ComboRow,
+    extended_onsets: Combo,
     abbrev: adw::SwitchRow,
     bypass_url: adw::SwitchRow,
-    w2u: adw::ComboRow,
+    w2u: Combo,
     /// The Backspace row: one choice out of six behaviours.
-    backspace_tone_row: adw::ComboRow,
-    backspace_tone: adw::ComboRow,
+    backspace_tone_row: Combo,
+    backspace_tone: Combo,
     /// What the first navigation key does while a preedit commit is
     /// pending (the "Dấu & Chính tả" tab).
-    nav_key_while_preedit: adw::ComboRow,
-    bracket: adw::ComboRow,
+    nav_key_while_preedit: Combo,
+    bracket: Combo,
     em_dash: adw::SwitchRow,
     auto_capitalize: adw::SwitchRow,
     double_space: adw::SwitchRow,
@@ -574,24 +574,25 @@ struct Ui {
     forward_report_delete: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": one combo row whose entries pair the
     /// fix with its scope, chosen together (see `engine::retone`).
-    retone_choice: adw::ComboRow,
+    retone_choice: Combo,
     /// The suggestion strip switch ("Thử nghiệm"): the one strip switch —
     /// the model's compounds, single words and next-word lists serve under
     /// it. Bound to the master gate like the keeps — locked,
     /// default-displayed and restored with them; needs the prediction
     /// model file to do anything.
-    suggest_words: adw::SwitchRow,
+    suggest_words: adw::ActionRow,
+    suggest_words_switch: gtk4::Switch,
     /// Which languages that strip may offer, under the switch and hidden while
     /// it is off: the two answer one question.
-    suggest_language: adw::ComboRow,
-    dodge_fix: adw::ComboRow,
-    preferred_backend: adw::ComboRow,
+    suggest_language: gtk4::DropDown,
+    dodge_fix: Combo,
+    preferred_backend: Combo,
     time_format: gtk4::DropDown,
     date_format: gtk4::DropDown,
     /// The merged row the two format dropdowns live in.
     formats_row: adw::ActionRow,
     /// The interface language; picking it rebuilds the window (content.rs).
-    language: adw::ComboRow,
+    language: Combo,
     /// Emoji shortcodes ("Emoji" tab): the on/off switch, the picker
     /// hotkey (the row itself lives on "Phím tắt", one row per shortcut)
     /// and the raw user table `name=glyph` lines of `emoji.toml`.
@@ -1006,9 +1007,13 @@ impl Ui {
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
             .set_subtitle(&crate::gui::pages::tune::retone_line(retone_choice));
-        self.suggest_words.set_active(config.suggest_words);
-        self.suggest_language
-            .set_selected(suggest_language_index(config.suggest_language));
+        self.suggest_words_switch.set_active(config.suggest_words);
+        let suggest_index = if config.suggest_words {
+            1 + suggest_language_index(config.suggest_language)
+        } else {
+            0
+        };
+        self.suggest_language.set_selected(suggest_index);
         self.dodge_fix.set_selected(dodge_index(
             config.dodge_inline_autocomplete,
             config.autocomplete_fix,
@@ -1202,8 +1207,9 @@ impl Ui {
             "keep_position" => RetoneMode::KeepPosition,
             _ => RetoneMode::Off,
         };
-        config.suggest_words = self.suggest_words.is_active();
-        config.suggest_language = suggest_language_at(self.suggest_language.selected());
+        let suggest_index = self.suggest_language.selected();
+        config.suggest_words = suggest_index != 0;
+        config.suggest_language = suggest_language_at(suggest_index.saturating_sub(1));
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
         config.dodge_inline_autocomplete = dodge;
         if let Some(fix) = fix {
@@ -1315,7 +1321,7 @@ impl Ui {
         let rows: [&gtk4::Widget; 3] = [
             self.flow_report_wait.upcast_ref(),
             self.forward_report_delete.upcast_ref(),
-            self.preferred_backend.upcast_ref(),
+            self.preferred_backend.row.upcast_ref(),
         ];
         for row in rows {
             row.set_sensitive(on);

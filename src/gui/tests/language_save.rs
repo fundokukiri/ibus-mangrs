@@ -169,13 +169,13 @@ pub(super) fn language_handler_rebuilds_both_ways() {
             .expect("tooltip")
     };
     let language_combo = |w: &adw::ApplicationWindow| {
-        descendants::<adw::ComboRow>(w.upcast_ref())
+        descendants::<gtk4::DropDown>(w.upcast_ref())
             .into_iter()
             .find(|r| {
                 r.model()
-                    .and_downcast::<gtk4::StringList>()
-                    .and_then(|m| m.string(0))
-                    .map(|first| first == "Tiếng Việt")
+                    .and_then(|m| m.item(0))
+                    .and_downcast::<gtk4::StringObject>()
+                    .map(|first| first.string() == "Tiếng Việt")
                     .unwrap_or(false)
             })
             .expect("the language combo")
@@ -291,14 +291,17 @@ pub(super) fn retone_option_saves_immediately() {
         .application_id("org.freedesktop.IBus.mangrs.test-retone-save")
         .build();
     let win = crate::gui::content::build(&app, Some("tune"));
-    let combo = descendants::<adw::ComboRow>(win.upcast_ref())
+    let combo = descendants::<gtk4::DropDown>(win.upcast_ref())
         .into_iter()
         .find(|row| {
-            row.model()
-                .and_downcast::<gtk4::StringList>()
-                .is_some_and(|model| {
-                    (0..model.n_items()).any(|i| model.string(i).as_deref() == Some("Giữ vị trí"))
+            row.model().is_some_and(|model| {
+                (0..model.n_items()).any(|i| {
+                    model
+                        .item(i)
+                        .and_downcast::<gtk4::StringObject>()
+                        .is_some_and(|s| s.string() == "Giữ vị trí")
                 })
+            })
         })
         .expect("the retone combo");
     combo.set_selected(3);

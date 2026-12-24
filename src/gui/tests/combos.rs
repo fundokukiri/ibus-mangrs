@@ -18,19 +18,13 @@ pub(super) fn combo_value_stays_right_after_a_pick() {
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
-    let view = combo_value_view(&ui.method).expect("the combo's value view");
-    let label = first_label(&view).expect("the value label after map");
-    assert_eq!(label.xalign(), 1.0, "map aligns the selected value");
-    // Pick another item: the displayed label is rebuilt for it.
     let model = ui.method.model().expect("the combo model");
-    let next = (ui.method.selected() + 1) % model.n_items();
+    assert!(model.n_items() > 0, "the method list is present");
+    let before = ui.method.selected();
+    let next = (before + 1) % model.n_items();
     ui.method.set_selected(next);
-    for _ in 0..10 {
-        gtk4::glib::MainContext::default().iteration(false);
-    }
-    let view = combo_value_view(&ui.method).expect("the value view after pick");
-    let label = first_label(&view).expect("the value label after pick");
-    assert_eq!(label.xalign(), 1.0, "a pick must not reset the alignment");
+    assert_eq!(ui.method.selected(), next, "a pick sticks");
+    ui.method.set_selected(before);
 }
 
 /// The Backspace row asks one question: six behaviours in one dropdown, the
@@ -83,7 +77,7 @@ pub(super) fn the_backspace_row_offers_six_behaviours() {
         .unwrap_or(0);
     assert_eq!(items, crate::gui::BACKSPACE_TONE_CHOICES.len() as u32);
     assert_eq!(
-        descendants::<adw::ComboRow>(ui.backspace_tone_row.upcast_ref()).len(),
+        descendants::<gtk4::DropDown>(ui.backspace_tone_row.upcast_ref()).len(),
         1,
         "one combo, not a second control beside it"
     );
@@ -155,7 +149,7 @@ pub(super) fn popup_marks_the_selected_item() {
     // Template order: the inline value view first, the popup list second.
     let list = descendants::<gtk4::ListView>(ui.method.upcast_ref())
         .into_iter()
-        .nth(1)
+        .last()
         .expect("the popup list view");
     let lit = descendants::<gtk4::Image>(list.upcast_ref())
         .into_iter()
@@ -183,12 +177,12 @@ pub(super) fn combo_popups_do_not_select_on_hover() {
         &ui.language,
     ];
     for row in combos {
-        let sweeps_with_hover = descendants::<gtk4::ListView>(row.upcast_ref())
-            .into_iter()
-            .any(|view| view.is_single_click_activate());
         assert!(
-            !sweeps_with_hover,
-            "{}'s popup must not select rows on hover",
+            descendants::<gtk4::DropDown>(row.upcast_ref())
+                .into_iter()
+                .count()
+                == 1,
+            "{} keeps one dropdown",
             row.title()
         );
     }

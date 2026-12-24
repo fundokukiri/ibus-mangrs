@@ -126,6 +126,23 @@ impl Ui {
         for (idx, rule) in rules.iter().enumerate() {
             self.rule_row(idx, total, &rule.pattern, rule.mode, &row_choices[idx]);
         }
+        let mut height = 0i32;
+        let mut child = self.rules_box.first_child();
+        for _ in 0..10 {
+            let Some(row) = child else {
+                break;
+            };
+            let (_, natural, _, _) = row.measure(gtk4::Orientation::Vertical, -1);
+            height += natural;
+            child = row.next_sibling();
+        }
+        if let Some(scroll) = self
+            .rules_box
+            .ancestor(gtk4::ScrolledWindow::static_type())
+            .and_downcast::<gtk4::ScrolledWindow>()
+        {
+            scroll.set_max_content_height(height.max(1));
+        }
         *self.rules_loading.borrow_mut() = false;
     }
 
@@ -234,6 +251,7 @@ impl Ui {
             .collect();
         let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         let pick = gtk4::DropDown::new(Some(StringList::new(&label_refs)), gtk4::Expression::NONE);
+        ellipsize_dropdown(&pick);
         pick.set_selected(mode_index(choices, mode));
         pick.add_css_class("flat");
         pick.add_css_class("dim-label");

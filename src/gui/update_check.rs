@@ -223,6 +223,24 @@ pub(crate) fn badge() -> gtk4::Button {
     button
 }
 
+fn load_update_css() {
+    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if LOADED.get().is_some() {
+        return;
+    }
+    let _ = LOADED.set(());
+    const UPDATE_CSS: &str = ".update-current { color: @success_color; }";
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(UPDATE_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
 fn load_badge_css() {
     static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if LOADED.get().is_some() {
@@ -291,6 +309,25 @@ pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, release: &Release) {
         }
     });
     dialog.present(Some(&window));
+    compact_button(window.upcast_ref(), &t("update.now", "Cập nhật ngay"));
+    compact_button(window.upcast_ref(), &t("update.later", "Để sau"));
+}
+
+fn compact_button(root: &gtk4::Widget, label: &str) -> bool {
+    if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+        if btn.label().as_deref() == Some(label) {
+            btn.add_css_class("compact-action");
+            return true;
+        }
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if compact_button(&c, label) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
 }
 
 /// The browser fallback, used when nothing can be installed automatically.
@@ -334,15 +371,20 @@ fn say(anchor: &impl IsA<gtk4::Widget>, heading: &str, body: &str) {
 /// popup or a dialog that says there is nothing to install.
 pub(crate) fn check_row() -> adw::ActionRow {
     let row = adw::ActionRow::builder()
-        .title(t("update.check_title", "Kiểm tra phiên bản mới"))
-        .subtitle(t(
-            "update.check_subtitle",
-            "Hỏi trang chủ MăngRS xem đã có bản mới hơn bản đang chạy chưa.",
+        .title(t("update.check_title", "Kiểm tra cập nhật"))
+        .subtitle(format!(
+            "● {}",
+            t("update.check_subtitle", "Phiên bản hiện tại v{v}")
+                .replace("{v}", &current_version())
         ))
         .build();
+    if let Some(subtitle) = row_subtitle(&row) {
+        subtitle.add_css_class("update-current");
+    }
+    load_update_css();
     row.set_subtitle_lines(2);
-    let button = gtk4::Button::with_label(&t("update.check_button", "Kiểm tra ngay"));
-    button.set_valign(gtk4::Align::Center);
+    let button = crate::gui::widgets::action_button(None, &t("update.check_button", "Kiểm tra"));
+    button.set_size_request(150, -1);
     // The theme's own button background, the same grey as every other button in
     // the window: it sits at the foot of the page as the one action there, so it
     // must not be a flat label, but it is not an accent action either.
@@ -372,7 +414,7 @@ pub(crate) fn check_row() -> adw::ActionRow {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => Answer::Failed,
             };
             button_for_poll.set_sensitive(true);
-            button_for_poll.set_label(&t("update.check_button", "Kiểm tra ngay"));
+            button_for_poll.set_label(&t("update.check_button", "Kiểm tra"));
             match answer {
                 Answer::Newer(release) => offer(&row, &release),
                 Answer::Current => say(

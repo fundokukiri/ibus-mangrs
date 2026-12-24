@@ -53,7 +53,6 @@ fn build_inner(
 ) -> (adw::ApplicationWindow, Rc<Ui>, Option<gtk4::Window>) {
     let config = Config::load();
     let macros = Macros::load();
-
     let ui = widgets();
     ui.refresh(&config, &macros);
 
@@ -1213,24 +1212,23 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
         let s = Rc::clone(&save);
         let row_anchor = ui.suggest_words.clone();
         let overlay = ui.rules_overlay.clone();
-        let back = ui.suggest_words.clone();
-        // Cancelling or declining the download puts the switch back where it
-        // was: on, it claims word suggestions the engine cannot produce.
-        let revert: Rc<dyn Fn()> = Rc::new(move || back.set_active(false));
-        ui.suggest_words.connect_active_notify(move |row| {
+        let picker = ui.suggest_language.clone();
+        let switch = ui.suggest_words_switch.clone();
+        // Cancelling or declining the download puts the choice back off:
+        // word suggestions cannot run without the model.
+        let picker_back = picker.clone();
+        let revert: Rc<dyn Fn()> = Rc::new(move || picker_back.set_selected(0));
+        let switch_for_select = switch.clone();
+        picker.connect_selected_notify(move |dd| {
+            let on = dd.selected() != 0;
+            if switch_for_select.is_active() != on {
+                switch_for_select.set_active(on);
+            }
             s();
-            if row.is_active() {
+            if on {
                 crate::gui::pages::model_install::offer(&row_anchor, &overlay, Rc::clone(&revert));
             }
         });
-    }
-    {
-        // The language picker answers the strip's question, so it appears and
-        // disappears with the switch — set here, where that switch is live.
-        let picker = ui.suggest_language.clone();
-        let follow = ui.suggest_words.clone();
-        picker.set_visible(follow.is_active());
-        follow.connect_active_notify(move |row| picker.set_visible(row.is_active()));
     }
     on_change!(ui.emoji_enabled);
     on_change!(ui.hide_underline);

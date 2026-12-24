@@ -7,6 +7,35 @@
 
 use super::*;
 
+fn style_warning_button(root: &gtk4::Widget, label: &str) -> bool {
+    if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+        if btn.label().as_deref() == Some(label) {
+            btn.remove_css_class("suggested-action");
+            btn.add_css_class("warning");
+            btn.add_css_class("compact-action");
+            if let Some(display) = gtk4::gdk::Display::default() {
+                let provider = gtk4::CssProvider::new();
+                provider
+                    .load_from_data(".compact-action { padding-left: 8px; padding-right: 8px; }");
+                gtk4::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+            }
+            return true;
+        }
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if style_warning_button(&c, label) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
+}
+
 /// A one-line JSON file filter for the open/save dialogs.
 fn json_filter() -> gtk4::FileFilter {
     let filter = gtk4::FileFilter::new();
@@ -70,53 +99,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     )));
     interface.add(&ui.desktop_icon);
     interface.add(&ui.show_toasts);
-    interface.add(&ui.language);
+    interface.add(&ui.language.row);
     page.add(&interface);
-
-    // Backup: one JSON per machine transfer; the two rows share the size
-    // group with the other buttons. Group titles are Pango markup fields
-    // with no opt-out — the & must be escaped here and in the content file.
-    let backup = adw::PreferencesGroup::builder()
-        .title(t("groups.other.backup.title", "Sao lưu &amp; khôi phục"))
-        .description(t(
-            "groups.other.backup.description",
-            "Một tệp JSON chứa cấu hình, gõ tắt và từ điển.",
-        ))
-        .build();
-    let export_row = action_row(
-        &t("rows.export.title", "Xuất cấu hình ra JSON"),
-        &t(
-            "rows.export.subtitle",
-            "Lưu ra tệp để mang đi hoặc dự phòng",
-        ),
-    );
-    export_row.set_tooltip_text(Some(&t(
-        "tips.export",
-        "Lưu cấu hình, gõ tắt và từ điển ra một tệp JSON để chép sang máy khác.",
-    )));
-    let export_btn = action_button(
-        Some("document-save-symbolic"),
-        &t("misc.export_button", "Xuất…"),
-    );
-    sizes.add_widget(&export_btn);
-    export_row.add_suffix(&export_btn);
-    backup.add(&export_row);
-    let import_row = action_row(
-        &t("rows.import.title", "Nhập cấu hình từ JSON"),
-        &t("rows.import.subtitle", "Đọc lại từ tệp đã xuất"),
-    );
-    import_row.set_tooltip_text(Some(&t(
-        "tips.import",
-        "Đọc tệp JSON đã xuất và ghi đè cấu hình cùng gõ tắt hiện tại.",
-    )));
-    let import_btn = action_button(
-        Some("document-revert-symbolic"),
-        &t("misc.import_button", "Nhập…"),
-    );
-    sizes.add_widget(&import_btn);
-    import_row.add_suffix(&import_btn);
-    backup.add(&import_row);
-    page.add(&backup);
 
     // Advanced: the debug-log switches and the destructive reset share one
     // group, so the page holds four groups instead of five fragments. The
@@ -124,6 +108,22 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let advanced = adw::PreferencesGroup::builder()
         .title(t("groups.other.advanced.title", "Nâng cao"))
         .build();
+    let restart_row = action_row(
+        &t("rows.restart.title", "Khởi động lại IBus"),
+        &t(
+            "rows.restart.subtitle",
+            "Dùng khi IBus bị treo hoặc sau khi cài lại bộ gõ",
+        ),
+    );
+    let restart_btn = action_button(
+        Some("system-reboot-symbolic"),
+        &t("rows.restart.button", "Khởi động lại…"),
+    );
+    // Amber rather than the accent blue: the restart drops every app's open
+    // composition, so the button reads as a warning.
+    restart_btn.add_css_class("warning");
+    sizes.add_widget(&restart_btn);
+    restart_row.add_suffix(&restart_btn);
     advanced.add(&ui.debug_log);
     // Learned picks are behavioral data the user may want gone; the switch
     // that turns learning on lives with the strip, so the eraser sits here.
@@ -179,28 +179,53 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     sizes.add_widget(&reset_btn);
     reset_row.add_suffix(&reset_btn);
     advanced.add(&reset_row);
+    advanced.add(&restart_row);
     page.add(&advanced);
 
-    // The manual IBus restart, last on the page and centered: nothing in
-    // this window needs it (the run-loop hot-reload makes every settings
-    // change land live), so it stays a maintenance action — a stuck daemon,
-    // a hand-installed engine binary. It also brings the ibus-x11 bridge
-    // back, which a terminal `ibus restart` does not: without the bridge
-    // XIM apps (JetBrains) cannot type until the next logout.
-    let restart_group = adw::PreferencesGroup::new();
-    let restart_btn = action_button(
-        Some("system-reboot-symbolic"),
-        &t("misc.restart_button", "Khởi động lại IBus"),
+    // Backup: one JSON per machine transfer; the two rows share the size
+    // group with the other buttons. Group titles are Pango markup fields
+    // with no opt-out — the & must be escaped here and in the content file.
+    let backup = adw::PreferencesGroup::builder()
+        .title(t("groups.other.backup.title", "Sao lưu &amp; khôi phục"))
+        .description(t(
+            "groups.other.backup.description",
+            "Một tệp JSON chứa cấu hình, gõ tắt và từ điển.",
+        ))
+        .build();
+    let export_row = action_row(
+        &t("rows.export.title", "Xuất cấu hình ra JSON"),
+        &t(
+            "rows.export.subtitle",
+            "Lưu ra tệp để mang đi hoặc dự phòng",
+        ),
     );
-    // Amber rather than the accent blue: the restart drops every app's open
-    // composition, so the button reads as a warning. Ordinary button shape,
-    // like the other actions on this page.
-    restart_btn.add_css_class("warning");
-    restart_btn.set_halign(gtk4::Align::Center);
-    restart_btn.set_margin_top(6);
-    restart_btn.set_margin_bottom(6);
-    restart_group.add(&restart_btn);
-    page.add(&restart_group);
+    export_row.set_tooltip_text(Some(&t(
+        "tips.export",
+        "Lưu cấu hình, gõ tắt và từ điển ra một tệp JSON để chép sang máy khác.",
+    )));
+    let export_btn = action_button(
+        Some("document-save-symbolic"),
+        &t("misc.export_button", "Xuất…"),
+    );
+    sizes.add_widget(&export_btn);
+    export_row.add_suffix(&export_btn);
+    backup.add(&export_row);
+    let import_row = action_row(
+        &t("rows.import.title", "Nhập cấu hình từ JSON"),
+        &t("rows.import.subtitle", "Đọc lại từ tệp đã xuất"),
+    );
+    import_row.set_tooltip_text(Some(&t(
+        "tips.import",
+        "Đọc tệp JSON đã xuất và ghi đè cấu hình cùng gõ tắt hiện tại.",
+    )));
+    let import_btn = action_button(
+        Some("document-revert-symbolic"),
+        &t("misc.import_button", "Nhập…"),
+    );
+    sizes.add_widget(&import_btn);
+    import_row.add_suffix(&import_btn);
+    backup.add(&import_row);
+    page.add(&backup);
 
     restart_btn.connect_clicked(move |btn| {
         // User-initiated only — the engine never restarts IBus itself — and
@@ -214,10 +239,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             ))
             .build();
         dialog.add_response("cancel", &t("panel.rename_cancel", "Hủy"));
-        dialog.add_response(
-            "apply",
-            &t("misc.restart_button", "Khởi động lại IBus"),
-        );
+        let apply_label = t("other.restart_confirm_apply", "Khởi động lại");
+        dialog.add_response("apply", &apply_label);
         dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -231,6 +254,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         });
         if let Some(window) = window {
             dialog.present(Some(&window));
+            style_warning_button(window.upcast_ref(), &apply_label);
         }
     });
 

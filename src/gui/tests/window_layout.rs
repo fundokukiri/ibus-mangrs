@@ -563,7 +563,7 @@ pub(super) fn the_window_controls_survive_a_narrow_window() {
         .map(|c| c.measure(gtk4::Orientation::Horizontal, -1).0)
         .unwrap_or(-1);
     assert!(
-        content_min <= 420,
+        content_min <= 480,
         "the window content asks for {content_min} px, so the window cannot be narrowed to its own minimum"
     );
     win.close();

@@ -8,6 +8,16 @@ the Vietnamese source of the What's new tab and of the GitHub release body.
 One section per release, grouped under Added, Changed, Fixed, with an empty group left out. Released
 sections are never edited.
 
+## [Unreleased]
+
+## [v1.5.1] - 24/12/2026
+
+This release keeps key repeat raw off by default and fixes how the install dialogs are laid out.
+
+### Changed
+
+- **Keep key repeats raw (off by default):** Flow with surrounding reports still composes normal doubles, while other Flow defers without flashing the raw pair.
+
 ## [v1.5.0] - 24/12/2026
 
 This release adds a shortcut for the focused app's tuning window, simplifies retone, and fixes Backspace, Flow, legacy charset, emoji and shorthand issues.

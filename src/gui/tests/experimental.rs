@@ -57,6 +57,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
         "the shorthand switch left the gate"
     );
     assert!(ui.suggest_words.is_sensitive());
+    assert!(ui.suggest_words_switch.is_sensitive());
     // The merged row locks as one unit with the gate.
     assert!(ui.echo_stale_switch.is_sensitive());
     assert_eq!(ui.echo_stale_spin.value(), 250.0);
@@ -74,7 +75,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     );
     assert!(
         ui.suggest_words.is_sensitive(),
-        "the suggestion switch left the gate"
+        "the suggestion row left the gate"
     );
     assert!(
         ui.retone_choice.is_sensitive(),
@@ -189,7 +190,7 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     saved.save().expect("seed config");
     let on = Config::load();
     ui.refresh(&on, &macros);
-    assert!(ui.suggest_words.is_active());
+    assert!(ui.suggest_words_switch.is_active());
     assert_eq!(ui.retone_choice.selected(), 1);
 
     // Gate off: the rows display the shipped defaults and save on every
@@ -219,7 +220,10 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     ui.restore_experimental_saved();
     ui.set_experimental_sensitive(true);
     ui.fire_save();
-    assert!(ui.suggest_words.is_active(), "reopen restores the switch");
+    assert!(
+        ui.suggest_words_switch.is_active(),
+        "reopen restores the switch"
+    );
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
     assert!(reopened.suggest_words);

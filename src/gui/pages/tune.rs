@@ -36,34 +36,28 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let marks = adw::PreferencesGroup::builder()
         .title(t("groups.tune.marks.title", "Dấu &amp; điều hướng"))
         .build();
-    marks.add(&ui.backspace_tone_row);
+    marks.add(&ui.backspace_tone_row.row);
     // The address-bar fix and the navigation choice change the typing feel
     // too, so they sit with the two caret edits instead of in the table.
-    marks.add(&ui.dodge_fix);
-    marks.add(&ui.nav_key_while_preedit);
+    marks.add(&ui.dodge_fix.row);
+    marks.add(&ui.nav_key_while_preedit.row);
     page.add(&marks);
-
-    let retone = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.retone.title", "Sửa dấu từ đã gõ"))
-        .build();
-    retone.add(&ui.retone_choice);
-    page.add(&retone);
 
     // Every timing of the four transports in one table: the uinput pacing,
     // both parked graces, the two Flow delays and the two robustness
     // windows, each with its shipped default and a reset.
     page.add(&nhip::build(ui));
 
-    // X11/XIM workarounds last: they matter for those windows only.
-    let xim = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.xim.title", "Tương thích X11/XIM"))
-        .description(t(
-            "groups.tune.xim.description",
-            "Cho app X11 trực tiếp và app XIM (Java/JetBrains).",
+    let compat = adw::PreferencesGroup::builder()
+        .title(t(
+            "groups.tune.compat_display.title",
+            "Tương thích &amp; hiển thị",
         ))
         .build();
-    xim.add(&ui.x11_delete);
-    xim.add(&ui.preedit_xim);
+    compat.add(&ui.hide_underline);
+    compat.add(&ui.x11_delete);
+    compat.add(&ui.preedit_xim);
+    compat.add(&ui.keep_repeats_raw);
     ui.x11_delete.set_subtitle(&t(
         "rows.x11_delete.subtitle",
         "App X11 xoá phần cuối từ mà không gửi lên, giống ibus-bamboo. Có thể xoá nhầm ký tự nếu con trỏ bị đổi chỗ.",
@@ -72,13 +66,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         "rows.preedit_xim.subtitle",
         "Cửa sổ preedit riêng cho XIM",
     ));
-    page.add(&xim);
-
-    let repeat = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.repeat.title", "Phím lặp"))
-        .build();
-    repeat.add(&ui.keep_repeats_raw);
-    page.add(&repeat);
+    page.add(&compat);
 
     page
 }
