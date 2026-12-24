@@ -9,8 +9,9 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
-- **Giữ phím lặp như bàn phím thường bật sẵn:** giữ phím ra chữ thô như bàn phím thường; Flow có
-  báo surrounding vẫn ghép đôi bình thường, còn Flow không báo chỉ hoãn tới lúc nhả phím.
+- **Giữ phím lặp như bàn phím thường bật sẵn:** giữ phím ra chữ thô như bàn phím thường; Flow
+có báo surrounding vẫn ghép đôi bình thường, còn Flow không báo hoãn nhưng không hiện chữ thô
+tạm.
 
 ## [v1.5.0] - 24/12/2026
 

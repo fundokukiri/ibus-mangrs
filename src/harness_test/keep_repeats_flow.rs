@@ -92,3 +92,40 @@ fn a_flow_hold_released_resumes_normal_typing() {
         "after the hold a deliberate double composes"
     );
 }
+
+#[test]
+fn a_deferred_double_does_not_flash_the_raw_pair_before_the_release() {
+    let mut app = new_app_method(
+        Method::Telex,
+        Mode::Flow,
+        Client::Direct,
+        BackspaceToneConfig::WholeCharRestore,
+        false,
+    );
+    app.e.apply_config(&Config {
+        method: method_config(Method::Telex),
+        mode: Mode::Flow.into(),
+        backspace_tone: BackspaceToneConfig::WholeCharRestore,
+        keep_repeats_raw: true,
+        flow_atomic_rewrite: false,
+        ..Config::default()
+    });
+    let actions = app.e.note_human_key_released();
+    app.emit(&actions);
+    app.key_held(Key::Char('e'));
+    app.settle();
+    let actions = app.e.note_human_key_released();
+    app.emit(&actions);
+    app.settle();
+    app.key_held(Key::Char('e'));
+    app.settle();
+    assert_eq!(
+        app.screen(),
+        "e",
+        "no raw ee frame while the second key is down"
+    );
+    let actions = app.e.note_human_key_released();
+    app.emit(&actions);
+    app.settle();
+    assert_eq!(app.screen(), "ê");
+}

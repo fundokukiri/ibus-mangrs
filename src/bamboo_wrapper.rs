@@ -246,6 +246,8 @@ pub struct BambooWrapper {
     deferred_double: bool,
     /// A repeat arrived while deferred: the key is held, not tapped.
     deferred_hold: bool,
+    /// The deferred press was kept off screen; the first repeat adds it back.
+    deferred_hidden: bool,
     /// `abbreviations` config: whether reverted non-syllable compositions
     /// get the dd→đ transform re-applied (đc, đk, đt, đg).
     abbrev: bool,
@@ -334,6 +336,7 @@ impl BambooWrapper {
             defer_doubles: false,
             deferred_double: false,
             deferred_hold: false,
+            deferred_hidden: false,
             kept_composition: false,
             reverted_live: false,
             composing: false,
@@ -448,6 +451,7 @@ impl BambooWrapper {
         self.repeat_watch = None;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         self.output_override = None;
         self.screen_raw = false;
         self.last_output.clear();
@@ -488,6 +492,7 @@ impl BambooWrapper {
         self.reverted_live = false;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         self.screen_raw = false;
         self.composing = false;
         self.pending_commit = None;
@@ -577,6 +582,7 @@ impl BambooWrapper {
         let held = self.deferred_hold || matches!(&self.repeat_watch, Some(w) if w.latched);
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         let want = if held {
             self.raw.clone()
         } else {
@@ -772,10 +778,15 @@ impl BambooWrapper {
                 // already on screen and append each raw repeat, so no delete
                 // fires while the key is down.
                 if let Some(shown) = shown_before {
-                    new_output = format!("{shown}{c}");
+                    if self.deferred_hidden {
+                        new_output = format!("{shown}{c}{c}");
+                    } else {
+                        new_output = format!("{shown}{c}");
+                    }
                 }
                 self.deferred_double = true;
                 self.deferred_hold = true;
+                self.deferred_hidden = false;
                 self.output_override = Some(new_output.clone());
                 self.kept_composition = false;
                 debug_log::log("buf exp=raw_repeat held=1");
@@ -791,11 +802,14 @@ impl BambooWrapper {
                 self.kept_composition = false;
             }
         } else if defer_double {
+            // Keep the previous display while the key is down: showing the
+            // raw `ee` frame before the release composes `ê` read as lag.
             if let Some(shown) = shown_before {
-                new_output = format!("{shown}{c}");
+                new_output = shown;
             }
             self.deferred_double = true;
             self.deferred_hold = false;
+            self.deferred_hidden = true;
             self.output_override = Some(new_output.clone());
             self.kept_composition = false;
             debug_log::log("buf exp=raw_repeat held=0");
@@ -879,6 +893,7 @@ impl BambooWrapper {
         self.kept_composition = false;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         self.hold_at_word_end = self.hold_is_live();
         self.repeat_watch = None;
         (word, keys, valid, valid_prefix)
@@ -1349,6 +1364,15 @@ impl BambooWrapper {
             self.literal_tail = true;
         }
         if edit.is_empty() {
+            // The deferred second press is held on the existing display until
+            // key-up; forwarding it would show the raw pair the defer avoids.
+            if self.deferred_double {
+                self.last_output = self
+                    .output_override
+                    .clone()
+                    .unwrap_or_else(|| self.raw.clone());
+                return Outcome::Edit(Edit::default());
+            }
             // The key is forwarded: the application appends the raw
             // character. Bamboo's own output can lag the raw keys (an undone
             // mark keeps "tooo" at "too"), so track the raw text the app
@@ -1541,6 +1565,7 @@ impl BambooWrapper {
         self.literal_tail = false;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         if !self.keep_repeats_raw {
             self.repeat_watch = None;
         }
@@ -1913,6 +1938,7 @@ impl BambooWrapper {
         self.screen_raw = false;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         self.composing = !keys.is_empty();
         for r in keys.chars() {
             self.raw.push(r);
@@ -2015,6 +2041,7 @@ impl BambooWrapper {
         self.reverted_live = false;
         self.deferred_double = false;
         self.deferred_hold = false;
+        self.deferred_hidden = false;
         // The repeat detector describes the physical key, not the
         // composition: a reset mid-hold (an untrusted echo report, a focus
         // bounce, a reload) must not turn the next repeat into a fresh word,
