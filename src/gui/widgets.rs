@@ -141,17 +141,53 @@ pub(super) fn list_button(label: &str) -> gtk4::Button {
 /// selected label ellipsizes at 20 characters, so a long choice never forces
 /// the row wider than the window. The popup rows carry a checkmark for the
 /// selected entry and a minimum width so the menu never collapses to its text.
+fn load_dropdown_css() {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let Some(display) = gtk4::gdk::Display::default() else {
+            return;
+        };
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(
+            ".fixed-dropdown > button { min-width: 130px; }\nswitch { border-radius: 6px; }\n.compact-action { padding-left: 8px; padding-right: 8px; }\nswitch > slider { border-radius: 4px; }\n.boxed-list { background-color: transparent; box-shadow: none; }\n.boxed-list > row { background-color: @card_bg_color; color: @window_fg_color; border: 1px solid alpha(@window_fg_color, 0.15); border-radius: 10px; margin: 2px 0; padding: 4px 2px; }",
+        );
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    });
+}
+
 pub(super) fn ellipsize_dropdown(drop: &gtk4::DropDown) {
+    load_dropdown_css();
+    drop.add_css_class("fixed-dropdown");
+    drop.set_size_request(130, -1);
+    fn constrain_button(widget: &gtk4::Widget) {
+        if let Some(button) = widget.downcast_ref::<gtk4::Button>() {
+            button.set_size_request(130, -1);
+            button.set_hexpand(false);
+            return;
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            constrain_button(&c);
+            child = c.next_sibling();
+        }
+    }
+    constrain_button(drop.upcast_ref());
     let factory = gtk4::SignalListItemFactory::new();
     factory.connect_setup(|_, obj| {
         let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
             return;
         };
         let label = gtk4::Label::builder()
-            .xalign(0.0)
+            .xalign(0.5)
+            .hexpand(true)
             .ellipsize(gtk4::pango::EllipsizeMode::End)
-            .max_width_chars(20)
-            .width_chars(1)
+            .max_width_chars(8)
+            .width_chars(8)
             .valign(gtk4::Align::Center)
             .build();
         item.set_child(Some(&label));
@@ -178,8 +214,6 @@ pub(super) fn ellipsize_dropdown(drop: &gtk4::DropDown) {
         let label = gtk4::Label::builder()
             .xalign(0.0)
             .hexpand(true)
-            .ellipsize(gtk4::pango::EllipsizeMode::End)
-            .width_chars(14)
             .valign(gtk4::Align::Center)
             .build();
         let icon = gtk4::Image::builder()
@@ -218,6 +252,8 @@ pub(super) fn ellipsize_dropdown(drop: &gtk4::DropDown) {
     });
     drop.set_factory(Some(&factory));
     drop.set_list_factory(Some(&list_factory));
+    unset_hover_select(drop.upcast_ref());
+    wire_dropdown_click(drop);
 }
 
 #[derive(Clone)]
@@ -294,6 +330,47 @@ pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> Combo {
     ellipsize_dropdown(&pick);
     row.add_suffix(&pick);
     Combo { row, pick }
+}
+
+fn wire_dropdown_click(drop: &gtk4::DropDown) {
+    fn collect(w: &gtk4::Widget, out: &mut Vec<gtk4::ListView>) {
+        if let Some(view) = w.downcast_ref::<gtk4::ListView>() {
+            out.push(view.clone());
+        }
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            collect(&c, out);
+            child = c.next_sibling();
+        }
+    }
+    let mut views = Vec::new();
+    collect(drop.upcast_ref(), &mut views);
+    for view in views {
+        let Some(model) = view.model().and_downcast::<gtk4::SingleSelection>() else {
+            continue;
+        };
+        let weak_drop = gtk4::glib::WeakRef::new();
+        weak_drop.set(Some(drop));
+        let weak_view = gtk4::glib::WeakRef::new();
+        weak_view.set(Some(&view));
+        model.connect_selected_notify(move |sel| {
+            let position = sel.selected();
+            if position == gtk4::INVALID_LIST_POSITION {
+                return;
+            }
+            if let Some(drop) = weak_drop.upgrade() {
+                drop.set_selected(position);
+            }
+            if let Some(view) = weak_view.upgrade() {
+                if let Some(popover) = view
+                    .ancestor(gtk4::Popover::static_type())
+                    .and_downcast::<gtk4::Popover>()
+                {
+                    popover.popdown();
+                }
+            }
+        });
+    }
 }
 
 /// The popup ListView must not select whatever row the pointer crosses:

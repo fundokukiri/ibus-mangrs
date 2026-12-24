@@ -86,15 +86,19 @@ pub(super) fn the_per_app_tuning_window_can_be_closed() {
     // The trial group is not drawn while the gate is shut, so it is not
     // expected either: the window shows what can apply right now.
     let gate = crate::config::Config::load().experimental_features;
-    let expected: Vec<String> = crate::gui::pages::app_tuning_dialog::GROUPS
+    let mut expected: Vec<String> = Vec::new();
+    for g in crate::gui::pages::app_tuning_dialog::GROUPS
         .iter()
         .filter(|g| gate || !g.experimental)
-        .map(|g| visible(&crate::gui::t(&format!("{}.title", g.key), g.title)))
-        .chain(std::iter::once(visible(&crate::gui::t(
-            "groups.tune.nhip.title",
-            "Nhịp gõ",
-        ))))
-        .collect();
+    {
+        if g.key == "pages.tone" {
+            expected.push(visible(&crate::gui::t("groups.tune.nhip.title", "Nhịp gõ")));
+        }
+        expected.push(visible(&crate::gui::t(
+            &format!("{}.title", g.key),
+            g.title,
+        )));
+    }
     let shown: Vec<&String> = titles.iter().filter(|t| expected.contains(t)).collect();
     assert_eq!(shown, expected.iter().collect::<Vec<_>>(), "{titles:?}");
     let header = descendants::<adw::HeaderBar>(window.upcast_ref())
@@ -158,9 +162,9 @@ pub(super) fn the_app_dialog_marks_only_the_rows_that_differ() {
     ui.refresh(&Config::load(), &crate::macros::Macros::load());
 
     let count_badges = |win: &adw::Window| {
-        descendants::<gtk4::Label>(win.upcast_ref())
+        descendants::<gtk4::Box>(win.upcast_ref())
             .iter()
-            .filter(|l| l.text() == "Khác" && l.is_visible())
+            .filter(|b| b.has_css_class("overridden"))
             .count()
     };
     let (win, _rows, _choices, _resets) =

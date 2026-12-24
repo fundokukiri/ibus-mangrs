@@ -194,7 +194,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         "groups.rules.list.tooltip",
         "Chỉ ứng dụng dùng mô-đun gõ của GTK mới cho biết tên riêng. Ứng dụng Wayland hiện tên là gnome-shell, ứng dụng X11 và trường hợp khác hiện là none. Hãy cài extension MăngRS Focus để nhận tên thật của ứng dụng Wayland.",
     )));
-    list_group.add(&ui.rules_box);
+    let rules_scroll = gtk4::ScrolledWindow::new();
+    rules_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    rules_scroll.set_propagate_natural_height(true);
+    rules_scroll.set_child(Some(&ui.rules_box));
+    list_group.add(&rules_scroll);
     page.add(&list_group);
 
     // Typing or a new hint both move the Thêm button; detection only ever

@@ -345,30 +345,25 @@ pub(crate) fn install(anchor: &impl IsA<gtk4::Widget>, release: &update_check::R
         return;
     };
 
-    let dialog = adw::Dialog::builder()
-        .title(t("update.installing_title", "Đang tải bản mới"))
-        .content_width(420)
-        .build();
     let content = gtk4::Box::new(Orientation::Vertical, 12);
-    content.set_margin_top(24);
-    content.set_margin_bottom(24);
-    content.set_margin_start(24);
-    content.set_margin_end(24);
+    content.set_size_request(420, -1);
     let status = gtk4::Label::new(Some(&t("update.installing_step", "Đang tải gói cài…")));
     status.set_xalign(0.0);
     content.append(&status);
     let bar = gtk4::ProgressBar::new();
     content.append(&bar);
-    let cancel = gtk4::Button::with_label(&t("misc.cancel", "Hủy"));
-    content.append(&cancel);
-    dialog.set_child(Some(&content));
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("update.installing_title", "Đang tải bản mới"))
+        .extra_child(&content)
+        .build();
+    dialog.add_response("cancel", &t("misc.cancel", "Hủy"));
+    dialog.set_close_response("cancel");
+    dialog.set_default_response(Some("cancel"));
     let stopped = Arc::new(AtomicBool::new(false));
     {
         let stopped = stopped.clone();
-        let dialog = dialog.clone();
-        cancel.connect_clicked(move |_| {
+        dialog.connect_response(Some("cancel"), move |_dialog, _| {
             stopped.store(true, Ordering::Relaxed);
-            dialog.close();
         });
     }
     dialog.present(Some(&window));
@@ -646,7 +641,7 @@ fn installed(window: &adw::ApplicationWindow, version: &str) {
         ),
     );
     dialog.add_response("later", &t("update.later", "Để sau"));
-    dialog.add_response("restart", &t("update.restart", "Khởi động lại MăngRS"));
+    dialog.add_response("restart", &t("update.restart", "Khởi động lại"));
     dialog.set_response_appearance("restart", adw::ResponseAppearance::Suggested);
     dialog.set_close_response("later");
     let window_for = window.clone();
@@ -656,6 +651,12 @@ fn installed(window: &adw::ApplicationWindow, version: &str) {
         }
     });
     dialog.present(Some(window));
+    style_failed_button(
+        window.upcast_ref(),
+        &t("update.restart", "Khởi động lại"),
+        true,
+    );
+    style_failed_button(window.upcast_ref(), &t("update.later", "Để sau"), false);
 }
 
 /// The desktop installer has the package; nothing here installed anything
@@ -726,6 +727,33 @@ fn failed(window: &adw::ApplicationWindow, _why: &str, page: &str) {
         }
     });
     dialog.present(Some(window));
+    style_failed_button(
+        window.upcast_ref(),
+        &t("update.open_page", "Mở trang tải"),
+        true,
+    );
+    style_failed_button(window.upcast_ref(), &t("update.close", "Đóng"), false);
+}
+
+fn style_failed_button(root: &gtk4::Widget, label: &str, warning: bool) -> bool {
+    if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+        if btn.label().as_deref() == Some(label) {
+            btn.add_css_class("compact-action");
+            if warning {
+                btn.remove_css_class("suggested-action");
+                btn.add_css_class("warning");
+            }
+            return true;
+        }
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if style_failed_button(&c, label, warning) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
 }
 
 #[cfg(test)]

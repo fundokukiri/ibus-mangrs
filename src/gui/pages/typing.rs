@@ -330,6 +330,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         "Extension báo tên cửa sổ đang focus cho engine, để luật theo app chạy được với app Wayland như Chrome, Firefox.",
     )));
     let extension_btn = action_button(None, "");
+    extension_btn.set_size_request(150, -1);
     sizes.add_widget(&extension_btn);
     extension_row.add_suffix(&extension_btn);
     show_extension_row(&extension_row, &extension_btn);

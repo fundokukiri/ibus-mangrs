@@ -7,6 +7,35 @@
 
 use super::*;
 
+fn style_warning_button(root: &gtk4::Widget, label: &str) -> bool {
+    if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+        if btn.label().as_deref() == Some(label) {
+            btn.remove_css_class("suggested-action");
+            btn.add_css_class("warning");
+            btn.add_css_class("compact-action");
+            if let Some(display) = gtk4::gdk::Display::default() {
+                let provider = gtk4::CssProvider::new();
+                provider
+                    .load_from_data(".compact-action { padding-left: 8px; padding-right: 8px; }");
+                gtk4::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+            }
+            return true;
+        }
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if style_warning_button(&c, label) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
+}
+
 /// A one-line JSON file filter for the open/save dialogs.
 fn json_filter() -> gtk4::FileFilter {
     let filter = gtk4::FileFilter::new();
@@ -210,10 +239,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             ))
             .build();
         dialog.add_response("cancel", &t("panel.rename_cancel", "Hủy"));
-        dialog.add_response(
-            "apply",
-            &t("misc.restart_button", "Khởi động lại IBus"),
-        );
+        let apply_label = t("other.restart_confirm_apply", "Khởi động lại");
+        dialog.add_response("apply", &apply_label);
         dialog.set_response_appearance("apply", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -227,6 +254,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         });
         if let Some(window) = window {
             dialog.present(Some(&window));
+            style_warning_button(window.upcast_ref(), &apply_label);
         }
     });
 

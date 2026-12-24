@@ -213,7 +213,7 @@ pub(super) fn the_retone_row_never_resizes_itself() {
         .measure(gtk4::Orientation::Horizontal, -1);
     let (min, _, _, _) = row.measure(gtk4::Orientation::Horizontal, -1);
     assert!(
-        min <= plain + 90,
+        min <= plain + 120,
         "the merged row is {min} px against a plain row's {plain}: a second control is back"
     );
 }

@@ -309,6 +309,25 @@ pub(crate) fn offer(anchor: &impl IsA<gtk4::Widget>, release: &Release) {
         }
     });
     dialog.present(Some(&window));
+    compact_button(window.upcast_ref(), &t("update.now", "Cập nhật ngay"));
+    compact_button(window.upcast_ref(), &t("update.later", "Để sau"));
+}
+
+fn compact_button(root: &gtk4::Widget, label: &str) -> bool {
+    if let Some(btn) = root.downcast_ref::<gtk4::Button>() {
+        if btn.label().as_deref() == Some(label) {
+            btn.add_css_class("compact-action");
+            return true;
+        }
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        if compact_button(&c, label) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
 }
 
 /// The browser fallback, used when nothing can be installed automatically.
@@ -364,8 +383,8 @@ pub(crate) fn check_row() -> adw::ActionRow {
     }
     load_update_css();
     row.set_subtitle_lines(2);
-    let button = gtk4::Button::with_label(&t("update.check_button", "Kiểm tra"));
-    button.set_valign(gtk4::Align::Center);
+    let button = crate::gui::widgets::action_button(None, &t("update.check_button", "Kiểm tra"));
+    button.set_size_request(150, -1);
     // The theme's own button background, the same grey as every other button in
     // the window: it sits at the foot of the page as the one action there, so it
     // must not be a flat label, but it is not an accent action either.

@@ -222,24 +222,21 @@ enum Msg {
 /// button, and the work on a thread that reports through a channel — GTK
 /// widgets are not `Send`, so the thread never touches one.
 fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<dyn Fn()>) {
-    let dialog = adw::Dialog::builder()
-        .title(t("model.progress_title", "Đang tải mô hình gợi ý từ"))
-        .content_width(420)
-        .build();
     let content = gtk4::Box::new(Orientation::Vertical, 12);
-    content.set_margin_top(24);
-    content.set_margin_bottom(24);
-    content.set_margin_start(24);
-    content.set_margin_end(24);
+    content.set_size_request(420, -1);
     let status = gtk4::Label::new(Some(&t("model.progress_starting", "Đang chuẩn bị…")));
     status.set_xalign(0.0);
     let bar = gtk4::ProgressBar::new();
     bar.set_show_text(false);
-    let cancel = gtk4::Button::with_label(&t("model.cancel", "Huỷ"));
     content.append(&status);
     content.append(&bar);
-    content.append(&cancel);
-    dialog.set_child(Some(&content));
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("model.progress_title", "Đang tải mô hình gợi ý từ"))
+        .extra_child(&content)
+        .build();
+    dialog.add_response("cancel", &t("model.cancel", "Huỷ"));
+    dialog.set_close_response("cancel");
+    dialog.set_default_response(Some("cancel"));
 
     let stopped = Arc::new(AtomicBool::new(false));
     // Set once the download reported its own result: a dialog closed after that
@@ -247,12 +244,10 @@ fn run(parent: &adw::ApplicationWindow, overlay: &adw::ToastOverlay, revert: Rc<
     let settled = Arc::new(AtomicBool::new(false));
     {
         let stopped = stopped.clone();
-        let dialog = dialog.clone();
         let revert = revert.clone();
-        cancel.connect_clicked(move |_| {
+        dialog.connect_response(Some("cancel"), move |_dialog, _| {
             stopped.store(true, Ordering::Relaxed);
             revert();
-            dialog.close();
         });
     }
     {
