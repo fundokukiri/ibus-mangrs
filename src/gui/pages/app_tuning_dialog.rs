@@ -1100,8 +1100,8 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     (window, rows, choices, resets)
 }
 
-/// Present the window over the settings window and hand it back, so a caller
-/// that opened it on its own can quit when it closes.
+// Present the window over the settings window and hand it back, so a caller
+// that opened it on its own can quit when it closes.
 thread_local! {
     static CURRENT_WINDOW: std::cell::RefCell<Option<(String, gtk4::Window)>> =
         const { std::cell::RefCell::new(None) };

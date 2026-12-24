@@ -2102,7 +2102,7 @@ impl Engine {
             | Method::MsLayout
             | Method::TelexVni
             | Method::TelexVniViqr
-                if matches!(last, '6' | '7' | '8' | '9') =>
+                if matches!(last, '6'..='9') =>
             {
                 true
             }
