@@ -381,7 +381,6 @@ fn wire_dropdown_click(drop: &gtk4::DropDown) {
 /// click gesture selects the clicked item before firing the activate action
 /// upstream commits from. The inline value view is walked too; its flag was
 /// already off, so this is a no-op there.
-#[allow(dead_code)]
 pub(super) fn unset_hover_select(w: &gtk4::Widget) {
     if let Some(view) = w.downcast_ref::<gtk4::ListView>() {
         view.set_single_click_activate(false);
@@ -391,137 +390,6 @@ pub(super) fn unset_hover_select(w: &gtk4::Widget) {
         unset_hover_select(&c);
         child = c.next_sibling();
     }
-}
-
-/// The popup list factory every combo row ships with: a rebuild of the
-/// upstream default factory's rows — label plus the selected-item checkmark.
-/// The checkmark's opacity follows `item.selected`: the popup model is a
-/// single selection mirroring the row's selection, so it marks exactly the
-/// item the popup will commit. The click gesture is the pick path now that
-/// `unset_hover_select` turned hover-select off: select first (upstream's
-/// row_activated_cb reads the popup selection, not the signal position),
-/// then fire `list.activate-item` — the same action GTK's Enter uses — so
-/// upstream commits and pops the popover down. The item rides a weak ref:
-/// a strong one would cycle (item → controller → closure → item) and leak
-/// every pooled popup item.
-#[allow(dead_code)]
-fn combo_popup_factory() -> gtk4::SignalListItemFactory {
-    let factory = gtk4::SignalListItemFactory::new();
-    let wired: Rc<std::cell::RefCell<std::collections::HashSet<usize>>> =
-        Rc::new(std::cell::RefCell::new(std::collections::HashSet::new()));
-    let wired_bind = Rc::clone(&wired);
-    factory.connect_setup(|_, obj| {
-        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
-        let label = gtk4::Label::builder()
-            .xalign(0.0)
-            .ellipsize(gtk4::pango::EllipsizeMode::End)
-            .max_width_chars(20)
-            .width_chars(1)
-            .valign(gtk4::Align::Center)
-            .build();
-        let icon = gtk4::Image::builder()
-            .accessible_role(gtk4::AccessibleRole::Presentation)
-            .icon_name("object-select-symbolic")
-            .build();
-        let item_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-        item_box.append(&label);
-        item_box.append(&icon);
-        item.set_child(Some(&item_box));
-        // Setup runs once per item widget: one binding per item, no
-        // unbind bookkeeping. The transform captures nothing — the icon
-        // comes off the binding — because notify handlers must be
-        // Send + Sync and widgets are not.
-        item.bind_property("selected", &icon, "opacity")
-            .sync_create()
-            .transform_to(|_, selected: bool| {
-                Some(gtk4::glib::Value::from(if selected { 1.0f64 } else { 0.0 }))
-            })
-            .build();
-    });
-    factory.connect_bind(move |_, obj| {
-        let wired = Rc::clone(&wired_bind);
-        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
-        let Some(label) = item
-            .child()
-            .and_downcast::<gtk4::Box>()
-            .and_then(|item_box| item_box.first_child())
-            .and_downcast::<gtk4::Label>()
-        else {
-            return;
-        };
-        let text = item
-            .item()
-            .and_downcast::<gtk4::StringObject>()
-            .map(|s| s.string().to_string())
-            .unwrap_or_default();
-        label.set_text(&text);
-        // The pick gesture belongs on the row widget, not on the item's
-        // content: the content box is shorter than the row, so a click near a
-        // row edge moved the popup selection (GTK's own press handler works on
-        // the whole row) and never reached the gesture — the checkmark moved,
-        // the value stayed. One gesture per row: the rows are pooled.
-        let Some(row) = item.child().and_then(|c| c.parent()) else {
-            return;
-        };
-        let key = row.as_ptr() as usize;
-        if !wired.borrow_mut().insert(key) {
-            return;
-        }
-        // The rows are pooled and destroyed with the popup: a stale entry
-        // would leave a future row at the same address without its gesture.
-        let wired_destroy = Rc::clone(&wired);
-        row.connect_destroy(move |_| {
-            wired_destroy.borrow_mut().remove(&key);
-        });
-        add_pick_gesture(&row, item);
-    });
-    factory
-}
-
-/// The one path that commits a pick: select the pressed row in the popup model,
-/// then fire the action upstream's handler commits from. Attached to the row
-/// widget, so it cannot miss a click the popup accepted.
-#[allow(dead_code)]
-fn add_pick_gesture(row: &gtk4::Widget, item: &gtk4::ListItem) {
-    let weak_item = gtk4::glib::WeakRef::new();
-    weak_item.set(Some(item));
-    let click = gtk4::GestureClick::new();
-    click.set_button(gtk4::gdk::BUTTON_PRIMARY);
-    click.connect_released(move |_, n_press, _, _| {
-        if n_press != 1 {
-            return;
-        }
-        let Some(item) = weak_item.upgrade() else {
-            return;
-        };
-        let Some(row) = item.child().and_then(|c| c.parent()) else {
-            return;
-        };
-        let Some(view) = row
-            .ancestor(gtk4::ListView::static_type())
-            .and_downcast::<gtk4::ListView>()
-        else {
-            return;
-        };
-        let Some(model) = view.model().and_downcast::<gtk4::SingleSelection>() else {
-            return;
-        };
-        let position = item.position();
-        if position == gtk4::INVALID_LIST_POSITION {
-            return;
-        }
-        model.select_item(position, false);
-        // The action lives on the ListView's widget class (gtklistview.c
-        // installs "list.activate-item") and the row is its descendant, so the
-        // Err is unreachable by construction and there is nothing to fall back
-        // to on an input path.
-        let _ = row.activate_action("list.activate-item", Some(&position.to_variant()));
-    });
-    row.add_controller(click);
 }
 
 /// One regular (bordered) action button; `icon_name: None` renders label
@@ -715,27 +583,6 @@ pub(super) fn first_label<W: IsA<gtk4::Widget>>(w: &W) -> Option<gtk4::Label> {
         None
     }
     walk(w.upcast_ref())
-}
-
-/// The inline value view of an AdwComboRow: a ListView showing the
-/// selected item, hidden behind internals with no public accessor — this
-/// reaches it so the value label can be aligned inside it.
-#[allow(dead_code)]
-pub(super) fn combo_value_view<W: IsA<gtk4::Widget>>(row: &W) -> Option<gtk4::ListView> {
-    fn walk(w: &gtk4::Widget) -> Option<gtk4::ListView> {
-        if let Some(view) = w.downcast_ref::<gtk4::ListView>() {
-            return Some(view.clone());
-        }
-        let mut child = w.first_child();
-        while let Some(c) = child {
-            if let Some(view) = walk(&c) {
-                return Some(view);
-            }
-            child = c.next_sibling();
-        }
-        None
-    }
-    walk(row.upcast_ref())
 }
 
 /// All labels inside an Adw row: (title, subtitle) by their theme classes,

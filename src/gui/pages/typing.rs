@@ -52,50 +52,6 @@ pub(crate) fn backspace_tone_line(choice: u32) -> String {
     t(key, vi)
 }
 
-#[allow(dead_code)]
-pub(crate) fn widen_value(row: &adw::ComboRow) {
-    if let Some(view) = combo_value_view(row) {
-        view.set_hexpand(true);
-    }
-    // Only the display label right-aligns; the popup factory lives with the
-    // other combo builders (widgets.rs) — every combo in the app shares it.
-    row.set_factory(Some(&value_factory()));
-}
-
-/// The item factory for the row's inline value: the label is born
-/// right-aligned, so every pick shows an aligned label without racing
-/// the item bind.
-#[allow(dead_code)]
-fn value_factory() -> gtk4::SignalListItemFactory {
-    let factory = gtk4::SignalListItemFactory::new();
-    factory.connect_setup(|_, obj| {
-        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
-        let label = gtk4::Label::builder()
-            .hexpand(true)
-            .xalign(1.0)
-            .ellipsize(gtk4::pango::EllipsizeMode::End)
-            .build();
-        item.set_child(Some(&label));
-    });
-    factory.connect_bind(|_, obj| {
-        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
-        let Some(label) = item.child().and_downcast::<gtk4::Label>() else {
-            return;
-        };
-        let text = item
-            .item()
-            .and_downcast::<gtk4::StringObject>()
-            .map(|s| s.string().to_string())
-            .unwrap_or_default();
-        label.set_text(&text);
-    });
-    factory
-}
-
 /// Wire the extension button: confirm, run, then let the row read the disk
 /// and the shell again. The button always makes whatever request the current
 /// state asks for, so one button covers install, update, enable and logout.
