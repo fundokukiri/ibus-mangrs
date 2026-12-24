@@ -128,31 +128,36 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // GApplication is single-instance: a second launch activates the first
     // one, which must present its existing window instead of building
     // another (one control panel at a time).
+    let first_activate = std::rc::Rc::new(std::cell::Cell::new(true));
     app.connect_activate(move |app| {
-        if let Some(window) = app.windows().first() {
-            window.present();
-            return;
-        }
-        // A popup-only process can still be asked for the settings window: a
-        // second launch activates this one instead of starting another, so
-        // build the window and keep the popup on top of it.
-        if dialog_only && content::popup_is_open() {
-            build(app, page.as_deref());
-            return;
-        }
         if dialog_only {
+            if content::present_popup() {
+                return;
+            }
+            if !first_activate.replace(false) {
+                return;
+            }
             match content::build_dialog_only(app) {
                 // Nothing may outlive the dialog in this mode: no settings
                 // window was shown, so closing the popup ends the process.
                 Some(dialog) => {
                     let app = app.clone();
                     dialog.connect_close_request(move |_| {
-                        app.quit();
+                        let app = app.clone();
+                        gtk4::glib::idle_add_local_once(move || {
+                            if !content::popup_is_open() {
+                                app.quit();
+                            }
+                        });
                         gtk4::glib::Propagation::Proceed
                     });
                 }
                 None => app.quit(),
             }
+            return;
+        }
+        if let Some(window) = app.windows().first() {
+            window.present();
             return;
         }
         build(app, page.as_deref());

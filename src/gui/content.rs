@@ -31,6 +31,17 @@ pub(super) fn popup_is_open() -> bool {
     POPUP.with(|popup| popup.borrow().as_ref().is_some_and(|w| w.is_visible()))
 }
 
+pub(super) fn present_popup() -> bool {
+    POPUP.with(|popup| {
+        if let Some(window) = popup.borrow().as_ref() {
+            window.present();
+            true
+        } else {
+            false
+        }
+    })
+}
+
 /// Build the whole settings window (pages, shell, wiring) and present it.
 /// Returns the window so the language rebuild and tests hold it directly —
 /// GTK's own `app.windows()` proved unreliable to depend on.
