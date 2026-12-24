@@ -90,6 +90,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Phím tắt chọn luật theo ứng dụng",
     ));
     let app_rule_hotkey_value = Rc::new(RefCell::new(String::new()));
+    let app_tuning_hotkey_display = ShortcutDisplay::new(&t(
+        "rows.hotkey_app_tuning.title",
+        "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+    ));
+    let app_tuning_hotkey_value = Rc::new(RefCell::new(String::new()));
     let modern = switch_row(
         &t("rows.modern.title", "Kiểu dấu mới"),
         &t(
@@ -444,6 +449,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     );
     let desktop_icon_loading = Rc::new(RefCell::new(false));
     let save_cb: SharedSave = Rc::new(RefCell::new(None));
+    let save_now_cb: SharedSave = Rc::new(RefCell::new(None));
     let suppress_save = Cell::new(false);
     let hide_underline = switch_row(
         &t("rows.hide_underline.title", "Ẩn gạch chân"),
@@ -724,6 +730,8 @@ pub(super) fn widgets() -> Rc<Ui> {
         enabled_hotkey_value,
         app_rule_hotkey_display,
         app_rule_hotkey_value,
+        app_tuning_hotkey_display,
+        app_tuning_hotkey_value,
         modern,
         free,
         auto_correct,
@@ -774,6 +782,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         show_toasts,
         desktop_icon_loading,
         save_cb,
+        save_now_cb,
         suppress_save,
         saved_macros: RefCell::new(None),
         saved_emoji: RefCell::new(None),

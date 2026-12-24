@@ -314,6 +314,11 @@ engine must honor that:
 - The client commits whatever the preedit displays, so the preedit shows the macro expansion when
   the raw keys are a macro key (Engine::preedit_text). Otherwise a click would commit the raw
   shorthand instead of the expansion.
+- A shorthand lands on its last key without waiting for a space, in every mode: the engine
+  replaces the word as soon as the typed keys complete a macro key, unless a longer key starts
+  with them (so `tks` stays typeable beside `tk`). Backspace right after that expansion erases it
+  and puts the raw keys without the last one back as the live word (`tks` to `thanks`, Backspace
+  to `tk`); any other key closes that door.
 - For the same reason the preedit shows the auto-restore to raw keys of a non-Vietnamese word. That
   restore uses the prefix verdict, so a still-valid prefix like đuo stays composed instead of
   flashing the raw keys.
@@ -412,7 +417,11 @@ exactly, and it stays empty when the context is unknown. The pair features keyed
 because the rewrite would pair against text that is no longer on screen and its paired delete eats
 a real character in front of it. The emoji arm pushes the opening : into tail only when it is
 really on screen; re-arming from a stale last_char gave the rewrite a phantom : in its delete
-count.
+count. Backspace also clears the pending word capitalization, so a restored earlier word does not
+inherit the capital of the word just erased (`a.b`, two Backspaces, space stayed `a `). Flow's pair
+rewrite also requires the last key to match when the only base is the landed
+region: deleting the word between a space and the next space keeps two spaces, like the inline
+modes, instead of making a period.
 
 ### Committed-word retone
 
@@ -428,15 +437,25 @@ starting a new word. Every rule below protects text already on screen:
 - Nothing before the key may be compared. A click's report can carry the caret from before the
   click, and an application's report window can change between reports, so full-text diffing
   refuses valid clicks and the caret index in a pre-key report means nothing.
-- An arm from a click (Reset) skips both report-reading checks (a word at the caret, the caret
-  having moved). An arrow key's report is truthful, so it keeps those checks, which also stops a
-  click where the caret already stood from retoning after the next new word starts.
+- An arm from a click (Reset) skips the word-at-caret check. An arrow key's report is truthful,
+  so it requires a word at the caret; the caret may stand still at the word's end (`chao` + Right
+  + `s` -> `cháo`) and still counts as putting it there. A caret before the word's first letter
+  (`|chao`) is the word's start, not inside or after it, and never repairs it.
 - Any editing key, Reset, focus change or another character drops the arm and the pending key; an
   arm that outlived Enter would let the first letter of the next word through as plain text.
 - Inside a word the letters after the caret belong to it, so the delete starts before the caret
   (DeleteSurrounding with a negative offset). Key transports press Backspace at the caret and
   cannot reach those letters, so a client proven to drop the protocol delete is skipped with
   buf retone skipped why=no_reaching_delete.
+- A relayed client (gnome-shell/mutter, Chrome on Wayland) puts the caret one character early after
+  that negative-offset delete, so the commit landed before the space (`xin cha|fo` + `f` became
+  `xinchào  các bạn`). On a relay context with a working protocol delete the retone walks the
+  caret to the word end first (ForwardRight(after), log line buf retone caret=end n=…) and deletes
+  the whole word as a plain before-caret delete; the chosen caret option then moves it from there.
+  The delete and commit wait for the report that shows the moved caret: the relay forwards keys
+  on another channel than the protocol delete, and deleting in the same batch could arrive while
+  the caret sat inside the word and be dropped (`xisnxín chào các cậu`). Direct clients keep the
+  negative-offset form.
 - Terminals are out of reach: an arrow key moves readline's cursor, but the emulator never sends
   SetSurroundingText and its capability word omits the bit, so there is no report to hold the key.
   A click there selects text instead of moving the cursor, so no Reset arms either. Log line: buf
@@ -451,15 +470,18 @@ starting a new word. Every rule below protects text already on screen:
   document as a selection, which the rule above drops, or a lone underscore from the hidden
   textarea, never a caret-aligned window around the caret, so there is no word to repair. Log
   line: buf retone skipped why=no_key_at_caret ok=0 key=…
-- The row has three choices (RetoneMode): Off, Mark, and MarkLineEnd. A file from the on/off era
-  holds true or false and still loads through retone_mode_from_toml, because a type mismatch would
-  send the whole config back to its defaults. RetoneScope chooses word end only (the default) or
-  anywhere the caret can reach; it has no effect while retone_committed is off.
-- MarkLineEnd walks the caret to the end of the line with forwarded Right presses
-  (Action::ForwardRight, evdev keycode 106). Nothing in the protocol moves a caret, and a Right
-  press stops at the line end by itself. The count is the report's characters from the rewritten
-  run's end to the next newline, so a truncated report window or a soft wrap can only under-count.
-  The commit lands before the keys on the same connection, which keeps the order.
+- The row has four choices (RetoneMode): Off, Mark, MarkLineEnd, and KeepPosition. Every active
+  choice repairs a caret inside or at the end of the word, never at its start, and the old
+  retone_scope key is gone. A file from the on/off era holds true or false and still loads through
+  retone_mode_from_toml, because a type mismatch would send the whole config back to its defaults.
+- Mark leaves the caret at the end of the repaired word. MarkLineEnd walks the caret to the end of
+  the line with forwarded Right presses (Action::ForwardRight, evdev keycode 106). KeepPosition
+  walks it back over the word's letters after the caret with forwarded Left presses
+  (Action::ForwardLeft, evdev keycode 105), returning to the place the user typed. Nothing in the
+  protocol moves a caret, and the arrow presses stop at the line ends by themselves. The line-end
+  count is the report's characters from the rewritten run's end to the next newline, so a truncated
+  report window or a soft wrap can only under-count. The commit lands before the keys on the same
+  connection, which keeps the order.
 - The mark is recomputed on the word's untoned base through a scratch BambooWrapper
   (retrack_from_screen). Rebuilt from the toned screen, the re-encoder spells the old mark into the
   raw keys and the key appends a letter. Only the mark may change, and the MsLayout and VNI-French
@@ -505,10 +527,11 @@ bamboo-core has several quirks the wrapper must handle.
   a lowercase one.
 
 There are 11 charsets from bamboo-core::encode_charset: Unicode (default), NFD, TCVN3, VNI, VIQR,
-VISCII, VPS, CP1258, BKHCM, and two Vietware variants. Encoding happens only on text sent to the
-application through Action::Commit, never on preedit. Legacy encodings change the character count
-(for example VNI â becomes aâ), so the whole current word is rewritten with a correct delete count
-instead of replaying the Unicode delta. Unicode keeps the delta path.
+VISCII, VPS, CP1258, BKHCM, and two Vietware variants. Encoding applies to text sent to the
+application through Action::Commit and to the preedit display built by preedit_display; the
+internal composition stays Unicode. Legacy encodings change the character count (for example VNI â
+becomes aâ), so the whole current word is rewritten with a correct delete count instead of
+replaying the Unicode delta. Unicode keeps the delta path.
 
 ## IBus protocol facts
 
@@ -690,7 +713,7 @@ engine reads them as plain settings.
 
 experimental_features (default false) is the master gate for auto_capitalize_after,
 extra_url_chars, macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words,
-suggest_language, flow_atomic_rewrite, retone_committed, retone_scope and wholechar_restore. With
+suggest_language, flow_atomic_rewrite, retone_committed and wholechar_restore. With
 the gate off the engine forces the shipped default; saved values stay in the file and reapply when
 the gate opens. flow_per_key_delay_ms and flow_backspace_restore_delay_ms sit outside the gate.
 nav_key_while_preedit graduated from the gate, so its saved value applies like every config value.
@@ -714,7 +737,20 @@ loop. The correction cannot be emitted with the key because injected presses dur
 never reach the app; the server reports the Backspace key-up (note_backspace_released) and the tick
 fires only when the key is up, with a fallback if the release is missed. If another key arrives
 before the delay ends, the pending correction folds into that key's normal compose delta with no
-extra injection.
+extra injection. When the Backspace model takes a trailing tone key back ("Delete & release the
+key"), a legacy-encoded marked letter counts as one screen character rather than its encoded width,
+so `boy1` Backspace gives `boy`; erasing the whole encoded letter ("Delete & restore the mark")
+keeps the width and holds the extra injected Backspace until the key release, because a relay
+drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`, leaving `boy` for
+`bo`). When the client accepts the protocol delete and its report holds at least the erased width,
+the pressed key is consumed and one DeleteBefore removes the whole encoded letter in the same
+dispatch, with no wait for key release. ToneFirst and UnikeyWalk measure the shortened screen by
+popping the trailing raw key instead of a fixed width, so a lone Telex 2 `]` or `w` drops both
+characters of its VIQR letter (`u+`) while `os` drops only the tone mark. When that pop rearranges
+a raw-restored word at the same length (`]d` to ư, VIQR `u+`), the press forwards one Backspace and
+queues the correction for the key-release tick, matching the other modes. The same tone-walk branch
+also serves an unfinished emoji shortcode candidate after `:`, so Backspace pops one raw key there
+too instead of erasing the whole encoded letter.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only

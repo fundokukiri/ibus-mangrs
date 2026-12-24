@@ -235,8 +235,9 @@ pub(crate) const GROUPS: &[Group] = &[
         key: "groups.tune.retone",
         title: "Sửa dấu từ đã gõ",
         experimental: false,
-        rows: &[Row::PickPair {
-            keys: ("retone_committed", "retone_scope"),
+        rows: &[Row::Pick {
+            key: "retone_committed",
+            text: "retone_committed",
             title: "Sửa dấu từ đã gõ",
             pairs: crate::gui::RETONE_CHOICES,
             values: crate::gui::RETONE_CHOICE_VALUES,
@@ -297,7 +298,7 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
         map.remove(pattern);
     }
     drop(map);
-    ui.fire_save();
+    ui.fire_save_now();
 }
 
 /// One switch row: the window's shape (title, subtitle, an overridden badge and
@@ -378,7 +379,7 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
         }
     }
     drop(map);
-    ui.fire_save();
+    ui.fire_save_now();
 }
 
 /// The row's "this app answers differently" marker: one word in the reading
@@ -692,7 +693,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     }
                 }
                 drop(map);
-                ui.fire_save();
+                ui.fire_save_now();
             });
         }
         {
@@ -709,7 +710,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     .entry(pattern.clone())
                     .or_default()
                     .set(key, Some(sp.value() as u64));
-                ui.fire_save();
+                ui.fire_save_now();
             });
         }
 

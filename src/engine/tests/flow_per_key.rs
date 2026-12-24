@@ -205,6 +205,9 @@ fn flow_backspace_retrack_works_without_the_switch() {
     // Backspace over the `g`: the pop search matches now (unikey walk).
     e.backspace();
     assert_eq!(e.tail, "tùn");
+    // The key is released before the next character arrives: injected
+    // deletes sent while Backspace is down never reach the application.
+    e.note_backspace_released();
     // The tone key replaces the mark; the word end delivers `tún ` as
     // screen math: the app holds `tùns`, so the rewrite erases the `ns`
     // inline and the parked batch inserts `ún ` right after the `tù`.
@@ -294,8 +297,9 @@ fn flow_per_key_tonefirst_fold_keeps_every_screen_char() {
     assert_eq!(actions, vec![Action::Forward], "{actions:?}");
     assert!(e.deferred_fix.is_some(), "the tone fix must be scheduled");
     assert_eq!(e.tail, "tùn");
-    // Fast `s` lands inside the window: the fix folds into this key's
-    // batch and the screen keeps every character.
+    // Fast `s` lands inside the window after the key is up: the fix folds
+    // into this key's batch and the screen keeps every character.
+    e.note_backspace_released();
     let actions = type_str(&mut e, "s");
     assert_eq!(actions, vec![Action::InjectBackspaces(2)], "{actions:?}");
     assert_eq!(e.tail, "túng");
@@ -376,21 +380,25 @@ fn flow_per_key_backspace_forwards_and_keeps_tracking() {
 
 #[test]
 fn flow_per_key_macro_rewrites_the_landed_tail() {
-    // The word-end macro erases what the app actually holds (the landed
-    // tail after a flush) and parks the expansion with the terminator.
+    // The shorthand fires on its last key: what the app already holds (the
+    // first key, landed by the flush) is erased and the expansion parked.
     let mut e = engine(Mode::Flow, Config::default());
     e.set_uinput_available(true);
     e.macros
         .set_entries([("zz".to_string(), "CLIP".to_string())].into_iter());
-    type_str(&mut e, "zz");
-    flush_per_key(&mut e); // "zz" lands
-    let actions = type_str(&mut e, " "); // word end: the macro expands
+    type_str(&mut e, "z");
+    assert_eq!(flush_per_key(&mut e), vec![Action::CommitNow("z".into())]);
+    let actions = type_str(&mut e, "z"); // last key: the macro expands
     assert!(
-        actions.contains(&Action::InjectBackspaces(2)),
-        "the landed tail is erased: {actions:?}"
+        actions.contains(&Action::InjectBackspaces(1)),
+        "the landed key is erased: {actions:?}"
     );
     let actions = flush_per_key(&mut e);
-    assert_eq!(actions, vec![Action::CommitNow("CLIP ".into())]);
+    assert_eq!(actions, vec![Action::CommitNow("CLIP".into())]);
+    // The terminator is just a space: the word already ended.
+    let actions = type_str(&mut e, " ");
+    assert!(actions.is_empty(), "{actions:?}");
+    assert_eq!(flush_per_key(&mut e), vec![Action::CommitNow(" ".into())]);
 }
 
 #[test]

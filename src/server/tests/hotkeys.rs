@@ -268,6 +268,30 @@ fn experimental_shortcuts_need_the_gate() {
 }
 
 #[test]
+fn app_tuning_hotkey_registers_between_the_rule_picker_and_emoji() {
+    let config = Config {
+        enabled_hotkey: String::new(),
+        cycle_mode_hotkey: String::new(),
+        app_rule_hotkey: "Control+Alt+p".into(),
+        app_tuning_hotkey: "Control+Alt+n".into(),
+        emoji_hotkey: "Control+Alt+e".into(),
+        ..Config::default()
+    };
+    let registry = hotkey_registry(&config);
+    assert_eq!(registry.len(), 3);
+    assert_eq!(registry[0].2, HotkeyAction::AppRulePicker);
+    assert_eq!(registry[1].2, HotkeyAction::AppTuning);
+    assert_eq!(registry[1].1, 0x6e);
+    assert_eq!(registry[2].2, HotkeyAction::OpenEmoji);
+    assert!(
+        hotkey_registry(&Config::default())
+            .iter()
+            .all(|(_, _, action)| *action != HotkeyAction::AppTuning),
+        "the new shortcut ships unassigned"
+    );
+}
+
+#[test]
 fn registry_uses_the_newest_file() {
     // Several registry files (display change, a stale one) must not send
     // the engine to a dead socket: the daemon rewrites its file on start.

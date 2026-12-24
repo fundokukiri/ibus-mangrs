@@ -8,7 +8,33 @@ the Vietnamese source of the What's new tab and of the GitHub release body.
 One section per release, grouped under Added, Changed, Fixed, with an empty group left out. Released
 sections are never edited.
 
-## [Unreleased]
+## [v1.5.0] - 24/12/2026
+
+This release adds a shortcut for the focused app's tuning window, simplifies retone, and fixes Backspace, Flow, legacy charset, emoji and shorthand issues.
+
+### Added
+
+- **Shortcut for the focused app's tuning window:** a new built-in shortcut, unassigned by default, opens that app's tuning window.
+
+### Changed
+
+- **Retone now has four choices and Keep position:** Off, Word end, Line end and Keep position; every choice works with the caret inside or at the end of the word.
+- **The two per-app shortcuts report MăngRS Focus extension status** when the extension is missing, off, outdated or needs a logout.
+- **Long words no longer split at 32 keys:** long words stay in one composition, and Backspace and undo cross the old boundary.
+- **Backspace reopens the previous word for editing in every mode:** `tin0`, Backspace, `s` gives `tín`; `chao`, space, Backspace, `s` gives `cháo`.
+- **Type the same bracket twice for the literal bracket:** `[` gives `ơ`, a second `[` gives `[`; likewise `]`, `{`, `}`.
+- **Shorthands land on their last key:** `tks` gives `thanks`, Backspace gives `tk`; a shorter key waits while a longer key starts with it.
+
+### Fixed
+
+- **Legacy charsets:** Preedit encodes text as you type, including long words and after Backspace; Backspace and shorthands match the encoded width.
+- **Emoji:** matched and unmatched shortcodes work, and text after a closed shortcode stays literal.
+- **Double space becomes a period:** works after VIQR text and survives a following auto-restore.
+- **Backspace and word restore:** fixes lost, duplicated or wrongly marked text and words that would not compose after Backspace in all four modes.
+- **Flow:** keeps text during fast typing, Backspace across words, after an em dash, caret moves, emoji and held keys; no more duplicated or lost words.
+- **Per-app tuning and settings:** retone and Backspace choices apply immediately; changing a setting takes effect at once; the shorthand table no longer freezes.
+- **X11/XIM:** marks, delete order and trailing punctuation are correct when the app sends no surrounding report.
+- **Google Docs:** Backspace after a shorthand and mark restore work in Surrounding; holding Backspace deletes at the right pace.
 
 ## [v1.4.1] - 20/12/2026
 

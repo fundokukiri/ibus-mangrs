@@ -31,3 +31,32 @@ fn a_word_survives_the_keys_that_end_it() {
         assert_eq!(flow_screen(script), want, "{script:?}");
     }
 }
+
+/// A burst that holds two finished words keeps both: a digit- or
+/// punctuation-terminated word and the word after it arriving inside the same
+/// park window. The parked text before the second word was dropped when its
+/// terminator landed, so `a1a1` came out `a1`.
+#[test]
+fn a_burst_keeps_a_parked_prefix_before_the_next_word() {
+    for (script, want) in [
+        ("a1a1", "a1a1"),
+        ("b1a1", "b1a1"),
+        ("a.a1", "a.a1"),
+        ("a1b1", "a1b1"),
+        ("a1a.", "a1a."),
+        ("a1a ", "a1a "),
+    ] {
+        assert_eq!(flow_screen(script), want, "{script:?}");
+    }
+}
+
+/// A bare digit terminator typed after a landed digit keeps the first digit:
+/// `44z4z` in one burst came out `4z4z`. The second digit starts a fresh
+/// tracked region over the landed first one, and the parked insert before
+/// the next word lost it.
+#[test]
+fn a_burst_keeps_a_digit_landed_before_a_bare_terminator() {
+    for (script, want) in [("44z4z", "44z4z"), ("44z4z ", "44z4z "), ("74z4z", "74z4z")] {
+        assert_eq!(flow_screen(script), want, "{script:?}");
+    }
+}

@@ -616,6 +616,9 @@ impl FakeClient {
                         self.caret += 1;
                     }
                 }
+                Action::ForwardLeft(n) => {
+                    self.caret = self.caret.saturating_sub(*n as usize);
+                }
                 // The per-key batch's parked commit: delivered as text.
                 Action::CommitNow(t) => {
                     self.buf
@@ -815,11 +818,19 @@ mod sweep {
         let mut preedit = String::new();
         for c in keys.chars() {
             if c == '\u{8}' {
-                let actions = e.backspace().unwrap_or_default();
+                let result = e.backspace();
+                let forwarded = match &result {
+                    None => true,
+                    Some(actions) => actions.contains(&Action::Forward),
+                };
+                let actions = result.unwrap_or_default();
                 for a in &actions {
                     if let Action::DeleteBefore(n) = a {
                         committed.truncate(committed.len().saturating_sub(*n as usize));
                     }
+                }
+                if forwarded && committed.pop().is_none() {
+                    preedit.pop();
                 }
                 preedit.clear();
                 let mut report: String = committed.iter().collect();
@@ -1024,7 +1035,6 @@ mod sweep {
                 Config {
                     experimental_features: true,
                     retone_committed: crate::config::RetoneMode::Mark,
-                    retone_scope: crate::config::RetoneScope::WordEnd,
                     ..Config::default()
                 },
             ),
@@ -1061,15 +1071,17 @@ mod sweep {
     }
 
     /// A word, a space, a Backspace and one more letter — the shape every
-    /// user hits. The word before the space must survive the backspace.
+    /// user hits. Erasing the space brings the word before it back live for
+    /// editing in every mode (as Flow already did), so the next letter edits
+    /// that word.
     #[test]
-    fn a_space_backspace_and_one_more_letter_keeps_the_first_word() {
+    fn a_space_backspace_and_one_more_letter_edits_the_first_word() {
         let _guard = crate::debug_log::test_guard();
         let cases: &[(Method, &str, &str)] = &[
-            (Method::Telex, "tieengs \u{8}s ", "tiếng s "),
-            (Method::Telex, "cacs \u{8}a ", "các a "),
-            (Method::Telex, "vieejt \u{8}t ", "việt t "),
-            (Method::Vni, "tie6ng1 \u{8} ", "tiếng  "),
+            (Method::Telex, "tieengs \u{8}s ", "tieesngs "),
+            (Method::Telex, "cacs \u{8}a ", "cấc "),
+            (Method::Telex, "vieejt \u{8}t ", "vieejtt "),
+            (Method::Vni, "tie6ng1 \u{8} ", "tiếng "),
         ];
         let mut fails = Vec::new();
         for (method, keys, want) in cases {

@@ -25,8 +25,8 @@ pub fn cache_dir() -> Option<PathBuf> {
     fenced(dirs::cache_dir(), "cache")
 }
 
-/// The owner's data directory: the app-grid override of the settings app.
-#[cfg(feature = "gui")]
+/// The owner's data directory: the app-grid override of the settings app and
+/// the focus extension file.
 pub fn data_dir() -> Option<PathBuf> {
     fenced(dirs::data_dir(), "data")
 }
@@ -66,8 +66,6 @@ mod tests {
         let paths = vec![
             ("config dir", super::config_dir()),
             ("cache dir", super::cache_dir()),
-            // Only the settings window writes under the data dir.
-            #[cfg(feature = "gui")]
             ("data dir", super::data_dir()),
             ("config.toml", crate::config::Config::path()),
             ("macros.toml", crate::macros::Macros::path()),
@@ -91,11 +89,10 @@ mod tests {
     /// The call sites that may keep `dirs::` directly, one entry each: they
     /// only read files MăngRS never writes (`.desktop` entries, the
     /// prediction model, the IBus registry, the focus extension).
-    const DIRECT_READERS: [(&str, &str); 4] = [
+    const DIRECT_READERS: [(&str, &str); 3] = [
         ("appname.rs", "dirs::data_dir()"),
         ("appname.rs", "dirs::home_dir()"),
         ("server/mod.rs", "dirs::config_dir()"),
-        ("server/picker.rs", "dirs::data_dir()"),
     ];
 
     /// The fence holds only while every writer resolves its path through this

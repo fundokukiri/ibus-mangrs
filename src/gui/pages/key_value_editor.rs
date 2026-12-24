@@ -327,6 +327,12 @@ pub(crate) fn section(
 
     // --- E. one set of rows, rebuilt from the buffer -------------------------
     let suppress = Rc::new(std::cell::Cell::new(false));
+    // A row commits as its field loses focus; rebuilding then would destroy
+    // the widget GTK is still moving focus away from, which leaves the focus
+    // change spinning inside GTK (the window freezes). That rebuild waits for
+    // the next idle instead, when focus has already landed.
+    let from_focus = Rc::new(std::cell::Cell::new(false));
+    let rebuild_pending = Rc::new(std::cell::Cell::new(false));
     let filter = Rc::new(RefCell::new(String::new()));
     let rebuild: Rc<dyn Fn()> = {
         let list = list.clone();
@@ -338,6 +344,7 @@ pub(crate) fn section(
         let empty_hint = spec.empty_hint.clone();
         let caption_bar = caption_bar.clone();
         let save = save.clone();
+        let from_focus = from_focus.clone();
         Rc::new(move || {
             while let Some(child) = list.first_child() {
                 list.remove(&child);
@@ -360,7 +367,15 @@ pub(crate) fn section(
                     continue;
                 }
                 shown += 1;
-                add_row(&list, entry, duplicated, &buffer, single, &save);
+                add_row(
+                    &list,
+                    entry,
+                    duplicated,
+                    &buffer,
+                    single,
+                    &save,
+                    &from_focus,
+                );
             }
             // An empty card looks broken: say what to do instead.
             let nothing = all.is_empty();
@@ -488,10 +503,25 @@ pub(crate) fn section(
         // and the count in step with the text.
         let rebuild = rebuild.clone();
         let suppress = suppress.clone();
+        let from_focus = from_focus.clone();
+        let pending = rebuild_pending.clone();
         buffer.connect_changed(move |_| {
-            if !suppress.get() {
-                rebuild();
+            if suppress.get() {
+                return;
             }
+            if !from_focus.get() {
+                rebuild();
+                return;
+            }
+            if pending.replace(true) {
+                return;
+            }
+            let rebuild = rebuild.clone();
+            let pending = pending.clone();
+            gtk4::glib::idle_add_local_once(move || {
+                pending.set(false);
+                rebuild();
+            });
         });
     }
 
@@ -573,6 +603,7 @@ fn add_row(
     buffer: &gtk4::TextBuffer,
     single: bool,
     save: &Rc<dyn Fn()>,
+    from_focus: &Rc<std::cell::Cell<bool>>,
 ) {
     let row = gtk4::ListBoxRow::new();
     row.set_activatable(false);
@@ -702,6 +733,7 @@ fn add_row(
         let value0 = value0.clone();
         let key_in = key_in.clone();
         let value_in = value_in.clone();
+        let from_focus = from_focus.clone();
         move |field: &gtk4::Entry| {
             let run = commit.clone();
             field.connect_activate(move |_| run());
@@ -718,8 +750,13 @@ fn add_row(
             });
             field.add_controller(keys);
             let run = commit.clone();
+            let from_focus = from_focus.clone();
             let focus = gtk4::EventControllerFocus::new();
-            focus.connect_leave(move |_| run());
+            focus.connect_leave(move |_| {
+                from_focus.set(true);
+                run();
+                from_focus.set(false);
+            });
             field.add_controller(focus);
         }
     };

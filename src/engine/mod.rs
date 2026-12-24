@@ -151,6 +151,10 @@ pub enum Action {
     /// the experimental retone's "caret to end of line", which only the
     /// protocol can move (nothing else can set a caret position).
     ForwardRight(u32),
+    /// Walk the caret `n` characters left through IBus `ForwardKeyEvent` —
+    /// the experimental retone's "keep position", returning from the end of
+    /// the rewritten word to the place the user typed.
+    ForwardLeft(u32),
     /// Press Backspace `n` times by forwarding the key events through IBus
     /// (`ForwardKeyEvent`) — the ForwardBackspace mode's delete transport.
     /// Unlike `/dev/uinput` this reaches every client, including
@@ -190,12 +194,56 @@ struct RuleCache {
 /// `retone_committed`: a tone key typed at the end of a committed
 /// word, out with the application as plain text until its report proves where
 /// it landed (see `retone`).
-struct PendingRetone {
-    /// The key as typed. The word, the delete count and the proof that the key
-    /// landed all come from the report *after* it: a click's report carries the
-    /// caret from before the click, and the application's report window changes
-    /// between reports, so nothing before the key can be compared.
-    key: char,
+enum PendingRetone {
+    Key {
+        /// The key as typed. The word, the delete count and the proof that the
+        /// key landed all come from the report *after* it: a click's report
+        /// carries the caret from before the click, and the application's
+        /// report window changes between reports, so nothing before the key
+        /// can be compared.
+        key: char,
+    },
+    Move(PendingRetoneMove),
+}
+
+/// A relay retone whose Right key was sent to put the caret at the word end:
+/// the delete and commit wait for the report that proves the move landed. The
+/// relay forwards keys on a different channel than the protocol delete, so a
+/// delete in the same batch can arrive first and be dropped as out of range
+/// (`xisnxín chào các cậu`).
+struct PendingRetoneMove {
+    expected_cursor: u32,
+    start: usize,
+    end: usize,
+    n: u32,
+    landed: String,
+    after: usize,
+    rest: usize,
+    mode: Mode,
+}
+
+/// What a rewrite delete should look like in the next report: `healthy` when
+/// both halves landed, `swallowed` when only the insert did. `base` is the
+/// text it was counted from, so a report whose window moved or that already
+/// shows the new word cannot be mistaken for the swallowed shape.
+pub(super) struct DeleteProof {
+    pub healthy: usize,
+    pub swallowed: usize,
+    pub base: String,
+    pub insert_len: usize,
+}
+
+/// An immediate shorthand expansion waiting for a Backspace before any other
+/// key: the press erases the expansion and puts the raw keys without the last
+/// one back as the live word (`tks` -> `thanks`, Backspace -> `tk`).
+#[derive(Clone)]
+pub(super) struct MacroRevert {
+    /// The expansion text on screen (encoded).
+    pub shown: String,
+    /// The raw keys minus the last key.
+    pub raw: String,
+    /// The mode the expansion landed in.
+    pub mode: Mode,
 }
 
 pub struct Engine {
@@ -236,6 +284,40 @@ pub struct Engine {
     /// Encoded text the engine believes sits right before the cursor in the
     /// application (the current word, or the macro/restore replacement).
     pub(crate) tail: String,
+    /// The word screen text right before the last terminator key: erasing
+    /// that terminator with Backspace brings the word back live for editing,
+    /// as Flow does with its tracked region. It survives the keys of a word
+    /// typed after the terminator and erased again; a literal outside a word
+    /// or a reset drops it.
+    reopen_word: Option<String>,
+    /// The reopen word was a raw-restored screen whose retrack failed
+    /// (`uwuw`): each later Backspace removes one of its characters, and the
+    /// press that leaves a retrackable screen re-arms the word.
+    reopen_restored: bool,
+    /// The reopen word is raw screen text whose legacy decoding would map it
+    /// to another letter (VIQR raw `dd` against encoded `đ`), so retrack it
+    /// without decoding.
+    reopen_plain: bool,
+    /// The reopened word was a raw-restored screen, so inline Backspace keeps
+    /// the shortened screen raw instead of recomposing it (`use`, not `úe`).
+    reopen_raw_screen: bool,
+    /// A reopened word is being erased by Backspace; once its composition is
+    /// gone, the next Backspace may bring the word before its terminator back.
+    reopen_erasing: bool,
+    /// Screen characters typed after that terminator that are not part of a
+    /// live word: a Backspace erases them before the terminator itself.
+    reopen_literals: u32,
+    /// Screen word landed by the last `on_finish_inner` call, read by the
+    /// terminator key path to arm `reopen_word`.
+    landed_after_finish: Option<String>,
+    /// That landed word is raw screen text whose legacy decoding would map it
+    /// to another letter.
+    landed_plain: bool,
+    /// That landed word was the restored raw keys on screen.
+    landed_raw_screen: bool,
+    /// Flow's tracked tail is raw screen text whose legacy decoding would map
+    /// it to another letter (VIQR raw `dd` against encoded `đ`).
+    tail_plain: bool,
     /// Last `SetSurroundingText(text, cursor_pos)` from the client.
     surrounding: Option<(String, u32)>,
     /// The last repair delete sent, to recognize clients that swallow it.
@@ -272,7 +354,7 @@ pub struct Engine {
     /// client drops rewrite deletes, and (without uinput) the following
     /// words leave delete-based rewriting. Skipped for pure deletions,
     /// where a stale report is indistinguishable from a swallowed one.
-    awaiting_delete_proof: Option<(usize, usize)>,
+    awaiting_delete_proof: Option<DeleteProof>,
     /// How many reports have shown the swallowed shape for the pending
     /// proof. One is not enough: GTK reports the intermediate state (the
     /// commit landed, the delete still pending) and the next report carries
@@ -395,6 +477,16 @@ pub struct Engine {
     time_format: String,
     date_format: String,
     macros: Macros,
+    /// The immediate shorthand expansion the next Backspace may take back.
+    pub(super) macro_revert: Option<MacroRevert>,
+    /// A shorthand revert waiting for the user's Backspace to go up: its
+    /// deletes are injected Backspace presses, which the input stack drops
+    /// while the same key is still held down.
+    deferred_macro_revert: Option<(Instant, MacroRevert)>,
+    /// An inline Backspace rewrite (a mark coming back on a key-delete-only
+    /// client such as Google Docs) held until the Backspace goes up, for the
+    /// same reason: its deletes are injected presses.
+    deferred_inline_backspace: Option<(Instant, Vec<Action>)>,
     /// mtimes of the auxiliary files behind the fields above: apply_config
     /// runs on every focus change, so each file is reloaded only when it
     /// changed on disk.
@@ -413,13 +505,9 @@ pub struct Engine {
     /// at the caret (see `retone`). Off by default, under the experimental
     /// gate.
     retone: crate::config::RetoneMode,
-    /// Where `retone` may act: the word's end only (the shipped default) or
-    /// inside the word too. Read per key; no effect while `retone` is off.
-    retone_scope: crate::config::RetoneScope,
-    /// The caret move waiting for a tone key: when it happened, and the caret
-    /// the engine believed then. Both only written while the feature is on.
+    /// The caret move waiting for a tone key: when it happened. Only written
+    /// while the feature is on.
     retone_armed_at: Option<Instant>,
-    retone_armed_cursor: Option<u32>,
     /// The arm came from a click. A click's report still carries the caret
     /// from before the click (measured live), so the two pre-checks that read
     /// it mean nothing there: only the report after the key decides.
@@ -465,6 +553,10 @@ pub struct Engine {
     /// erased. Filled at every per-key word start, and only consulted by
     /// the Backspace path.
     landed_region: String,
+    /// Whether the last character of `landed_region` closed a word (`1` in
+    /// `ma1`): digits end the word without being terminator characters, so
+    /// the Backspace that erases one has to know from this flag.
+    landed_region_ends_word: bool,
     /// Whether the current per-key region has produced no composition change
     /// yet — a lone key over a finished word (`f`) is litter, not a word, so
     /// erasing it may restore the region behind it. A real word clears this
@@ -478,6 +570,12 @@ pub struct Engine {
     /// it is (the deferred fix included) never reach the application, so the
     /// fix waits for the release — the server reports it.
     backspace_down: bool,
+    /// Flow injected deletes produced while Backspace is still down: the
+    /// input stack drops injected Backspaces until the key is up, so they
+    /// wait for the tick after the release (or the deferred timeout when the
+    /// release never arrives). The parked commit waits behind them.
+    held_inject_actions: Vec<Action>,
+    held_inject_at: Option<Instant>,
     /// Raw-key count at the moment a key undid a mark. The restore only fires
     /// while nothing has been typed or deleted since: `undo_in_word` stays set
     /// for the whole word (the wrapper's poison guard), so without this every
@@ -488,6 +586,10 @@ pub struct Engine {
     /// digit, for the presets that end a word on one). The Backspace that
     /// erases it deletes a character; it is not an edit of the word under it.
     tail_ends_word: bool,
+    /// The literal text `tail` held when the current word started (`[` for a
+    /// bracket kept literal before the word): the legacy-charset rewrite
+    /// replaces only the word after it.
+    tail_prefix: String,
     /// How Backspace treats a tone-marked word; pushed into the wrapper per
     /// keystroke because the uinput modes force the unikey undo.
     backspace_tone: BackspaceToneConfig,
@@ -497,12 +599,13 @@ pub struct Engine {
     /// When the last key reached the engine — the idle-commit clock. Only
     /// stamped while the feature is on, so the off path costs nothing.
     last_key_at: Option<Instant>,
-    /// The word an idle commit just committed: `(raw keys, encoded word)`.
-    /// The next word character re-enters the composition (un-commit with a
-    /// protocol delete, replay the raw keys) so the word continues as if
-    /// the pause never happened. Cleared by any terminator, backspace,
-    /// focus loss or state reset.
-    idle_committed: Option<(String, String)>,
+    /// The word an idle commit just committed: `(raw keys, encoded word,
+    /// reopened)`. The next word character re-enters the composition
+    /// (un-commit with a protocol delete, replay the raw keys) so the word
+    /// continues as if the pause never happened. `reopened` marks a word a
+    /// Backspace brought back, which also re-enters on a terminator. Cleared
+    /// by any terminator, backspace, focus loss or state reset.
+    idle_committed: Option<(String, String, bool)>,
     /// Display mode locked for the word being typed. The daemon flips
     /// capabilities 1ms apart around focus changes and not at all on quick
     /// refocus; re-resolving the mode mid-word flips preedit↔non-preedit
@@ -767,6 +870,16 @@ impl Engine {
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),
+            reopen_word: None,
+            reopen_restored: false,
+            reopen_plain: false,
+            reopen_raw_screen: false,
+            reopen_erasing: false,
+            reopen_literals: 0,
+            landed_after_finish: None,
+            landed_plain: false,
+            landed_raw_screen: false,
+            tail_plain: false,
             surrounding: None,
             repair_delete: None,
             last_char: None,
@@ -789,15 +902,16 @@ impl Engine {
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
+            macro_revert: None,
+            deferred_macro_revert: None,
+            deferred_inline_backspace: None,
             macros_mtime: None,
             hide_underline: false,
             x11_delete_without_report: false,
             preedit_for_xim: false,
             nav_key_while_preedit: NavKeyWhilePreedit::default(),
             retone: crate::config::RetoneMode::Off,
-            retone_scope: crate::config::RetoneScope::WordEnd,
             retone_armed_at: None,
-            retone_armed_cursor: None,
             retone_armed_click: false,
             pending_retone: None,
             delete_dropped: false,
@@ -871,11 +985,15 @@ impl Engine {
             flow_backspace_restore_delay_ms: crate::config::Config::default()
                 .flow_backspace_restore_delay_ms,
             landed_region: String::new(),
+            landed_region_ends_word: false,
             region_plain: false,
             deferred_fix: None,
             backspace_down: false,
+            held_inject_actions: Vec::new(),
+            held_inject_at: None,
             undo_key_at: None,
             tail_ends_word: false,
+            tail_prefix: String::new(),
             backspace_tone: BackspaceToneConfig::ToneFirst,
             backspace_tone_follow_style: true,
             last_key_at: None,
@@ -951,6 +1069,12 @@ impl Engine {
         rebuilt |= self.wrapper.set_method(method);
         if rebuilt {
             self.tail.clear();
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
         }
         self.app_rules = config.app_rules.clone();
         self.app_tuning = config.app_tuning.clone();
@@ -1001,7 +1125,6 @@ impl Engine {
         self.suggest_words = config.suggest_words;
         self.suggest_language = config.suggest_language;
         self.retone = config.retone_committed;
-        self.retone_scope = config.retone_scope;
         self.dodge_inline_autocomplete = config.dodge_inline_autocomplete;
         self.autocomplete_fix = config.autocomplete_fix;
         // Learning has no switch of its own: it rides the suggestion switch,
@@ -1053,6 +1176,7 @@ impl Engine {
         // The restore state describes one per-key word boundary; a reload can
         // land mid-word, so it starts clean.
         self.landed_region.clear();
+        self.landed_region_ends_word = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
@@ -1089,6 +1213,10 @@ impl Engine {
         }
         self.set_mode(mode);
         self.set_charset(config.charset.into());
+        // Apply the focused app's tuning now: a Reset/click that arrives
+        // before the first key must see the per-app retone (and every other
+        // override), not the global value until effective_mode runs.
+        let _ = self.client_rule_mode();
         // A reload can close the strip's gate (switch off, a mode without a
         // pick transport): a strip left open would accept selections the gate
         // no longer allows.
@@ -1103,6 +1231,12 @@ impl Engine {
             self.wrapper.reset();
             self.tail.clear();
             self.idle_committed = None;
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
             self.mode = mode;
         }
     }
@@ -1114,6 +1248,12 @@ impl Engine {
     pub fn set_method(&mut self, method: Method) {
         if self.wrapper.set_method(method) {
             self.tail.clear();
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
         }
     }
 
@@ -1122,6 +1262,12 @@ impl Engine {
             self.wrapper.reset();
             self.tail.clear();
             self.idle_committed = None;
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
             self.charset = charset;
         }
     }
@@ -1372,6 +1518,11 @@ impl Engine {
         self.pending_injected > 0
     }
 
+    /// Injected actions held back while the physical Backspace is down.
+    pub fn has_held_inject(&self) -> bool {
+        !self.held_inject_actions.is_empty()
+    }
+
     /// How many injected-backspace echoes are still owed.
     pub fn pending_echo_count(&self) -> u32 {
         self.pending_injected
@@ -1430,6 +1581,9 @@ impl Engine {
     /// lost — a focus change or a real key arriving means delivering late is
     /// better than never).
     pub fn flush_deferred(&mut self) -> Vec<String> {
+        if !self.held_inject_actions.is_empty() {
+            return Vec::new();
+        }
         let mut all: Vec<String> = self
             .deferred
             .drain(..)
@@ -1471,7 +1625,10 @@ impl Engine {
     }
 
     pub fn has_deferred(&self) -> bool {
-        !self.deferred.is_empty() || !self.timed_commits.is_empty() || self.per_key_park.is_some()
+        !self.deferred.is_empty()
+            || !self.timed_commits.is_empty()
+            || !self.held_inject_actions.is_empty()
+            || self.per_key_park.is_some()
     }
 
     /// The commit texts still parked (deferred behind echoes, timed parks,
@@ -1576,6 +1733,9 @@ impl Engine {
     /// only prove the keys reached IBus, not that the application applied
     /// them before a D-Bus commit overtakes the last one (owner's `chàao`).
     fn take_due_per_key_commit(&mut self) -> Option<Action> {
+        if !self.held_inject_actions.is_empty() {
+            return None;
+        }
         let now = Instant::now();
         match &self.per_key_park {
             Some((deadline, _)) if *deadline <= now => {
@@ -1670,6 +1830,8 @@ impl Engine {
     /// protocol `DeleteSurroundingText` to a context that never reported a
     /// buffer, which segfaults mutter (the GNOME Shell search-bar logout).
     pub fn clear_buffer_state(&mut self) {
+        self.held_inject_actions.clear();
+        self.held_inject_at = None;
         self.surrounding = None;
         self.repair_delete = None;
         self.delete_dropped = false;
@@ -1772,6 +1934,12 @@ impl Engine {
         if client != self.client {
             self.wrapper.reset();
             self.tail.clear();
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
             self.clear_buffer_state();
             // A new client invalidates the previous app's name; the server
             // re-resolves it right after the focus lookup.
@@ -1785,6 +1953,21 @@ impl Engine {
     /// next letter starts a sentence and takes the capital.
     pub fn note_enter(&mut self) {
         self.note_char('\n');
+    }
+
+    /// After an inline Backspace shortened the composition, the last
+    /// remaining character decides the sentence state again: a composed
+    /// punctuation key erased here (`?` in VIQR) must not keep the next
+    /// word capitalized, while a `?` still on screen keeps its boundary.
+    pub(super) fn note_after_erase(&mut self, last: Option<char>) {
+        match last {
+            Some(c) => self.note_char(c),
+            None => {
+                self.last_char = None;
+                self.capitalize_next = false;
+                self.sentence_end = false;
+            }
+        }
     }
 
     /// Record a character the application received, updating the
@@ -1961,6 +2144,12 @@ impl Engine {
         let (method, _) = effective.engine_settings();
         if self.wrapper.set_config(effective.bamboo_config()) | self.wrapper.set_method(method) {
             self.tail.clear();
+            self.reopen_word = None;
+            self.reopen_restored = false;
+            self.reopen_plain = false;
+            self.reopen_raw_screen = false;
+            self.tail_plain = false;
+            self.reopen_erasing = false;
         }
         self.wrapper.set_abbreviations(effective.abbreviations);
         // The experimental gate governs the shared value only: a per-app
@@ -2016,6 +2205,7 @@ impl Engine {
         self.bypass_url = effective.bypass_url;
         self.emoji_enabled = effective.emoji_enabled;
         self.backspace_tone = effective.backspace_tone;
+        self.backspace_tone_follow_style = effective.backspace_tone_follow_style;
         self.set_charset(effective.charset.into());
         self.echo_stale_enabled = effective.echo_stale_enabled;
         self.idle_commit_enabled = effective.idle_commit_enabled;
@@ -2192,6 +2382,20 @@ impl Engine {
                     || self.injection_relay_safe))
     }
 
+    /// Whether a Preedit re-entry may erase the committed word it is
+    /// reopening: the protocol delete with a report that proves the word is
+    /// still there (clamped), or — when an XIM client sent no report at all
+    /// and uinput can press keys — the Backspace injection on the word a
+    /// Backspace just reopened.
+    pub(super) fn preedit_reentry_delete_ok(&self, need: u32, reopened: bool) -> bool {
+        (self.protocol_delete_ok() && self.clamp_delete(need) == need)
+            || (reopened
+                && need > 0
+                && self.surrounding.is_none()
+                && self.uinput_available
+                && self.injection_reaches_client())
+    }
+
     /// Whether the protocol delete may be sent right now.
     ///
     /// A report is the proof that mutter knows the client's buffer, and a
@@ -2210,6 +2414,17 @@ impl Engine {
             || (self.x11_delete_without_report
                 && self.caps & CAP_SURROUNDING_TEXT != 0
                 && !self.relay_context())
+    }
+
+    /// The direct-client X11 opt-in without a report: protocol deletes are
+    /// allowed, no delete has been seen swallowed, and no report exists.
+    pub fn x11_delete_without_report_ok(&self) -> bool {
+        self.x11_delete_without_report
+            && self.caps & CAP_SURROUNDING_TEXT != 0
+            && !self.relay_context()
+            && !self.key_delete_only()
+            && !self.drops_deletes()
+            && !self.surrounding_data_ok()
     }
 
     /// Resolve the mode actually used for the focused client: the capability
@@ -2414,6 +2629,10 @@ impl Engine {
         self.last_char = self.tail.chars().last();
         self.tail_ends_word = false;
         self.capitalize_next = false;
+        // A Backspace ends the word whose first key asked for the capital; a
+        // restored earlier word must not inherit that decision (`a.b` two
+        // Backspaces then a key gave `A ` in Flow against `a ` elsewhere).
+        self.cap_word = false;
         self.sentence_end = false;
         // The deleted character invalidates pending URL evidence too.
         self.scheme_pending = false;
@@ -2428,6 +2647,107 @@ impl Engine {
             self.emoji_word = false;
             self.raw_word_start = 0;
         }
+    }
+
+    /// Bring a landed inline word back live from its screen text. Returns
+    /// true when the screen retracked and the reopen state is armed for the
+    /// next key; Flow and OFF own no reopen record here.
+    fn reopen_inline_word(&mut self, mode: Mode, word: &str) -> bool {
+        if word.is_empty() || self.wrapper.has_composition() {
+            return false;
+        }
+        if mode == Mode::Preedit {
+            let screen = if self.charset == Charset::Unicode || self.reopen_plain {
+                word.to_string()
+            } else {
+                crate::bamboo_wrapper::decode(self.charset, word)
+            };
+            if self.wrapper.retrack_from_screen(&screen) {
+                let raw = self.wrapper.raw().to_string();
+                self.wrapper.reset();
+                self.tail.clear();
+                self.landed_region.clear();
+                self.landed_region_ends_word = false;
+                self.region_plain = false;
+                self.idle_committed = Some((raw, word.to_string(), true));
+                self.reopen_word = None;
+                self.reopen_restored = false;
+                self.reopen_plain = false;
+                self.reopen_raw_screen = false;
+                self.reopen_erasing = true;
+                self.note_backspace_forwarded();
+                self.note_retone_after_backspace();
+                return true;
+            }
+            // A failed retrack leaves the wrapper replayed; reset it so the
+            // next key does not compose from it.
+            self.wrapper.reset();
+            self.release_word_mode();
+            return false;
+        }
+        if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
+            if self.wrapper.retrack_from_screen(word) {
+                // The screen holds the legacy encoding, not the Unicode word:
+                // the next edit deletes by it.
+                self.tail = encode(self.charset, word);
+                self.word_mode = Some(mode);
+                // A raw-restored screen (`useo`) must stay raw through the
+                // mark-first Backspace models, not recompose `s` into `úe`.
+                if self.reopen_raw_screen {
+                    self.wrapper.note_screen_raw();
+                    self.reopen_raw_screen = false;
+                }
+                self.landed_region.clear();
+                self.landed_region_ends_word = false;
+                self.region_plain = false;
+                // Remember the screen word while it is still live: a
+                // Backspace that cannot compose the shortened screen releases
+                // the composition and keeps shortening the record instead.
+                self.reopen_word = Some(word.to_string());
+                self.reopen_restored = true;
+                self.reopen_erasing = true;
+                self.note_backspace_forwarded();
+                self.note_retone_after_backspace();
+                return true;
+            }
+            self.wrapper.reset();
+            self.release_word_mode();
+        }
+        false
+    }
+
+    /// Deleting a terminator from the screen with no reopen record left
+    /// (the record belonged to the word just erased) brings the word before
+    /// that terminator back live from the client's report, the way Flow's
+    /// tracked screen already does.
+    fn reopen_inline_before_terminator(&mut self, mode: Mode) -> bool {
+        if self.wrapper.has_composition() || self.reopen_word.is_some() || self.reopen_restored {
+            return false;
+        }
+        let Some((text, cursor)) = self.surrounding.clone() else {
+            return false;
+        };
+        let prefix: String = text.chars().take(cursor as usize).collect();
+        let mut chars = prefix.chars();
+        let Some(last) = chars.next_back() else {
+            return false;
+        };
+        if !crate::bamboo_wrapper::is_word_terminator(last) {
+            return false;
+        }
+        let before: String = chars.collect();
+        let word: String = before
+            .chars()
+            .rev()
+            .take_while(|c| !c.is_whitespace() && !crate::bamboo_wrapper::is_word_terminator(*c))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        if word.is_empty() {
+            return false;
+        }
+        self.reopen_inline_word(mode, &word)
     }
 
     /// Backspace over the composition. Returns `None` when there is nothing
@@ -2457,6 +2777,27 @@ impl Engine {
         } else {
             self.effective_mode()
         };
+        // A shorthand that landed on its last key: this Backspace takes the
+        // expansion back to the raw keys without the last one. When the
+        // revert needs injected Backspace presses, it waits for this key's
+        // release: injected presses sent while the same key is held never
+        // reach the application (Google Docs: the delete burst timed out and
+        // the commit landed on top of the old word).
+        if let Some(revert) = self.macro_revert.take() {
+            if self.revert_waits_for_release(revert.mode) {
+                // The press is consumed here, so there is no own delete to
+                // let land first: the rewrite is ready as soon as the key is
+                // up (the stored instant only anchors the missed-release
+                // fallback).
+                self.deferred_macro_revert = Some((Instant::now(), revert));
+                return Some(Vec::new());
+            }
+            return Some(self.revert_macro(revert));
+        }
+        // A held Backspace's repeats wait too: the revert lands on release.
+        if self.deferred_macro_revert.is_some() || self.deferred_inline_backspace.is_some() {
+            return Some(Vec::new());
+        }
         // Vietnamese processing is off; the app owns the Backspace.
         if mode == Mode::Off {
             return None;
@@ -2486,6 +2827,10 @@ impl Engine {
         // tracked (unikey convention: Backspace undoes the last raw key).
         if mode == Mode::Flow {
             let mut actions = self.backspace_per_key();
+            // Experimental retone: every Flow path that leaves the caret
+            // behind a committed word arms it, including the early plain
+            // pass-through returns inside `backspace_per_key`.
+            self.note_retone_after_backspace();
             // The erased word is still on screen and still served per key, so
             // the word-mode lock has to hold: the word end released it, and
             // everything downstream reads it — the pick's erase transport and
@@ -2514,15 +2859,50 @@ impl Engine {
                 // `tooos`, not `s`).
                 self.tail.clear();
                 self.landed_region.clear();
+                self.landed_region_ends_word = false;
                 self.region_plain = false;
+                // The released text sits between the old terminator and the
+                // caret now: the word before that terminator can no longer
+                // be reopened by a later Backspace. A reopened word being
+                // shortened instead keeps its raw record for the next press.
+                if self.reopen_restored {
+                    let word = self.reopen_word.take().unwrap_or_default();
+                    let remaining = replace_tail(&word, 1, "");
+                    if remaining.is_empty() {
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
+                    }
+                } else {
+                    // Keep the shorter screen word so the next Backspace can
+                    // retrack what remains live (`owg` -> `ow` -> `o`), as
+                    // Flow's tracked screen already does. A typed key drops it.
+                    let remaining = replace_tail(&text, 1, "");
+                    if remaining.is_empty() {
+                        self.reopen_word = None;
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
+                        self.reopen_restored = true;
+                    }
+                    self.reopen_plain = false;
+                    self.reopen_raw_screen = false;
+                    // The released word shrinks as literal screen text; once
+                    // it is gone the next Backspace may reopen the word
+                    // before its terminator from the report (Telex 2 / W
+                    // restored words often never retrack on the way down).
+                    self.reopen_erasing = self.reopen_restored;
+                }
+                self.reopen_literals = 0;
                 self.release_word_mode();
                 self.note_backspace_forwarded();
                 if mode == Mode::Preedit {
                     self.preedit_visible = false;
+                    let committed = encode(self.charset, &text);
                     debug_log::log(&format!("del mode=preedit why=released mode={mode:?}"));
                     return Some(vec![
                         Action::HidePreedit,
-                        Action::Commit(text),
+                        Action::Commit(committed),
                         Action::Forward,
                     ]);
                 }
@@ -2547,8 +2927,82 @@ impl Engine {
             // (86 presses, one deletion) — the report of that app's own text
             // proves the deletion, not the pass-through. A key the engine sends
             // itself does land there.
+            // Deleting a word terminator brings the word before it back live,
+            // the way Flow's tracked region does: the screen already holds
+            // the word, so the next key edits it instead of starting fresh.
+            // Taken only when the press reaches the terminator: a press that
+            // deletes our own composed word, or a literal typed after the
+            // terminator, leaves the record standing.
+            if self.reopen_word.is_some() && self.reopen_literals > 0 {
+                self.reopen_literals -= 1;
+            } else if let Some(word) = self.reopen_word.take() {
+                if self.reopen_restored {
+                    let remaining = replace_tail(&word, 1, "");
+                    if !remaining.is_empty() && self.reopen_inline_word(mode, &remaining) {
+                        return None;
+                    }
+                    if remaining.is_empty() {
+                        self.reopen_restored = false;
+                    } else {
+                        self.reopen_word = Some(remaining);
+                        self.release_word_mode();
+                    }
+                } else if self.reopen_inline_word(mode, &word) {
+                    return None;
+                } else {
+                    // The landed word is raw-restored screen text
+                    // (`uwuw`): keep it and shorten it one character per
+                    // Backspace until a retrackable screen remains.
+                    self.reopen_word = Some(word);
+                    self.reopen_restored = true;
+                    self.release_word_mode();
+                }
+            }
+            // A Backspace over an idle-committed word whose re-entry is
+            // waiting: erase the committed word and show the shortened
+            // composition, so the next key keeps editing it. Without the
+            // protocol delete the plain pass-through below stays.
+            if let Some((raw, committed, reopened)) = self.idle_committed.take() {
+                let need = committed.chars().count() as u32;
+                if mode == Mode::Preedit && self.preedit_reentry_delete_ok(need, reopened) {
+                    self.wrapper.replay_raw(&raw);
+                    if let Some(edit) = self.wrapper.backspace() {
+                        let text = self.preedit_text();
+                        let mut actions = Vec::new();
+                        if need > 0 {
+                            actions.push(Action::DeleteBefore(need));
+                        }
+                        if text.is_empty() {
+                            self.preedit_visible = false;
+                        } else {
+                            self.preedit_visible = true;
+                            let text = self.preedit_display(&text);
+                            let cursor = text.chars().count() as u32;
+                            actions.push(Action::UpdatePreedit { text, cursor });
+                        }
+                        let _ = edit;
+                        self.note_backspace_forwarded();
+                        actions.extend(self.suggest_step_after_erase());
+                        return Some(actions);
+                    }
+                    self.wrapper.reset();
+                    if reopened {
+                        let remaining = replace_tail(&committed, 1, "");
+                        if !remaining.is_empty() {
+                            self.reopen_word = Some(remaining);
+                            self.reopen_restored = true;
+                        }
+                    }
+                } else {
+                    self.idle_committed = Some((raw, committed, reopened));
+                }
+            }
             let forward_repeat =
                 repeating && self.forward_repeat_delete && self.injection_forbidden();
+            if !forward_repeat && self.reopen_erasing && self.reopen_inline_before_terminator(mode)
+            {
+                return None;
+            }
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
             } else {
@@ -2567,28 +3021,38 @@ impl Engine {
                 // A real key event, never `Action::Forward`: that one emits
                 // nothing and the server turns it into the same pass-through
                 // the relay drops (measured: 399 repeats and not one character
-                // deleted). Injection is the transport proven to reach a
-                // reporting client (Flow's `op=inject` deletes in Firefox);
-                // the forwarded event is what reaches one without a report.
-                if self.may_inject() {
-                    return Some(vec![Action::InjectBackspaces(1)]);
-                }
+                // deleted). Always the forwarded key event: an injected
+                // Backspace works on Google Docs but its echo takes ~60 ms,
+                // and the burst buffer holds the next 30 ms repeat until it
+                // arrives, halving the hold's delete rate (measured in the
+                // owner's log: one delete per ~60 ms against ~30 ms in Flow).
                 return Some(vec![Action::ForwardBackspaces(1)]);
             }
             return None;
         };
+        if self.reopen_restored {
+            self.reopen_word = None;
+            self.reopen_restored = false;
+        }
         if !self.wrapper.has_composition() {
             self.release_word_mode();
             // Erasing the whole candidate word drops the shortcode flag.
             self.emoji_word = false;
         }
+        // A Backspace that emptied the composition leaves the caret right
+        // after a committed word: the next tone key repairs that word, as it
+        // already does in Flow.
+        self.note_retone_after_backspace();
         match mode {
             Mode::Preedit => {
-                let text = self.preedit_text();
-                let mut actions = if text.is_empty() {
+                let logical = self.preedit_text();
+                let last = logical.chars().last().or_else(|| self.tail.chars().last());
+                self.note_after_erase(last);
+                let mut actions = if logical.is_empty() {
                     self.preedit_visible = false;
                     vec![Action::HidePreedit]
                 } else {
+                    let text = self.preedit_display(&logical);
                     let cursor = text.chars().count() as u32;
                     vec![Action::UpdatePreedit { text, cursor }]
                 };
@@ -2609,7 +3073,15 @@ impl Engine {
                 // and let the application delete its own character — the one
                 // transport this editor honours — and keep the model in step
                 // through the same bookkeeping the untransportable delete uses.
+                // A rewrite (a mark coming back with «Xoá & hoàn dấu») cannot
+                // be a forwarded delete: it is held until the key is up, when
+                // its injected presses land.
                 if self.key_delete_only() && !forwards_delete(mode) {
+                    if !edit.insert.is_empty() && self.charset == Charset::Unicode {
+                        let actions = self.inline_backspace_rewrite(mode, &edit);
+                        self.deferred_inline_backspace = Some((Instant::now(), actions));
+                        return Some(Vec::new());
+                    }
                     debug_log::log("del mode=forward why=key_delete_only");
                     self.tail = replace_tail(&self.tail, 1, "");
                     self.note_backspace_forwarded();
@@ -2632,47 +3104,17 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     return Some(actions);
                 }
-                let mut actions = if self.charset == Charset::Unicode {
-                    let mut actions = Vec::new();
-                    if edit.delete_chars > 0 {
-                        let insert_len = edit.insert.chars().count();
-                        actions.push(self.delete_action(
-                            mode,
-                            self.delete_count(mode, edit.delete_chars as u32),
-                            insert_len,
-                        ));
-                    }
-                    if !edit.insert.is_empty() {
-                        actions.push(Action::Commit(edit.insert.clone()));
-                        self.tail = replace_tail(&self.tail, edit.delete_chars, &edit.insert);
-                    } else {
-                        self.tail = replace_tail(&self.tail, edit.delete_chars, "");
-                    }
-                    if actions.is_empty() {
-                        // Nothing to delete and nothing to insert: the key is
-                        // swallowed. Silent until a "held Backspace stops"
-                        // report made the difference between this and a
-                        // forwarded key impossible to see.
-                        debug_log::log(&format!(
-                            "del ok=0 why=consumed mode={mode:?} dc={} ins={}",
-                            edit.delete_chars,
-                            edit.insert.chars().count()
-                        ));
-                        actions.push(Action::Consumed);
-                    }
-                    actions
+                let actions = if self.charset == Charset::Unicode {
+                    self.inline_backspace_rewrite(mode, &edit)
                 } else {
-                    self.rewrite(mode)
-                };
-                if !actions.is_empty() && actions != vec![Action::Consumed] {
-                    if let Some(c) = self.tail.chars().last() {
-                        self.note_char(c);
+                    let mut actions = self.rewrite(mode);
+                    if !actions.is_empty() && actions != vec![Action::Consumed] {
+                        let last = self.tail.chars().last();
+                        self.note_after_erase(last);
                     }
-                }
-                // The Backspace changed the in-flight word: the strip follows
-                // it down (list for the shorter word, or hide once nothing
-                // completes it) — the preedit arm's contract, inline flavor.
-                actions.extend(self.suggest_step_after_erase());
+                    actions.extend(self.suggest_step_after_erase());
+                    actions
+                };
                 Some(actions)
             }
         }
@@ -2704,14 +3146,13 @@ impl Engine {
         // A Flow Backspace correction is still waiting for its delay: the
         // editing key ends the word now, so the corrected form is the word
         // to finish, not the pre-correction text on screen.
-        let pending = if mode == Mode::Flow {
-            self.deferred_fix
-                .take()
-                .map(|(_, fix)| fix)
-                .unwrap_or_else(|| self.wrapper.output().to_string())
+        let deferred_fix = if mode == Mode::Flow {
+            self.deferred_fix.take().map(|(_, fix)| fix)
         } else {
-            self.wrapper.output().to_string()
+            None
         };
+        let pending_fix = deferred_fix.is_some();
+        let pending = deferred_fix.unwrap_or_else(|| self.wrapper.output().to_string());
         debug_log::log(&format!(
             "ctx reset preedit={} pending={} commit_preedit={commit_preedit}",
             self.preedit_visible,
@@ -2764,7 +3205,19 @@ impl Engine {
                     // coalesce as a space, without the terminator, so a
                     // pending correction or auto-restore rewrites the screen
                     // instead of appending the word a second time.
-                    self.on_finish_uinput(mode, pending.clone(), keys, valid, valid_prefix, None)
+                    let old_word_chars = if pending_fix {
+                        pending.chars().count()
+                    } else {
+                        encode(self.charset, &pending).chars().count()
+                    };
+                    self.on_finish_uinput(
+                        mode,
+                        pending.clone(),
+                        keys,
+                        (valid, valid_prefix),
+                        None,
+                        old_word_chars,
+                    )
                 } else {
                     let candidate = if self.emoji_word {
                         CandidateEnd::Word
@@ -2799,7 +3252,10 @@ impl Engine {
             Vec::new()
         };
         self.tail.clear();
+        self.reopen_word = None;
+        self.landed_after_finish = None;
         self.landed_region.clear();
+        self.landed_region_ends_word = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
@@ -2813,13 +3269,17 @@ impl Engine {
         self.emoji_word = false;
         self.raw_word_start = 0;
         self.idle_committed = None;
+        self.macro_revert = None;
+        self.deferred_macro_revert = None;
+        self.deferred_inline_backspace = None;
+        self.held_inject_actions.clear();
+        self.held_inject_at = None;
         // The experimental retone belongs to the caret move that just happened:
         // any editing key or reset ends it (an arm that outlived the move let a
         // plain letter through to the application, measured live).
         self.pending_retone = None;
         if self.retone.is_on() {
             self.retone_armed_at = None;
-            self.retone_armed_cursor = None;
             self.retone_armed_click = false;
         }
         self.prev_committed_word = None;
@@ -2844,7 +3304,8 @@ impl Engine {
     pub fn end_word_for_picker(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         if self.preedit_visible {
-            let text = self.preedit_text();
+            let logical = self.preedit_text();
+            let text = self.preedit_display(&logical);
             if !text.is_empty() {
                 actions.push(Action::Commit(text));
             }
@@ -3527,6 +3988,18 @@ impl Engine {
             picks.flush();
             picks.reload_if_changed();
         }
+        let mut held_flushed = false;
+        if !self.held_inject_actions.is_empty() {
+            let overdue = self
+                .held_inject_at
+                .is_some_and(|at| at.elapsed() >= Duration::from_millis(Self::DEFERRED_FIX_MS * 4));
+            if !self.backspace_down || overdue {
+                let held = std::mem::take(&mut self.held_inject_actions);
+                self.held_inject_at = None;
+                actions.extend(held);
+                held_flushed = true;
+            }
+        }
         // Parked commits past their deadline become deliverable here —
         // the main loop woke for exactly this deadline (ms_until_tick).
         for text in self.take_due_commits() {
@@ -3534,9 +4007,11 @@ impl Engine {
             debug_log::log_text(&format!("buf flush=timed text={:?}", text));
             actions.push(Action::Commit(text));
         }
-        if let Some(action) = self.take_due_per_key_commit() {
-            debug_log::log("buf flush=per_key");
-            actions.push(action);
+        if !held_flushed {
+            if let Some(action) = self.take_due_per_key_commit() {
+                debug_log::log("buf flush=per_key");
+                actions.push(action);
+            }
         }
         // The Flow Backspace's correction: by now the user's own
         // Backspace has landed, so injected deletes reach the application —
@@ -3552,7 +4027,26 @@ impl Engine {
                 self.deferred_fix = None;
                 self.fix_from_tone_key = false;
                 debug_log::log("del mode=backspace why=deferred_fix");
-                actions.extend(self.per_key_coalesce(want));
+                actions.extend(self.per_key_coalesce_after_backspace(want));
+            }
+        }
+        if let Some((deadline, revert)) = self.deferred_macro_revert.clone() {
+            let overdue =
+                Instant::now() >= deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
+            if !self.backspace_down || overdue {
+                self.deferred_macro_revert = None;
+                debug_log::log("del mode=backspace why=deferred_revert");
+                actions.extend(self.revert_macro(revert));
+            }
+        }
+        if let Some((deadline, _)) = &self.deferred_inline_backspace {
+            let overdue =
+                Instant::now() >= *deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4);
+            if !self.backspace_down || overdue {
+                if let Some((_, pending)) = self.deferred_inline_backspace.take() {
+                    debug_log::log("del mode=backspace why=deferred_inline");
+                    actions.extend(pending);
+                }
             }
         }
         if self.take_stale_injection(self.echo_stale()) {
@@ -3601,6 +4095,7 @@ impl Engine {
             self.idle_committed = Some((
                 self.wrapper.raw().to_string(),
                 encode(self.charset, &pending),
+                false,
             ));
             self.wrapper.reset();
             self.tail.clear();
@@ -3625,6 +4120,17 @@ impl Engine {
         if self.pending_injected > 0 {
             if let Some(t) = self.last_inject {
                 deadlines.push(stale_ms as u64 - t.elapsed().as_millis().min(stale_ms) as u64);
+            }
+        }
+        if !self.held_inject_actions.is_empty() {
+            if !self.backspace_down {
+                deadlines.push(1);
+            } else if let Some(at) = self.held_inject_at {
+                let wait = Duration::from_millis(Self::DEFERRED_FIX_MS * 4)
+                    .saturating_sub(at.elapsed())
+                    .as_millis()
+                    .max(1) as u64;
+                deadlines.push(wait);
             }
         }
         // The idle-commit deadline: a paused preedit word must wake the loop.
@@ -3676,6 +4182,30 @@ impl Engine {
                         .max(1) as u64,
                 );
             }
+        }
+        if let Some((deadline, _)) = &self.deferred_macro_revert {
+            let ms = if self.backspace_down {
+                // The release wakes the loop; this only covers a release we
+                // never see.
+                (*deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4))
+                    .saturating_duration_since(Instant::now())
+                    .as_millis()
+                    .max(1) as u64
+            } else {
+                1
+            };
+            deadlines.push(ms);
+        }
+        if let Some((deadline, _)) = &self.deferred_inline_backspace {
+            let ms = if self.backspace_down {
+                (*deadline + Duration::from_millis(Self::DEFERRED_FIX_MS * 4))
+                    .saturating_duration_since(Instant::now())
+                    .as_millis()
+                    .max(1) as u64
+            } else {
+                1
+            };
+            deadlines.push(ms);
         }
         deadlines.into_iter().min().map(|ms| ms.max(1))
     }

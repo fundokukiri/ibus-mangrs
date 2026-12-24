@@ -143,6 +143,12 @@ pub fn encode(charset: Charset, text: &str) -> String {
     bamboo_core::encode_charset(charset.to_bamboo(), text).into_owned()
 }
 
+/// Decode screen text from a legacy charset back to Unicode (the form the
+/// wrapper's re-tracker reads).
+pub fn decode(charset: Charset, text: &str) -> String {
+    bamboo_core::decode_charset(charset.to_bamboo(), text).into_owned()
+}
+
 /// What the caller should do with a keystroke.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -294,6 +300,13 @@ enum Backspace {
     Unikey,
 }
 
+/// Raw keys holding a bracket vowel need the live replay path: their case
+/// and the per-key undo/bracket state live in the wrapper around
+/// `process_char`, not in `feed_compose` alone.
+fn has_bracket_key(keys: &str) -> bool {
+    keys.chars().any(|c| matches!(c, '[' | ']' | '{' | '}'))
+}
+
 impl BambooWrapper {
     pub fn new(method: Method, config: Config) -> Self {
         Self {
@@ -419,6 +432,10 @@ impl BambooWrapper {
     /// the word — `rebuild_from_text` cannot, it builds marks without
     /// keystrokes and a following tone key starts a fresh word.
     pub fn replay_raw(&mut self, raw: &str) {
+        if has_bracket_key(raw) {
+            self.replay_live_keys(raw, false);
+            return;
+        }
         self.engine.reset();
         self.raw = raw.to_string();
         self.composing = !raw.is_empty();
@@ -432,6 +449,7 @@ impl BambooWrapper {
         self.deferred_double = false;
         self.deferred_hold = false;
         self.output_override = None;
+        self.screen_raw = false;
         self.last_output.clear();
         let mut output = String::new();
         for r in raw.chars() {
@@ -443,6 +461,46 @@ impl BambooWrapper {
             let _ = self.pending_commit.take();
         }
         self.last_output = output;
+    }
+
+    /// Replay keys holding a bracket vowel through the live key path: the
+    /// bracket's case and the per-key undo/bracket state come from
+    /// `process_char`, and a fresh engine keeps an earlier uppercase bracket
+    /// from turning `{` into lowercase `ơ` on recompose. Direct
+    /// `feed_compose` replay is kept for ordinary words because the fallback
+    /// word contract relies on it.
+    fn replay_live_keys(&mut self, keys: &str, preserve_repeat: bool) -> String {
+        let keep_repeats = self.keep_repeats_raw;
+        let saved_repeat = self.repeat_watch.take();
+        self.keep_repeats_raw = false;
+        self.engine = Engine::with_config(self.method.to_bamboo(), self.config);
+        self.raw.clear();
+        self.raw_superseded.clear();
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.output_override = None;
+        self.undo_in_word = false;
+        self.undo_from_repeat = false;
+        self.literal_tail = false;
+        self.undid_mark = false;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.reverted_live = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.screen_raw = false;
+        self.composing = false;
+        self.pending_commit = None;
+        self.last_output.clear();
+        for r in keys.chars() {
+            let _ = self.process_char(r);
+            let _ = self.pending_commit.take();
+        }
+        self.keep_repeats_raw = keep_repeats;
+        if preserve_repeat {
+            self.repeat_watch = saved_repeat;
+        }
+        self.output()
     }
 
     /// `abbreviations` config: keep the đ in reverted non-syllable
@@ -636,6 +694,15 @@ impl BambooWrapper {
             if self.engine.just_committed() {
                 return self.resync_after_commit(c, prev);
             }
+            // Bamboo dropped the composition on this key (a bracket that
+            // breaks the word under the bracket option): there is no engine
+            // state left to extend, so the caller's empty-output word break
+            // closes the word instead of a kept override outliving it.
+            if self.engine.output_str().is_empty() {
+                // The kept word stands and this key becomes the word break;
+                // the empty-output branch below keeps the override's text.
+                return String::new();
+            }
             let kept = format!("{}{}", self.output(), c);
             self.output_override = Some(kept.clone());
             return kept;
@@ -787,6 +854,34 @@ impl BambooWrapper {
                 self.method,
                 Method::Vni | Method::TelexVni | Method::TelexVniViqr
             )
+    }
+
+    /// Finish the open word without a terminator key: a shorthand that fired
+    /// on its last key. Returns what the terminator branch of `process_char`
+    /// returns and clears the composition the same way.
+    pub fn finish_word(&mut self) -> (String, WordKeys, bool, bool) {
+        let word = self.output();
+        let valid = self.is_valid();
+        let valid_prefix = self.is_valid_prefix();
+        let restore = self.restore_raw();
+        let keys = WordKeys {
+            raw: std::mem::take(&mut self.raw),
+            restore,
+        };
+        self.raw_superseded.clear();
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.composing = false;
+        self.engine.reset();
+        self.last_output.clear();
+        self.output_override = None;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.hold_at_word_end = self.hold_is_live();
+        self.repeat_watch = None;
+        (word, keys, valid, valid_prefix)
     }
 
     /// Feed one character. The returned `Edit` describes how to rewrite the
@@ -941,6 +1036,68 @@ impl BambooWrapper {
         // Backspace.
         let prev_was_word = !self.last_output.is_empty() && self.engine.is_valid_word();
         let mut new_output = self.feed_compose(c, true);
+        // bamboo-core breaks the word with an empty output when the key
+        // cannot belong to it: a bracket under "not at word start" after a
+        // word it cannot attach to, a closing bracket after a raw-reverted
+        // word, a mark key at a word start. The word before the key is over
+        // and the key is the application's literal, exactly like a
+        // terminator: a bare key at a word start is forwarded as is; a longer
+        // word closes through Finish so its commit/terminator path lands it
+        // and the next word starts clean. Leaving the old word state alive
+        // made the next key's delta delete the screen tail (`aior{x` came out
+        // `x` in Preedit and Surrounding).
+        if new_output.is_empty() && !self.raw.is_empty() {
+            let single = self.raw.chars().count() == 1;
+            self.raw.pop();
+            self.raw_superseded.pop();
+            let restore = self.restore_raw();
+            // A kept composition or an abbreviation fix lives in the
+            // override, not in the engine (bamboo reverted it to raw keys
+            // and the guard put the shaped word back), so the replay below
+            // cannot rebuild it: `ddm` shows `đm` and the bracket break must
+            // keep that text like a space does.
+            let shown_word = self.output_override.clone();
+            let keys_raw = std::mem::take(&mut self.raw);
+            self.output_override = None;
+            self.engine.reset();
+            if !single {
+                for r in keys_raw.chars() {
+                    let fed = self.ms_fed_char(r);
+                    let _ = self.engine.process_key_edit(fed, Mode::Vietnamese);
+                }
+            }
+            let word = shown_word.unwrap_or_else(|| self.output());
+            let valid = self.is_valid();
+            let valid_prefix = self.is_valid_prefix();
+            self.raw_superseded.clear();
+            self.tone_run = 0;
+            self.tone_run_start = 0;
+            self.composing = false;
+            self.engine.reset();
+            self.last_output.clear();
+            self.output_override = None;
+            self.abbrev_fixed = false;
+            self.kept_composition = false;
+            self.deferred_double = false;
+            self.deferred_hold = false;
+            self.undo_in_word = false;
+            self.literal_tail = false;
+            self.undid_mark = false;
+            self.hold_at_word_end = self.hold_is_live();
+            self.repeat_watch = None;
+            if single {
+                return Outcome::PassThrough;
+            }
+            return Outcome::Finish {
+                word,
+                keys: WordKeys {
+                    raw: keys_raw,
+                    restore,
+                },
+                valid,
+                valid_prefix,
+            };
+        }
         // True when the text below came from a replay of the raw keys rather
         // than from this keystroke: the undo diff then only sees the whole
         // word revert, never a mark removal.
@@ -1040,8 +1197,7 @@ impl BambooWrapper {
                     insert: c.to_string(),
                 };
             }
-        } else if !self.abbrev_fixed
-            && !self.kept_composition
+        } else if !self.kept_composition
             // A detected autorepeat's trail override IS the screen (the
             // hold streams raw letters); dropping it here would flip the
             // display back to bamboo's composed form mid-hold. trail_live
@@ -1049,7 +1205,16 @@ impl BambooWrapper {
             // never re-derives the detector and must still clear.
             && !(self.keep_repeats_raw && self.trail_live)
         {
-            self.output_override = None;
+            // An abbreviation's override is refreshed on every key that
+            // still matches its raw keys; when bamboo outputs something else
+            // (a shifted MS key feeds its capital, so the raw keys no longer
+            // match) the old override is stale and hid the new output from
+            // Preedit while the inline modes applied its edit (`dd{@` gave
+            // `đ{` in Preedit, `dd{Â` inline).
+            if self.output_override.as_deref() != Some(new_output.as_str()) {
+                self.output_override = None;
+                self.abbrev_fixed = false;
+            }
         }
         // Mark removed while the same base letter comes back unmarked = the
         // user undid a mark (`tô` + 'o' → `too`). Same for the đ: `dd` forms
@@ -1170,6 +1335,19 @@ impl BambooWrapper {
             && new_output == self.raw
             && !raw_prev.is_empty()
             && self.last_output != raw_prev;
+        // Typing the same bracket key again undoes the vowel it typed:
+        // bamboo returns the literal key in place of the vowel (`ơ` -> `[`).
+        // Treat it like the doubled mark key's escape: the rest of the word
+        // stays literal and the auto-restore must not give both keys back.
+        if matches!(c, '[' | ']' | '{' | '}')
+            && edit.delete_chars == 1
+            && edit.insert == c.to_string()
+            && self.raw.chars().rev().nth(1) == Some(c)
+        {
+            self.undo_in_word = true;
+            self.undo_from_repeat = true;
+            self.literal_tail = true;
+        }
         if edit.is_empty() {
             // The key is forwarded: the application appends the raw
             // character. Bamboo's own output can lag the raw keys (an undone
@@ -1340,6 +1518,19 @@ impl BambooWrapper {
             && matches!(&self.repeat_watch, Some(w) if w.latched)
             && self.output() == self.raw;
         self.raw.pop();
+        let keys = self.raw.clone();
+        if has_bracket_key(&keys) {
+            let mut new = self.replay_live_keys(&keys, true);
+            if raw_trail {
+                new = self.raw.clone();
+                self.output_override = Some(new.clone());
+            }
+            self.last_output = new;
+            if self.raw.is_empty() {
+                self.composing = false;
+            }
+            return;
+        }
         self.engine.reset();
         // The recomposition re-derives every guard from scratch — except the
         // hold detector: the finger may still be down, and a second Backspace
@@ -1417,7 +1608,10 @@ impl BambooWrapper {
     /// the text instead — the tone state dies with the deleted character
     /// either way.
     fn backspace_whole_char(&mut self, old: &str) -> Backspace {
-        let target: String = old.chars().take(old.chars().count() - 1).collect();
+        let target: String = old
+            .chars()
+            .take(old.chars().count().saturating_sub(1))
+            .collect();
         let original = self.raw.clone();
         let mut matched = false;
         for _ in 0..original.chars().count() {
@@ -1703,6 +1897,11 @@ impl BambooWrapper {
     /// them: a Backspace inside a word the restore gave back deletes one key
     /// and the rest recomposes. The caller owns the screen state.
     pub fn reload_raw(&mut self, keys: &str) {
+        if has_bracket_key(keys) {
+            self.replay_live_keys(keys, true);
+            self.last_output = self.output();
+            return;
+        }
         self.raw.clear();
         self.raw_superseded.clear();
         self.engine.reset();
@@ -2117,6 +2316,11 @@ fn is_vowel_letter(c: char) -> bool {
     )
 }
 
+/// The same for a letter that may carry a tone (`ắ`, `ự`, `ở`).
+pub(crate) fn is_vowel(c: char) -> bool {
+    is_vowel_letter(strip_tone_char(c))
+}
+
 /// The method's tone-key characters. Horn/breve/circumflex keys (`w`, `6`,
 /// `ow`...) are not tone keys — a tone skip must keep the vowel shape.
 pub(crate) fn tone_keys(method: Method) -> &'static [char] {
@@ -2301,46 +2505,28 @@ mod tests {
     }
 
     #[test]
-    fn overflow_boundary_hands_the_word_over_and_appends() {
-        // bamboo-core 0.6.0 (#41): past the 32-slot transformation limit the
-        // engine commits the word and re-creates the current key on an empty
-        // composition. The wrapper must hand the committed word over and
-        // keep every later delta appending the fresh word — a delete here
-        // erases committed text on screen (the "xóa trắng").
+    fn a_long_word_stays_in_one_composition() {
+        // bamboo-core's transformation stack is dynamic: 40 plain keys no
+        // longer split at the old 32-slot boundary, so no committed word is
+        // handed over mid-word and the whole run finishes as one word.
         let mut w = wrapper(Method::Telex);
-        let mut committed = String::new();
         let mut last_edit = None;
         for i in 0..40 {
             match w.process_char('b') {
                 Outcome::Edit(e) => {
-                    if !committed.is_empty() {
-                        assert_eq!(e.delete_chars, 0, "key {i} deletes committed text");
-                    }
                     last_edit = Some(e);
                 }
                 Outcome::PassThrough => {}
                 Outcome::Finish { .. } => panic!("letters do not end words"),
             }
-            if let Some(word) = w.take_pending_commit() {
-                assert!(committed.is_empty(), "one boundary word per composition");
-                committed = word;
-            }
+            assert!(w.take_pending_commit().is_none(), "no boundary at key {i}");
         }
-        assert!(
-            !committed.is_empty(),
-            "40 plain keys must cross the 32-slot boundary"
-        );
-        // Nothing was lost: the committed word plus the fresh composition
-        // cover every key typed.
-        assert_eq!(committed.chars().count() + w.output().chars().count(), 40);
+        assert_eq!(w.output().chars().count(), 40);
         let e = last_edit.expect("the last key produced an edit");
-        assert_eq!(e.delete_chars, 0);
+        assert!(e.delete_chars <= 1);
         assert_eq!(e.insert, "b");
-        // The word ends normally at the space, and the next word still
-        // composes — no boundary state poisons it.
-        let len = w.output().chars().count();
         match w.process_char(' ') {
-            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(len)),
+            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(40)),
             o => panic!("the space must finish the word: {o:?}"),
         }
         for c in "vieejt".chars() {

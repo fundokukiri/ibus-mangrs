@@ -333,13 +333,13 @@ fn a_strip_pick_survives_a_legacy_charset() {
     );
     e.set_client(Some("gtk4-im:test".into()));
     e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
-    for c in "vies".chars() {
+    for c in "chaof".chars() {
         e.process_char(c);
     }
     // The strip is open on the in-flight word; its screen text is longer
-    // than the Unicode word ("vi'e" vs "víe").
-    assert_eq!(e.tail(), "vi'e");
-    assert_eq!(e.wrapper.output(), "víe");
+    // than the Unicode word ("cha`o" vs "chào").
+    assert_eq!(e.tail(), "cha`o");
+    assert_eq!(e.wrapper.output(), "chào");
     let actions = e.accept_candidate(0);
     assert!(
         !actions.is_empty(),
@@ -559,10 +559,12 @@ fn a_macro_expansion_is_encoded_like_every_word_end() {
         );
         e.macros
             .set_entries([("dcx".to_string(), "được".to_string())].into_iter());
+        // The shorthand lands on its last key now, not at the space.
+        let mut actions = Vec::new();
         for c in "dcx".chars() {
-            let _ = e.process_char(c);
+            actions.extend(e.process_char(c));
         }
-        let actions = e.process_char(' ');
+        actions.extend(e.process_char(' '));
         let want = crate::bamboo_wrapper::encode(charset.into(), "được");
         assert!(
             actions.contains(&Action::Commit(want)),

@@ -59,3 +59,34 @@ fn the_em_dash_row_rewrites_in_every_mode() {
         assert_eq!(typed(mode, true, "a-\u{8}-"), "a-", "{mode:?}");
     }
 }
+
+/// Flow must agree after Backspacing an em-dash rewrite: Telex 2 / Telex W,
+/// `w--0` Backspace Backspace `w` is `uw` in the inline modes, not `ưư` in
+/// Flow.
+#[test]
+fn flow_matches_after_backspacing_an_em_dash_rewrite() {
+    for mode in MODES {
+        for method in [Method::Telex2, Method::TelexW] {
+            let cfg = Config {
+                method: method_config(method),
+                mode: mode.into(),
+                em_dash: true,
+                ..Config::default()
+            };
+            let mut app = new_app_method(
+                method,
+                mode,
+                Client::Direct,
+                cfg.backspace_tone,
+                !cfg.backspace_tone_follow_style,
+            );
+            app.e.apply_config(&cfg);
+            for ch in "w--0\u{8}\u{8}w".chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "uw", "{method:?} in {mode:?}");
+        }
+    }
+}

@@ -159,6 +159,18 @@ struct App {
     swallowed: u32,
 }
 
+thread_local! {
+    /// X.com/Chrome on the Wayland relay leaves the caret at the character
+    /// before the delete start after a negative-offset delete crosses it.
+    static RELAY_OFFSET_CARET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The relay forwards a Right press on a different channel than the
+    /// protocol delete and commit, so the delete can arrive before the move.
+    static RELAY_RIGHT_RACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Injected Backspaces sent while the physical Backspace is still down
+    /// are dropped by the relay (measured as ins ok=0 why=echo_stale).
+    static RELAY_BACKSPACE_INJECT_DROP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Whether the stand-in keeps the action lists for the trace probe.
 static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -288,9 +300,17 @@ impl App {
         let inject = self.e.uinput_available() && self.e.may_inject();
         let mut since_commit = 0u32;
         let mut injected = 0u32;
+        let race = RELAY_RIGHT_RACE.with(|flag| flag.get());
+        let drop_inject_on_backspace = RELAY_BACKSPACE_INJECT_DROP.with(|flag| flag.get())
+            && actions.iter().any(|a| matches!(a, Action::Forward));
+        let mut deferred_right = 0usize;
         for a in actions {
             match a {
                 Action::Commit(text) => {
+                    if deferred_right > 0 {
+                        self.cursor = (self.cursor + deferred_right).min(self.buf.len());
+                        deferred_right = 0;
+                    }
                     if since_commit > 0 {
                         // Held until the Backspaces before it have echoed.
                         self.e.defer_commit(since_commit, text.clone());
@@ -300,14 +320,18 @@ impl App {
                     }
                 }
                 Action::CommitNow(text) => self.insert(text),
-                Action::DeleteBefore(n) if inject => {
+                Action::DeleteBefore(n) if inject && !self.e.x11_delete_without_report_ok() => {
                     self.backspaces(*n);
                     injected += *n;
                     since_commit += *n;
                 }
                 Action::DeleteBefore(n) => {
                     if !self.swallow && self.e.protocol_delete_ok() {
-                        self.backspaces(*n);
+                        if race && *n as usize > self.cursor {
+                            self.dropped += *n;
+                        } else {
+                            self.backspaces(*n);
+                        }
                     } else {
                         self.dropped += *n;
                         self.swallowed += 1;
@@ -325,11 +349,15 @@ impl App {
                     if !self.swallow && self.e.surrounding_data_ok() {
                         let start = (self.cursor as i64 + *offset as i64).max(0) as usize;
                         let end = (start + *n as usize).min(self.buf.len());
+                        let crossed = self.cursor >= start && self.cursor < end;
                         self.buf.drain(start..end);
                         if self.cursor > end {
                             self.cursor -= *n as usize;
                         } else {
                             self.cursor = self.cursor.min(start);
+                        }
+                        if RELAY_OFFSET_CARET.with(|flag| flag.get()) && *offset < 0 && crossed {
+                            self.cursor = start.saturating_sub(1);
                         }
                     } else {
                         self.dropped += *n;
@@ -348,13 +376,20 @@ impl App {
                     since_commit = 0;
                 }
                 Action::InjectBackspaces(n) | Action::InjectMarkerBackspaces(n) => {
-                    self.backspaces(*n);
-                    injected += *n;
+                    if !drop_inject_on_backspace {
+                        self.backspaces(*n);
+                        injected += *n;
+                    }
                 }
                 Action::ForwardBackspaces(n) => self.backspaces(*n),
                 Action::ForwardRight(n) => {
-                    self.cursor = (self.cursor + *n as usize).min(self.buf.len())
+                    if race {
+                        deferred_right += *n as usize;
+                    } else {
+                        self.cursor = (self.cursor + *n as usize).min(self.buf.len());
+                    }
                 }
+                Action::ForwardLeft(n) => self.cursor = self.cursor.saturating_sub(*n as usize),
                 Action::UpdatePreedit { text, .. } => self.preedit = text.clone(),
                 Action::HidePreedit => self.preedit.clear(),
                 Action::Forward
@@ -363,6 +398,9 @@ impl App {
                 | Action::UpdateCandidates { .. }
                 | Action::HideCandidates => {}
             }
+        }
+        if deferred_right > 0 {
+            self.cursor = (self.cursor + deferred_right).min(self.buf.len());
         }
         // The server accounts the batch, then every injected Backspace comes
         // back as an echo the engine forwards.
@@ -408,6 +446,9 @@ impl App {
             }
             for (at, _) in self.e.timed_commits.iter_mut() {
                 *at = Instant::now() - Duration::from_millis(1);
+                pending = true;
+            }
+            if self.e.has_held_inject() {
                 pending = true;
             }
             if !pending {
@@ -505,7 +546,7 @@ impl App {
                     }
                     _ => {}
                 }
-                if matches!(key, Key::Left | Key::Right | Key::Home | Key::Delete) {
+                if matches!(key, Key::Left | Key::Right | Key::Home) {
                     self.e.note_caret_move();
                 }
             }
@@ -1599,6 +1640,47 @@ fn audit_legacy_charset_replays_the_unicode_screen() {
     }
 }
 
+/// A legacy charset re-encodes the text sent to the application and nothing
+/// else: a literal bracket before the word stays on screen. The legacy
+/// rewrite erased the whole tracked tail and committed only the encoded
+/// word, so `[aa ` gave `© ` under TCVN3 in Surrounding and Forward
+/// Backspace against `[© ` in Preedit and Flow.
+#[test]
+fn a_legacy_charset_keeps_a_literal_bracket_before_the_word() {
+    use crate::config::{BracketConfig, CharsetConfig};
+    for mode in MODES {
+        for (script, want) in [
+            ("[aa ", "[© "),
+            ("[ab ", "[ab "),
+            ("a [aa ", "a [© "),
+            ("[aa. ", "[©. "),
+            ("{aa ", "{© "),
+            ("[aa\u{8} ", "[ "),
+        ] {
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                bracket: BracketConfig::NonStart,
+                charset: CharsetConfig::Tcvn3,
+                ..Config::default()
+            });
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}
+
 /// Typing carries on after the mid-word restore to the raw keys. The modes
 /// that commit every key must not write a character twice: `tired` came out
 /// `tiired` because the key after the restore still counted its delete from
@@ -1752,21 +1834,47 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
     }
 }
 
+mod app_rule_tuning;
 mod auto_capitalize;
+mod backspace_held_char;
 mod backspace_models;
+mod bracket_backspace_recompose;
+mod bracket_keys;
 mod cancelled_mark_literal_tail;
+mod charset_flow_tone_removal;
+mod charset_flow_word_end;
 mod double_space;
 mod doubled_tone_key_raw;
 mod em_dash;
+mod em_dash_vni_french;
+mod emoji_close_inline;
 mod english_word_end;
 mod extended_finals;
 mod flow_atomic_first_word;
+mod flow_backspace_legacy_model;
+mod flow_backspace_legacy_retrack;
 mod flow_key_right_after_backspace;
 mod flow_loses_text_when_keys_arrive_close;
+mod flow_raw_takeback;
 mod flow_reset_pending;
+mod flow_unikey_shape_backspace;
 mod held_keys;
 mod keep_repeats_flow;
+mod kept_word_bracket_break;
+mod legacy_midword_restore;
 mod mark_key_repeated_apart_from_its_twin;
+mod ms_layout_abbrev_override;
 mod ms_layout_digit_types_a_letter;
+mod pair_rewrite_after_caret_key;
+mod preedit_backspace_shown_keys;
+mod preedit_legacy_charset_display;
+mod reopen_word_after_backspace;
 mod restored_word_word_end;
+mod retone_after_edit_key;
+mod retone_at_word_start;
+mod retone_flow_backspace;
+mod retone_keep_position;
+mod retone_relay_inside_word;
+mod viqr_backspace_duplicate;
 mod whole_char_backspace;
+mod x11_no_surrounding_report;

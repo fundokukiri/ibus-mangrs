@@ -51,6 +51,24 @@ fn picker_rows(visible_len: usize) -> usize {
     visible_len + 1
 }
 
+/// The one-line extension-state notice shown at the caret.
+pub(super) fn extension_notice_line(status: crate::focus_extension::Status, en: bool) -> String {
+    use crate::focus_extension::Status;
+    let line = match (status, en) {
+        (Status::Missing, false) => "Chưa cài extension MăngRS Focus",
+        (Status::Stale, false) => "Extension MăngRS Focus cần cập nhật",
+        (Status::Disabled, false) => "Extension MăngRS Focus đang tắt",
+        (Status::NeedsLogout, false) => "Extension MăngRS Focus cần đăng xuất",
+        (Status::Missing, true) => "MăngRS Focus extension not installed",
+        (Status::Stale, true) => "MăngRS Focus extension outdated",
+        (Status::Disabled, true) => "MăngRS Focus extension is off",
+        (Status::NeedsLogout, true) => "MăngRS Focus extension needs logout",
+        (Status::Running, false) => "Extension MăngRS Focus đang chạy",
+        (Status::Running, true) => "MăngRS Focus extension is running",
+    };
+    line.to_string()
+}
+
 /// The mode a picker row resolves to right now: the rule/app mode, else the
 /// global mode.
 fn picker_current(config: &Config, target: &str) -> ModeConfig {
@@ -86,6 +104,9 @@ pub(super) struct PickerState {
     /// app to write it against — the menu sets the global mode instead
     /// (areca's ` key does the same on a desktop it cannot name).
     global: bool,
+    /// A short extension-state notice instead of the mode list: any key or
+    /// click dismisses it.
+    notice: Option<crate::focus_extension::Status>,
 }
 
 impl PickerState {
@@ -94,16 +115,32 @@ impl PickerState {
             target,
             cursor,
             global: false,
+            notice: None,
         }
     }
 
     /// The state with no app to name — see the field docs.
+    #[cfg(test)]
     pub(super) fn global(cursor: usize) -> Self {
         Self {
             target: String::new(),
             cursor,
             global: true,
+            notice: None,
         }
+    }
+
+    pub(super) fn notice(state: crate::focus_extension::Status) -> Self {
+        Self {
+            target: String::new(),
+            cursor: 0,
+            global: false,
+            notice: Some(state),
+        }
+    }
+
+    pub(super) fn notice_state(&self) -> Option<crate::focus_extension::Status> {
+        self.notice
     }
 
     pub(super) fn is_global(&self) -> bool {
@@ -125,22 +162,6 @@ impl PickerState {
             _ => PickerKey::Ignore,
         }
     }
-}
-
-/// Where the focus extension's own file is, when it is installed at all:
-/// GIO's extension directories, the system one included. Only the settings
-/// window reads it — the engine no longer needs to know, the menu answers the
-/// missing extension by picking the global mode.
-#[cfg(feature = "gui")]
-pub(crate) fn focus_extension_path() -> Option<std::path::PathBuf> {
-    const REL: &str = "gnome-shell/extensions/mangrs-focus@fundokukiri/extension.js";
-    dirs::data_dir()
-        .map(|dir| dir.join(REL))
-        .filter(|path| path.exists())
-        .or_else(|| {
-            let system = std::path::Path::new("/usr/share").join(REL);
-            system.exists().then_some(system)
-        })
 }
 
 /// The rule target for the focused context, read at press time: the
@@ -173,17 +194,10 @@ fn rule_target(engine: &Engine) -> Option<String> {
 pub(super) const PICKER_EXT_TIMEOUT_MS: i32 = 800;
 
 impl EngineHandler {
-    /// Open the picker for the focused application. The target is the same
-    /// string the rules will match against: the focus extension/xprop name
-    /// (`wayland:<class>`, prefix stripped here) or the client's prgname.
-    pub(super) fn open_app_rule_picker(&mut self, out: &mut Vec<Message>) {
-        // Second press of the hotkey while the menu is up closes it — the
-        // combo is a toggle, like bamboo's.
-        if self.picker.take().is_some() {
-            out.push(signal("HideLookupTable"));
-            out.push(signal("HideAuxiliaryText"));
-            return;
-        }
+    /// Resolve the focused app target for a hotkey action, retrying the
+    /// focus extension with the longer hotkey timeout when the focus path
+    /// did not get an answer.
+    fn resolve_hotkey_target(&mut self) -> (Option<String>, bool) {
         let (mut target, mut extension_answered) = {
             let engine = lock_engine(&self.engine);
             (rule_target(&engine), engine.extension_answered())
@@ -216,23 +230,50 @@ impl EngineHandler {
                 debug_log::log("ext ok=0 why=timeout");
             }
         }
-        // Nothing names this app and there is no extension to ask. The menu
-        // still opens, on the global mode: a rule written against an app nobody
-        // can name would land on the wrong one.
-        if target.is_none() && !extension_answered {
-            debug_log::log("ext picker=hotkey why=no_extension scope=global");
-            {
-                let mut engine = lock_engine(&self.engine);
-                let actions = engine.end_word_for_picker();
-                emit(&mut engine, &self.injection, &actions, out);
-            }
-            let config = Config::load();
-            let cursor = ModeConfig::ALL
-                .iter()
-                .position(|mode| *mode == config.mode)
-                .unwrap_or(0);
-            self.picker = Some(PickerState::global(cursor));
-            self.emit_picker_table(out);
+        (target, extension_answered)
+    }
+
+    /// Open the tuning window for the focused application. A missing or
+    /// switched-off focus extension gets a notice at the caret instead.
+    pub(super) fn open_app_tuning(&mut self, out: &mut Vec<Message>) {
+        self.close_picker(out);
+        let (target, extension_answered) = self.resolve_hotkey_target();
+        let status = crate::focus_extension::state_after_answer(extension_answered);
+        if status != crate::focus_extension::Status::Running {
+            debug_log::log(&format!("ext hotkey=tuning notice={status:?}"));
+            self.show_extension_notice(status, out);
+            return;
+        }
+        let target = target
+            .filter(|target| !target.is_empty())
+            .unwrap_or_else(|| {
+                debug_log::log("ext hotkey=tuning target=none rule=none");
+                crate::config::UNNAMED_PATTERN.to_string()
+            });
+        {
+            let mut engine = lock_engine(&self.engine);
+            let actions = engine.end_word_for_picker();
+            emit(&mut engine, &self.injection, &actions, out);
+        }
+        self.open_tuning_for_target(Some(&target));
+    }
+
+    /// Open the picker for the focused application. The target is the same
+    /// string the rules will match against: the focus extension/xprop name
+    /// (`wayland:<class>`, prefix stripped here) or the client's prgname.
+    pub(super) fn open_app_rule_picker(&mut self, out: &mut Vec<Message>) {
+        // Second press of the hotkey while the menu is up closes it — the
+        // combo is a toggle, like bamboo's.
+        if self.picker.take().is_some() {
+            out.push(signal("HideLookupTable"));
+            out.push(signal("HideAuxiliaryText"));
+            return;
+        }
+        let (target, extension_answered) = self.resolve_hotkey_target();
+        let status = crate::focus_extension::state_after_answer(extension_answered);
+        if status != crate::focus_extension::Status::Running {
+            debug_log::log(&format!("ext picker=hotkey notice={status:?}"));
+            self.show_extension_notice(status, out);
             return;
         }
         // An app that names nothing (a terminal window under Wayland, any
@@ -265,6 +306,17 @@ impl EngineHandler {
         self.emit_picker_table(out);
     }
 
+    /// Show a two-line notice at the caret explaining why the extension is
+    /// not usable; any key or click dismisses it.
+    pub(super) fn show_extension_notice(
+        &mut self,
+        status: crate::focus_extension::Status,
+        out: &mut Vec<Message>,
+    ) {
+        self.picker = Some(PickerState::notice(status));
+        self.emit_picker_table(out);
+    }
+
     /// Push the lookup table plus the auxiliary line naming the app and the
     /// mode it currently rides on.
     fn emit_picker_table(&self, out: &mut Vec<Message>) {
@@ -272,6 +324,17 @@ impl EngineHandler {
             return;
         };
         let config = Config::load();
+        let en = config.language == "en";
+        if let Some(notice) = state.notice_state() {
+            // Show it in the unnumbered title (auxiliary) line, with no
+            // candidate row below it.
+            out.push(signal("HideLookupTable"));
+            out.push(signal("UpdateAuxiliaryText").append2(
+                crate::ibus_text::plain_text(&extension_notice_line(notice, en)),
+                true,
+            ));
+            return;
+        }
         let current = if state.is_global() {
             config.mode
         } else {
@@ -323,6 +386,14 @@ impl EngineHandler {
         if state & keymap::RELEASE_MASK != 0 {
             return true;
         }
+        if self
+            .picker
+            .as_ref()
+            .is_some_and(|p| p.notice_state().is_some())
+        {
+            self.close_picker(out);
+            return true;
+        }
         let action = match self.picker.as_ref() {
             Some(p) => p.on_key(keyval),
             None => return false,
@@ -368,6 +439,14 @@ impl EngineHandler {
     /// Write the chosen mode into the rule the app currently rides on and
     /// apply it at once.
     pub(super) fn apply_picker_entry(&mut self, index: usize, out: &mut Vec<Message>) {
+        if self
+            .picker
+            .as_ref()
+            .is_some_and(|p| p.notice_state().is_some())
+        {
+            self.close_picker(out);
+            return;
+        }
         let Some(state) = self.picker.take() else {
             return;
         };
@@ -420,29 +499,37 @@ impl EngineHandler {
     /// consumes (it is single-instance, so a second launch would lose its
     /// arguments); the global scope just asks for the tuning page.
     fn open_tuning_window(&self, state: &PickerState) {
-        let global = state.is_global();
-        if !global && crate::config::request_app_tuning(&state.target).is_err() {
-            debug_log::log("ext picker ok=0 why=tuning_request");
+        self.open_tuning_for_target((!state.is_global()).then_some(state.target.as_str()));
+    }
+
+    fn open_tuning_for_target(&self, target: Option<&str>) {
+        if let Some(target) = target {
+            if crate::config::request_app_tuning(target).is_err() {
+                debug_log::log("ext picker ok=0 why=tuning_request");
+            }
         }
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
         let mut cmd = std::process::Command::new(exe);
         cmd.arg("-gui");
-        if global {
-            // No rule to name, and no per-app dialog to show: the whole table
-            // is the only global editor, so this one opens the window.
-            cmd.arg("--page=tune");
-        } else {
-            // Show the popup and nothing else — the settings window stays shut.
-            cmd.arg("--tuning-window");
+        match target {
+            Some(_) => {
+                // Show the popup and nothing else — the settings window stays shut.
+                cmd.arg("--tuning-window");
+            }
+            None => {
+                // No rule to name, and no per-app dialog to show: the whole table
+                // is the only global editor, so this one opens the window.
+                cmd.arg("--page=tune");
+            }
         }
         if cmd.spawn().is_err() {
             debug_log::log("ext picker ok=0 why=gui_spawn");
         }
         debug_log::log(&format!(
             "ext picker verbose=tuning scope={}",
-            if global { "global" } else { "app" }
+            if target.is_some() { "app" } else { "global" }
         ));
     }
 

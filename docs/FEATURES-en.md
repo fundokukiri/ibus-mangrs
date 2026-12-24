@@ -50,7 +50,7 @@ old config file that still carries the visible_modes key loads normally and the 
 + VIQR, VNI (tie6ng1), VNI (French keyboard), VIQR and the Microsoft layout (ti3ng8 → tiếng).
 
 **11 output charsets:** Unicode (default), VNI, VIQR, TCVN3, VISCII, VPS, CP1258, BKHCM, Vietware
-X, Vietware Full, NFD. Only text sent to the app is encoded; legacy encodings change the character
+X, Vietware Full, NFD. Only text sent to the app is encoded, preedit included; legacy encodings change the character
 count, so the whole word is rewritten with the right number of deletes.
 
 ### Typing options
@@ -81,10 +81,7 @@ included**, for further editing; the next Backspace drops the tone per the dropd
 
 ### Fix the mark of a typed word (trial)
 
-Turn it on on the *Experimental* page. Put the caret in or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark in place (chao + f gives chào). One
-row, five choices: *Off*, *Word end, in place* (the default), *Inside too, in place*, *Word end,
-line end*, *Inside, line end*: "in place" keeps the caret where you typed, "line end" moves it past
-the repaired word. The rule is the typing rule itself: pressing the mark the word already has
+Turn it on on the *Experimental* page. Put the caret inside or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark (chao + f gives chào). The caret must not stand at the word's start (`|chao`). One row, four choices: *Off*, *Word end* (default, the caret ends at the word's end), *Line end* (the caret walks to the end of the line), and *Keep position* (the caret stays where you typed inside the word). The rule is the typing rule itself: pressing the mark the word already has
 **drops the mark and keeps the letter** (chào + f gives chaof), a different tone key changes the
 mark (chào + s gives cháo), and a mark comes off without a letter with the remove-mark key: z for Telex, 0 for VNI/VIQR (chào + z gives chao). Only the mark changes, never the letters, and only when the app sends the text around the caret.
 
@@ -137,11 +134,12 @@ Chrome and Firefox on GNOME Wayland reach IBus only as an unnamed relay: matchin
 
 ### Shortcuts
 
-All four built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, emoji
-picker) ship unassigned. Set them on the _Shortcuts_ page. Beyond them, **13 functions** are
-assignable: input method switching, charset cycling, opening the settings window on a chosen page,
-and the text switches (--, double space, auto-capitalize, ...). Super+Space is GNOME's input-source
-switcher, not a MăngRS shortcut.
+Built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, focused app's
+tuning window, emoji picker) are set on the _Shortcuts_ page; the per-app tuning slot ships
+unassigned. When the MăngRS Focus extension is missing or off, the two per-app shortcuts show a
+small caret notice naming its state instead of opening the menu. Beyond them, **13 functions** are assignable: input method switching, charset cycling,
+opening the settings window on a chosen page, and the text switches (--, double space,
+auto-capitalize, ...). Super+Space is GNOME's input-source switcher, not a MăngRS shortcut.
 
 ### Panel menu and settings window
 

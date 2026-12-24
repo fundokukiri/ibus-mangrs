@@ -279,6 +279,55 @@ fn the_atomic_switch_off_keeps_todays_flow_action_lists() {
 }
 
 #[test]
+fn the_atomic_route_serves_an_x11_client_without_reports() {
+    // Sublime Text X11 (caps surrounding, no report) with the X11 opt-in:
+    // the server keeps DeleteBefore on the protocol channel when
+    // x11_delete_without_report_ok() is true, so Flow can send the delete and
+    // the commit in one dispatch instead of injecting Backspaces and waiting
+    // for their echoes.
+    let mut e = engine(
+        Mode::Flow,
+        Config {
+            mode: Mode::Flow.into(),
+            experimental_features: true,
+            flow_atomic_rewrite: true,
+            x11_delete_without_report: true,
+            ..Config::default()
+        },
+    );
+    e.set_uinput_available(true);
+    e.set_client(Some("x11:Sublime_text".into()));
+    e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+    let mut screen = String::new();
+    for c in "cac".chars() {
+        let mut actions = e.process_char(c);
+        actions.extend(flush_per_key(&mut e));
+        for a in &actions {
+            match a {
+                Action::DeleteBefore(n) => {
+                    let len = screen.chars().count().saturating_sub(*n as usize);
+                    screen = screen.chars().take(len).collect();
+                }
+                Action::Commit(t) | Action::CommitNow(t) => screen.push_str(t),
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(screen, "cac");
+    let actions = e.process_char('s');
+    assert_eq!(
+        actions,
+        vec![Action::DeleteBefore(2), Action::Commit("ác".into())],
+        "one dispatch, no injected Backspaces: {actions:?}"
+    );
+    assert!(
+        e.per_key_park.is_none(),
+        "nothing parks on the atomic route"
+    );
+    assert_eq!(e.tail, "các");
+}
+
+#[test]
 fn the_atomic_route_needs_a_real_report() {
     // The X11 opt-in lets a protocol delete out without a report; the server
     // would turn that delete into injected key presses, which is the route the

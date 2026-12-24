@@ -59,10 +59,7 @@ pub(super) fn activate_property(
                 _ => return,
             },
             "retone" => match ibus_prop::retone_from_menu_key(value) {
-                Some((mode, scope)) => {
-                    config.retone_committed = mode;
-                    config.retone_scope = scope;
-                }
+                Some(mode) => config.retone_committed = mode,
                 None => return,
             },
             "backend" if config.experimental_features => {

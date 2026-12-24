@@ -329,15 +329,15 @@ pub(crate) fn backspace_tone_value(choice: u32) -> (BackspaceToneConfig, bool) {
     };
     (model, follow)
 }
-/// The merged retone row's choices: a fix mode and its scope read as one
-/// answer, so one dropdown carries both. The scope means nothing while the
-/// fix is off, which is why "Tắt" has none.
+/// The retone row's choices: off, then where the caret lands after the word
+/// is repaired (at the word's end, at the line's end, or where it stood).
+/// Every active choice repairs a caret anywhere inside or at the end of the
+/// word, never at its start.
 pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
     ("Tắt", "Off"),
-    ("Cuối từ, giữ chỗ", "Word end, in place"),
-    ("Trong từ, giữ chỗ", "Inside too, in place"),
-    ("Cuối từ, về cuối", "Word end, line end"),
-    ("Trong từ, về cuối", "Inside, line end"),
+    ("Về cuối từ", "Word end"),
+    ("Về cuối dòng", "Line end"),
+    ("Giữ vị trí", "Keep position"),
 ];
 /// One heading of a picker list: the entries that belong together, under a
 /// title and a rule — the shape both the panel menu's add list and the
@@ -378,31 +378,14 @@ pub(crate) fn suggest_language_at(index: u32) -> crate::config::SuggestLanguageC
     }
 }
 
-/// The two config values behind each entry of `RETONE_CHOICES`.
-pub(crate) const RETONE_CHOICE_VALUES: &[(&str, &str)] = &[
-    ("off", "word_end"),
-    ("mark", "word_end"),
-    ("mark", "anywhere"),
-    ("mark_line_end", "word_end"),
-    ("mark_line_end", "anywhere"),
-];
-/// Two config keys, one dropdown: the stored pair maps back to its choice.
-pub(crate) fn retone_choice_index(
-    mode: crate::config::RetoneMode,
-    scope: crate::config::RetoneScope,
-) -> u32 {
-    let mode = match mode {
-        crate::config::RetoneMode::Off => "off",
-        crate::config::RetoneMode::Mark => "mark",
-        crate::config::RetoneMode::MarkLineEnd => "mark_line_end",
-    };
-    let scope = match scope {
-        crate::config::RetoneScope::WordEnd => "word_end",
-        crate::config::RetoneScope::Anywhere => "anywhere",
-    };
+/// The config value behind each entry of `RETONE_CHOICES`.
+pub(crate) const RETONE_CHOICE_VALUES: &[&str] = &["off", "mark", "mark_line_end", "keep_position"];
+/// The stored mode maps back to its combo choice.
+pub(crate) fn retone_choice_index(mode: crate::config::RetoneMode) -> u32 {
+    let key = mode.key();
     RETONE_CHOICE_VALUES
         .iter()
-        .position(|pair| *pair == (mode, scope))
+        .position(|value| *value == key)
         .unwrap_or(0) as u32
 }
 /// The nav-key behaviors while a preedit commit is pending, in
@@ -556,6 +539,8 @@ struct Ui {
     enabled_hotkey_value: Rc<RefCell<String>>,
     app_rule_hotkey_display: ShortcutDisplay,
     app_rule_hotkey_value: Rc<RefCell<String>>,
+    app_tuning_hotkey_display: ShortcutDisplay,
+    app_tuning_hotkey_value: Rc<RefCell<String>>,
     modern: adw::SwitchRow,
     free: adw::SwitchRow,
     auto_correct: adw::SwitchRow,
@@ -658,6 +643,10 @@ struct Ui {
     /// created in `refresh`, so they fire edits through this instead of a
     /// closure captured at build time. `None` in headless tests.
     save_cb: SharedSave,
+    /// The immediate save callback the combo options use; discrete picks must
+    /// reach config.toml before a focus switch reloads it. `None` in tests
+    /// that only wire `save_cb`.
+    save_now_cb: SharedSave,
     /// The entries last written to macros.toml and emoji.toml. A settings
     /// change usually touches one of them; rewriting a list on every knob
     /// step is what made the window feel sticky.
@@ -968,6 +957,9 @@ impl Ui {
         self.enabled_hotkey_display.render(&config.enabled_hotkey);
         *self.app_rule_hotkey_value.borrow_mut() = config.app_rule_hotkey.clone();
         self.app_rule_hotkey_display.render(&config.app_rule_hotkey);
+        *self.app_tuning_hotkey_value.borrow_mut() = config.app_tuning_hotkey.clone();
+        self.app_tuning_hotkey_display
+            .render(&config.app_tuning_hotkey);
         self.modern.set_active(config.modern_tone_style);
         self.free.set_active(config.free_tone_marking);
         self.auto_correct.set_active(config.auto_correct);
@@ -1010,7 +1002,7 @@ impl Ui {
         self.flow_report_wait.set_active(config.flow_report_wait);
         self.forward_report_delete
             .set_active(config.forward_report_delete);
-        let retone_choice = retone_choice_index(config.retone_committed, config.retone_scope);
+        let retone_choice = retone_choice_index(config.retone_committed);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
             .set_subtitle(&crate::gui::pages::tune::retone_line(retone_choice));
@@ -1146,6 +1138,7 @@ impl Ui {
         config.cycle_mode_hotkey = self.hotkey_value.borrow().clone();
         config.enabled_hotkey = self.enabled_hotkey_value.borrow().clone();
         config.app_rule_hotkey = self.app_rule_hotkey_value.borrow().clone();
+        config.app_tuning_hotkey = self.app_tuning_hotkey_value.borrow().clone();
         config.debug_log = self.debug_log.is_active();
         let (debug_text, debug_keys) = *self.debug_tiers.borrow();
         config.debug_log_text = debug_text;
@@ -1201,17 +1194,13 @@ impl Ui {
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
         config.forward_report_delete = self.forward_report_delete.is_active();
-        let (mode, scope) = RETONE_CHOICE_VALUES
+        let mode = RETONE_CHOICE_VALUES
             [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
         config.retone_committed = match mode {
             "mark" => RetoneMode::Mark,
             "mark_line_end" => RetoneMode::MarkLineEnd,
+            "keep_position" => RetoneMode::KeepPosition,
             _ => RetoneMode::Off,
-        };
-        config.retone_scope = if scope == "anywhere" {
-            crate::config::RetoneScope::Anywhere
-        } else {
-            crate::config::RetoneScope::WordEnd
         };
         config.suggest_words = self.suggest_words.is_active();
         config.suggest_language = suggest_language_at(self.suggest_language.selected());
@@ -1393,6 +1382,20 @@ impl Ui {
         }
     }
 
+    /// Discrete choices skip the debounce: a focus switch right after the
+    /// pick reloads config.toml, and the old option must not survive it.
+    pub(crate) fn fire_save_now(&self) {
+        if self.suppress_save.get() {
+            return;
+        }
+        let save = self.save_now_cb.borrow().clone();
+        if let Some(save) = save {
+            save();
+        } else {
+            self.fire_save();
+        }
+    }
+
     fn save_all(&self) -> Result<(), Box<dyn std::error::Error>> {
         let config = self.read();
         config.save()?;
@@ -1457,11 +1460,9 @@ fn parse_macros(raw: &str) -> Vec<(String, String)> {
 
 /// The shipped focus extension, embedded so the install button works on a
 /// dev run and needs no separate data file next to the binary.
-const FOCUS_EXTENSION_JS: &str =
-    include_str!("../../data/extension/mangrs-focus@fundokukiri/extension.js");
-const FOCUS_EXTENSION_META: &str =
-    include_str!("../../data/extension/mangrs-focus@fundokukiri/metadata.json");
-const FOCUS_EXT_UUID: &str = "mangrs-focus@fundokukiri";
+const FOCUS_EXTENSION_JS: &str = crate::focus_extension::EXTENSION_JS;
+const FOCUS_EXTENSION_META: &str = crate::focus_extension::EXTENSION_META;
+const FOCUS_EXT_UUID: &str = crate::focus_extension::UUID;
 
 /// What the settings row can say about the shipped focus extension.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -1551,46 +1552,18 @@ pub(super) fn extension_row_for(state: ExtensionState) -> ExtensionRowText {
 
 /// Is the extension installed at all (whatever its enabled state)?
 pub(super) fn focus_extension_installed() -> bool {
-    crate::server::focus_extension_path().is_some()
+    crate::focus_extension::path().is_some()
 }
 
-/// Which of the five situations the extension is in right now. Three cheap
-/// facts, read only when the page is built or an action finishes.
+/// Which of the five situations the extension is in right now.
 pub(super) fn extension_state() -> ExtensionState {
-    let Some(path) = crate::server::focus_extension_path() else {
-        return ExtensionState::Missing;
-    };
-    if !std::fs::read_to_string(&path).is_ok_and(|text| text == FOCUS_EXTENSION_JS) {
-        return ExtensionState::Stale;
+    match crate::focus_extension::state() {
+        crate::focus_extension::Status::Missing => ExtensionState::Missing,
+        crate::focus_extension::Status::Stale => ExtensionState::Stale,
+        crate::focus_extension::Status::Disabled => ExtensionState::Disabled,
+        crate::focus_extension::Status::NeedsLogout => ExtensionState::NeedsLogout,
+        crate::focus_extension::Status::Running => ExtensionState::Running,
     }
-    // The bus answer is decisive: an extension that answers is running,
-    // whatever GNOME's settings say.
-    if crate::server::focus_extension_answers() {
-        return ExtensionState::Running;
-    }
-    if extension_enabled() {
-        ExtensionState::NeedsLogout
-    } else {
-        ExtensionState::Disabled
-    }
-}
-
-/// Is the extension in GNOME's enabled list? The GVariant text from
-/// `gsettings` is machine-readable; `gnome-extensions info` prints
-/// translated prose, and a Vietnamese locale made every extension look
-/// enabled. An unreadable answer counts as off, which only offers "Bật".
-fn extension_enabled() -> bool {
-    let Some(out) = crate::run_command::output_with_timeout(
-        std::process::Command::new("gsettings").args([
-            "get",
-            "org.gnome.shell",
-            "enabled-extensions",
-        ]),
-        std::time::Duration::from_secs(2),
-    ) else {
-        return false;
-    };
-    String::from_utf8_lossy(&out.stdout).contains(FOCUS_EXT_UUID)
 }
 
 /// One `gnome-extensions <verb>` call, with the command's own error text.
@@ -1622,7 +1595,7 @@ pub(super) fn enable_focus_extension() -> Result<(), String> {
     // iterations because a probe can itself block for 300 ms.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     while std::time::Instant::now() < deadline {
-        if crate::server::focus_extension_answers() {
+        if crate::focus_extension::answers() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));

@@ -67,18 +67,14 @@ pub struct Config {
     /// make Forward feel like Flow, so it stays off by default.
     pub forward_report_delete: bool,
     /// A tone key repairs a word that is already committed.
-    /// Move the caret to the end of the word (an arrow key or a click) and
-    /// type the tone key: `chao` + `f` gives `chào`, `chào` + `s` gives
-    /// `cháo`, and the same key again takes the mark off. Only the mark
-    /// changes — letters, `w` and the digit marks keep their normal typing.
-    /// Needs a client that reports its surrounding text. Off by default.
+    /// Put the caret inside or at the end of the word (an arrow key or a
+    /// click) and type the tone key: `chao` + `f` gives `chào`, `chào` + `s`
+    /// gives `cháo`, and the same key again takes the mark off. Only the
+    /// mark changes — letters, `w` and the digit marks keep their normal
+    /// typing. Needs a client that reports its surrounding text. Off by
+    /// default.
     #[serde(default, deserialize_with = "retone_mode_from_toml")]
     pub retone_committed: RetoneMode,
-    /// Where that fix may act — only at the word's end (the
-    /// default) or with the caret inside the word too. No effect while
-    /// `retone_committed` is off.
-    #[serde(default)]
-    pub retone_scope: RetoneScope,
     /// The suggestion strip — while a word is in flight, the
     /// prediction model's two-word compounds and single words trail it,
     /// next-word predictions follow a landed word, and a digit key picks
@@ -164,6 +160,8 @@ pub struct Config {
     /// Hotkey opening the per-app rule picker. Reserved — the picker
     /// window is a later round; empty = unassigned.
     pub app_rule_hotkey: String,
+    /// Hotkey opening the focused app's tuning window. Empty = unassigned.
+    pub app_tuning_hotkey: String,
     /// Hotkey opening the emoji picker. Reserved the same way; empty =
     /// unassigned.
     pub emoji_hotkey: String,
@@ -294,7 +292,7 @@ pub struct Config {
         skip_serializing_if = "crate::app_tuning::AppTuning::is_empty"
     )]
     pub app_tuning: crate::app_tuning::AppTuning,
-    /// Shortcuts the user assigned beyond the four built-in hotkeys (those
+    /// Shortcuts the user assigned beyond the five built-in hotkeys (those
     /// are the defaults). Unknown actions or unusable specs are skipped
     /// when the engine builds its shortcut registry.
     pub custom_hotkeys: Vec<CustomHotkey>,
@@ -696,54 +694,25 @@ pub enum ModeConfig {
     Off,
 }
 
-/// The `retone_committed` switch: repair a committed word's mark
-/// from the caret, and whether the caret then walks to the end of the line so
-/// the sentence can be typed on.
+/// The `retone_committed` switch: repair a committed word's mark from the
+/// caret, and where the caret lands after the repair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RetoneMode {
     /// The shipped default: a tone key always starts a new word.
     #[default]
     Off,
-    /// Repair the mark; the caret stays at the end of the repaired word.
+    /// Repair the mark; the caret ends at the end of the repaired word.
     Mark,
     /// Repair the mark, then move the caret to the end of the line.
     MarkLineEnd,
+    /// Repair the mark; the caret keeps its place inside the word.
+    KeepPosition,
 }
 
 impl RetoneMode {
     pub fn is_on(self) -> bool {
         self != RetoneMode::Off
-    }
-}
-
-/// Where the experimental retone may act: only with the caret right after the
-/// word (the shipped default — a key typed inside a word is an edit, not a
-/// mark), or with the caret anywhere in it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum RetoneScope {
-    /// The caret must sit at the word's end.
-    #[default]
-    WordEnd,
-    /// The caret may sit inside the word too: it repairs the whole word.
-    Anywhere,
-}
-
-impl RetoneScope {
-    /// The combo index order in the settings window, the read/save contract.
-    pub fn index(self) -> u32 {
-        match self {
-            RetoneScope::WordEnd => 0,
-            RetoneScope::Anywhere => 1,
-        }
-    }
-
-    pub fn from_index(index: u32) -> Self {
-        match index {
-            1 => RetoneScope::Anywhere,
-            _ => RetoneScope::WordEnd,
-        }
     }
 }
 
@@ -1025,6 +994,7 @@ impl RetoneMode {
             RetoneMode::Off => "off",
             RetoneMode::Mark => "mark",
             RetoneMode::MarkLineEnd => "mark_line_end",
+            RetoneMode::KeepPosition => "keep_position",
         }
     }
 }
@@ -1216,7 +1186,6 @@ impl Default for Config {
             flow_report_wait: false,
             forward_report_delete: false,
             retone_committed: RetoneMode::Off,
-            retone_scope: RetoneScope::WordEnd,
             suggest_words: false,
             suggest_language: SuggestLanguageConfig::Both,
             dodge_inline_autocomplete: true,
@@ -1241,6 +1210,7 @@ impl Default for Config {
             cycle_mode_hotkey: String::new(),
             enabled_hotkey: String::new(),
             app_rule_hotkey: "Shift+~".into(),
+            app_tuning_hotkey: String::new(),
             emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
             hide_underline: false,
@@ -1600,6 +1570,7 @@ mod tests {
         assert!(!c.em_dash);
         assert!(c.cycle_mode_hotkey.is_empty());
         assert!(c.enabled_hotkey.is_empty());
+        assert!(c.app_tuning_hotkey.is_empty());
     }
 
     #[test]
@@ -1629,18 +1600,19 @@ mod tests {
         assert_eq!(c.retone_committed, RetoneMode::Mark);
         let c = Config::from_toml("retone_committed = \"mark_line_end\"\n");
         assert_eq!(c.retone_committed, RetoneMode::MarkLineEnd);
-        // The scope row: the word's end is the shipped default, so a file
-        // written before the row existed keeps today's behavior.
-        let c = Config::from_toml("retone_scope = \"anywhere\"\n");
-        assert_eq!(c.retone_scope, RetoneScope::Anywhere);
+        let c = Config::from_toml("retone_committed = \"keep_position\"\n");
+        assert_eq!(c.retone_committed, RetoneMode::KeepPosition);
+        // An old file carrying the removed scope key still loads, and the
+        // scope no longer restricts the repair.
         let c = Config::from_toml("retone_scope = \"word_end\"\n");
-        assert_eq!(c.retone_scope, RetoneScope::WordEnd);
-        assert_eq!(
-            Config::from_toml("mode = \"telex\"\n").retone_scope,
-            RetoneScope::WordEnd
-        );
+        assert_eq!(c.retone_committed, RetoneMode::Off);
         // Round trip: what the settings window saves reads back the same.
-        for mode in [RetoneMode::Off, RetoneMode::Mark, RetoneMode::MarkLineEnd] {
+        for mode in [
+            RetoneMode::Off,
+            RetoneMode::Mark,
+            RetoneMode::MarkLineEnd,
+            RetoneMode::KeepPosition,
+        ] {
             let text = toml::to_string(&Config {
                 retone_committed: mode,
                 ..Config::default()
@@ -2731,7 +2703,7 @@ children = ["preedit", "flow"]
         // unknown key — which resurrected a block the user had switched off.
         let existing = "enabled = true\n\n[app_tuning.\"chrome\"]\npost_delay_ms = 5000\n";
         let text = merge(existing, &Config::default()).unwrap();
-        assert!(!text.contains("app_tuning"), "{text}");
+        assert!(!text.contains("[app_tuning"), "{text}");
         // A block that still has keys overwrites the old one as before.
         let mut c = Config::default();
         c.app_tuning.insert(
@@ -2749,6 +2721,6 @@ children = ["preedit", "flow"]
     #[test]
     fn an_untuned_config_writes_no_app_tuning_table() {
         let text = toml::to_string(&Config::default()).unwrap();
-        assert!(!text.contains("app_tuning"), "{text}");
+        assert!(!text.contains("[app_tuning"), "{text}");
     }
 }

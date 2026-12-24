@@ -452,3 +452,151 @@ fn an_uppercase_word_gets_the_same_verdict_as_a_lowercase_one() {
         assert_eq!(screen(mode, O::Off, "PEETS"), "PEETS", "{mode:?}");
     }
 }
+
+/// The "âm đầu mở rộng" row widens the onset only: a word that no Vietnamese
+/// syllable could be stays English and returns its keys in every mode.
+/// `fỉe` (from `fire`) used to stay composed in Preedit because the onset
+/// guard kept any f/j/w word, while the inline modes gave `fire` back; the
+/// Microsoft layout `fi#ar@g` split the same way. A real syllable on the row
+/// (`zông`, `fưng`, `juán`, `pết`) composes in every mode that has the engine
+/// on, and OFF keeps the keys.
+#[test]
+fn the_extended_onset_composition_agrees_in_every_mode() {
+    use crate::config::ExtendedOnsetsConfig as O;
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |method: Method, mode: Mode, onsets: O, keys: &str| {
+        let mut app = new_app_onsets(
+            method,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+            onsets,
+        );
+        for c in keys.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    };
+    for mode in ALL_MODES {
+        for (method, onsets, keys, ime) in [
+            // English words stay raw on the row, as everywhere else.
+            (Method::Telex, O::All, "fire", "fire"),
+            (Method::Telex, O::All, "fire ", "fire "),
+            (Method::TelexW, O::All, "fwjw ", "fwjw "),
+            (Method::MsLayout, O::All, "fi#ar@g ", "fi#ar@g "),
+            (Method::MsLayout, O::All, "fa)0s0i ", "fa)0s0i "),
+            (Method::MsLayout, O::All, "fi#a ", "fi#a "),
+            // An extended onset is one letter: a consonant cluster after it
+            // and a second vowel group (`fdfa@h!`, `pd$iiespa`) stay raw.
+            (Method::MsLayout, O::All, "fdfa@h!", "fdfa@h!"),
+            (Method::MsLayout, O::All, "fdfa@h! ", "fdfa@h! "),
+            (Method::MsLayout, O::All, "pd$iiespa", "pd$iiespa"),
+            (Method::MsLayout, O::All, "pd$iiespa ", "pd$iiespa "),
+            // A digit in the composed word is never an extended onset syllable.
+            (Method::MsLayout, O::All, "ja)8", "ja)8"),
+            (Method::MsLayout, O::All, "fa)8", "fa)8"),
+            (Method::MsLayout, O::All, "jeex)8", "jeex)8"),
+            // A syllable the row's onset can carry stays composed.
+            (Method::Telex, O::All, "zoong ", "zông "),
+            (Method::Telex, O::All, "fuwng ", "fưng "),
+            (Method::Telex, O::All, "juans ", "juán "),
+            (Method::Telex, O::Zp, "peets ", "pết "),
+            (Method::Telex, O::Off, "zậy ", "zậy "),
+        ] {
+            let want = if mode == Mode::Off { keys } else { ime };
+            assert_eq!(
+                screen(method, mode, onsets, keys),
+                want,
+                "{keys:?} with {method:?} {onsets:?} in {mode:?}"
+            );
+        }
+    }
+}
+
+/// A tone that landed on a word with an extended onset and a foreign letter
+/// still in it restores the raw keys in every mode. `f}of` on Telex/Telex W
+/// with the onset row on and the bracket option on left Preedit showing
+/// `fỪo` while the inline modes restored `f}of`; the onset guard now lets an
+/// invalid tone-carrying word fall through to the same restore everywhere,
+/// while a real extended-onset syllable (`fuwaf` -> `fừa`) still composes.
+#[test]
+fn an_extended_onset_tone_with_a_foreign_letter_restores_in_every_mode() {
+    use crate::config::{BracketConfig, ExtendedOnsetsConfig as O, W2uConfig};
+    const ALL_MODES: [Mode; 5] = [
+        Mode::Preedit,
+        Mode::Surrounding,
+        Mode::Flow,
+        Mode::ForwardBackspace,
+        Mode::Off,
+    ];
+    let screen = |method: Method, mode: Mode, keys: &str| {
+        let c = Config {
+            method: method_config(method),
+            mode: mode.into(),
+            bracket: BracketConfig::NonStart,
+            w2u: W2uConfig::NonStart,
+            extended_onsets: O::Fjw,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            method,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e.apply_config(&c);
+        for ch in keys.chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        app.screen()
+    };
+    for method in [Method::Telex, Method::TelexW] {
+        for mode in ALL_MODES {
+            for (keys, ime) in [("f}of", "f}of"), ("f}of ", "f}of "), ("fuwaf ", "fừa ")] {
+                let want = if mode == Mode::Off { keys } else { ime };
+                assert_eq!(
+                    screen(method, mode, keys),
+                    want,
+                    "{keys:?} with {method:?} in {mode:?}"
+                );
+            }
+        }
+    }
+}
+
+/// A Backspace that shortens a word to a shape no Vietnamese syllable writes
+/// gives the keys back on the same key, the way typing that shape does.
+/// Flow's recomposition skipped the shape check, so `đnaa` plus one
+/// Backspace showed `đna` against `ddna` in the other three modes, and the
+/// keys typed after stayed composed (`đnas`).
+#[test]
+fn a_backspace_into_an_impossible_shape_returns_the_keys() {
+    for mode in MODES {
+        for (keys, want) in [
+            ("ddnaa\u{8}", "ddna"),
+            ("ddnaa\u{8}\u{8}", "ddn"),
+            ("ddnaa\u{8}s", "ddnas"),
+            ("ddnaa\u{8} ", "ddna "),
+            ("ddnesaa\u{8}", "ddnesa"),
+            ("ddnosaa\u{8}", "ddnosa"),
+        ] {
+            assert_eq!(
+                screen_in(Method::Telex, mode, keys),
+                want,
+                "{keys:?} in {mode:?}"
+            );
+        }
+    }
+}

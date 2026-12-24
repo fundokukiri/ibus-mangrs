@@ -34,21 +34,43 @@ fn the_held_backspace_repeat_is_sent_by_the_engine() {
         "the first press keeps pass-through"
     );
     let repeat = relayed.backspace().expect("the repeat is sent");
-    assert!(
-        matches!(
-            repeat.as_slice(),
-            [Action::ForwardBackspaces(1)] | [Action::InjectBackspaces(1)]
-        ),
-        "a real key event, never Action::Forward (which emits nothing): {repeat:?}"
+    assert_eq!(
+        repeat,
+        vec![Action::ForwardBackspaces(1)],
+        "a forwarded key event, never Action::Forward (which emits nothing)"
     );
 
     // A window that reports its text loses the same pass-through, so it is
     // covered too — its report is not proof that the press arrived.
     let mut reporting = build("gnome-shell", true);
     assert!(reporting.backspace().is_none(), "first press");
-    assert!(
-        reporting.backspace().is_some(),
+    assert_eq!(
+        reporting.backspace(),
+        Some(vec![Action::ForwardBackspaces(1)]),
         "a reported window gets the repeat from the engine as well"
+    );
+
+    // Google Docs in Chrome keeps the forwarded key event too: its report is
+    // the hidden textarea's `_` (key_delete_only), and injecting a Backspace
+    // there echoed only after ~60 ms, holding every other repeat in the
+    // burst buffer (owner's log: 16 deletes a second instead of 33).
+    let mut docs = build("gnome-shell", false);
+    docs.set_app_name(Some("wayland:google-chrome".into()));
+    docs.apply_config(&Config {
+        mode: crate::config::ModeConfig::Preedit,
+        app_rules: vec![crate::config::AppRule {
+            pattern: "google-chrome".into(),
+            mode: crate::config::ModeConfig::Preedit,
+        }],
+        ..Config::default()
+    });
+    docs.set_surrounding("_".into(), 1);
+    assert!(docs.backspace().is_none(), "first press keeps pass-through");
+    let repeat = docs.backspace().expect("the repeat is sent");
+    assert_eq!(
+        repeat,
+        vec![Action::ForwardBackspaces(1)],
+        "Docs gets the forwarded key event, not an injected press"
     );
 
     // Not relayed (X11 names its own program): the app handles its own keys.

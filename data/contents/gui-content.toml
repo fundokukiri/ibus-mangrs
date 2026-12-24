@@ -200,6 +200,10 @@ subtitle = "Gán tổ hợp để bật hoặc tắt tiếng Việt"
 title = "Phím tắt chọn luật theo ứng dụng"
 subtitle = "Mở menu chế độ ngay ở vị trí con trỏ"
 
+[rows.hotkey_app_tuning]
+title = "Phím tắt mở tùy chỉnh riêng cho ứng dụng"
+subtitle = "Mở tùy chỉnh của ứng dụng đang dùng"
+
 [rows.hide_underline]
 title = "Ẩn gạch chân"
 subtitle = "Chữ đang gõ sẽ không có gạch chân"
@@ -287,10 +291,9 @@ title = "Sửa dấu từ đã gõ"
 
 [rows.retone_committed.sub]
 off = "Không sửa"
-mark_end = "Sửa ở cuối từ"
-mark_any = "Sửa trong từ"
+word_end = "Sửa, con trỏ về cuối từ"
 line_end = "Sửa, con trỏ về cuối dòng"
-line_any = "Sửa trong từ, con trỏ về cuối dòng"
+keep_position = "Sửa, con trỏ giữ nguyên vị trí"
 
 [rows.suggest_words]
 title = "Gợi ý từ khi gõ"
@@ -782,7 +785,7 @@ free = "Cho phép đặt dấu ở bất kỳ vị trí nào trong từ, không 
 auto_correct = 'Từ không phải tiếng Việt được trả về đúng như đã gõ: street ra street, hello ra hello. Từ nằm trong Từ điển của tôi thì giữ dạng có dấu đã ghép.'
 extended_finals = "Cho g, k, h, nk thay cho ng, c, nh để dấu thanh đúng dù gõ trước hay sau âm cuối. Mặc định tắt."
 extended_onsets = "Tắt thì z, p, f, j, w đều giữ nguyên phím đã gõ. Chỉ bật z và p thì zông, pún gõ được dấu. Chỉ bật f, j và w thì fuwng, juans gõ được dấu. Bật cả z, p và f, j, w thì cả hai nhóm đều gõ được dấu."
-retone_committed = "Đặt con trỏ trong hoặc sau từ đã gõ rồi gõ phím dấu: chao + f cho chào. Gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ; phím z gỡ mọi dấu. Danh sách chọn gồm phạm vi sửa và vị trí con trỏ sau khi sửa. Cần ứng dụng gửi chữ quanh con trỏ lên."
+retone_committed = "Đặt con trỏ trong hoặc sau từ đã gõ rồi gõ phím dấu: chao + f cho chào. Gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ; phím z gỡ mọi dấu. Danh sách chọn con trỏ về cuối từ, cuối dòng hoặc giữ vị trí. Cần ứng dụng gửi chữ quanh con trỏ lên."
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
 flow_report_wait = "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
 forward_report_delete = "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
@@ -820,6 +823,7 @@ flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ
 flow_backspace_restore = "Gõ thêm dấu làm mất dấu, bấm Backspace thì dấu quay lại. Số ms là thời gian chờ trước khi vẽ lại từ, mặc định 1."
 nav_key_while_preedit = "Khi còn từ gạch chân, phím mũi tên di chuyển con trỏ ngay. Nếu chữ bị chèn sai chỗ, chọn Nuốt phím đầu để lần nhấn đầu chỉ chốt từ."
 hotkey_app_rule = "Mở bảng chọn chế độ gõ ngay tại con trỏ. Gán tổ hợp ở trang Phím tắt."
+hotkey_app_tuning = "Mở bảng tùy chỉnh riêng cho ứng dụng đang dùng. Gán tổ hợp ở trang Phím tắt."
 show_toasts = "Thông báo ngắn khi thêm, xoá, xuất, nhập hoặc cài extension. Tắt để im lặng, lỗi vẫn hiện hộp thoại."
 learn_clear = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Xoá xong bộ gõ học lại từ đầu."
 backspace_tone = "Mục này chọn cách một phím Backspace sửa dấu của từ đang gõ. Sáu mục là sáu cách xử lý dấu; dòng mô tả bên dưới hiện ví dụ của mục đang chọn. Mặc định: Xoá & hoàn dấu."

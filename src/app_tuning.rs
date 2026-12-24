@@ -94,8 +94,6 @@ pub struct Tuning {
     pub forward_report_delete: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retone_committed: Option<crate::config::RetoneMode>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub retone_scope: Option<crate::config::RetoneScope>,
     // --- choices ---
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<crate::config::MethodConfig>,
@@ -168,9 +166,6 @@ impl Tuning {
         }
         if let Some(v) = self.retone_committed {
             c.retone_committed = v;
-        }
-        if let Some(v) = self.retone_scope {
-            c.retone_scope = v;
         }
         if let Some(v) = self.method {
             c.method = v;
@@ -257,7 +252,6 @@ impl Tuning {
             },
             "suggest_language" => is!(self.suggest_language),
             "retone_committed" => is!(self.retone_committed),
-            "retone_scope" => is!(self.retone_scope),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             "autocomplete_fix" => is!(self.autocomplete_fix),
             "w2u" => is!(self.w2u),
@@ -303,7 +297,6 @@ impl Tuning {
             echo_stale_enabled: Some(c.echo_stale_enabled),
             idle_commit_enabled: Some(c.idle_commit_enabled),
             retone_committed: Some(c.retone_committed),
-            retone_scope: Some(c.retone_scope),
             nav_key_while_preedit: Some(c.nav_key_while_preedit.clone()),
             autocomplete_fix: Some(c.autocomplete_fix),
             w2u: Some(c.w2u),
@@ -368,7 +361,6 @@ impl Tuning {
             "backspace_tone_follow_style" => self.backspace_tone_follow_style.is_some(),
             "suggest_language" => self.suggest_language.is_some(),
             "retone_committed" => self.retone_committed.is_some(),
-            "retone_scope" => self.retone_scope.is_some(),
             "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
             "autocomplete_fix" => self.autocomplete_fix.is_some(),
             "w2u" => self.w2u.is_some(),
@@ -389,7 +381,6 @@ impl Tuning {
             }
             "suggest_language" => self.suggest_language = value.and_then(from_value),
             "retone_committed" => self.retone_committed = value.and_then(from_value),
-            "retone_scope" => self.retone_scope = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }
@@ -494,7 +485,6 @@ mod tests {
             "backspace_tone",
             "backspace_tone_follow_style",
             "retone_committed",
-            "retone_scope",
             "nav_key_while_preedit",
             "autocomplete_fix",
             "w2u",
@@ -566,21 +556,24 @@ mod tests {
     }
 
     #[test]
-    fn the_retone_pair_travels_together() {
+    fn the_retone_choice_travels_per_app() {
         let mut t = Tuning::default();
         assert!(t.set_choice("retone_committed", Some("mark_line_end")));
-        assert!(t.set_choice("retone_scope", Some("anywhere")));
         let mut c = crate::config::Config::default();
         t.apply_to(&mut c);
         assert_eq!(c.retone_committed, crate::config::RetoneMode::MarkLineEnd);
-        assert_eq!(c.retone_scope, crate::config::RetoneScope::Anywhere);
         let back = Tuning::from_config(&c);
         assert!(back.choice_is("retone_committed", "mark_line_end"));
-        assert!(back.choice_is("retone_scope", "anywhere"));
-        // The block's own spelling, as config.toml stores it.
-        let parsed: Tuning = toml::from_str("retone_scope = \"word_end\"").expect("a block");
-        assert!(parsed.choice_is("retone_scope", "word_end"));
-        assert!(!parsed.choice_is("retone_scope", "anywhere"));
+        for value in ["off", "mark", "mark_line_end", "keep_position"] {
+            let parsed: Tuning =
+                toml::from_str(&format!("retone_committed = \"{value}\"")).expect("a block");
+            assert!(parsed.choice_is("retone_committed", value), "{value}");
+        }
+        // An old block's dropped scope key still loads.
+        let old: Tuning =
+            toml::from_str("retone_committed = \"mark\"\nretone_scope = \"anywhere\"")
+                .expect("old block");
+        assert!(old.choice_is("retone_committed", "mark"));
     }
 
     fn rule(pattern: &str) -> AppRule {

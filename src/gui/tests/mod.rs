@@ -111,7 +111,7 @@ fn gtk_widget_scenarios() {
     the_address_bar_row_maps_both_keys();
     the_trial_rows_follow_the_trial_gate();
     the_choice_rows_carry_the_settings_windows_own_items();
-    the_retone_row_carries_one_choice_for_the_pair();
+    the_retone_row_lists_the_four_choices();
     the_retone_row_never_resizes_itself();
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
@@ -124,6 +124,7 @@ fn gtk_widget_scenarios() {
     editing_the_key_rewrites_the_left_side();
     escape_cancels_an_edit();
     leaving_a_cell_saves_it();
+    focusing_the_search_after_a_row_edit_does_not_hang();
     the_delete_button_still_removes_the_row();
     the_add_button_carries_its_label();
     table_css_parses();
@@ -195,6 +196,7 @@ fn gtk_widget_scenarios() {
     language_switch_rebuilds_the_window();
     language_handler_rebuilds_both_ways();
     save_round_skips_unchanged_files_and_stamps_self_writes();
+    retone_option_saves_immediately();
     poll_reloads_skips_self_writes();
     close_test_windows();
     save_before_poll_keeps_external_change();

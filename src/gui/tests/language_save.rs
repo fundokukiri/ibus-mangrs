@@ -281,3 +281,32 @@ pub(super) fn a_save_only_rewrites_the_list_that_changed() {
         vec![("gs".to_string(), "giờ sáng".to_string())]
     );
 }
+
+/// Changing a combo option must reach config.toml before the debounced save
+/// would fire: switching straight to the app makes FocusIn reload the file,
+/// and an origin option (retone off) would otherwise survive the first word.
+pub(super) fn retone_option_saves_immediately() {
+    Config::default().save().expect("seed config");
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-retone-save")
+        .build();
+    let win = crate::gui::content::build(&app, Some("tune"));
+    let combo = descendants::<adw::ComboRow>(win.upcast_ref())
+        .into_iter()
+        .find(|row| {
+            row.model()
+                .and_downcast::<gtk4::StringList>()
+                .is_some_and(|model| {
+                    (0..model.n_items()).any(|i| model.string(i).as_deref() == Some("Giữ vị trí"))
+                })
+        })
+        .expect("the retone combo");
+    combo.set_selected(3);
+    assert_eq!(
+        Config::load().retone_committed,
+        RetoneMode::KeepPosition,
+        "the picked option is in config.toml at once"
+    );
+    win.close();
+    Config::default().save().expect("reset sandbox config");
+}

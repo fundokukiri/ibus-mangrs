@@ -312,6 +312,11 @@ những điều sau:
 - Ứng dụng chốt đúng chuỗi preedit đang hiện, nên preedit hiện phần mở rộng macro khi phím gõ là
   phím macro (Engine::preedit_text). Nếu không, một cú nhấp chuột sẽ chốt phím tắt thay vì phần mở
   rộng.
+- Gõ tắt hiện ngay ở phím cuối của khoá, không phải chờ space, trong mọi chế độ: bộ gõ thay từ
+  ngay khi các phím đã gõ khớp một khoá, trừ khi còn khoá dài hơn bắt đầu bằng chính nó (để `tks`
+  vẫn gõ được bên cạnh `tk`). Backspace ngay sau lần mở rộng đó xoá phần mở rộng và đưa các phím
+  đã gõ bớt phím cuối về làm từ đang gõ (`tks` ra `thanks`, Backspace ra `tk`); phím khác đóng
+  cánh cửa đó.
 - Cũng vì lý do đó, preedit hiện phần tự trả về phím gốc của từ không phải tiếng Việt. Lần trả về
   dùng phán quyết tiền tố, nên một tiền tố còn hợp lệ như đuo vẫn ghép tiếp thay vì nháy phím gốc.
 - HidePreedit giữ mode 0 (CLEAR), nên ẩn ở cuối từ không bao giờ chốt từ cũ.
@@ -405,7 +410,11 @@ rõ ngữ cảnh. Các tính năng ghép cặp theo last_char (-- thành gạch 
 chấm, nhánh emoji :) không bao giờ được chạy trên ký tự đã bị xoá, vì lệnh viết lại sẽ ghép với
 chữ không còn trên màn hình và lệnh xoá đi kèm ăn mất một ký tự thật phía trước. Nhánh emoji chỉ
 đưa dấu : mở vào phần đuôi từ khi nó thật sự trên màn hình; dựng lại từ last_char cũ cho lệnh viết
-lại một dấu : ma trong số ký tự xoá.
+lại một dấu : ma trong số ký tự xoá. Backspace cũng xoá quyết định viết hoa đang chờ của từ, nên
+một từ cũ được khôi phục không thừa hưởng chữ hoa của từ vừa bị xoá (`a.b`, hai Backspace, dấu cách
+vẫn ra `a `). Lệnh ghép cặp của Flow cũng đòi phím trước khớp khi nền duy
+nhất là vùng đã chốt: xoá từ nằm giữa dấu cách rồi gõ dấu cách giữ hai dấu cách như các chế độ
+inline, không tạo dấu chấm.
 
 ### Sửa dấu của từ đã chốt
 
@@ -420,15 +429,24 @@ có trên màn hình:
 - Không được so phần chữ trước phím. Báo cáo của một cú nhấp có thể mang con trỏ từ trước cú nhấp,
   và cửa sổ báo cáo của ứng dụng có thể đổi giữa hai lần báo, nên so cả văn bản từ chối cú nhấp hợp
   lệ và chỉ số con trỏ trong báo cáo trước phím không có nghĩa.
-- Một lần nạp từ cú nhấp (Reset) bỏ qua cả hai phép kiểm tra báo cáo (có từ tại con trỏ, con trỏ
-  đã di chuyển). Báo cáo của phím mũi tên đúng, nên nó giữ hai phép kiểm tra đó, và điều này cũng
-  chặn việc nhấp đúng chỗ con trỏ đang đứng rồi gõ phím đầu của từ mới lại sửa dấu từ cũ.
+- Một lần nạp từ cú nhấp (Reset) bỏ qua phép kiểm tra có từ tại con trỏ. Báo cáo của phím mũi
+  tên đúng, nên nó vẫn đòi có một từ tại con trỏ; con trỏ có thể đứng yên ở cuối từ (`chao` +
+  → + `s` -> `cháo`) mà vẫn tính là đã đặt tới đó. Con trỏ trước chữ đầu của từ (`|chao`) là đầu
+  từ, không phải trong hay sau từ, và không bao giờ sửa dấu từ đó.
 - Mọi phím chỉnh sửa, Reset, đổi focus hay ký tự khác đều bỏ lần nạp và phím đang chờ; một lần nạp
   sống sót qua Enter sẽ để ký tự đầu của từ sau đi qua thành chữ thường.
 - Trong một từ, các chữ sau con trỏ thuộc về từ đó, nên lệnh xoá bắt đầu trước con trỏ
   (DeleteSurrounding với offset âm). Các đường phím nhấn Backspace tại con trỏ và không với tới
   những chữ đó, nên ứng dụng đã bị phát hiện nuốt lệnh xoá giao thức bị bỏ qua với dòng nhật ký
   buf retone skipped why=no_reaching_delete.
+- Client đi qua relay (gnome-shell/mutter, Chrome trên Wayland) đặt con trỏ lùi một ký tự sau lệnh
+  xoá offset âm đó, nên lệnh commit rơi trước dấu cách (`xin cha|fo` + `f` thành `xinchào  các
+  bạn`). Trên ngữ cảnh relay có lệnh xoá giao thức dùng được, tính năng sửa dấu đưa con trỏ tới cuối
+  từ trước (ForwardRight(after), dòng nhật ký buf retone caret=end n=…) rồi xoá cả từ bằng lệnh xoá
+  thuần trước con trỏ; lựa chọn vị trí con trỏ sau đó di chuyển tiếp từ đó. Lệnh xoá và commit chờ
+  báo cáo cho thấy con trỏ đã dời: relay chuyển phím đi đường khác với lệnh xoá giao thức, và xoá
+  cùng gói có thể tới khi con trỏ còn giữa từ rồi bị bỏ (`xisnxín chào các cậu`). Client trực tiếp
+  vẫn dùng dạng offset âm.
 - Terminal cũng ngoài tầm với: phím mũi tên di chuyển con trỏ của readline, nhưng trình mô phỏng
   terminal không bao giờ gửi SetSurroundingText và từ năng lực của nó thiếu bit đó, nên không có
   báo cáo để giữ phím. Một cú nhấp ở đó chọn chữ thay vì di chuyển con trỏ, nên Reset cũng không
@@ -443,15 +461,17 @@ có trên màn hình:
   tài liệu như một vùng chọn, bị luật trên bỏ, hoặc chỉ một dấu gạch dưới từ textarea ẩn, không bao
   giờ là cửa sổ chữ thẳng hàng con trỏ, nên không có từ để sửa. Dòng nhật ký: buf retone skipped
   why=no_key_at_caret ok=0 key=…
-- Hàng này có ba lựa chọn (RetoneMode): Off, Mark và MarkLineEnd. Tệp từ thời công tắc bật tắt chứa
-  true hoặc false vẫn nạp qua retone_mode_from_toml, vì lệch kiểu sẽ đưa cả cấu hình về mặc định.
-  RetoneScope chọn chỉ ở cuối từ (mặc định) hoặc mọi nơi con trỏ tới được; nó không có tác dụng khi
-  retone_committed tắt.
-- MarkLineEnd đi con trỏ tới cuối dòng bằng các phím Right chuyển tiếp (Action::ForwardRight,
-  keycode evdev 106). Giao thức không có cách nào di chuyển con trỏ, và một lần nhấn Right tự dừng ở
-  cuối dòng. Số phím là số ký tự của báo cáo từ cuối đoạn viết lại tới ký tự xuống dòng tiếp theo,
-  nên cửa sổ báo cáo bị cắt hoặc xuống dòng mềm chỉ có thể đếm thiếu. Commit tới trước các phím
-  trên cùng kết nối, điều đó giữ thứ tự.
+- Hàng này có bốn lựa chọn (RetoneMode): Off, Mark, MarkLineEnd và KeepPosition. Mọi lựa chọn đang
+  bật sửa được khi con trỏ ở trong hoặc ở cuối từ, không bao giờ ở đầu từ; khoá retone_scope cũ đã
+  bỏ. Tệp từ thời công tắc bật tắt chứa true hoặc false vẫn nạp qua retone_mode_from_toml, vì lệch
+  kiểu sẽ đưa cả cấu hình về mặc định.
+- Mark để con trỏ ở cuối từ vừa sửa. MarkLineEnd đi con trỏ tới cuối dòng bằng các phím Right
+  chuyển tiếp (Action::ForwardRight, keycode evdev 106). KeepPosition đi ngược con trỏ qua các chữ
+  sau con trỏ trong từ bằng các phím Left chuyển tiếp (Action::ForwardLeft, keycode evdev 105), trở
+  về chỗ người dùng đã gõ. Giao thức không có cách nào di chuyển con trỏ, và các phím mũi tên tự
+  dừng ở cuối dòng. Số phím về cuối dòng là số ký tự của báo cáo từ cuối đoạn viết lại tới ký tự
+  xuống dòng tiếp theo, nên cửa sổ báo cáo bị cắt hoặc xuống dòng mềm chỉ có thể đếm thiếu. Commit
+  tới trước các phím trên cùng kết nối, điều đó giữ thứ tự.
 - Dấu được tính lại trên phần gốc không dấu của từ qua một BambooWrapper tạm (retrack_from_screen).
   Nếu dựng lại từ màn hình đã có dấu, bộ mã hoá lại viết dấu cũ vào phím gốc và phím thêm một chữ.
   Chỉ được đổi dấu, và các kiểu gõ MsLayout cùng VNI tiếng Pháp giữ chữ thường. Dòng nhật ký: buf
@@ -492,10 +512,10 @@ bamboo-core có vài điểm wrapper phải xử lý.
   từ viết thường.
 
 Có 11 bảng mã từ bamboo-core::encode_charset: Unicode (mặc định), NFD, TCVN3, VNI, VIQR, VISCII, VPS,
-CP1258, BKHCM, và hai biến thể Vietware. Việc mã hoá chỉ xảy ra trên chữ gửi tới ứng dụng qua
-Action::Commit, không bao giờ trên preedit. Bảng mã cũ đổi số ký tự (ví dụ VNI â thành aâ), nên cả
-từ hiện tại được viết lại với số ký tự xoá đúng thay vì phát lại phần chênh lệch Unicode. Unicode
-giữ đường phát phần chênh lệch.
+CP1258, BKHCM, và hai biến thể Vietware. Việc mã hoá áp dụng cho chữ gửi tới ứng dụng qua
+Action::Commit và cho chuỗi preedit hiển thị dựng bởi preedit_display; phần ghép từ bên trong vẫn là
+Unicode. Bảng mã cũ đổi số ký tự (ví dụ VNI â thành aâ), nên cả từ hiện tại được viết lại với số ký
+tự xoá đúng thay vì phát lại phần chênh lệch Unicode. Unicode giữ đường phát phần chênh lệch.
 
 ## Sự thật về giao thức IBus
 
@@ -667,7 +687,7 @@ chúng như cài đặt thường.
 
 experimental_features (mặc định false) là cổng chung cho auto_capitalize_after, extra_url_chars,
 macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words, suggest_language,
-flow_atomic_rewrite, retone_committed, retone_scope và wholechar_restore. Khi cổng tắt, bộ gõ ép
+flow_atomic_rewrite, retone_committed và wholechar_restore. Khi cổng tắt, bộ gõ ép
 mặc định đã phát; giá trị đã lưu vẫn nằm trong tệp và áp lại khi cổng mở. flow_per_key_delay_ms và
 flow_backspace_restore_delay_ms nằm ngoài cổng. nav_key_while_preedit đã ra khỏi cổng, nên giá trị
 đã lưu áp dụng như mọi giá trị cấu hình.
@@ -690,7 +710,18 @@ Backspace của chính người dùng xóa, và bộ gõ viết lại vùng đó
 cùng với phím vì phím chèn trong lúc xử lý phím không bao giờ tới ứng dụng; server báo lúc nhả
 Backspace (note_backspace_released) và nhịp chỉ chạy khi phím đã nhả, có dự phòng nếu mất tín hiệu
 nhả. Nếu phím khác tới trước khi hết hạn, lần sửa đang chờ gộp vào phần chênh lệch ghép bình thường
-của phím đó, không chèn thêm.
+của phím đó, không chèn thêm. Khi lựa chọn Backspace nhả phím dấu cuối lại ("Xóa & nhả phím"),
+một chữ có dấu mã hoá bảng cũ tính là một ký tự màn hình chứ không theo bề rộng mã hoá, nên `boy1`
+rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Xóa & hoàn dấu"), bề rộng mã hoá được giữ và phím
+Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím chèn gửi khi Backspace còn nhấn
+(`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`). Khi client nhận lệnh xoá giao thức và báo
+cáo có đủ bề rộng cần xoá, phím nhấn được thu lại và một DeleteBefore xoá cả chữ mã hoá trong cùng
+một lượt, không phải chờ nhả phím. ToneFirst và UnikeyWalk đo màn hình đã ngắn đi bằng cách bỏ phím
+gốc cuối thay vì một bề rộng cố định, nên `]` hoặc `w` đơn lẻ của Telex 2 xoá cả hai ký tự của chữ
+VIQR (`u+`) còn `os` chỉ xoá dấu thanh. Khi lần bỏ đó sắp xếp lại một từ đã khôi phục phím thô với
+cùng độ dài (`]d` thành ư, VIQR `u+`), phím gửi tiếp một Backspace và xếp lần sửa vào nhịp nhả phím,
+khớp với các chế độ khác. Nhánh đi phím đó cũng phục vụ từ khoá emoji đang mở sau dấu `:`, nên
+Backspace cũng lùi một phím thô thay vì xoá cả chữ mã hoá.
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ

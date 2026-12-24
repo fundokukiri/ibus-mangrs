@@ -264,7 +264,6 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "flow_report_wait",
         "forward_report_delete",
         "retone_committed",
-        "retone_scope",
         "method",
         "charset",
         "bracket",

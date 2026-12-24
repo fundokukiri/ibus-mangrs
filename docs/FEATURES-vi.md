@@ -48,7 +48,7 @@ vòng. File cấu hình cũ còn mục visible_modes vẫn nạp bình thường
 VIQR, VNI (tie6ng1), VNI bàn phím Pháp, VIQR và bố cục Microsoft (ti3ng8 → tiếng).
 
 **11 bảng mã đầu ra:** Unicode (mặc định), VNI, VIQR, TCVN3, VISCII, VPS, CP1258, BKHCM, Vietware
-X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã hoá; bảng mã cũ làm đổi cả số lượng ký tự nên cả từ được viết lại với số lần xoá đúng.
+X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã hoá, kể cả preedit khi đang gõ; bảng mã cũ làm đổi cả số lượng ký tự nên cả từ được viết lại với số lần xoá đúng.
 
 ### Tùy chọn gõ
 
@@ -79,9 +79,7 @@ sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một t
 ### Sửa dấu từ đã gõ (thử nghiệm)
 
 Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã gõ xong, bằng phím mũi tên, bấm
-chuột, hoặc **Backspace lùi qua các từ sau từ đó** (Xin chao các bạn nhé + Backspace về `Xin chao|`) rồi gõ phím dấu: cả từ được sửa dấu (chao + f → chào). Một hàng, năm lựa chọn: *Tắt*, *Cuối từ, giữ chỗ*
-(mặc định), *Trong từ, giữ chỗ*, *Cuối từ, về cuối*, *Trong từ, về cuối*: "giữ chỗ" là con trỏ đứng
-yên nơi bạn vừa gõ, "về cuối" là con trỏ tới cuối từ sau khi sửa. Luật giống hệt lúc đang gõ trong
+chuột, hoặc **Backspace lùi qua các từ sau từ đó** (Xin chao các bạn nhé + Backspace về `Xin chao|`) rồi gõ phím dấu: cả từ được sửa dấu (chao + f → chào). Con trỏ không được đứng ở đầu từ (`|chao`). Một hàng, bốn lựa chọn: *Tắt*, *Về cuối từ* (mặc định, con trỏ tới cuối từ sau khi sửa), *Về cuối dòng* (con trỏ tới cuối dòng), và *Giữ vị trí* (con trỏ đứng yên nơi bạn vừa gõ trong từ). Luật giống hệt lúc đang gõ trong
 từ: gõ lại đúng dấu đang có thì **dấu bị bỏ và chữ vẫn được gõ** (chào + f → chaof), gõ dấu khác thì
 dấu đổi (chào + s → cháo); còn muốn gỡ dấu mà không thêm chữ thì dùng phím gỡ dấu: z với Telex, 0
 với VNI/VIQR (chào + z → chao). Chỉ đổi dấu, không đổi chữ, và chỉ chạy khi app báo được chữ quanh
@@ -130,7 +128,7 @@ Chrome và Firefox trên GNOME Wayland chỉ hiện với IBus như một ứng 
 
 ### Phím tắt
 
-Cả bốn phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, bảng emoji) mặc định chưa gán phím. Đặt trên trang *Phím tắt*. Ngoài ra **13 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
+Các phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, mở tùy chỉnh riêng cho ứng dụng đang dùng, bảng emoji) đặt trên trang *Phím tắt*; phím mở tùy chỉnh riêng mặc định để trống. Khi extension MăngRS Focus chưa cài hoặc đang tắt, hai phím tắt theo ứng dụng hiện bảng nhỏ tại con trỏ nêu trạng thái extension thay vì mở bảng chọn. Ngoài ra **13 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
 
 ### Menu trên panel và cửa sổ cài đặt
 

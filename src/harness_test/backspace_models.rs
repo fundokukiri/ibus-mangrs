@@ -115,3 +115,35 @@ fn a_reverted_word_comes_back_on_backspace() {
         }
     }
 }
+
+/// "Gỡ dấu trước" drops the tone of a word that visibly carries one, even
+/// when the word is not a valid syllable: `xuf{` shows `xuỜ` and Backspace
+/// leaves `xuƠ`. Flow required a valid syllable and released the word
+/// instead, forwarding a plain delete (`xu`).
+#[test]
+fn tone_first_drops_the_tone_of_a_word_with_a_bracket_vowel() {
+    use crate::config::BracketConfig;
+    for mode in MODES {
+        for (script, want) in [
+            ("xuf{\u{8}", "xuƠ"),
+            ("xuf[\u{8}", "xuơ"),
+            ("xuf{\u{8} ", "xuƠ "),
+            ("xuf{\u{8}\u{8}", "xu"),
+        ] {
+            let mut app = new_app_method(Method::Telex, mode, Client::Direct, B::ToneFirst, false);
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                bracket: BracketConfig::NonStart,
+                backspace_tone: B::ToneFirst,
+                ..Config::default()
+            });
+            for c in script.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{script:?} in {mode:?}");
+        }
+    }
+}

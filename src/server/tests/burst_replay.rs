@@ -442,3 +442,119 @@ fn a_flow_reset_rewrite_holds_the_editing_key_until_it_lands() {
         "commit stays ahead of Enter: {members:?}"
     );
 }
+
+#[test]
+fn forwarded_terminator_waits_behind_injected_delete_commit() {
+    // A client with no surrounding capability and uinput available rewrites
+    // through injected Backspaces; the commit parks behind their echoes. The
+    // terminator key of that same rewrite must wait for the commit instead of
+    // reaching the application first (`life ` -> ` life` on X11).
+    let (mut injection, ops) = recorded_injection();
+    let mut e = Engine::new(Method::Telex, Mode::Surrounding);
+    e.apply_config(&Config {
+        mode: Mode::Surrounding.into(),
+        ..Config::default()
+    });
+    e.set_client(Some("gtk3-im:gedit".into()));
+    e.set_capabilities(1); // CAP_PREEDIT_TEXT: no surrounding capability
+    e.set_uinput_available(true);
+    let mut burst = BurstWatch::default();
+    let mut buffer = BurstBuffer::default();
+    let mut out = Vec::new();
+    for c in "life".chars() {
+        assert!(
+            press_key(
+                &mut e,
+                &mut injection,
+                &mut burst,
+                &mut buffer,
+                c as u32,
+                30,
+                &mut out
+            ),
+            "{c:?} is forwarded or consumed"
+        );
+        while burst.expected_echoes() > 0 {
+            assert!(
+                !press_key(
+                    &mut e,
+                    &mut injection,
+                    &mut burst,
+                    &mut buffer,
+                    keymap::BACKSPACE,
+                    14,
+                    &mut out
+                ),
+                "an echo is forwarded to the application"
+            );
+        }
+        for (at, _) in e.timed_commits.iter_mut() {
+            *at = Instant::now() - Duration::from_millis(1);
+        }
+        burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
+    }
+    let held = press_key(
+        &mut e,
+        &mut injection,
+        &mut burst,
+        &mut buffer,
+        ' ' as u32,
+        57,
+        &mut out,
+    );
+    assert!(held, "the terminator is held until its commit lands");
+    assert_eq!(
+        *ops.lock().unwrap(),
+        vec![
+            RecordedOp::Backspaces(1),
+            RecordedOp::Backspaces(2),
+            RecordedOp::Backspaces(4)
+        ],
+        "each rewrite injected its deletes"
+    );
+    assert_eq!(buffer.keys.len(), 1, "one key held");
+    assert!(
+        !out.iter()
+            .any(|m| { m.member().map(|n| n == "ForwardKeyEvent").unwrap_or(false) }),
+        "the terminator must not be forwarded before the commit: {:?}",
+        member_names(&out)
+    );
+    out.clear();
+    for _ in 0..4 {
+        assert!(
+            !press_key(
+                &mut e,
+                &mut injection,
+                &mut burst,
+                &mut buffer,
+                keymap::BACKSPACE,
+                14,
+                &mut out
+            ),
+            "an echo is forwarded to the application"
+        );
+    }
+    for (at, _) in e.timed_commits.iter_mut() {
+        *at = Instant::now() - Duration::from_millis(1);
+    }
+    burst_pass(&mut e, &mut injection, &mut burst, &mut buffer, &mut out);
+    let commit_at = out
+        .iter()
+        .position(|m| committed_text(m).as_deref() == Some("life"))
+        .expect("the restored word commit reaches the app");
+    let space_at = out
+        .iter()
+        .position(|m| {
+            m.member().map(|n| n == "ForwardKeyEvent").unwrap_or(false)
+                && m.read3::<u32, u32, u32>()
+                    .map(|(keyval, _, _)| keyval == ' ' as u32)
+                    .unwrap_or(false)
+        })
+        .expect("the held terminator is forwarded after the commit");
+    assert!(
+        commit_at < space_at,
+        "commit before terminator: {:?}",
+        member_names(&out)
+    );
+    assert!(buffer.keys.is_empty(), "the held key replayed");
+}
