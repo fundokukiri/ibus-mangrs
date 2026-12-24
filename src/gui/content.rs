@@ -1168,6 +1168,20 @@ fn open_app_tuning(ui: &Rc<Ui>, parent: &gtk4::Window, pattern: &str) -> gtk4::W
         });
         gtk4::glib::Propagation::Proceed
     });
+    // While only the popup is on screen (no settings window), a second hotkey
+    // still writes the request file; this watcher picks it up and replaces the
+    // popup just like the settings window's own poller does.
+    let watch_window = window.clone();
+    let watch_ui = ui.clone();
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
+        if !watch_window.is_visible() {
+            return gtk4::glib::ControlFlow::Break;
+        }
+        if let Some(pattern) = crate::config::take_app_tuning_request() {
+            open_app_tuning(&watch_ui, watch_window.upcast_ref(), &pattern);
+        }
+        gtk4::glib::ControlFlow::Continue
+    });
     window
 }
 
