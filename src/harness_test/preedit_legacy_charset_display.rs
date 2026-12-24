@@ -72,3 +72,18 @@ fn preedit_after_backspace_uses_the_legacy_charset() {
         );
     }
 }
+
+/// A word stepping past the 32-slot overflow boundary commits the finished
+/// part in Preedit: with a legacy charset it must be encoded there like every
+/// other commit (VNI `dd` + 31 `a` + space commits `dd...`, not Unicode `đ...`).
+#[test]
+fn preedit_commits_the_encoded_word_at_the_overflow_boundary() {
+    let script = format!("dd{} ", "a".repeat(31));
+    let want = format!("dd{} ", "a".repeat(31));
+    let screens = typed(Method::Vni, CharsetConfig::Viqr, true, &script);
+    assert_eq!(
+        screens.last().map(String::as_str),
+        Some(want.as_str()),
+        "{screens:?}"
+    );
+}

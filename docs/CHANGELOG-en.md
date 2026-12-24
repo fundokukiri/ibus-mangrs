@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Preedit commits a long word in the chosen legacy charset:** past 32 keys (VNI + VIQR, `dd` +
+  31 `a`), the finished part now commits encoded instead of Unicode.
 - **Double space after a VIQR hooked letter makes a period:** Telex, VIQR charset, double space
   on: `ar` then two spaces now gives `a?. ` in all four modes, not `a?  ` inline.
 - **An unmatched emoji shortcode keeps its raw keys in a legacy charset:** Telex, VNI charset,

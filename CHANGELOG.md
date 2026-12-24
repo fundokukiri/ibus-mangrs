@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gạch chân commit đúng bảng mã cũ ở từ dài:** từ hơn 32 phím với bảng mã cũ (VNI + VIQR, `dd`
+  + 31 `a`) giờ được mã hoá đúng thay vì commit Unicode.
 - **Hai dấu cách sau chữ VIQR thành dấu chấm:** Telex, bảng mã VIQR, bật Hai dấu cách: `ar` rồi
   hai dấu cách giờ ra `a?. ` ở cả bốn chế độ thay vì ba chế độ inline ra `a?  `.
 - **Mã emoji không khớp giữ đúng phím thô với bảng mã cũ:** Telex, bảng mã VNI, bật Emoji, gõ

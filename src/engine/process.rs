@@ -3208,8 +3208,9 @@ impl Engine {
         let mut actions = Vec::new();
         if let Some(word) = self.wrapper.take_pending_commit() {
             if mode == Mode::Preedit {
-                // The client holds the word only as preedit — commit it.
-                actions.push(Action::Commit(word));
+                // The client holds the word only as preedit — commit it in
+                // the chosen charset, like every other Preedit word end.
+                actions.push(Action::Commit(encode(self.charset, &word)));
             } else {
                 // Inline modes hold it in the application already: only the
                 // tracked region ends here, and the edit below appends the
