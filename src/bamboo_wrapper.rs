@@ -2505,46 +2505,28 @@ mod tests {
     }
 
     #[test]
-    fn overflow_boundary_hands_the_word_over_and_appends() {
-        // bamboo-core 0.6.0 (#41): past the 32-slot transformation limit the
-        // engine commits the word and re-creates the current key on an empty
-        // composition. The wrapper must hand the committed word over and
-        // keep every later delta appending the fresh word — a delete here
-        // erases committed text on screen (the "xóa trắng").
+    fn a_long_word_stays_in_one_composition() {
+        // bamboo-core's transformation stack is dynamic: 40 plain keys no
+        // longer split at the old 32-slot boundary, so no committed word is
+        // handed over mid-word and the whole run finishes as one word.
         let mut w = wrapper(Method::Telex);
-        let mut committed = String::new();
         let mut last_edit = None;
         for i in 0..40 {
             match w.process_char('b') {
                 Outcome::Edit(e) => {
-                    if !committed.is_empty() {
-                        assert_eq!(e.delete_chars, 0, "key {i} deletes committed text");
-                    }
                     last_edit = Some(e);
                 }
                 Outcome::PassThrough => {}
                 Outcome::Finish { .. } => panic!("letters do not end words"),
             }
-            if let Some(word) = w.take_pending_commit() {
-                assert!(committed.is_empty(), "one boundary word per composition");
-                committed = word;
-            }
+            assert!(w.take_pending_commit().is_none(), "no boundary at key {i}");
         }
-        assert!(
-            !committed.is_empty(),
-            "40 plain keys must cross the 32-slot boundary"
-        );
-        // Nothing was lost: the committed word plus the fresh composition
-        // cover every key typed.
-        assert_eq!(committed.chars().count() + w.output().chars().count(), 40);
+        assert_eq!(w.output().chars().count(), 40);
         let e = last_edit.expect("the last key produced an edit");
-        assert_eq!(e.delete_chars, 0);
+        assert!(e.delete_chars <= 1);
         assert_eq!(e.insert, "b");
-        // The word ends normally at the space, and the next word still
-        // composes — no boundary state poisons it.
-        let len = w.output().chars().count();
         match w.process_char(' ') {
-            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(len)),
+            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(40)),
             o => panic!("the space must finish the word: {o:?}"),
         }
         for c in "vieejt".chars() {

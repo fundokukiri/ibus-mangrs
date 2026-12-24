@@ -25,9 +25,9 @@ fn overflow_boundary_commits_the_word_in_preedit() {
             }
         }
     }
-    // Mid-word, one boundary in: everything typed is still on screen.
-    assert_eq!(buf, "b".repeat(32));
-    assert_eq!(preedit, "b".repeat(3));
+    // Mid-word the whole run stays in the preedit; no forced commit.
+    assert_eq!(buf, "");
+    assert_eq!(preedit, "b".repeat(35));
     for c in " vieejt ".chars() {
         for a in e.process_char(c) {
             match a {

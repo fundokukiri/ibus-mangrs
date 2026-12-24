@@ -14,6 +14,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
+- **Từ dài không còn bị tách ở mốc 32 phím:** MăngRS dùng bamboo-core local với stack biến đổi
+  động, nên từ dài hơn 32 phím vẫn ở một composition, Backspace và undo đi xuyên qua mốc cũ.
 - **Báo khi thiếu extension MăngRS Focus:** hai phím tắt theo ứng dụng giờ hiện bảng nhỏ
   tại con trỏ nêu trạng thái extension (chưa cài, đang tắt, cần cập nhật, cần đăng xuất).
 - **Gọn lại "Sửa dấu từ đã gõ" còn bốn lựa chọn và thêm Giữ vị trí:** thay năm mục

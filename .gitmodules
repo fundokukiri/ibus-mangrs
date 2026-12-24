@@ -1,3 +1,6 @@
 [submodule "data/model"]
 	path = data/model
 	url = https://github.com/fundokukiri/ibus-mangrs-model
+[submodule "bamboo-core"]
+	path = bamboo-core
+	url = git@github.com:fundokukiri/bamboo-core.git

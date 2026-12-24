@@ -17,6 +17,8 @@ sections are never edited.
 
 ### Changed
 
+- **Long words no longer split at 32 keys:** the local bamboo-core uses a dynamic stack, so
+  words past 32 keys stay in one composition and Backspace and undo cross the old boundary.
 - **Extension shortcuts report when MăngRS Focus is unavailable:** the per-app rule
   and tuning shortcuts show a caret notice naming the state (missing, off, outdated, logout).
 - **Retone shrinks to four choices and gains Keep position:** the five old items
