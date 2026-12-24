@@ -36,6 +36,8 @@ sections are never edited.
 
 ### Fixed
 
+- **Double space after a VIQR hooked letter makes a period:** Telex, VIQR charset, double space
+  on: `ar` then two spaces now gives `a?. ` in all four modes, not `a?  ` inline.
 - **An unmatched emoji shortcode keeps its raw keys in a legacy charset:** Telex, VNI charset,
   Emoji on: `:aa:` now gives `:aa:` in all four modes, not `:aaa:` in Surrounding and Forward.
 - **Text after a closed emoji shortcode stays literal:** Emoji on: `:ghost:smile:` now gives

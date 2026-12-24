@@ -159,3 +159,33 @@ fn a_double_space_after_deleting_the_word_stays_two_spaces() {
         }
     }
 }
+
+/// The encoded VIQR question mark of `ả` is not sentence punctuation:
+/// Telex + VIQR + double space on, `ar  ` makes `a?. ` in every mode, not
+/// `a?  ` in the inline modes.
+#[test]
+fn a_viqr_hooked_letter_still_takes_the_double_space_period() {
+    for mode in MODES {
+        let cfg = Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            charset: crate::config::CharsetConfig::Viqr,
+            double_space_period: true,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            cfg.backspace_tone,
+            !cfg.backspace_tone_follow_style,
+        );
+        app.e.apply_config(&cfg);
+        for ch in "ar  ".chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "a?. ", "in {mode:?}");
+    }
+}

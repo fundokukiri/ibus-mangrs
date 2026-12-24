@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Hai dấu cách sau chữ VIQR thành dấu chấm:** Telex, bảng mã VIQR, bật Hai dấu cách: `ar` rồi
+  hai dấu cách giờ ra `a?. ` ở cả bốn chế độ thay vì ba chế độ inline ra `a?  `.
 - **Mã emoji không khớp giữ đúng phím thô với bảng mã cũ:** Telex, bảng mã VNI, bật Emoji, gõ
   `:aa:` giờ ra `:aa:` ở cả bốn chế độ thay vì Surrounding và Forward ra `:aaa:`.
 - **Chữ sau mã emoji đã đóng không bị hiểu nhầm thành mã mới:** bật Emoji, gõ `:ghost:smile:`

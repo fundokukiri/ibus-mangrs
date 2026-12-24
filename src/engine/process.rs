@@ -1751,7 +1751,13 @@ impl Engine {
         self.park_grace_until = None;
         self.last_echo_at = None;
         self.tail = want.to_string();
-        if let Some(c) = self.tail.chars().last() {
+        let last = self
+            .wrapper
+            .output()
+            .chars()
+            .last()
+            .or_else(|| self.tail.chars().last());
+        if let Some(c) = last {
             self.note_char(c);
         }
         debug_log::log(&format!("del mode=flow atomic=1 n={d}"));
@@ -1940,7 +1946,13 @@ impl Engine {
             }
         }
         self.tail = region;
-        if let Some(c) = self.tail.chars().last() {
+        let last = self
+            .wrapper
+            .output()
+            .chars()
+            .last()
+            .or_else(|| self.tail.chars().last());
+        if let Some(c) = last {
             self.note_char(c);
         }
         actions
@@ -2928,7 +2940,7 @@ impl Engine {
         // (a restored raw `!`), so record it before the terminator's own
         // note keeps that sentence state (`a ! d` stayed lowercase in Flow).
         if terminator.is_some() {
-            if let Some(ch) = text.chars().last() {
+            if let Some(ch) = source.chars().last() {
                 self.note_char(ch);
             }
         }
@@ -3311,7 +3323,7 @@ impl Engine {
                         // word this restore just erased.
                         self.wrapper.resync_output_to(&raw);
                         self.tail = format!("{prefix}{raw}");
-                        if let Some(c) = self.tail.chars().last() {
+                        if let Some(c) = raw.chars().last() {
                             self.note_char(c);
                         }
                         return actions;
@@ -3392,7 +3404,7 @@ impl Engine {
                     }
                 }
                 actions.extend(self.rewrite(mode));
-                if let Some(c) = self.tail.chars().last() {
+                if let Some(c) = self.wrapper.output().chars().last() {
                     self.note_char(c);
                 }
                 actions
