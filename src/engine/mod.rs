@@ -2418,6 +2418,16 @@ impl Engine {
 
     /// The direct-client X11 opt-in without a report: protocol deletes are
     /// allowed, no delete has been seen swallowed, and no report exists.
+    /// Whether Flow can rewrite through the atomic protocol route for the
+    /// current client, so a same-letter press needs no key-up deferral.
+    pub(super) fn flow_atomic_route_ready(&self) -> bool {
+        self.flow_atomic_rewrite
+            && self.protocol_delete_ok()
+            && (self.surrounding_data_ok() || self.x11_delete_without_report_ok())
+            && !self.key_delete_only()
+            && !self.drops_deletes()
+    }
+
     pub fn x11_delete_without_report_ok(&self) -> bool {
         self.x11_delete_without_report
             && self.caps & CAP_SURROUNDING_TEXT != 0

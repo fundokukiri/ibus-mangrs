@@ -1181,7 +1181,7 @@ impl Default for Config {
             auto_correct: true,
             extended_finals: false,
             extended_onsets: ExtendedOnsetsConfig::Off,
-            keep_repeats_raw: false,
+            keep_repeats_raw: true,
             flow_atomic_rewrite: true,
             flow_report_wait: false,
             forward_report_delete: false,
@@ -2369,10 +2369,12 @@ children = ["preedit", "flow"]
     }
 
     #[test]
-    fn keep_repeats_raw_defaults_off_and_round_trips() {
+    fn keep_repeats_raw_defaults_on_and_round_trips() {
         // Wrapper-level switch: no bamboo_config mapping to check — the
         // guard sits in the wrapper, ahead of composition.
         let c: Config = toml::from_str("").unwrap();
+        assert!(c.keep_repeats_raw);
+        let c: Config = toml::from_str("keep_repeats_raw = false").unwrap();
         assert!(!c.keep_repeats_raw);
         let c: Config = toml::from_str("keep_repeats_raw = true").unwrap();
         assert!(c.keep_repeats_raw);
@@ -2425,7 +2427,7 @@ children = ["preedit", "flow"]
         // key simply saying nothing.
         let c: Config = toml::from_str("keep_composed_words = true").unwrap();
         assert!(
-            !c.keep_repeats_raw,
+            c.keep_repeats_raw,
             "the retired key leaves the default alone"
         );
         let c: Config =

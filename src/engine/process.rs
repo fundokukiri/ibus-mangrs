@@ -172,8 +172,11 @@ impl Engine {
         let mode = self.key_mode();
         // Flow only: a same-letter press after a release waits for key-up
         // before composing, so a hold is not cut by an injected delete.
-        self.wrapper
-            .set_defer_doubles(mode == Mode::Flow && self.wrapper.keep_repeats_raw_on());
+        self.wrapper.set_defer_doubles(
+            mode == Mode::Flow
+                && self.wrapper.keep_repeats_raw_on()
+                && !self.flow_atomic_route_ready(),
+        );
 
         // Experimental retone of a committed word: a tone key typed after the
         // caret was moved to a word's end repairs that word instead of

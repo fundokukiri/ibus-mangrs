@@ -5,6 +5,13 @@ nguồn cho tab **Bản mới** và thân bài phát hành; bản tiếng Anh �
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
+## [Unreleased]
+
+### Thay đổi
+
+- **Giữ phím lặp như bàn phím thường bật sẵn:** giữ phím ra chữ thô như bàn phím thường; Flow có
+  báo surrounding vẫn ghép đôi bình thường, còn Flow không báo chỉ hoãn tới lúc nhả phím.
+
 ## [v1.5.0] - 24/12/2026
 
 Bản này thêm phím tắt mở tùy chỉnh theo ứng dụng, làm gọn Sửa dấu từ đã gõ và sửa nhiều lỗi Backspace, Flow, bảng mã cũ, emoji cùng gõ tắt.
