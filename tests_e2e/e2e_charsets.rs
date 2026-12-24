@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Fundoku
-//! End-to-end cases for output charsets: the commit is encoded while the
-//! preedit stays Unicode.
+//! End-to-end cases for output charsets: commit and preedit are both encoded.
 
 mod common;
 
 use common::{commits, preedits, run_suite, Case, CAPS_BOTH};
 
 const CASES: &[Case] = &[Case {
-    name: "charset tcvn3: the commit is encoded, the preedit stays Unicode",
+    name: "charset tcvn3: commit and preedit are encoded",
     cfg: &[("charset", "\"tcvn3\"")],
     macros: &[],
     raw: "",
@@ -25,8 +24,8 @@ fn tcvn3(s: &mut common::Sess) {
     let sigs = s.type_plain("vieejt");
     let pre = preedits(&sigs);
     assert!(
-        !pre.is_empty() && pre.last().unwrap().0 == "việt",
-        "preedit must stay Unicode: {pre:?}"
+        !pre.is_empty() && pre.last().unwrap().0 == EXPECTED_TCVN3_VIET,
+        "preedit must use the encoded charset: {pre:?}"
     );
     let sigs = s.type_plain(" ");
     assert_eq!(commits(&sigs), [EXPECTED_TCVN3_VIET], "commit");
