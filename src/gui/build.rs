@@ -665,7 +665,7 @@ pub(super) fn widgets() -> Rc<Ui> {
     tip!(
         keep_repeats_raw,
         "tips.keep_repeats_raw",
-        "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định bật."
+        "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
     );
     tip!(
         flow_report_wait,

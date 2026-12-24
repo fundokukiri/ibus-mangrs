@@ -399,7 +399,7 @@ fn keep_repeats_raw_a_tone_key_press_is_a_mark_not_a_hold() {
 
 #[test]
 fn keep_repeats_raw_no_longer_rides_the_experimental_gate() {
-    // The switch is a normal setting now, on by default: with the gate
+    // The switch is a normal setting now, off by default: with the gate
     // closed and the switch on the hold still streams raw.
     let mut e = engine(
         Mode::Preedit,
@@ -416,12 +416,11 @@ fn keep_repeats_raw_no_longer_rides_the_experimental_gate() {
         Mode::Preedit,
         Config {
             experimental_features: false,
-            keep_repeats_raw: false,
             ..Config::default()
         },
     );
     let (_, preedit) = type_timed(&mut e, &[(0, 'o'), (500, 'o')]);
-    assert_eq!(preedit, "ô", "off keeps the old double");
+    assert_eq!(preedit, "ô", "the default off keeps the old double");
 }
 
 #[test]

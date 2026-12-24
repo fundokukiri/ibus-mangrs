@@ -12,7 +12,8 @@ sections are never edited.
 
 ### Changed
 
-- **Keep key repeats raw is on by default:** holding a key streams raw; Flow with surrounding
+- **Keep key repeats raw (off by default):** Flow with surrounding reports still composes
+normal doubles, while other Flow defers without flashing the raw pair.
 reports still composes normal doubles, while other Flow defers without flashing the raw pair.
 
 ## [v1.5.0] - 24/12/2026

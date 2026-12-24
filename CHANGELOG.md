@@ -9,7 +9,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thay đổi
 
-- **Giữ phím lặp như bàn phím thường bật sẵn:** giữ phím ra chữ thô như bàn phím thường; Flow
+- **Giữ phím lặp như bàn phím thường (mặc định tắt):** Flow có báo surrounding vẫn ghép đôi
+bình thường, còn Flow không báo hoãn nhưng không hiện chữ thô tạm.
 có báo surrounding vẫn ghép đôi bình thường, còn Flow không báo hoãn nhưng không hiện chữ thô
 tạm.
 
