@@ -76,7 +76,7 @@ path = "tests_e2e/e2e_word_end.rs"
 # kept-composition guard now only covers the raw-revert shape) and accepts
 # f/j/w as onset consonants (the auto-restore refuses those words, which are
 # never Vietnamese syllables).
-bamboo-core = { path = "bamboo-core", version = "0.6.1" }
+bamboo-core = { path = "bamboo-core", version = "0.7.1" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dbus = "0.9.12"
 dirs = "6"
