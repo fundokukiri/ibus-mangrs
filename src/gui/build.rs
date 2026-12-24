@@ -78,21 +78,21 @@ pub(super) fn widgets() -> Rc<Ui> {
     // Built-in shortcut rows: the keycap display carries the row title for
     // its accessible description; capture happens in the shared dialog.
     let hotkey_display =
-        ShortcutDisplay::new(&t("rows.hotkey_mode.title", "Phím tắt đổi chế độ gõ"));
+        ShortcutDisplay::new(&t("rows.hotkey_mode.title", "Đổi chế độ gõ"));
     let hotkey_value = Rc::new(RefCell::new(String::new()));
     let enabled_hotkey_display = ShortcutDisplay::new(&t(
         "rows.hotkey_enabled.title",
-        "Phím tắt bật/tắt tiếng Việt",
+        "Bật/tắt tiếng Việt",
     ));
     let enabled_hotkey_value = Rc::new(RefCell::new(String::new()));
     let app_rule_hotkey_display = ShortcutDisplay::new(&t(
         "rows.hotkey_app_rule.title",
-        "Phím tắt chọn luật theo ứng dụng",
+        "Chọn chế độ cho ứng dụng",
     ));
     let app_rule_hotkey_value = Rc::new(RefCell::new(String::new()));
     let app_tuning_hotkey_display = ShortcutDisplay::new(&t(
         "rows.hotkey_app_tuning.title",
-        "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+        "Tùy chỉnh cho ứng dụng",
     ));
     let app_tuning_hotkey_value = Rc::new(RefCell::new(String::new()));
     let modern = switch_row(
@@ -257,22 +257,26 @@ pub(super) fn widgets() -> Rc<Ui> {
             row.set_subtitle(&pages::tune::retone_line(choice.selected()));
         });
     }
-    let suggest_words = switch_row(
+    let suggest_words = action_row(
         &t("rows.suggest_words.title", "Gợi ý từ khi gõ"),
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
     );
-    let suggest_language = combo_row(
-        &t("rows.suggest_language.title", "Ngôn ngữ gợi ý"),
-        &t(
-            "rows.suggest_language.subtitle",
-            "Dải gợi ý lấy từ ngôn ngữ nào",
-        ),
-        &labels(SUGGEST_LANGUAGE_CHOICES),
+    let mut language_labels = vec![t("rows.suggest_words.off", "Tắt")];
+    language_labels.extend(labels(SUGGEST_LANGUAGE_CHOICES).into_iter().map(str::to_string));
+    let label_refs: Vec<&str> = language_labels.iter().map(String::as_str).collect();
+    let suggest_language = gtk4::DropDown::new(
+        Some(StringList::new(&label_refs)),
+        gtk4::Expression::NONE,
     );
-    // Hidden while the strip is off: the choice says nothing then, and an
-    // answer to a question nobody asked reads as a second switch. The write
-    // that keeps it in step lives in content.rs, beside the switch's own.
-    suggest_language.set_visible(suggest_words.is_active());
+    suggest_language.set_tooltip_text(Some(&t(
+        "rows.suggest_language.title",
+        "Ngôn ngữ gợi ý",
+    )));
+    suggest_language.set_valign(gtk4::Align::Center);
+    ellipsize_dropdown(&suggest_language);
+    suggest_words.add_suffix(&suggest_language);
+    let suggest_words_switch = gtk4::Switch::new();
+    suggest_words_switch.set_valign(gtk4::Align::Center);
     // One row instead of a switch plus a dropdown: off is the first choice,
     // and the row wears the feature's name rather than the mechanism's.
     let dodge_fix = combo_row(
@@ -298,7 +302,9 @@ pub(super) fn widgets() -> Rc<Ui> {
     let dropdown = |presets: &[&str]| {
         let labels = format_labels(presets);
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE)
+        let dd = gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE);
+        ellipsize_dropdown(&dd);
+        dd
     };
     let time_format = dropdown(TIME_FORMATS);
     let date_format = dropdown(DATE_FORMATS);
@@ -344,7 +350,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.emoji_enabled.subtitle", "Gõ :tên: thành emoji"),
     );
     let emoji_hotkey_display =
-        ShortcutDisplay::new(&t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"));
+        ShortcutDisplay::new(&t("rows.hotkey_emoji.title", "Mở bảng emoji"));
     let emoji_hotkey_value = Rc::new(RefCell::new(String::new()));
     let emoji_text = text_view("");
 
@@ -756,6 +762,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         forward_report_delete,
         retone_choice,
         suggest_words,
+        suggest_words_switch,
         suggest_language,
         dodge_fix,
         preferred_backend,

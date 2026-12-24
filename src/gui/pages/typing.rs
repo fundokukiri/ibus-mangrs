@@ -173,12 +173,54 @@ fn wire_extension_button(
     });
 }
 
+const EXTENSION_STATUS_CSS: &str = "
+.extension-status-green { color: @success_color; }
+.extension-status-yellow { color: @warning_color; }
+.extension-status-red { color: @error_color; }
+";
+
+fn load_extension_css() {
+    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if LOADED.get().is_some() {
+        return;
+    }
+    let _ = LOADED.set(());
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(EXTENSION_STATUS_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
 /// Put the current situation on the row: the subtitle names it and the one
 /// button offers the action that fixes it. A working extension shows no
 /// button at all.
 fn show_extension_row(row: &adw::ActionRow, primary: &gtk4::Button) {
-    let text = extension_row_for(extension_state());
-    row.set_subtitle(&t(text.subtitle.0, text.subtitle.1));
+    load_extension_css();
+    let state = extension_state();
+    let text = extension_row_for(state);
+    let tone = match state {
+        ExtensionState::Running => "extension-status-green",
+        ExtensionState::Missing => "extension-status-red",
+        ExtensionState::Stale | ExtensionState::Disabled | ExtensionState::NeedsLogout => {
+            "extension-status-yellow"
+        }
+    };
+    row.set_subtitle(&format!("● {}", t(text.subtitle.0, text.subtitle.1)));
+    if let Some(label) = row_subtitle(row) {
+        for class in [
+            "extension-status-green",
+            "extension-status-yellow",
+            "extension-status-red",
+        ] {
+            label.remove_css_class(class);
+        }
+        label.add_css_class(tone);
+    }
     match text.button {
         Some((label, _)) => {
             primary.set_label(&t(label.0, label.1));
@@ -261,12 +303,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     style.add(&ui.charset);
     style.add(&ui.mode);
     page.add(&style);
-
-    let display = adw::PreferencesGroup::builder()
-        .title(t("groups.typing.display.title", "Hiển thị"))
-        .build();
-    display.add(&ui.hide_underline);
-    page.add(&display);
 
     // Two subtitle lines max, full value width: a long subtitle can never
     // squeeze the selected value again.

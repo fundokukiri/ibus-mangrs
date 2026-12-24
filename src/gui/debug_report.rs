@@ -118,6 +118,18 @@ pub(super) struct Facts<'a> {
 
 /// The rows, grouped the way the right-hand column stacks them. The version,
 /// the PID and the latency numbers are not here: they ride in the status bar.
+/// The toolkit-facing input-method variables, in report form.
+pub(super) fn environment_variables() -> String {
+    ["GTK_IM_MODULE", "QT_IM_MODULE", "XMODIFIERS"]
+        .iter()
+        .map(|key| {
+            let value = std::env::var(key).unwrap_or_else(|_| "—".to_string());
+            format!("{key}={value}")
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 pub(super) fn sections(facts: &Facts) -> Vec<Section> {
     let status = facts.engine;
     let mut out = Vec::new();
@@ -176,7 +188,7 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
             version,
         ),
     };
-    system.push(install.report_only());
+    system.push(install);
     // The IBus daemon's own version belongs with the two rows about IBus.
     system.push(Cell::info(
         "ibus",
@@ -200,35 +212,35 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
             ),
         )
     });
-    // From this install down to the machine it sits on, ending with the session
-    // it was typed in: the order the facts are usually asked in.
-    for (id, label_key, label_fallback, value) in [
-        (
-            "os",
-            "rows.debug_machine.os",
-            "Hệ điều hành",
-            facts.machine.os.clone(),
-        ),
-        (
-            "kernel",
-            "rows.debug_machine.kernel",
-            "Kernel",
-            facts.machine.kernel.clone(),
-        ),
-        (
-            "desktop",
-            "rows.debug_machine.desktop",
-            "Môi trường đồ họa",
-            facts.machine.desktop.clone(),
-        ),
-    ] {
-        system.push(Cell::info(id, &t(label_key, label_fallback), value));
-    }
+    // From this install down to the machine it sits on: the OS and kernel
+    // share one row, and the desktop and session share the next, so the facts
+    // stay compact without losing anything the report needs.
     system.push(Cell::info(
-        "session",
-        &t("rows.debug_info.session", "Session"),
-        std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "?".to_string()),
+        "os",
+        &t("rows.debug_machine.os", "Hệ điều hành"),
+        format!("{} · {}", facts.machine.os, facts.machine.kernel),
     ));
+    system.push(Cell::info(
+        "desktop",
+        &t("rows.debug_machine.desktop", "Môi trường đồ họa"),
+        facts.machine.desktop.clone(),
+    ));
+    system.push(
+        Cell::info(
+            "arch",
+            &t("rows.debug_machine.arch", "Kiến trúc"),
+            std::env::consts::ARCH.to_string(),
+        )
+        .report_only(),
+    );
+    system.push(
+        Cell::info(
+            "env",
+            &t("rows.debug_info.env", "Biến môi trường"),
+            environment_variables(),
+        )
+        .report_only(),
+    );
     out.push(Section {
         title: t("misc.section_system", "Hệ thống"),
         rows: system,
@@ -276,15 +288,6 @@ pub(super) fn sections(facts: &Facts) -> Vec<Section> {
         );
     }
     insert.push(backend);
-    // Only shown once the engine has actually moved the wait: a row reading
-    // "0 ms" beside a binary that could not do it would be a lie.
-    if let Some(moved) = facts.adaptive {
-        insert.push(Cell::info(
-            "adaptive",
-            &t("rows.debug_info.adaptive", "Chờ thêm khi máy chậm"),
-            moved.to_string(),
-        ));
-    }
     // The mode is global and the backend has per-app rules, so a pasted copy of
     // these three rows tells a maintainer nothing they cannot infer.
     out.push(Section {
@@ -769,7 +772,7 @@ mod tests {
         for present in [
             "**Bộ gõ**",
             "Phiên bản MăngRS",
-            "Kernel",
+            "Hệ điều hành",
             "Môi trường đồ họa",
             "Phiên bản IBus",
         ] {

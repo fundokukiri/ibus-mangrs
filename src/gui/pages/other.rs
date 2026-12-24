@@ -73,57 +73,28 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     interface.add(&ui.language);
     page.add(&interface);
 
-    // Backup: one JSON per machine transfer; the two rows share the size
-    // group with the other buttons. Group titles are Pango markup fields
-    // with no opt-out — the & must be escaped here and in the content file.
-    let backup = adw::PreferencesGroup::builder()
-        .title(t("groups.other.backup.title", "Sao lưu &amp; khôi phục"))
-        .description(t(
-            "groups.other.backup.description",
-            "Một tệp JSON chứa cấu hình, gõ tắt và từ điển.",
-        ))
-        .build();
-    let export_row = action_row(
-        &t("rows.export.title", "Xuất cấu hình ra JSON"),
-        &t(
-            "rows.export.subtitle",
-            "Lưu ra tệp để mang đi hoặc dự phòng",
-        ),
-    );
-    export_row.set_tooltip_text(Some(&t(
-        "tips.export",
-        "Lưu cấu hình, gõ tắt và từ điển ra một tệp JSON để chép sang máy khác.",
-    )));
-    let export_btn = action_button(
-        Some("document-save-symbolic"),
-        &t("misc.export_button", "Xuất…"),
-    );
-    sizes.add_widget(&export_btn);
-    export_row.add_suffix(&export_btn);
-    backup.add(&export_row);
-    let import_row = action_row(
-        &t("rows.import.title", "Nhập cấu hình từ JSON"),
-        &t("rows.import.subtitle", "Đọc lại từ tệp đã xuất"),
-    );
-    import_row.set_tooltip_text(Some(&t(
-        "tips.import",
-        "Đọc tệp JSON đã xuất và ghi đè cấu hình cùng gõ tắt hiện tại.",
-    )));
-    let import_btn = action_button(
-        Some("document-revert-symbolic"),
-        &t("misc.import_button", "Nhập…"),
-    );
-    sizes.add_widget(&import_btn);
-    import_row.add_suffix(&import_btn);
-    backup.add(&import_row);
-    page.add(&backup);
-
     // Advanced: the debug-log switches and the destructive reset share one
     // group, so the page holds four groups instead of five fragments. The
     // experimental gate moved into the "Thử nghiệm" tab it controls.
     let advanced = adw::PreferencesGroup::builder()
         .title(t("groups.other.advanced.title", "Nâng cao"))
         .build();
+    let restart_row = action_row(
+        &t("rows.restart.title", "Khởi động lại IBus"),
+        &t(
+            "rows.restart.subtitle",
+            "Dùng khi IBus bị treo hoặc sau khi cài lại bộ gõ",
+        ),
+    );
+    let restart_btn = action_button(
+        Some("system-reboot-symbolic"),
+        &t("rows.restart.button", "Khởi động lại…"),
+    );
+    // Amber rather than the accent blue: the restart drops every app's open
+    // composition, so the button reads as a warning.
+    restart_btn.add_css_class("warning");
+    sizes.add_widget(&restart_btn);
+    restart_row.add_suffix(&restart_btn);
     advanced.add(&ui.debug_log);
     // Learned picks are behavioral data the user may want gone; the switch
     // that turns learning on lives with the strip, so the eraser sits here.
@@ -179,28 +150,53 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     sizes.add_widget(&reset_btn);
     reset_row.add_suffix(&reset_btn);
     advanced.add(&reset_row);
+    advanced.add(&restart_row);
     page.add(&advanced);
 
-    // The manual IBus restart, last on the page and centered: nothing in
-    // this window needs it (the run-loop hot-reload makes every settings
-    // change land live), so it stays a maintenance action — a stuck daemon,
-    // a hand-installed engine binary. It also brings the ibus-x11 bridge
-    // back, which a terminal `ibus restart` does not: without the bridge
-    // XIM apps (JetBrains) cannot type until the next logout.
-    let restart_group = adw::PreferencesGroup::new();
-    let restart_btn = action_button(
-        Some("system-reboot-symbolic"),
-        &t("misc.restart_button", "Khởi động lại IBus"),
+    // Backup: one JSON per machine transfer; the two rows share the size
+    // group with the other buttons. Group titles are Pango markup fields
+    // with no opt-out — the & must be escaped here and in the content file.
+    let backup = adw::PreferencesGroup::builder()
+        .title(t("groups.other.backup.title", "Sao lưu &amp; khôi phục"))
+        .description(t(
+            "groups.other.backup.description",
+            "Một tệp JSON chứa cấu hình, gõ tắt và từ điển.",
+        ))
+        .build();
+    let export_row = action_row(
+        &t("rows.export.title", "Xuất cấu hình ra JSON"),
+        &t(
+            "rows.export.subtitle",
+            "Lưu ra tệp để mang đi hoặc dự phòng",
+        ),
     );
-    // Amber rather than the accent blue: the restart drops every app's open
-    // composition, so the button reads as a warning. Ordinary button shape,
-    // like the other actions on this page.
-    restart_btn.add_css_class("warning");
-    restart_btn.set_halign(gtk4::Align::Center);
-    restart_btn.set_margin_top(6);
-    restart_btn.set_margin_bottom(6);
-    restart_group.add(&restart_btn);
-    page.add(&restart_group);
+    export_row.set_tooltip_text(Some(&t(
+        "tips.export",
+        "Lưu cấu hình, gõ tắt và từ điển ra một tệp JSON để chép sang máy khác.",
+    )));
+    let export_btn = action_button(
+        Some("document-save-symbolic"),
+        &t("misc.export_button", "Xuất…"),
+    );
+    sizes.add_widget(&export_btn);
+    export_row.add_suffix(&export_btn);
+    backup.add(&export_row);
+    let import_row = action_row(
+        &t("rows.import.title", "Nhập cấu hình từ JSON"),
+        &t("rows.import.subtitle", "Đọc lại từ tệp đã xuất"),
+    );
+    import_row.set_tooltip_text(Some(&t(
+        "tips.import",
+        "Đọc tệp JSON đã xuất và ghi đè cấu hình cùng gõ tắt hiện tại.",
+    )));
+    let import_btn = action_button(
+        Some("document-revert-symbolic"),
+        &t("misc.import_button", "Nhập…"),
+    );
+    sizes.add_widget(&import_btn);
+    import_row.add_suffix(&import_btn);
+    backup.add(&import_row);
+    page.add(&backup);
 
     restart_btn.connect_clicked(move |btn| {
         // User-initiated only — the engine never restarts IBus itself — and

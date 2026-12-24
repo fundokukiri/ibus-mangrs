@@ -350,9 +350,9 @@ pub(crate) struct PickSection {
 /// Which languages the suggestion strip may offer, in the order the combo
 /// shows them (`suggest_language` config value order: both, vi, en).
 pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[
-    ("Cả tiếng Anh và tiếng Việt", "English and Vietnamese"),
-    ("Chỉ tiếng Việt", "Vietnamese only"),
-    ("Chỉ tiếng Anh", "English only"),
+    ("Cả hai", "Both"),
+    ("Tiếng Việt", "Vietnamese"),
+    ("Tiếng Anh", "English"),
 ];
 /// The config value behind each entry of `SUGGEST_LANGUAGE_CHOICES`.
 pub(crate) const SUGGEST_LANGUAGE_VALUES: &[&str] = &["both", "vi", "en"];
@@ -580,10 +580,11 @@ struct Ui {
     /// it. Bound to the master gate like the keeps — locked,
     /// default-displayed and restored with them; needs the prediction
     /// model file to do anything.
-    suggest_words: adw::SwitchRow,
+    suggest_words: adw::ActionRow,
+    suggest_words_switch: gtk4::Switch,
     /// Which languages that strip may offer, under the switch and hidden while
     /// it is off: the two answer one question.
-    suggest_language: adw::ComboRow,
+    suggest_language: gtk4::DropDown,
     dodge_fix: adw::ComboRow,
     preferred_backend: adw::ComboRow,
     time_format: gtk4::DropDown,
@@ -1006,9 +1007,13 @@ impl Ui {
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
             .set_subtitle(&crate::gui::pages::tune::retone_line(retone_choice));
-        self.suggest_words.set_active(config.suggest_words);
-        self.suggest_language
-            .set_selected(suggest_language_index(config.suggest_language));
+        self.suggest_words_switch.set_active(config.suggest_words);
+        let suggest_index = if config.suggest_words {
+            1 + suggest_language_index(config.suggest_language)
+        } else {
+            0
+        };
+        self.suggest_language.set_selected(suggest_index);
         self.dodge_fix.set_selected(dodge_index(
             config.dodge_inline_autocomplete,
             config.autocomplete_fix,
@@ -1202,8 +1207,10 @@ impl Ui {
             "keep_position" => RetoneMode::KeepPosition,
             _ => RetoneMode::Off,
         };
-        config.suggest_words = self.suggest_words.is_active();
-        config.suggest_language = suggest_language_at(self.suggest_language.selected());
+        let suggest_index = self.suggest_language.selected();
+        config.suggest_words = suggest_index != 0;
+        config.suggest_language =
+            suggest_language_at(suggest_index.saturating_sub(1));
         let (dodge, fix) = dodge_from_index(self.dodge_fix.selected());
         config.dodge_inline_autocomplete = dodge;
         if let Some(fix) = fix {

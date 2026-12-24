@@ -159,7 +159,7 @@ pub(super) fn the_app_dialog_marks_only_the_rows_that_differ() {
     let count_badges = |win: &adw::Window| {
         descendants::<gtk4::Label>(win.upcast_ref())
             .iter()
-            .filter(|l| l.text() == "Đã chỉnh riêng" && l.is_visible())
+            .filter(|l| l.text() == "Khác" && l.is_visible())
             .count()
     };
     let (win, _rows, _choices, _resets) =

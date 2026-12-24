@@ -73,7 +73,7 @@ debug_copy_path = "Copy path"
 section_try = "Try typing"
 section_try_note = "Type here and the newest line shows up in the log above."
 section_log = "Live log"
-tab_log = "Live log"
+tab_log = "Log"
 tab_system = "System information"
 debug_resume = "Resume the log"
 debug_pause_log = "Pause the log"
@@ -84,12 +84,13 @@ debug_model_missing = "Not installed — word suggestions stay off"
 debug_open_folder = "Open folder"
 debug_clear_log = "Delete log"
 debug_log_pause = "Pause log"
+debug_copy_hint = "Reporting a bug? Press copy at the bottom right."
 debug_copy_report = "Copy report"
-debug_filter_placeholder = "Filter lines"
+debug_filter_placeholder = "Filter log lines"
 debug_pause = "Pause scrolling"
 debug_log_missing = "No log path"
 debug_log_absent = "not written yet"
-debug_try_placeholder = "Type here to watch the log on the left"
+debug_try_placeholder = "Type here to watch the log above"
 section_system = "System"
 section_insert = "Insertion"
 section_files = "Files"
@@ -99,16 +100,18 @@ buffer_empty = "empty"
 status_unknown = "Engine unknown"
 status_running = "Engine is running"
 status_stopped = "Engine is not running"
+status_other_engine = "Another engine is running"
+status_other_engine_detail = "{name} is selected. Pick MăngRS in the input method menu."
 status_stopped_hint = "IBus starts the engine on the first keystroke"
 debug_hide_text = "Hide what I typed and my macros when copying"
-chip_all = "Every kind"
-chip_key = "Key presses"
-chip_delete = "Delete lines"
+chip_all = "All"
+chip_key = "Keys"
+chip_delete = "Deletes"
 tune = "Customize timings…"
-chip_insert = "Insert lines"
-chip_flush = "Buffer events"
-chip_error = "Error lines"
-chip_other = "Other kind"
+chip_insert = "Inserts"
+chip_flush = "Buffer"
+chip_error = "Errors"
+chip_other = "Other"
 key_press = "down"
 key_release = "up"
 diag_title = "Diagnostics"
@@ -152,9 +155,6 @@ logout_button = "Log out"
 [groups.typing.style]
 title = "Typing"
 
-[groups.typing.display]
-title = "Display"
-
 [groups.typing.extras]
 title = "Updates &amp; extras"
 description = "Needed for per-app rules on Wayland."
@@ -187,19 +187,19 @@ title = "Character set"
 subtitle = "Unicode daily, plus 10 legacy tables"
 
 [rows.hotkey_mode]
-title = "Display-mode shortcut"
-subtitle = "Assign a combo to cycle modes"
+title = "Change typing mode"
+subtitle = "Cycle the typing modes"
 
 [rows.hotkey_enabled]
-title = "Vietnamese on/off shortcut"
-subtitle = "Assign a combo to toggle Vietnamese"
+title = "Toggle Vietnamese"
+subtitle = "Turn Vietnamese input on or off"
 
 [rows.hotkey_app_rule]
-title = "Per-app rule shortcut"
+title = "Typing mode for the app"
 subtitle = "Opens the mode menu at your caret"
 
 [rows.hotkey_app_tuning]
-title = "Per-app tuning shortcut"
+title = "Tune the app in focus"
 subtitle = "Opens the focused app's tuning window"
 
 [rows.hide_underline]
@@ -216,13 +216,9 @@ description = "How tone marks sit on vowels"
 title = "Spelling"
 description = "Fixes and word recovery"
 
-[groups.tone.auto]
-title = "Automatic"
-description = "Auto capitalization and punctuation"
-
-[groups.tone.special]
-title = "Special characters"
-description = "Character shortcut conversions"
+[groups.tone.auto_special]
+title = "Automatic &amp; special characters"
+description = "Auto capitalization, punctuation and character shortcuts"
 
 [rows.modern]
 title = "New tone placement"
@@ -410,8 +406,8 @@ title = "Emoji shorthand"
 subtitle = ":cuoi: → 😄"
 
 [rows.hotkey_emoji]
-title = "Emoji picker shortcut"
-subtitle = "Assign a combo to open the picker"
+title = "Open emoji picker"
+subtitle = "Opens the emoji picker at your caret"
 
 [groups.emoji.shortcut]
 subtitle = "Assign it on the Shortcuts page"
@@ -479,13 +475,14 @@ down = "Down"
 delete = "Delete"
 
 [app_tuning]
-overridden = "Modified"
+reset_button = "Restore"
+overridden = "Different"
 title = "Customize for {app}"
 import.window = "Take settings from another app"
 import.into = "Apply to {app}"
 import.title = "Take settings from another app"
 import.subtitle = "Copy another app's own settings onto this app"
-import.button = "Choose a source app…"
+import.button = "Choose source"
 import.search = "Find an app or a rule…"
 import.group = "{n} rules for one app"
 import.none = "No source app chosen"
@@ -560,7 +557,7 @@ kind_entry = "Entry"
 # --- page Tuning -------------------------------------------------------------
 
 [groups.tune.marks]
-title = "Mark and caret timing"
+title = "Marks &amp; navigation"
 
 [groups.tune.pacing]
 title = "Virtual-key timing"
@@ -572,8 +569,8 @@ title = "Suggestions"
 [groups.tune.retone]
 title = "Fix a typed mark"
 
-[groups.tune.repeat]
-title = "Key repeat"
+[groups.tune.compat_display]
+title = "Compatibility &amp; display"
 
 [groups.tune.nhip]
 title = "Key pace"
@@ -607,10 +604,6 @@ effect = "Effect"
 [groups.tune.channel]
 title = "How text reaches the app"
 
-[groups.tune.xim]
-title = "X11/XIM compatibility"
-description = "For X11 apps and XIM apps (Java/JetBrains)."
-
 [groups.experimental.typing]
 title = "Tones &amp; shorthand"
 
@@ -620,6 +613,11 @@ title = "Key insertion"
 [groups.other.backup]
 title = "Backup &amp; restore"
 description = "One JSON file holding the configuration and shorthand."
+
+[rows.restart]
+title = "Restart IBus"
+subtitle = "For a stuck IBus or a fresh install"
+button = "Restart…"
 
 [rows.export]
 title = "Export configuration to JSON"
@@ -764,12 +762,13 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
-debug_buffer = "The text currently in the test box, read from the box itself rather than from the engine."
-debug_log_pause = "Pauses the log the engine writes; nothing is appended until you switch it back on."
-debug_hide = "On: the report replaces what was typed with *** and keeps only the shorthand count. Off: it carries typed text and shorthand."
-debug_filter = "Type part of a line to filter it, case does not matter."
-debug_kind = "Shows one kind of line at a time. Anything else only appears under Every kind."
-debug_try = "Typing here shows whether the engine sees your keys: a new line on the left means the key reached IBus."
+debug_buffer = "The text in the try box. The value comes from the entry itself, not from the engine."
+debug_log_pause = "Stops adding lines to the log until you switch it back on. The engine keeps running."
+debug_hide = "On: the report replaces typed text with *** and only counts macros. Off: the report keeps typed text and macros."
+debug_filter = "Type part of a line to filter. Case does not matter."
+debug_kind = "Pick one kind of line. Lines outside it only appear under All."
+debug_copy_report = "Copy the diagnostic report for a bug report."
+debug_try = "Type here to check whether the engine sees your keys. A new log line means the key reached IBus."
 hotkey_emoji = "Opens the emoji menu at the caret. Assign the combo on the Shortcuts page."
 enabled = "Turns the whole engine on or off. Off sends keys straight to the app as if MăngRS were not installed."
 method = "The typing method decides how accented letters are formed, e.g. Telex types ss for á and VNI types a1 for á."
@@ -856,6 +855,8 @@ os = "Operating system"
 kernel = "Kernel"
 desktop = "Desktop environment"
 ibus = "IBus version"
+arch = "Architecture"
+env = "Environment variables"
 
 [rows.debug_info]
 backend = "Insertion"
@@ -865,6 +866,7 @@ mode = "Typing mode"
 insert = "Insertion"
 extension = "Extension"
 extension_hint = "The extension is not running, so the app name this window sends may be wrong. Turn it on on the Advanced settings page."
+adaptive = "Automatic wait tuning"
 config = "Config"
 log = "Log"
 
@@ -951,12 +953,12 @@ extension_ok_note = "GNOME Shell has loaded the extension."
 extension_missing = "Extension is not running"
 extension_missing_note = "The extension is not loaded. Turn it back on in Extension Manager, or log out and back in."
 session_wayland = "Wayland session"
-session_wayland_note = "Inserted through uinput, no X11 needed."
+session_wayland_note = "Inserts keys through uinput."
 session_x11 = "X11 session"
-session_x11_note = "Inserted through xtest."
+session_x11_note = "Inserts keys through xtest."
 session_unknown = "Unknown graphics session"
 session_unknown_note = "XDG_SESSION_TYPE could not be read; the engine picks the insertion path itself."
-backend_ok = "Insertion path works:"
+backend_ok = "Insertion:"
 backend_denied = "The chosen insertion path could not be built"
 backend_denied_note = "This machine lacks the permission or the tool for that path. Choose Automatic so the engine follows the session."
 backend_unknown = "No insertion path in the log yet"
@@ -1004,9 +1006,9 @@ failed_title = "The update did not run"
 failed_body = "The update could not run because of an unexpected error. Try installing from the release page instead."
 close = "Close"
 open_page = "Open the download page"
-check_title = "Check for a new version"
-check_subtitle = "Check whether a newer build is available on the MăngRS site."
-check_button = "Check now"
+check_title = "Check for updates"
+check_subtitle = "Current version v{v}"
+check_button = "Check"
 check_tooltip = "Check now instead of waiting for the hourly check"
 checking = "Checking…"
 up_to_date = "No update"

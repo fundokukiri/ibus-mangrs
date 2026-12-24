@@ -91,8 +91,10 @@ pub(crate) struct Spec {
     pub placeholder: &'static str,
     /// The hint under the text view.
     pub hint: String,
-    /// Mono tooltip/title for the "Mở tệp" button.
+    /// Mono tooltip/title for the folder button.
     pub open_tooltip: String,
+    /// The real table file the folder button opens in its default app.
+    pub open_path: Option<std::path::PathBuf>,
     /// Shown when the list has no rows at all.
     pub empty_hint: String,
 }
@@ -289,7 +291,13 @@ pub(crate) fn section(
     let list = gtk4::ListBox::new();
     list.add_css_class("table-rows");
     list.set_selection_mode(gtk4::SelectionMode::None);
-    table_box.append(&list);
+    let list_scroll = gtk4::ScrolledWindow::new();
+    list_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    // Eight rows stay in view; the rest scroll inside the card.
+    list_scroll.set_min_content_height(320);
+    list_scroll.set_max_content_height(320);
+    list_scroll.set_child(Some(&list));
+    table_box.append(&list_scroll);
     {
         let provider = gtk4::CssProvider::new();
         provider.load_from_data(TABLE_CSS);
@@ -311,11 +319,13 @@ pub(crate) fn section(
 
     // --- D. the text view: the very card the page had before -----------------
     let text_box = gtk4::Box::new(Orientation::Vertical, 0);
-    text_box.append(&super::super::widgets::bounded_card_editor(
-        view,
-        spec.placeholder,
-        &spec.title,
-    ));
+    let editor_scroll =
+        super::super::widgets::bounded_card_editor(view, spec.placeholder, &spec.title);
+    // The two stack pages keep the same card height when switching tabs.
+    let card_sizes = gtk4::SizeGroup::new(gtk4::SizeGroupMode::Vertical);
+    card_sizes.add_widget(&table_frame);
+    card_sizes.add_widget(&editor_scroll);
+    text_box.append(&editor_scroll);
     let hint = gtk4::Label::new(Some(&spec.hint));
     hint.add_css_class("dim-label");
     hint.add_css_class("caption");
@@ -540,38 +550,22 @@ pub(crate) fn section(
         });
     }
 
-    // --- F. the open-file button --------------------------------------------
-    {
-        let buffer = buffer.clone();
-        let toasts = toasts.clone();
-        let name = t("editor.open_dialog", "Mở tệp");
-        open.connect_clicked(move |button| {
-            let dialog = gtk4::FileDialog::builder().title(&name).modal(true).build();
-            let window = button.root().and_downcast::<gtk4::Window>();
-            let buffer = buffer.clone();
-            let overlay = toasts.clone();
-            dialog.open(
-                window.as_ref(),
-                gtk4::gio::Cancellable::NONE,
-                move |result| {
-                    let Ok(file) = result else {
-                        return;
-                    };
-                    let Some(path) = file.path() else {
-                        return;
-                    };
-                    let Ok(text) = std::fs::read_to_string(&path) else {
-                        return;
-                    };
-                    buffer.set_text(&text);
-                    let label = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    overlay.add_toast(adw::Toast::new(
-                        &t("editor.opened", "Đã mở {file}").replace("{file}", &label),
-                    ));
-                },
+    // --- F. the folder button opens the real table file ---------------------
+    if let Some(path) = spec.open_path {
+        open.connect_clicked(move |_| {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            if !path.exists() {
+                let _ = std::fs::OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .open(&path);
+            }
+            let uri = gtk4::gio::File::for_path(&path).uri();
+            let _ = gtk4::gio::AppInfo::launch_default_for_uri(
+                &uri,
+                gtk4::gio::AppLaunchContext::NONE,
             );
         });
     }

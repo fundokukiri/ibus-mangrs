@@ -137,6 +137,90 @@ pub(super) fn list_button(label: &str) -> gtk4::Button {
 /// A boxed-list choice row; `selected` indexes into `items`. Every combo in
 /// the app goes through here so the popup interaction stays uniform: click
 /// picks, hover only highlights (see `combo_popup_factory`).
+/// Give a plain DropDown the same shrink rule as the inline pickers: the
+/// selected label ellipsizes at 20 characters, so a long choice never forces
+/// the row wider than the window. The popup rows carry a checkmark for the
+/// selected entry and a minimum width so the menu never collapses to its text.
+pub(super) fn ellipsize_dropdown(drop: &gtk4::DropDown) {
+    let factory = gtk4::SignalListItemFactory::new();
+    factory.connect_setup(|_, obj| {
+        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
+            return;
+        };
+        let label = gtk4::Label::builder()
+            .xalign(0.0)
+            .ellipsize(gtk4::pango::EllipsizeMode::End)
+            .max_width_chars(20)
+            .width_chars(1)
+            .valign(gtk4::Align::Center)
+            .build();
+        item.set_child(Some(&label));
+    });
+    factory.connect_bind(|_, obj| {
+        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
+            return;
+        };
+        let Some(label) = item.child().and_downcast::<gtk4::Label>() else {
+            return;
+        };
+        let text = item
+            .item()
+            .and_downcast::<gtk4::StringObject>()
+            .map(|s| s.string().to_string())
+            .unwrap_or_default();
+        label.set_text(&text);
+    });
+    let list_factory = gtk4::SignalListItemFactory::new();
+    list_factory.connect_setup(|_, obj| {
+        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
+            return;
+        };
+        let label = gtk4::Label::builder()
+            .xalign(0.0)
+            .hexpand(true)
+            .ellipsize(gtk4::pango::EllipsizeMode::End)
+            .width_chars(14)
+            .valign(gtk4::Align::Center)
+            .build();
+        let icon = gtk4::Image::builder()
+            .accessible_role(gtk4::AccessibleRole::Presentation)
+            .icon_name("object-select-symbolic")
+            .build();
+        let row = gtk4::Box::new(Orientation::Horizontal, 8);
+        row.append(&label);
+        row.append(&icon);
+        item.set_child(Some(&row));
+        item.bind_property("selected", &icon, "opacity")
+            .sync_create()
+            .transform_to(|_, selected: bool| {
+                Some(gtk4::glib::Value::from(if selected { 1.0f64 } else { 0.0 }))
+            })
+            .build();
+    });
+    list_factory.connect_bind(|_, obj| {
+        let Some(item) = obj.downcast_ref::<gtk4::ListItem>() else {
+            return;
+        };
+        let Some(label) = item
+            .child()
+            .and_downcast::<gtk4::Box>()
+            .and_then(|row| row.first_child())
+            .and_downcast::<gtk4::Label>()
+        else {
+            return;
+        };
+        let text = item
+            .item()
+            .and_downcast::<gtk4::StringObject>()
+            .map(|s| s.string().to_string())
+            .unwrap_or_default();
+        label.set_text(&text);
+    });
+    drop.set_factory(Some(&factory));
+    drop.set_list_factory(Some(&list_factory));
+    unset_hover_select(drop.upcast_ref());
+}
+
 pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::ComboRow {
     let row = adw::ComboRow::new();
     row.set_use_markup(false);

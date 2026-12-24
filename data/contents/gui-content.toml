@@ -75,7 +75,7 @@ debug_copy_path = "Sao chép đường dẫn"
 section_try = "Gõ thử"
 section_try_note = "Gõ vào đây, dòng mới nhất hiện ngay trong nhật ký ở trên."
 section_log = "Nhật ký đang ghi"
-tab_log = "Nhật ký đang ghi"
+tab_log = "Nhật ký"
 tab_system = "Thông tin hệ thống"
 debug_resume = "Tiếp tục ghi nhật ký"
 debug_pause_log = "Tạm dừng ghi nhật ký"
@@ -86,12 +86,13 @@ debug_model_missing = "Chưa cài. Gợi ý từ sẽ không chạy"
 debug_open_folder = "Mở thư mục"
 debug_clear_log = "Xoá nhật ký"
 debug_log_pause = "Tạm dừng ghi nhật ký"
+debug_copy_hint = "Báo lỗi? Nhấn nút sao chép ở góc dưới phải."
 debug_copy_report = "Sao chép báo cáo"
-debug_filter_placeholder = "Lọc dòng"
+debug_filter_placeholder = "Lọc dòng nhật ký"
 debug_pause = "Tạm dừng tự cuộn"
 debug_log_missing = "Không có đường dẫn nhật ký"
 debug_log_absent = "chưa ghi"
-debug_try_placeholder = "Gõ thử ở đây để xem nhật ký bên trái"
+debug_try_placeholder = "Gõ thử ở đây để xem nhật ký phía trên"
 section_system = "Hệ thống"
 section_insert = "Cách chèn"
 section_files = "Tệp"
@@ -100,16 +101,18 @@ buffer_composing = "đang soạn"
 buffer_empty = "trống"
 status_unknown = "Chưa rõ bộ gõ có đang chạy không"
 status_running = "Bộ gõ đang chạy"
-status_stopped = "Bộ gõ không chạy"
+status_stopped = "Bộ gõ chưa chạy"
+status_other_engine = "Bộ gõ khác đang chạy"
+status_other_engine_detail = "{name} đang được chọn. Chọn MăngRS trong menu bộ gõ."
 status_stopped_hint = "IBus chỉ khởi động bộ gõ khi bạn nhấn phím"
 debug_hide_text = "Ẩn chữ bạn đã gõ và các mục gõ tắt khi sao chép"
-chip_all = "Tất cả các loại"
-chip_key = "Lần nhấn phím"
-chip_delete = "Dòng xoá chữ"
-chip_insert = "Dòng chèn chữ"
-chip_flush = "Dòng bộ đệm"
-chip_error = "Dòng báo lỗi"
-chip_other = "Loại khác"
+chip_all = "Tất cả"
+chip_key = "Phím"
+chip_delete = "Xoá chữ"
+chip_insert = "Chèn chữ"
+chip_flush = "Bộ đệm"
+chip_error = "Báo lỗi"
+chip_other = "Khác"
 key_press = "nhấn"
 key_release = "thả"
 diag_title = "Chẩn đoán"
@@ -154,9 +157,6 @@ logout_button = "Đăng xuất"
 [groups.typing.style]
 title = "Cách gõ"
 
-[groups.typing.display]
-title = "Hiển thị"
-
 [groups.typing.extras]
 title = "Cập nhật &amp; tiện ích"
 description = "Các mục này dùng cho luật theo ứng dụng trên Wayland."
@@ -189,19 +189,19 @@ title = "Bảng mã"
 subtitle = "Unicode hằng ngày, thêm 10 bảng mã cũ"
 
 [rows.hotkey_mode]
-title = "Phím tắt đổi chế độ gõ"
-subtitle = "Gán tổ hợp để xoay vòng chế độ"
+title = "Đổi chế độ gõ"
+subtitle = "Xoay vòng chế độ gõ"
 
 [rows.hotkey_enabled]
-title = "Phím tắt bật/tắt tiếng Việt"
-subtitle = "Gán tổ hợp để bật hoặc tắt tiếng Việt"
+title = "Bật/tắt tiếng Việt"
+subtitle = "Bật hoặc tắt tiếng Việt"
 
 [rows.hotkey_app_rule]
-title = "Phím tắt chọn luật theo ứng dụng"
-subtitle = "Mở menu chế độ ngay ở vị trí con trỏ"
+title = "Chế độ gõ cho ứng dụng"
+subtitle = "Mở menu chế độ gõ tại con trỏ"
 
 [rows.hotkey_app_tuning]
-title = "Phím tắt mở tùy chỉnh riêng cho ứng dụng"
+title = "Tùy chỉnh cho ứng dụng"
 subtitle = "Mở tùy chỉnh của ứng dụng đang dùng"
 
 [rows.hide_underline]
@@ -218,13 +218,9 @@ description = "Kiểu đặt dấu trên nguyên âm"
 title = "Chính tả"
 description = "Sửa lỗi và khôi phục từ"
 
-[groups.tone.auto]
-title = "Tự động"
-description = "Viết hoa và dấu câu tự động"
-
-[groups.tone.special]
-title = "Ký tự đặc biệt"
-description = "Gõ tắt thành ký tự đặc biệt"
+[groups.tone.auto_special]
+title = "Tự động &amp; ký tự đặc biệt"
+description = "Viết hoa, dấu câu và chuyển đổi ký tự"
 
 [rows.modern]
 title = "Đặt dấu kiểu mới"
@@ -412,8 +408,8 @@ title = "Gõ tắt emoji"
 subtitle = ":cuoi: → 😄"
 
 [rows.hotkey_emoji]
-title = "Phím tắt mở bảng emoji"
-subtitle = "Gán tổ hợp để mở bảng emoji"
+title = "Mở bảng emoji"
+subtitle = "Mở bảng chọn emoji tại con trỏ"
 
 [groups.emoji.shortcut]
 subtitle = "Gán ở trang Phím tắt"
@@ -481,13 +477,14 @@ down = "Xuống"
 delete = "Xoá"
 
 [app_tuning]
-overridden = "Đã chỉnh riêng"
+reset_button = "Khôi phục"
+overridden = "Khác"
 title = "Tùy chỉnh riêng cho {app}"
 import.window = "Lấy thiết lập từ ứng dụng khác"
 import.into = "Áp dụng cho {app}"
 import.title = "Lấy thiết lập từ ứng dụng khác"
 import.subtitle = "Sao chép thiết lập riêng của ứng dụng khác vào ứng dụng này"
-import.button = "Chọn ứng dụng nguồn…"
+import.button = "Chọn nguồn"
 import.search = "Tìm ứng dụng hoặc luật…"
 import.group = "{n} luật cho cùng ứng dụng"
 import.none = "Chưa chọn ứng dụng nguồn"
@@ -562,7 +559,7 @@ kind_entry = "Một lựa chọn"
 # --- page Tinh chỉnh --------------------------------------------------------
 
 [groups.tune.marks]
-title = "Thời gian chờ quanh dấu và con trỏ"
+title = "Dấu &amp; điều hướng"
 
 [groups.tune.pacing]
 title = "Nhịp gõ &amp; phím ảo"
@@ -574,8 +571,8 @@ title = "Gợi ý"
 [groups.tune.retone]
 title = "Sửa dấu từ đã gõ"
 
-[groups.tune.repeat]
-title = "Phím lặp"
+[groups.tune.compat_display]
+title = "Tương thích &amp; hiển thị"
 
 [groups.tune.nhip]
 title = "Nhịp gõ"
@@ -609,10 +606,6 @@ effect = "Hiệu quả"
 [groups.tune.channel]
 title = "Cách đưa chữ vào ứng dụng"
 
-[groups.tune.xim]
-title = "Tương thích X11/XIM"
-description = "Cho ứng dụng X11 và ứng dụng XIM (Java/JetBrains)."
-
 [groups.experimental.typing]
 title = "Dấu &amp; gõ tắt"
 
@@ -622,6 +615,11 @@ title = "Cách chèn phím"
 [groups.other.backup]
 title = "Sao lưu &amp; khôi phục"
 description = "Một tệp JSON chứa cấu hình và gõ tắt."
+
+[rows.restart]
+title = "Khởi động lại IBus"
+subtitle = "Dùng khi IBus bị treo hoặc cài lại"
+button = "Khởi động lại…"
 
 [rows.export]
 title = "Xuất cấu hình ra JSON"
@@ -766,12 +764,13 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở cửa sổ cài đặt"
 
 [tips]
-debug_buffer = "Chữ đang có trong ô thử, đọc trực tiếp từ ô thay vì từ bộ gõ."
-debug_log_pause = "Tạm dừng việc ghi nhật ký, bộ gõ không thêm dòng nào cho tới khi bạn bật lại."
-debug_hide = "Bật: báo cáo thay chữ đã gõ bằng ***, các mục gõ tắt chỉ hiện số lượng. Tắt: báo cáo gồm cả chữ đã gõ và các mục gõ tắt."
-debug_filter = "Gõ một phần của dòng để lọc, không phân biệt hoa thường."
-debug_kind = "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả các loại."
-debug_try = "Gõ vào ô này để xem bộ gõ có nhận phím không: dòng mới ở bên trái là dấu hiệu phím đã tới được IBus."
+debug_buffer = "Chữ đang có trong ô Gõ thử. Giá trị này đọc từ chính ô nhập, không lấy từ bộ gõ."
+debug_log_pause = "Dừng ghi thêm dòng vào nhật ký cho tới khi bạn bật lại. Bộ gõ vẫn chạy bình thường."
+debug_hide = "Bật: báo cáo thay chữ đã gõ bằng *** và chỉ ghi số lượng mục gõ tắt. Tắt: báo cáo giữ nguyên chữ đã gõ và mục gõ tắt."
+debug_filter = "Nhập một phần dòng để lọc. Không phân biệt chữ hoa, chữ thường."
+debug_kind = "Chọn một loại dòng để hiện. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả."
+debug_copy_report = "Sao chép báo cáo chẩn đoán để gửi kèm báo lỗi."
+debug_try = "Gõ vào ô này để kiểm tra bộ gõ có nhận phím không. Dòng mới xuất hiện trong nhật ký nghĩa là phím đã tới IBus."
 
 hotkey_emoji = "Mở menu emoji tại con trỏ. Gán tổ hợp ở trang Phím tắt."
 enabled = "Bật hoặc tắt cả bộ gõ. Khi tắt, phím vào thẳng ứng dụng như chưa cài bộ gõ."
@@ -859,6 +858,8 @@ os = "Hệ điều hành"
 kernel = "Kernel"
 desktop = "Môi trường đồ họa"
 ibus = "Phiên bản IBus"
+arch = "Kiến trúc"
+env = "Biến môi trường"
 
 [rows.debug_info]
 backend = "Cách chèn"
@@ -868,6 +869,7 @@ mode = "Chế độ gõ toàn cục"
 insert = "Cách chèn"
 extension = "Extension"
 extension_hint = "Extension chưa chạy nên tên ứng dụng tự cho biết có thể sai. Bật nó ở trang Cài đặt nâng cao."
+adaptive = "Tự điều chỉnh thời gian chờ"
 config = "Cấu hình"
 log = "Nhật ký"
 
@@ -954,12 +956,12 @@ extension_ok_note = "GNOME Shell đã nạp extension."
 extension_missing = "Extension chưa chạy"
 extension_missing_note = "Extension chưa được nạp. Bật lại trong Extension Manager hoặc đăng xuất rồi đăng nhập lại."
 session_wayland = "Phiên Wayland"
-session_wayland_note = "Chèn bằng uinput, không cần X11."
+session_wayland_note = "Dùng uinput để chèn phím."
 session_x11 = "Phiên X11"
-session_x11_note = "Chèn bằng xtest."
+session_x11_note = "Dùng xtest để chèn phím."
 session_unknown = "Không rõ loại phiên"
 session_unknown_note = "Không đọc được XDG_SESSION_TYPE, cách chèn sẽ do bộ gõ tự chọn."
-backend_ok = "Cách chèn hoạt động:"
+backend_ok = "Cách chèn:"
 backend_denied = "Cách chèn đã chọn không dựng được"
 backend_denied_note = "Máy này không có quyền hoặc thiếu công cụ cho cách chèn đó. Chọn Tự động để bộ gõ tự chọn theo phiên đang dùng."
 backend_unknown = "Chưa thấy cách chèn trong nhật ký"
@@ -1007,9 +1009,9 @@ failed_title = "Không cập nhật được"
 failed_body = "Không cập nhật được vì lỗi ngoài dự kiến. Hãy thử cài lại từ trang phát hành."
 close = "Đóng"
 open_page = "Mở trang tải"
-check_title = "Kiểm tra phiên bản mới"
-check_subtitle = "Kiểm tra xem đã có bản mới chưa."
-check_button = "Kiểm tra ngay"
+check_title = "Kiểm tra cập nhật"
+check_subtitle = "Phiên bản hiện tại v{v}"
+check_button = "Kiểm tra"
 check_tooltip = "Kiểm tra ngay, không chờ lần kiểm tra tự động mỗi giờ"
 checking = "Đang kiểm tra…"
 up_to_date = "Không có cập nhật"

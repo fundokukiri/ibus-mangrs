@@ -168,7 +168,7 @@ pub(super) fn nhip_header_carries_the_reset() {
     );
     let reset = descendants::<gtk4::Button>(&suffix)
         .into_iter()
-        .find(|b| b.label().is_some_and(|l| l.contains("Khôi phục")))
+        .next()
         .expect("the reset button in the header");
     // Reset puts the spins back to the shipped values.
     let shipped = crate::config::Config::default().echo_apply_grace_ms;

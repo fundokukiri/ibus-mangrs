@@ -33,12 +33,16 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
     let settings = adw::PreferencesGroup::builder()
-        .title(t("groups.macros.settings.title", "Gõ tắt"))
+        .title(t(
+            "groups.macros.main.title",
+            "Gợi ý &amp; gõ tắt",
+        ))
         .build();
     settings.add(&ui.macro_enabled);
     settings.add(&ui.capitalize_macro);
     settings.add(&ui.macro_in_off_mode);
     settings.add(&ui.macro_valid_words);
+    settings.add(&ui.suggest_words);
     settings.add(&ui.formats_row);
     // The preview shows the current moment, so it has to keep time: one tick a
     // second while the row is on screen, and it stops with the window.
@@ -59,12 +63,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     }
     page.add(&settings);
 
-    let suggest = adw::PreferencesGroup::builder()
-        .title(t("groups.macros.suggest.title", "Gợi ý"))
-        .build();
-    suggest.add(&ui.suggest_words);
-    suggest.add(&ui.suggest_language);
-    page.add(&suggest);
 
     let raw = adw::PreferencesGroup::new();
     let editor = key_value_editor::section(
@@ -81,6 +79,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
                 "groups.macros.raw.open_tooltip",
                 "Mở macros.toml bằng ứng dụng mặc định",
             ),
+            open_path: crate::macros::Macros::path(),
             empty_hint: t(
                 "editor.empty.macros",
                 "Thêm khóa và cụm từ, ví dụ tks → cảm ơn bạn.",

@@ -205,6 +205,7 @@ fn window_of(anchor: &impl IsA<gtk4::Widget>) -> Option<adw::ApplicationWindow> 
 }
 
 /// Downloads without asking: the Debug page's own button.
+#[allow(dead_code)]
 pub(crate) fn start(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
     if let Some(parent) = window_of(anchor) {
         run(&parent, overlay, Rc::new(|| {}));

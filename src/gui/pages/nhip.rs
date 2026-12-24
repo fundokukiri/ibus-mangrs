@@ -180,11 +180,11 @@ fn header_controls(rows: &[Row]) -> gtk4::Box {
     let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     bar.set_valign(gtk4::Align::Center);
 
-    let reset = gtk4::Button::with_label(&t("rows.nhip.reset", "Khôi phục mặc định"));
-    reset.set_tooltip_text(Some(&t(
-        "rows.nhip.reset_tooltip",
-        "Đưa cả bảng về giá trị gốc",
-    )));
+    let reset = gtk4::Button::from_icon_name("view-refresh-symbolic");
+    reset.add_css_class("flat");
+    let reset_label = t("rows.nhip.reset", "Khôi phục mặc định");
+    reset.set_tooltip_text(Some(&reset_label));
+    reset.update_property(&[gtk4::accessible::Property::Label(&reset_label)]);
     {
         let defaults: Vec<(gtk4::SpinButton, u64)> =
             rows.iter().map(|r| (r.spin.clone(), r.default)).collect();

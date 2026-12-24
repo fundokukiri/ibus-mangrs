@@ -25,29 +25,29 @@ impl Ui {
         let mut assigned: Vec<(String, String)> = vec![
             (
                 self.hotkey_value.borrow().clone(),
-                t("rows.hotkey_mode.title", "Phím tắt đổi chế độ gõ"),
+                t("rows.hotkey_mode.title", "Đổi chế độ gõ"),
             ),
             (
                 self.enabled_hotkey_value.borrow().clone(),
-                t("rows.hotkey_enabled.title", "Phím tắt bật/tắt tiếng Việt"),
+                t("rows.hotkey_enabled.title", "Bật/tắt tiếng Việt"),
             ),
             (
                 self.app_rule_hotkey_value.borrow().clone(),
                 t(
                     "rows.hotkey_app_rule.title",
-                    "Phím tắt chọn luật theo ứng dụng",
+                    "Chế độ gõ cho ứng dụng",
                 ),
             ),
             (
                 self.app_tuning_hotkey_value.borrow().clone(),
                 t(
                     "rows.hotkey_app_tuning.title",
-                    "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+                    "Tùy chỉnh cho ứng dụng",
                 ),
             ),
             (
                 self.emoji_hotkey_value.borrow().clone(),
-                t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"),
+                t("rows.hotkey_emoji.title", "Mở bảng emoji"),
             ),
         ];
         assigned.extend(
@@ -383,7 +383,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .build();
     group.add(&default_row(
         ui,
-        &t("rows.hotkey_mode.title", "Phím tắt đổi chế độ gõ"),
+        &t("rows.hotkey_mode.title", "Đổi chế độ gõ"),
         &t("rows.hotkey_mode.subtitle", "Đổi chế độ gõ bằng phím"),
         None,
         &ui.hotkey_value,
@@ -391,7 +391,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     ));
     group.add(&default_row(
         ui,
-        &t("rows.hotkey_enabled.title", "Phím tắt bật/tắt tiếng Việt"),
+        &t("rows.hotkey_enabled.title", "Bật/tắt tiếng Việt"),
         &t(
             "rows.hotkey_enabled.subtitle",
             "Bật tắt tiếng Việt bằng phím",
@@ -403,25 +403,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     group.add(&default_row(
         ui,
         &t(
-            "rows.hotkey_app_rule.title",
-            "Phím tắt chọn luật theo ứng dụng",
-        ),
-        &t(
-            "rows.hotkey_app_rule.subtitle",
-            "Mở menu chế độ ngay ở vị trí con trỏ",
-        ),
-        Some((
-            "tips.hotkey_app_rule",
-            "Mở bảng chọn chế độ gõ ngay ở vị trí con trỏ. Gán tổ hợp ở trang Phím tắt.",
-        )),
-        &ui.app_rule_hotkey_value,
-        ui.app_rule_hotkey_display.clone(),
-    ));
-    group.add(&default_row(
-        ui,
-        &t(
             "rows.hotkey_app_tuning.title",
-            "Phím tắt mở tùy chỉnh riêng cho ứng dụng",
+            "Tùy chỉnh cho ứng dụng",
         ),
         &t(
             "rows.hotkey_app_tuning.subtitle",
@@ -436,14 +419,31 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     ));
     group.add(&default_row(
         ui,
-        &t("rows.hotkey_emoji.title", "Phím tắt mở bảng emoji"),
+        &t(
+            "rows.hotkey_app_rule.title",
+            "Chế độ gõ cho ứng dụng",
+        ),
+        &t(
+            "rows.hotkey_app_rule.subtitle",
+            "Mở menu chế độ gõ tại con trỏ",
+        ),
+        Some((
+            "tips.hotkey_app_rule",
+            "Mở bảng chọn chế độ gõ ngay ở vị trí con trỏ. Gán tổ hợp ở trang Phím tắt.",
+        )),
+        &ui.app_rule_hotkey_value,
+        ui.app_rule_hotkey_display.clone(),
+    ));
+    group.add(&default_row(
+        ui,
+        &t("rows.hotkey_emoji.title", "Mở bảng emoji"),
         &t(
             "rows.hotkey_emoji.subtitle",
-            "Mở menu emoji ngay ở vị trí con trỏ",
+            "Mở bảng chọn emoji tại con trỏ",
         ),
         Some((
             "tips.hotkey_emoji",
-            "Mở menu emoji ngay ở vị trí con trỏ. Gán tổ hợp ở trang Phím tắt.",
+            "Mở bảng chọn emoji tại con trỏ. Gán tổ hợp ở trang Phím tắt.",
         )),
         &ui.emoji_hotkey_value,
         ui.emoji_hotkey_display.clone(),

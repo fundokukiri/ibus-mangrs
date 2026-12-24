@@ -68,8 +68,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::CHARSETS,
                 values: crate::gui::CHARSET_VALUES,
             },
-            // How the text reaches the application — the settings the app
-            // itself decides (a terminal, a game, a browser's address bar).
             Row::Bool {
                 key: "preedit_for_xim",
                 text: "preedit_xim",
@@ -87,8 +85,6 @@ pub(crate) const GROUPS: &[Group] = &[
         title: "Dấu &amp; Chính tả",
         experimental: false,
         rows: &[
-            // The spelling rules first, then the automatic ones, then the
-            // key tricks — each block keeps the settings window's order.
             Row::Bool {
                 key: "extended_finals",
                 text: "extended_finals",
@@ -162,8 +158,6 @@ pub(crate) const GROUPS: &[Group] = &[
         title: "Dấu &amp; điều hướng",
         experimental: false,
         rows: &[
-            // The six behaviours the window lists: the model and the
-            // whole-character models' tone-key flag travel together.
             Row::PickPair {
                 keys: ("backspace_tone", "backspace_tone_follow_style"),
                 title: "Xóa dấu bằng Backspace",
@@ -177,13 +171,18 @@ pub(crate) const GROUPS: &[Group] = &[
                 pairs: crate::gui::NAV_KEY_MODES,
                 values: crate::gui::NAV_KEY_VALUES,
             },
-            // The window's own three-way row, both keys: an app that needs
-            // the `·` marker could not ask for it while this was a switch.
             Row::PickPair {
                 keys: ("dodge_inline_autocomplete", "autocomplete_fix"),
                 title: "Sửa lỗi gõ trong ô địa chỉ",
                 pairs: crate::gui::DODGE_CHOICES,
                 values: crate::gui::DODGE_VALUES,
+            },
+            Row::Pick {
+                key: "retone_committed",
+                text: "retone_committed",
+                title: "Sửa dấu từ đã gõ",
+                pairs: crate::gui::RETONE_CHOICES,
+                values: crate::gui::RETONE_CHOICE_VALUES,
             },
         ],
     },
@@ -232,18 +231,6 @@ pub(crate) const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        key: "groups.tune.retone",
-        title: "Sửa dấu từ đã gõ",
-        experimental: false,
-        rows: &[Row::Pick {
-            key: "retone_committed",
-            text: "retone_committed",
-            title: "Sửa dấu từ đã gõ",
-            pairs: crate::gui::RETONE_CHOICES,
-            values: crate::gui::RETONE_CHOICE_VALUES,
-        }],
-    },
-    Group {
         key: "pages.experimental",
         title: "Thử nghiệm",
         experimental: true,
@@ -289,6 +276,21 @@ pub(crate) struct ChoiceRow {
     pub switch: Option<gtk4::Switch>,
 }
 
+/// Place one tile into the four-column grid.
+fn add_cell_4<W: IsA<gtk4::Widget>>(
+    grid: &gtk4::Grid,
+    widget: &W,
+    col: &mut i32,
+    row: &mut i32,
+) {
+    grid.attach(widget, *col, *row, 1, 1);
+    *col += 1;
+    if *col >= 2 {
+        *col = 0;
+        *row += 1;
+    }
+}
+
 /// Write one override and save, dropping the block when it ends up empty.
 fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::Tuning)) {
     let mut map = ui.app_tuning.borrow_mut();
@@ -307,7 +309,7 @@ fn write(ui: &Rc<Ui>, pattern: &str, edit: impl FnOnce(&mut crate::app_tuning::T
 /// timings that carry an on/off switch in the window.
 #[allow(clippy::too_many_arguments)]
 fn bool_row(
-    card: &adw::PreferencesGroup,
+    card: &gtk4::Box,
     choices: &mut Vec<ChoiceRow>,
     resets: &mut Resets,
     ui: &Rc<Ui>,
@@ -320,13 +322,15 @@ fn bool_row(
 ) {
     let row = adw::ActionRow::new();
     row.set_title(&t(&format!("rows.{text}.title"), title));
+    row.set_title_lines(1);
+    row.set_subtitle_lines(1);
     let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
     if !row_subtitle.is_empty() {
         row.set_subtitle(&row_subtitle);
     }
     let set = current.bool_of(key);
     let global = globals.bool_of(key).unwrap_or(false);
-    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Đã chỉnh riêng")));
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Khác")));
     badge.add_css_class("accent");
     badge.add_css_class("caption");
     badge.set_visible(set.is_some());
@@ -357,7 +361,7 @@ fn bool_row(
     }
     row.add_suffix(&badge);
     row.add_suffix(&switch);
-    card.add(&row);
+    card.append(&row);
     choices.push(ChoiceRow {
         key,
         choice: None,
@@ -385,7 +389,7 @@ pub(crate) fn copy_block(ui: &Rc<Ui>, from: &str, to: &str) {
 /// The row's "this app answers differently" marker: one word in the reading
 /// language, shown only while the row really differs from the shared answer.
 fn modify_badge() -> gtk4::Label {
-    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Đã chỉnh riêng")));
+    let badge = gtk4::Label::new(Some(&t("app_tuning.overridden", "Khác")));
     badge.add_css_class("accent");
     badge.add_css_class("caption");
     badge.set_visible(false);
@@ -399,13 +403,33 @@ fn modify_badge() -> gtk4::Label {
 pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     let window = adw::Window::builder()
         .modal(true)
-        .default_width(620)
+        .default_width(760)
         .default_height(680)
         .build();
     let title = t("app_tuning.title", "Tùy chỉnh riêng cho {app}").replace("{app}", readable);
     window.set_title(Some(&title));
+    const APP_TUNING_CSS: &str = "
+.app-tabs button { border-radius: 999px; padding: 5px 12px; }
+.app-tabs button:checked { background-color: @accent_bg_color; color: @accent_fg_color; }
+.app-tile {
+  background-color: @card_bg_color;
+  border: 1px solid @borders;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.app-tile dropdown > button { min-width: 118px; }
+";
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_data(APP_TUNING_CSS);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
 
-    let page = adw::PreferencesPage::new();
+    let groups_box = gtk4::Box::new(Orientation::Vertical, 8);
     let current = ui
         .app_tuning
         .borrow()
@@ -415,10 +439,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
 
     // --- the drawn design, one group at a time ---
     let mut choices = Vec::new();
-    // The group that ends up holding the language picker: the row leaves it
-    // while the strip is off (see the wiring at the end).
-    let language_card: std::rc::Rc<std::cell::RefCell<Option<adw::PreferencesGroup>>> =
-        std::rc::Rc::new(std::cell::RefCell::new(None));
     // Undoing a row means driving its own widget back to the shared answer:
     // the row's handler then clears the override, so the model and what the
     // owner sees can never disagree.
@@ -426,17 +446,35 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     let saved = crate::config::Config::load();
     let experimental = saved.experimental_features;
     let globals = std::rc::Rc::new(crate::app_tuning::Tuning::from_config(&saved));
+    let mut sections: Vec<(gtk4::Label, gtk4::Grid)> = Vec::new();
     for group in GROUPS {
         // A trial group is not drawn at all while the trial switch is off: a
         // greyed row still takes the eye, and it answers nothing then.
         if group.experimental && !experimental {
             continue;
         }
-        let card = adw::PreferencesGroup::builder()
-            .title(t(&format!("{}.title", group.key), group.title))
+        let grid = gtk4::Grid::builder()
+            .column_spacing(8)
+            .row_spacing(8)
+            .margin_top(4)
+            .margin_bottom(4)
             .build();
+        grid.set_column_homogeneous(true);
+        let mut grid_col = 0i32;
+        let mut grid_row = 0i32;
         for spec in group.rows {
+            let cell = gtk4::Box::new(Orientation::Vertical, 0);
+            cell.add_css_class("app-tile");
             match spec {
+                Row::Pick {
+                    key,
+                    text,
+                    title,
+                    pairs,
+                    values,
+                } if *key == "suggest_language" => {
+                    let _ = (key, text, title, pairs, values);
+                }
                 Row::Pick {
                     key,
                     text,
@@ -446,6 +484,8 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 } => {
                     let row = adw::ActionRow::new();
                     row.set_title(&t(&format!("rows.{text}.title"), title));
+                    row.set_title_lines(1);
+                    row.set_subtitle_lines(1);
                     let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
@@ -454,6 +494,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     // and picking the global one again drops the override.
                     let labels = crate::gui::labels(pairs);
                     let pick = gtk4::DropDown::from_strings(&labels);
+                    ellipsize_dropdown(&pick);
                     pick.set_valign(gtk4::Align::Center);
                     let in_force = (0..values.len())
                         .find(|i| current.choice_is(key, values[*i]))
@@ -516,10 +557,9 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     }
                     row.add_suffix(&badge);
                     row.add_suffix(&pick);
-                    card.add(&row);
-                    if *key == "suggest_language" {
-                        *language_card.borrow_mut() = Some(card.clone());
-                    }
+                    cell.append(&row);
+                    cell.set_widget_name(&row.title().to_lowercase());
+                    add_cell_4(&grid, &cell, &mut grid_col, &mut grid_row);
                     choices.push(ChoiceRow {
                         key,
                         choice: Some(pick),
@@ -534,8 +574,11 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 } => {
                     let row = adw::ActionRow::new();
                     row.set_title(title);
+                    row.set_title_lines(1);
+                    row.set_subtitle_lines(1);
                     let labels = crate::gui::labels(pairs);
                     let pick = gtk4::DropDown::from_strings(&labels);
+                    ellipsize_dropdown(&pick);
                     pick.set_valign(gtk4::Align::Center);
                     // The pair in force: this app's if it overrides both keys,
                     // the shared answer otherwise.
@@ -615,16 +658,122 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     }
                     row.add_suffix(&badge);
                     row.add_suffix(&pick);
-                    card.add(&row);
+                    cell.append(&row);
+                    cell.set_widget_name(&row.title().to_lowercase());
+                    add_cell_4(&grid, &cell, &mut grid_col, &mut grid_row);
                     choices.push(ChoiceRow {
                         key: keys.0,
                         choice: Some(pick),
                         switch: None,
                     });
                 }
+                Row::Bool { key, text, title } if *key == "suggest_words" => {
+                    let _ = (text, title);
+                    let row = action_row(
+                        &t("rows.suggest_words.title", "Gợi ý từ khi gõ"),
+                        &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
+                    );
+                    let mut labels = vec![t("rows.suggest_words.off", "Tắt")];
+                    labels.extend(
+                        crate::gui::labels(crate::gui::SUGGEST_LANGUAGE_CHOICES)
+                            .into_iter()
+                            .map(str::to_string),
+                    );
+                    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                    let pick = gtk4::DropDown::new(
+                        Some(StringList::new(&label_refs)),
+                        gtk4::Expression::NONE,
+                    );
+                    ellipsize_dropdown(&pick);
+                    pick.set_tooltip_text(Some(&t(
+                        "rows.suggest_language.title",
+                        "Ngôn ngữ gợi ý",
+                    )));
+                    pick.set_valign(gtk4::Align::Center);
+                    let values = crate::gui::SUGGEST_LANGUAGE_VALUES;
+                    let strip_set = current.bool_of("suggest_words");
+                    let strip_global = globals.bool_of("suggest_words").unwrap_or(false);
+                    let global_lang = (0..values.len())
+                        .find(|i| globals.choice_is("suggest_language", values[*i]))
+                        .unwrap_or(0);
+                    let lang = (0..values.len())
+                        .find(|i| current.choice_is("suggest_language", values[*i]))
+                        .unwrap_or(global_lang);
+                    let in_force = if strip_set.unwrap_or(strip_global) {
+                        1 + lang
+                    } else {
+                        0
+                    };
+                    pick.set_selected(in_force as u32);
+                    let badge = modify_badge();
+                    badge.set_visible(
+                        current.carries("suggest_words")
+                            || current.carries("suggest_language"),
+                    );
+                    {
+                        let ui = ui.clone();
+                        let pattern = pattern.to_string();
+                        let badge = badge.clone();
+                        let values: Vec<&str> = values.to_vec();
+                        let globals = globals.clone();
+                        pick.connect_selected_notify(move |dd| {
+                            let sel = dd.selected() as usize;
+                            let (bool_override, lang_override) = if sel == 0 {
+                                ((!strip_global).then_some(false), None)
+                            } else {
+                                let lang = values.get(sel - 1).copied().unwrap_or(values[0]);
+                                (
+                                    (strip_global != true).then_some(true),
+                                    (!globals.choice_is("suggest_language", lang))
+                                        .then_some(lang),
+                                )
+                            };
+                            badge.set_visible(bool_override.is_some() || lang_override.is_some());
+                            write(&ui, &pattern, |t| {
+                                t.set_bool("suggest_words", bool_override);
+                                t.set_choice("suggest_language", lang_override);
+                            });
+                        });
+                    }
+                    {
+                        let pick = pick.clone();
+                        let values: Vec<&str> = values.to_vec();
+                        let globals = globals.clone();
+                        let reset: Rc<dyn Fn(&crate::app_tuning::Tuning)> =
+                            Rc::new(move |block: &crate::app_tuning::Tuning| {
+                                let on = block.bool_of("suggest_words").unwrap_or(strip_global);
+                                let lang = (0..values.len())
+                                    .find(|i| block.choice_is("suggest_language", values[*i]))
+                                    .or_else(|| {
+                                        (0..values.len()).find(|i| {
+                                            globals.choice_is("suggest_language", values[*i])
+                                        })
+                                    })
+                                    .unwrap_or(0);
+                                pick.set_selected(if on { 1 + lang } else { 0 } as u32);
+                            });
+                        resets.push(("suggest_words", Rc::clone(&reset)));
+                        resets.push(("suggest_language", reset));
+                    }
+                    row.add_suffix(&badge);
+                    row.add_suffix(&pick);
+                    cell.append(&row);
+                    cell.set_widget_name(&row.title().to_lowercase());
+                    add_cell_4(&grid, &cell, &mut grid_col, &mut grid_row);
+                    choices.push(ChoiceRow {
+                        key: "suggest_words",
+                        choice: Some(pick.clone()),
+                        switch: None,
+                    });
+                    choices.push(ChoiceRow {
+                        key: "suggest_language",
+                        choice: Some(pick),
+                        switch: None,
+                    });
+                }
                 Row::Bool { key, text, title } => {
                     bool_row(
-                        &card,
+                        &cell,
                         &mut choices,
                         &mut resets,
                         ui,
@@ -635,21 +784,40 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                         &current,
                         &globals,
                     );
+                    cell.set_widget_name(&t(&format!("rows.{text}.title"), *title).to_lowercase());
+                    add_cell_4(&grid, &cell, &mut grid_col, &mut grid_row);
                 }
             }
         }
-        page.add(&card);
+        let heading = gtk4::Label::new(None);
+        heading.set_markup(&t(&format!("{}.title", group.key), group.title));
+        heading.add_css_class("heading");
+        heading.set_xalign(0.0);
+        heading.set_margin_top(6);
+        groups_box.append(&heading);
+        groups_box.append(&grid);
+        sections.push((heading, grid));
     }
 
     // --- the timings, unchanged ---
-    let group = adw::PreferencesGroup::builder()
-        .title(t("groups.tune.nhip.title", "Nhịp gõ"))
+    let grid = gtk4::Grid::builder()
+        .column_spacing(8)
+        .row_spacing(8)
+        .margin_top(4)
+        .margin_bottom(4)
         .build();
+    grid.set_column_homogeneous(true);
+    let mut grid_col = 0i32;
+    let mut grid_row = 0i32;
     let mut rows = Vec::new();
     for meta in catalogue().iter().filter(|m| m.per_app) {
+        let group = gtk4::Box::new(Orientation::Vertical, 0);
+        group.add_css_class("app-tile");
         let global = (meta.spin_of)(ui).value() as u64;
         let row = adw::ActionRow::new();
         row.set_title(&t(&format!("{}.title", meta.key), meta.title));
+        row.set_title_lines(1);
+        row.set_subtitle_lines(1);
         row.set_subtitle(&format!(
             "{} · {}",
             meta.modes,
@@ -729,66 +897,61 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         row.add_suffix(&badge);
         row.add_suffix(&spin);
         row.add_suffix(&switch);
-        group.add(&row);
+        group.append(&row);
+        group.set_widget_name(&row.title().to_lowercase());
+        add_cell_4(&grid, &group, &mut grid_col, &mut grid_row);
         rows.push(TuningRow {
             key: meta.config,
             switch,
             spin,
         });
     }
-    page.add(&group);
-
-    // --- the two actions, last: clear this app's block, or carry it ---
-    let resets_for_button = Rc::new(resets.clone());
-    let actions = adw::PreferencesGroup::new();
-    let reset_row = adw::ActionRow::new();
-    reset_row.set_title(&t("app_tuning.reset.title", "Bỏ riêng cho app này"));
-    reset_row.set_subtitle(&t(
-        "app_tuning.reset.subtitle",
-        "Xoá mọi giá trị riêng, dùng lại toàn bộ giá trị chung",
-    ));
-    let reset = gtk4::Button::with_label(&t("app_tuning.reset.button", "Đặt lại"));
+    let timings_heading = gtk4::Label::new(None);
+    timings_heading.set_markup(&t("groups.tune.nhip.title", "Nhịp gõ"));
+    timings_heading.add_css_class("heading");
+    timings_heading.set_xalign(0.0);
+    timings_heading.set_margin_top(6);
+    groups_box.append(&timings_heading);
+    groups_box.append(&grid);
+    sections.push((timings_heading, grid));
+    // --- the toolbar: search plus the reset action ---
+    let toolbar = gtk4::Box::new(Orientation::Horizontal, 8);
+    let search = gtk4::SearchEntry::new();
+    search.set_placeholder_text(Some(&t("app_tuning.search", "Tìm cài đặt…")));
+    search.set_hexpand(true);
+    toolbar.append(&search);
+    let reset = gtk4::Button::with_label(&t("app_tuning.reset.button", "Khôi phục"));
     reset.add_css_class("destructive-action");
-    reset.add_css_class("flat");
     reset.set_valign(gtk4::Align::Center);
     {
         let ui = ui.clone();
         let pattern = pattern.to_string();
-        let for_button = resets_for_button.clone();
+        let steps = Rc::new(resets.clone());
         reset.connect_clicked(move |_| {
             let shared = crate::app_tuning::Tuning::default();
-            for (_, reset) in for_button.iter() {
+            for (_, reset) in steps.iter() {
                 reset(&shared);
             }
             write(&ui, &pattern, |t| *t = Default::default());
         });
     }
-    reset_row.add_suffix(&reset);
-    actions.add(&reset_row);
-    page.add(&actions);
+    toolbar.append(&reset);
     // --- take another app's block as this one's own ---
     if !crate::gui::pages::import_dialog::plan(ui, pattern).is_empty() {
-        let group = adw::PreferencesGroup::new();
-        let row = adw::ActionRow::new();
-        row.set_title(&t("app_tuning.import.title", "Lấy bộ cài từ app khác"));
-        row.set_subtitle(&t(
-            "app_tuning.import.subtitle",
-            "Sao chép giá trị riêng của ứng dụng khác vào ứng dụng này",
+        let open = gtk4::Button::with_label(&t(
+            "app_tuning.import.button",
+            "Chọn nguồn",
         ));
-        let open = gtk4::Button::with_label(&t("app_tuning.import.button", "Chọn app nguồn…"));
-        open.add_css_class("flat");
         open.set_valign(gtk4::Align::Center);
         {
             let ui = ui.clone();
             let pattern = pattern.to_string();
             let readable = readable.to_string();
             let steps = Rc::new(resets.clone());
-            let row = row.clone();
             open.connect_clicked(move |button| {
-                let row = row.clone();
+                let tooltip_button = button.clone();
                 let done: Rc<dyn Fn(String)> = Rc::new(move |summary| {
-                    // The summary is the sign that the rows below just changed.
-                    row.set_subtitle(&summary);
+                    tooltip_button.set_tooltip_text(Some(&summary));
                 });
                 crate::gui::pages::import_dialog::open(
                     &ui,
@@ -800,16 +963,87 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                 );
             });
         }
-        row.add_suffix(&open);
-        group.add(&row);
-        page.add(&group);
+        toolbar.append(&open);
     }
 
     // The header bar draws the window's own close button; Esc is the second
     // way out for keyboard users.
+    // Search reflows the matching tiles into one compact flow; an empty
+    // query puts every tile back into its original two-column grid.
+    let results_flow = gtk4::FlowBox::new();
+    results_flow.set_selection_mode(gtk4::SelectionMode::None);
+    results_flow.set_column_spacing(8);
+    results_flow.set_row_spacing(8);
+    results_flow.set_max_children_per_line(2);
+    results_flow.set_homogeneous(true);
+    results_flow.set_visible(false);
+    groups_box.append(&results_flow);
+    {
+        let views: Rc<std::cell::RefCell<Vec<(gtk4::Label, gtk4::Grid, Vec<gtk4::Widget>)>>> =
+            Rc::new(std::cell::RefCell::new(Vec::new()));
+        for (heading, grid) in sections {
+            let mut tiles = Vec::new();
+            let mut child = grid.first_child();
+            while let Some(c) = child {
+                let next = c.next_sibling();
+                c.unparent();
+                tiles.push(c);
+                child = next;
+            }
+            for (i, tile) in tiles.iter().enumerate() {
+                grid.attach(tile, (i % 2) as i32, (i / 2) as i32, 1, 1);
+            }
+            views.borrow_mut().push((heading, grid, tiles));
+        }
+        let results_for_search = results_flow.clone();
+        search.connect_search_changed(move |entry| {
+            let q = entry.text().to_lowercase();
+            let mut found = false;
+            while let Some(child) = results_for_search.first_child() {
+                results_for_search.remove(&child);
+            }
+            for (heading, grid, tiles) in views.borrow().iter() {
+                if q.is_empty() {
+                    heading.set_visible(true);
+                    grid.set_visible(true);
+                    while let Some(child) = grid.first_child() {
+                        child.unparent();
+                    }
+                    for (i, tile) in tiles.iter().enumerate() {
+                        grid.attach(tile, (i % 2) as i32, (i / 2) as i32, 1, 1);
+                    }
+                } else {
+                    heading.set_visible(false);
+                    grid.set_visible(false);
+                    while let Some(child) = grid.first_child() {
+                        child.unparent();
+                    }
+                    for tile in tiles {
+                        if tile.widget_name().to_lowercase().contains(&q) {
+                            results_for_search.append(tile);
+                            found = true;
+                        }
+                    }
+                }
+            }
+            results_for_search.set_visible(found);
+        });
+    }
+    let content = gtk4::Box::new(Orientation::Vertical, 8);
+    content.set_margin_top(10);
+    content.set_margin_start(10);
+    content.set_margin_end(10);
+    content.append(&toolbar);
+    content.append(&groups_box);
+    let scroller = gtk4::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk4::PolicyType::Never)
+        .vscrollbar_policy(gtk4::PolicyType::Automatic)
+        .vexpand(true)
+        .child(&content)
+        .build();
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&page));
+    view.set_content(Some(&scroller));
     window.set_content(Some(&view));
     // Esc closes it too: a modal window without a keyboard way out traps
     // anyone who reaches for the keyboard instead of the button.
@@ -826,53 +1060,6 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
         });
     }
     window.add_controller(esc);
-    // The strip's language only means something with the strip on, so its row
-    // follows this dialog's own switch: off hides it here as it does on the
-    // experimental page.
-    if let (Some(strip), Some(picker), Some(card)) = (
-        choices
-            .iter()
-            .find(|row| row.key == "suggest_words")
-            .and_then(|row| row.switch.clone()),
-        choices
-            .iter()
-            .find(|row| row.key == "suggest_language")
-            .and_then(|row| row.choice.clone()),
-        language_card.borrow().clone(),
-    ) {
-        // The dropdown sits inside the row's suffix box, so the row is an
-        // ancestor rather than the parent.
-        if let Some(row) = picker
-            .ancestor(adw::ActionRow::static_type())
-            .and_downcast::<adw::ActionRow>()
-        {
-            // Removing the row is what hides it here: a preferences group
-            // rebuilds its list around its children, and a row flipped
-            // invisible in place never comes back.
-            let sync = |on: bool| {
-                if on {
-                    if row.parent().is_none() {
-                        card.add(&row);
-                    }
-                } else if row.parent().is_some() {
-                    card.remove(&row);
-                }
-            };
-            sync(strip.is_active());
-            let row_for = row.clone();
-            let card_for = card.clone();
-            strip.connect_active_notify(move |switch| {
-                let on = switch.is_active();
-                if on {
-                    if row_for.parent().is_none() {
-                        card_for.add(&row_for);
-                    }
-                } else if row_for.parent().is_some() {
-                    card_for.remove(&row_for);
-                }
-            });
-        }
-    }
     (window, rows, choices, resets)
 }
 

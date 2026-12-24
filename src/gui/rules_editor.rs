@@ -234,6 +234,7 @@ impl Ui {
             .collect();
         let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         let pick = gtk4::DropDown::new(Some(StringList::new(&label_refs)), gtk4::Expression::NONE);
+        ellipsize_dropdown(&pick);
         pick.set_selected(mode_index(choices, mode));
         pick.add_css_class("flat");
         pick.add_css_class("dim-label");

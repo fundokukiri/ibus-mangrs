@@ -187,7 +187,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     toolbar.set_margin_start(10);
     toolbar.set_margin_end(10);
     toolbar.set_margin_bottom(8);
-    toolbar.append(&filter_entry);
+
 
     // A dropdown beside the search box: six chips of bare nouns took the
     // page's minimum width and still said too little, and the search box was
@@ -201,12 +201,14 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .collect();
     let kind_names: Vec<&str> = kind_labels.iter().map(String::as_str).collect();
     let kind_choice = gtk4::DropDown::from_strings(&kind_names);
+    ellipsize_dropdown(&kind_choice);
     kind_choice.set_valign(gtk4::Align::Center);
     kind_choice.set_tooltip_text(Some(&t(
         "tips.debug_kind",
         "Chỉ hiện một loại dòng. Dòng không thuộc loại nào chỉ hiện khi chọn Tất cả các loại.",
     )));
     toolbar.append(&kind_choice);
+    toolbar.append(&filter_entry);
 
     // Stops the ENGINE writing, not the pane: whoever is chasing a bug keeps
     // the lines already collected, and the file stops growing (or can be
@@ -264,8 +266,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     log_pane.add_css_class("log-pane");
     log_pane.add_css_class("diag-log");
     log_pane.set_height_request(LOG_HEIGHT);
+    log_pane.set_vexpand(true);
     log_pane.append(&toolbar);
-    log_pane.append(&stack);
 
     // --- The facts the rows and the report read ---------------------------
     // Two of them come from other processes (`ibus engine`, `gsettings get`)
@@ -389,30 +391,37 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     // away from the clipboard.
     let hide_row = gtk4::ToggleButton::new();
     hide_row.set_active(crate::config::Config::load().debug_hide_text);
-    hide_row.add_css_class("flat");
+    hide_row.add_css_class("circular");
     hide_row.set_valign(gtk4::Align::Center);
     refresh_hide_button(&hide_row);
 
-    let copy_btn = super::widgets::action_button(
-        Some("edit-copy-symbolic"),
+    let copy_btn = icon_button(
+        "edit-copy-symbolic",
         &t("misc.debug_copy_report", "Sao chép báo cáo"),
     );
+    copy_btn.set_tooltip_text(Some(&t(
+        "tips.debug_copy_report",
+        "Sao chép báo cáo chẩn đoán để gửi kèm báo lỗi.",
+    )));
     copy_btn.add_css_class("suggested-action");
-    copy_btn.set_size_request(-1, 34);
-    copy_btn.set_hexpand(true);
+    copy_btn.set_valign(gtk4::Align::Center);
+    let copy_box = gtk4::Box::new(Orientation::Horizontal, 6);
+    copy_box.add_css_class("log-actions");
+    copy_box.set_halign(gtk4::Align::End);
+    copy_box.set_valign(gtk4::Align::End);
+    copy_box.set_margin_end(12);
+    copy_box.set_margin_bottom(12);
+    copy_box.append(&hide_row);
+    copy_box.append(&copy_btn);
+    let log_overlay = gtk4::Overlay::new();
+    log_overlay.set_child(Some(&stack));
+    log_overlay.add_overlay(&copy_box);
+    log_pane.append(&log_overlay);
 
     // Untitled: the box below the log needs no heading to say what it is, and
     // a title over four rows of one entry reads heavier than the entry itself.
     let try_group = adw::PreferencesGroup::new();
     try_group.add(&tools.try_box);
-    // The typing test is what produces the last lines of a report, so the
-    // button that copies it sits at the end of the test, not at the foot of
-    // the page — with the eye that decides how much of it travels.
-    let copy_box = gtk4::Box::new(Orientation::Horizontal, 8);
-    copy_box.set_margin_top(8);
-    copy_box.append(&hide_row);
-    copy_box.append(&copy_btn);
-    try_group.add(&copy_box);
 
     // Untitled: the tab above it carries the name, and the same words twice in
     // a row read as a mistake.
@@ -444,8 +453,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     };
     let checks_host = gtk4::Box::new(Orientation::Vertical, 0);
     let system_group = adw::PreferencesGroup::new();
-    let insert_group = adw::PreferencesGroup::new();
-    let files_group = adw::PreferencesGroup::new();
+    let right_group = adw::PreferencesGroup::new();
     let system_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
     let insert_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
     let files_rows: Rc<RefCell<Vec<adw::ActionRow>>> = Rc::new(RefCell::new(Vec::new()));
@@ -458,8 +466,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let checks_now = Rc::clone(&checks_now);
         let checks_host = checks_host.clone();
         let system_group = system_group.clone();
-        let insert_group = insert_group.clone();
-        let files_group = files_group.clone();
+        let right_group = right_group.clone();
         let system_rows = Rc::clone(&system_rows);
         let insert_rows = Rc::clone(&insert_rows);
         let files_rows = Rc::clone(&files_rows);
@@ -475,11 +482,17 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
             fill_facts(
                 &system_group,
                 all.first(),
-                &["engine", "version"],
+                &["engine", "extension"],
                 &system_rows,
             );
-            fill_facts(&insert_group, all.get(1), &[], &insert_rows);
-            fill_files(&files_group, all.get(2), &files_rows, &overlay);
+            for row in insert_rows.borrow_mut().drain(..) {
+                right_group.remove(&row);
+            }
+            for row in files_rows.borrow_mut().drain(..) {
+                right_group.remove(&row);
+            }
+            fill_facts(&right_group, all.get(1), &["backend", "mode"], &insert_rows);
+            fill_files(&right_group, all.get(2), &files_rows, &overlay);
         })
     };
     refresh_rows();
@@ -502,27 +515,43 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     page.set_margin_bottom(18);
     page.set_margin_start(18);
     page.set_margin_end(18);
-    page.set_valign(gtk4::Align::Start);
+    page.set_valign(gtk4::Align::Fill);
     // Two views of one page: what the engine is writing right now, and what
     // this machine is. Both are answers to "why is it typing like that", but
     // nobody reads them at the same time.
     let log_page = gtk4::Box::new(Orientation::Vertical, 18);
+    log_page.set_vexpand(true);
+    log_group.set_vexpand(true);
     log_page.append(&log_group);
+    let copy_hint = gtk4::Label::new(Some(&t(
+        "misc.debug_copy_hint",
+        "Báo lỗi? Nhấn nút sao chép ở góc dưới phải.",
+    )));
+    copy_hint.add_css_class("caption");
+    copy_hint.add_css_class("dim-label");
+    copy_hint.set_xalign(1.0);
+    copy_hint.set_margin_end(6);
+    copy_hint.set_margin_top(-8);
+    log_page.append(&copy_hint);
     log_page.append(&try_group);
-    let facts_page = gtk4::Box::new(Orientation::Vertical, 18);
+    let facts_page = gtk4::Box::new(Orientation::Vertical, 12);
     facts_page.append(&checks_host);
     // Two columns of equal width, both top-aligned: the system facts on the
     // left, the insertion path with the two files under it on the right.
     let left_column = gtk4::Box::new(Orientation::Vertical, 0);
     left_column.set_valign(gtk4::Align::Start);
     left_column.append(&system_group);
-    let right_column = gtk4::Box::new(Orientation::Vertical, 14);
+    let right_column = gtk4::Box::new(Orientation::Vertical, 10);
     right_column.set_valign(gtk4::Align::Start);
-    right_column.append(&insert_group);
-    right_column.append(&files_group);
-    let columns = gtk4::Box::new(Orientation::Horizontal, 14);
+    right_column.append(&right_group);
+    let columns = gtk4::Box::new(Orientation::Horizontal, 10);
     columns.set_homogeneous(true);
-    columns.set_valign(gtk4::Align::Start);
+    columns.set_valign(gtk4::Align::Fill);
+    // Both columns share one height so the tab never ends with one side
+    // hanging lower than the other.
+    let column_sizes = gtk4::SizeGroup::new(gtk4::SizeGroupMode::Vertical);
+    column_sizes.add_widget(&left_column);
+    column_sizes.add_widget(&right_column);
     columns.append(&left_column);
     columns.append(&right_column);
     facts_page.append(&columns);
@@ -554,6 +583,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         });
     }
     let views = gtk4::Stack::new();
+    views.set_vexpand(true);
     views.set_transition_type(gtk4::StackTransitionType::Crossfade);
     // Each tab keeps its own height: a stack is homogeneous by default, so the
     // long facts tab was stretching the log tab to match it.
@@ -561,7 +591,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     views.add_titled(
         &centred(&log_page, PAGE_MAX_WIDTH),
         Some("log"),
-        &t("misc.tab_log", "Nhật ký đang ghi"),
+        &t("misc.tab_log", "Nhật ký"),
     );
     views.add_titled(
         &centred(&facts_page, PAGE_MAX_WIDTH),
@@ -572,6 +602,18 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         .stack(&views)
         .halign(gtk4::Align::Center)
         .build();
+    fn shrink_tab_labels(widget: &gtk4::Widget) {
+        if let Some(label) = widget.downcast_ref::<gtk4::Label>() {
+            label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            label.set_max_width_chars(14);
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            shrink_tab_labels(&c);
+            child = c.next_sibling();
+        }
+    }
+    shrink_tab_labels(switcher.upcast_ref());
 
     // Each part carries its own measure: the status card and the log keep the
     // comfortable one, the facts tab is wider because it holds two columns.
@@ -700,31 +742,51 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let read_slow = Rc::clone(&read_slow);
         Rc::new(move || match read_slow().engine {
             Some(engine) => {
-                set_head_state(&head_tile, true);
-                set_if_changed(&state, &t("misc.status_running", "Bộ gõ đang chạy"));
-                let uptime = engine
-                    .started
-                    .and_then(|began| std::time::SystemTime::now().duration_since(began).ok())
-                    .map(|age| uptime_label(age.as_secs()))
-                    .unwrap_or_else(|| "?".to_string());
-                // With the version row gone from the column, the sentence that
-                // tells the user to restart IBus lives here.
-                let stale = if engine.stale {
-                    format!(
-                        " · {}",
-                        t("misc.status_stale", "bản cài mới hơn, khởi động lại IBus")
-                    )
+                let selected = engine
+                    .selected
+                    .as_deref()
+                    .unwrap_or("?");
+                if selected != engine_probe::ENGINE_NAME {
+                    set_head_state(&head_tile, false);
+                    set_if_changed(
+                        &state,
+                        &t("misc.status_other_engine", "Bộ gõ khác đang chạy"),
+                    );
+                    set_if_changed(
+                        &detail,
+                        &t(
+                            "misc.status_other_engine_detail",
+                            "{name} đang được chọn. Chọn MăngRS trong menu bộ gõ.",
+                        )
+                        .replace("{name}", selected),
+                    );
                 } else {
-                    String::new()
-                };
-                set_if_changed(
-                    &detail,
-                    &format!(
-                        "PID {} · {uptime} · {}{stale}",
-                        engine.pid,
-                        env!("CARGO_PKG_VERSION")
-                    ),
-                );
+                    set_head_state(&head_tile, true);
+                    set_if_changed(&state, &t("misc.status_running", "Bộ gõ đang chạy"));
+                    let uptime = engine
+                        .started
+                        .and_then(|began| std::time::SystemTime::now().duration_since(began).ok())
+                        .map(|age| uptime_label(age.as_secs()))
+                        .unwrap_or_else(|| "?".to_string());
+                    // With the version row gone from the column, the sentence that
+                    // tells the user to restart IBus lives here.
+                    let stale = if engine.stale {
+                        format!(
+                            " · {}",
+                            t("misc.status_stale", "bản cài mới hơn, khởi động lại IBus")
+                        )
+                    } else {
+                        String::new()
+                    };
+                    set_if_changed(
+                        &detail,
+                        &format!(
+                            "PID {} · {uptime} · {}{stale}",
+                            engine.pid,
+                            env!("CARGO_PKG_VERSION")
+                        ),
+                    );
+                }
             }
             None => {
                 set_head_state(&head_tile, false);
@@ -1015,6 +1077,7 @@ fn fact_row(cell: &crate::gui::debug_report::Cell) -> adw::ActionRow {
     value.set_valign(gtk4::Align::Center);
     value.set_selectable(true);
     value.set_tooltip_text(Some(cell.hint.as_deref().unwrap_or(&cell.value)));
+    row.set_tooltip_text(Some(cell.hint.as_deref().unwrap_or(&cell.value)));
     row.add_suffix(&value);
     row
 }
@@ -1039,73 +1102,55 @@ fn fill_facts(
     // come out misaligned at the top. The tab names the tab; the rows name
     // themselves.
     group.set_title("");
-    for cell in section.rows.iter().filter(|cell| !skip.contains(&cell.id)) {
+    for cell in section
+        .rows
+        .iter()
+        .filter(|cell| cell.screen && !skip.contains(&cell.id))
+    {
         let row = fact_row(cell);
         group.add(&row);
         added.push(row);
     }
 }
 
-/// The prediction model is the one file nothing writes for you: its row carries
-/// the download instead of only a path.
-fn model_row(
-    group: &adw::PreferencesGroup,
-    added: &mut Vec<adw::ActionRow>,
-    overlay: &adw::ToastOverlay,
-) {
-    let row = adw::ActionRow::builder()
-        .title(t("misc.debug_model_title", "Mô hình gợi ý từ"))
-        .build();
-    // The path rides in a suffix label like the other rows carry their value: a
-    // subtitle wraps the whole ~45-character path onto a second line and made
-    // the right column taller than the left one.
-    let installed = crate::predict::located_path();
-    let value = gtk4::Label::new(Some(
-        &installed
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|| {
-                t(
-                    "misc.debug_model_missing",
-                    "Chưa cài. Gợi ý từ sẽ không chạy",
-                )
-            }),
-    ));
-    value.add_css_class("monospace");
+/// The CPU architecture this build runs on.
+fn arch_row(group: &adw::PreferencesGroup, added: &mut Vec<adw::ActionRow>) {
+    let value = gtk4::Label::new(Some(std::env::consts::ARCH));
     value.add_css_class("dim-label");
-    value.set_xalign(1.0);
-    value.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
-    value.set_max_width_chars(28);
     value.set_valign(gtk4::Align::Center);
-    value.set_selectable(true);
-    if let Some(path) = &installed {
-        value.set_tooltip_text(Some(&path.display().to_string()));
-    }
+    let row = adw::ActionRow::builder()
+        .title(t("rows.debug_machine.arch", "Kiến trúc"))
+        .build();
+    row.set_tooltip_text(Some("Kiến trúc CPU mà bản MăngRS đang chạy"));
     row.add_suffix(&value);
-    // The button only appears when there is something to fetch: an installed
-    // model makes it a no-op that misreads as "update me".
-    if installed.is_none() {
-        let button = gtk4::Button::with_label(&t("model.ask_install", "Tải về"));
-        button.add_css_class("flat");
-        button.set_valign(gtk4::Align::Center);
-        let anchor = row.clone();
-        let overlay = overlay.clone();
-        button.connect_clicked(move |_| {
-            crate::gui::pages::model_install::start(&anchor, &overlay);
-        });
-        row.add_suffix(&button);
-    }
     group.add(&row);
     added.push(row);
 }
 
-/// The two files behind the page: their paths copy, and the folder opens where
-/// the desktop allows it.
+/// The environment variables that decide where input methods meet the
+/// toolkit; missing values read as a dash.
+fn env_row(group: &adw::PreferencesGroup, added: &mut Vec<adw::ActionRow>) {
+    let value_text = super::super::debug_report::environment_variables();
+    let value = gtk4::Label::new(Some(&value_text));
+    value.add_css_class("dim-label");
+    value.set_valign(gtk4::Align::Center);
+    value.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    value.set_max_width_chars(28);
+    value.set_tooltip_text(Some(&value_text));
+    let row = adw::ActionRow::builder()
+        .title(t("rows.debug_info.env", "Biến môi trường"))
+        .build();
+    row.set_tooltip_text(Some(&value_text));
+    row.add_suffix(&value);
+    group.add(&row);
+    added.push(row);
+}
+
 fn fill_files(
     group: &adw::PreferencesGroup,
     section: Option<&Section>,
     added: &RefCell<Vec<adw::ActionRow>>,
-    overlay: &adw::ToastOverlay,
+    _overlay: &adw::ToastOverlay,
 ) {
     let mut added = added.borrow_mut();
     for row in added.drain(..) {
@@ -1116,7 +1161,8 @@ fn fill_files(
     };
     // No header: the model row and the two file rows read as one list.
     group.set_title("");
-    model_row(group, &mut added, overlay);
+    arch_row(group, &mut added);
+    env_row(group, &mut added);
     for cell in &section.rows {
         let row = fact_row(cell);
         if let Some(folder) = cell.open_dir.clone() {
@@ -1563,8 +1609,8 @@ mod tests {
         ] {
             assert!(!kind_label(kind).is_empty(), "{kind:?}");
         }
-        assert_eq!(kind_label(Kind::Key), "Lần nhấn phím");
-        assert_eq!(kind_label(Kind::Error), "Dòng báo lỗi");
+        assert_eq!(kind_label(Kind::Key), "Phím");
+        assert_eq!(kind_label(Kind::Error), "Báo lỗi");
     }
 
     #[test]
