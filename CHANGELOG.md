@@ -5,211 +5,33 @@ nguồn cho tab **Bản mới** và thân bài phát hành; bản tiếng Anh �
 
 Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi**. Bản đã phát hành không sửa lại.
 
-## [Unreleased]
+## [v1.5.0] - 24/12/2026
+
+Bản này thêm phím tắt mở tùy chỉnh theo ứng dụng, làm gọn Sửa dấu từ đã gõ và sửa nhiều lỗi Backspace, Flow, bảng mã cũ, emoji cùng gõ tắt.
 
 ### Thêm
 
-- **Phím tắt mở tùy chỉnh riêng cho ứng dụng:** thêm phím tắt mặc định mới, để trống
-  sẵn trên trang Phím tắt; gán tổ hợp để mở bảng tùy chỉnh của ứng dụng đang dùng.
+- **Phím tắt mở tùy chỉnh riêng cho ứng dụng:** thêm phím tắt mặc định để trống, gán tổ hợp để mở bảng tùy chỉnh của ứng dụng đang dùng.
 
 ### Thay đổi
 
-- **Từ dài không còn bị tách ở mốc 32 phím:** MăngRS dùng bamboo-core local với stack biến đổi
-  động, nên từ dài hơn 32 phím vẫn ở một composition, Backspace và undo đi xuyên qua mốc cũ.
-- **Báo khi thiếu extension MăngRS Focus:** hai phím tắt theo ứng dụng giờ hiện bảng nhỏ
-  tại con trỏ nêu trạng thái extension (chưa cài, đang tắt, cần cập nhật, cần đăng xuất).
-- **Gọn lại "Sửa dấu từ đã gõ" còn bốn lựa chọn và thêm Giữ vị trí:** thay năm mục
-  cũ bằng Tắt, Về cuối từ, Về cuối dòng, Giữ vị trí; mọi mục đều sửa được khi con trỏ
-  trong hoặc cuối từ (bỏ kiểu chỉ sửa ở cuối từ). Giữ vị trí để con trỏ đứng nguyên chỗ
-  vừa gõ, ví dụ gõ `chao`, đưa con trỏ vào giữa từ rồi gõ phím dấu thì con trỏ vẫn ở đó.
-- **Backspace xoá dấu kết thúc từ mở lại từ trước để sửa tiếp ở mọi chế độ:** gõ
-  `tin0`, Backspace, `s` giờ ra `tín` ở cả Preedit, Surrounding, Flow và Forward
-  Backspace (trước đây chỉ Flow làm vậy, các chế độ khác ra `tins`); tương tự
-  `chao` Space Backspace `s` ra `cháo`.
-- **Gõ hai lần cùng phím ngoặc để ra ký tự ngoặc:** khi bật "[ ] thành ơ ư", `[`
-  ra `ơ` rồi bấm `[` lần nữa ra `[` (tương tự `]]` ra `]`, `{{` ra `{`, `}}` ra
-  `}`), thay vì giữ cả hai phím thô `[[`.
-- **Gõ tắt hiện ngay ở phím cuối của khoá, không cần space:** bấm Backspace ngay sau đó trả về
-  các phím đã gõ bớt phím cuối, ví dụ `tks` ra `thanks`, Backspace ra `tk`; khoá ngắn chờ khi
-  còn khoá dài hơn bắt đầu bằng nó.
+- **Sửa dấu từ đã gõ còn bốn lựa chọn, thêm Giữ vị trí:** Tắt, Về cuối từ, Về cuối dòng, Giữ vị trí; sửa được khi con trỏ trong hoặc cuối từ.
+- **Hai phím tắt theo ứng dụng báo trạng thái extension MăngRS Focus** khi extension chưa cài, đang tắt, cũ hoặc cần đăng xuất.
+- **Từ dài không còn bị tách ở mốc 32 phím:** từ dài vẫn ở một composition; Backspace và undo đi xuyên qua mốc cũ.
+- **Backspace mở lại từ trước để sửa tiếp ở mọi chế độ:** `tin0`, Backspace, `s` ra `tín`; `chao`, dấu cách, Backspace, `s` ra `cháo`.
+- **Gõ hai lần cùng phím ngoặc ra ký tự ngoặc:** `[` ra `ơ`, bấm `[` lần nữa ra `[`; tương tự `]`, `{`, `}`.
+- **Gõ tắt hiện ngay ở phím cuối của khoá:** `tks` ra `thanks`, Backspace ra `tk`; khoá ngắn chờ khi có khoá dài hơn.
 
 ### Sửa lỗi
 
-- **Gạch chân commit đúng bảng mã cũ ở từ dài:** từ hơn 32 phím với bảng mã cũ (VNI + VIQR, `dd`
-  + 31 `a`) giờ được mã hoá đúng thay vì commit Unicode.
-- **Hai dấu cách sau chữ VIQR thành dấu chấm:** Telex, bảng mã VIQR, bật Hai dấu cách: `ar` rồi
-  hai dấu cách giờ ra `a?. ` ở cả bốn chế độ thay vì ba chế độ inline ra `a?  `.
-- **Mã emoji không khớp giữ đúng phím thô với bảng mã cũ:** Telex, bảng mã VNI, bật Emoji, gõ
-  `:aa:` giờ ra `:aa:` ở cả bốn chế độ thay vì Surrounding và Forward ra `:aaa:`.
-- **Chữ sau mã emoji đã đóng không bị hiểu nhầm thành mã mới:** bật Emoji, gõ `:ghost:smile:`
-  giờ ra `👻smile:` ở cả bốn chế độ thay vì ba chế độ inline ra `😄`.
-- **Telex ghép tiếp chữ còn lại sau Backspace:** mặc định, gõ `a`, dấu cách, `lists`, 6
-  Backspace rồi `a` giờ ra `â` ở cả bốn chế độ thay vì ba chế độ inline ra `aa`.
-- **Backspace thừa không làm sống lại chữ đầu tiên:** bảng mã cũ như TCVN3: `lists`, dấu cách, 7
-  Backspace, `j` giờ ra `j` ở cả bốn chế độ thay vì `lj`.
-- **Flow xử lý đúng sau khi Backspace qua gạch ngang dài:** Telex 2/W, bật Gạch ngang dài: gõ
-  `w--0`, 2 Backspace rồi `w` giờ ra `uw` ở cả bốn chế độ thay vì Flow ra `ưư`.
-- **Gỡ dấu trước/Lùi từng phím không tự ghép lại dấu sau Backspace:** Telex mặc định, gõ `useo`,
-  dấu cách, 2 Backspace giờ ra `use` ở cả bốn chế độ thay vì ba chế độ inline ra `úe`.
-- **Telex 2 và Telex W mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `hello world`, dấu
-  cách, 10 Backspace rồi `s` giờ ra `hé` ở cả bốn chế độ thay vì ba chế độ inline ra `hes`.
-- **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `toi la nguoi viet`, dấu cách, 12
-  Backspace rồi `a` giờ ra `toi lâ` ở cả bốn chế độ thay vì Flow ra `toi laa`.
-- **Flow mở lại đúng từ sau khi Backspace qua nhiều từ:** gõ `xin chao ban`, dấu cách, 10
-  Backspace rồi `s` giờ ra `xín` ở cả bốn chế độ thay vì Flow ra `xins`.
-- **Backspace sau `ddd ` xoá đúng một ký tự với bảng mã VIQR:** gõ `ddd`, dấu cách, 2 Backspace
-  rồi `o` giờ ra `do` ở cả bốn chế độ thay vì Gạch chân và Flow ra `o`.
-- **Gạch chân giữ đúng bảng mã sau Backspace:** VNI, bảng mã VNI: gõ `ddd`, Backspace, dấu cách
-  giờ ra `ñ ` ở cả bốn chế độ thay vì Gạch chân hiện `đ `.
-- **Backspace rời từ thô đã nhả vẫn giữ chữ còn lại sống:** sau `owg` và 2 Backspace, gõ `n]`
-  giờ ra `on]` ở cả bốn chế độ thay vì ba chế độ inline ra `onư`.
-- **Backspace qua từ đã mở lại vẫn mở được từ trước đó:** gõ `xin chao`, dấu cách, 6 Backspace
-  rồi `f` giờ ra `xìn` ở cả bốn chế độ thay vì ba chế độ inline ra `xinf`.
-- **Backspace qua từ ngắn không ghép được vẫn mở lại từ:** gõ `tool`, dấu cách, 3 Backspace rồi
-  `f` giờ ra `tò` ở cả bốn chế độ thay vì ba chế độ inline ra `tof`.
-- **Backspace qua từ đã khôi phục vẫn ghép dấu tiếp được:** gõ `uwuw`, dấu cách, 4 Backspace rồi
-  `s` giờ ra `ú` ở cả bốn chế độ thay vì ba chế độ inline ra `us`.
-- **Flow Backspace trong từ khoá emoji không xoá quá nhiều:** bật Emoji, Backspace Gỡ dấu
-  trước/Lùi từng phím: `:aa⌫` giờ ra `:a` ở cả bốn chế độ thay vì Flow còn `:`.
-- **Tự viết hoa đầu câu không viết hoa ngược từ cũ sau Backspace:** bật tùy chọn này, gõ `a.b⌫⌫
-  ` hoặc `a.b⌫⌫5` giờ ra `a `/`a5` ở cả bốn chế độ, thay vì Flow ra `A `/`A5`.
-- **Flow Backspace sau khi khôi phục phím ngoặc giữ chữ đã ghép:** Telex + VIQR + `[ ] thành ơ
-  ư` Mọi vị trí: `]d⌫` ra `u+`, `[d⌫` ra `o+` ở cả bốn chế độ thay vì Flow giữ `]`/`[`.
-- **Flow giữ hai dấu cách sau khi Backspace xoá từ:** bật Hai dấu cách thành dấu chấm, gõ dấu
-  cách, `a`, Backspace, dấu cách giờ ra hai dấu cách ở cả bốn chế độ thay vì Flow ra `. `.
-- **Gạch chân hiện đúng bảng mã ngay khi gõ:** với VNI, VIQR hay bảng mã cũ khác, preedit giờ
-  hiện bản mã hoá ngay từng phím (`boy1` ra `boyù`, `]` Telex 2 ra `u+`) thay vì chờ chốt từ.
-- **Flow Backspace với Telex 2 + VIQR không còn để lại `u` thừa:** gõ `]` hoặc `w` rồi
-  Backspace với Lùi từng phím hay Gỡ dấu trước giờ ra rỗng ở cả bốn chế độ, thay vì Flow còn `u`.
-
-- **Flow Backspace bảng mã cũ theo đúng lựa chọn xoá dấu:** Telex + VNI, bảng mã VNI: `boy1`
-  Backspace ra `boy` với Xóa & nhả phím, ra `bo` ngay với Xóa & hoàn dấu, kể cả trên relay.
-- **Sửa dấu từ đã gõ ở giữa từ trên Chrome/Wayland không còn lệch dấu cách hay nhân chữ:** click
-  giữa từ trên X.com rồi gõ phím dấu giờ sửa đúng với cả Về cuối từ, Về cuối dòng và Giữ vị trí.
-- **Flow + VIQR + "Gỡ dấu trước" giữ chữ nền khi Backspace:** gõ `os` rồi Backspace giờ ra `o`
-  thay vì xoá trắng.
-- **Microsoft layout + "Xóa & nhả phím" không lấy chữ số làm phím dấu:** gõ `42` rồi Backspace
-  giờ ra `4` thay vì `ô`.
-- **Backspace sau khi khôi phục phím thô có ngoặc giữ đúng chữ:** Telex 2 `{a⌫` và Telex + VNI +
-  VIQR `aaa[.⌫` giữ đúng chữ hoa và chỉ xoá dấu vừa gõ.
-- **Mở lại từ sau Backspace với bảng mã cũ không nhân đôi chữ:** VIQR `u?e⌫6⌫e` ra `u?e`;
-  VNI/TCVN3 `ky2 ` Backspace `q` ra `ky2q` ở mọi chế độ.
-- **XIM và X11 Flow sửa dấu không lệch chữ:** `a ` Backspace `s` trên XIM ra `á` thay vì `as`;
-  Flow trên X11 không còn `caá` cho `các` hay `cạậ` cho `cậu`.
-- **X11 không báo vùng chữ giữ đúng thứ tự xoá và dấu kết thúc:** Sublime Text X11 không còn
-  lệch chữ, và `life ` không còn thành ` life` sau khi sửa dấu.
-- **Flow giữ chữ trước trong loạt gõ nhanh:** `a1a1` không còn ra `a1`, `44z4z` không mất số, và
-  `a b c ` không mất `a `.
-- **Flow giữ từ đầu khi Backspace sau khi khôi phục phím thô:** `ddnaa⌫` ra `ddna`, và
-  `d2a⌫g⌫e⌫⌫d` ra `đ` như các chế độ khác.
-- **Flow "Lùi từng phím" và "Gỡ dấu trước" đi đúng phím hình:** `foo⌫` ra `fo`, `4A6⌫` ra `4A`,
-  `ccaya⌫` ra `ccay` như các chế độ khác.
-- **Flow Backspace với bảng mã cũ xoá đúng ký tự mã hoá:** NFD/VNI/VIQR/Windows 1258 `ef⌫` ra
-  trống, `bats⌫e` ra `base`, `ef ` không nhân đôi chữ.
-- **Bảng mã cũ giữa từ giữ đúng phím thô:** gõ `sure` với Telex và bảng mã cũ giữ `sure` như
-  Gạch chân thay vì ghép `sũe`/`suûe`.
-- **Bảng mã cũ giữ dấu ngoặc thô trước từ:** `[aa ` với TCVN3 ra `[© ` thay vì mất `[`.
-- **Gạch chân không mở lại từ cũ sau khi từ khác đã chốt:** `g4ixfy` Backspace Backspace `g` ra
-  `g4ixg` thay vì `g4igg`.
-- **Backspace sau dấu kết thúc mở lại từ khi có phím lạ hoặc dấu số:** `chao ` `h` Backspace
-  Backspace `s` ra `cháo`; `ma1 ` Backspace Backspace `r` ra `mả` ở mọi chế độ.
-- **Backspace trong từ sau dấu ngoặc thô giữ dấu ngoặc:** `{ier⌫` ra `{ie` thay vì `ie`.
-- **Backspace xoá dấu câu không còn tự viết hoa từ sau:** VIQR + tự viết hoa, `?` Backspace
-  `chao` ra `chao` thay vì `Chao`.
-- **Backspace không ăn ký tự trước từ sau khi khôi phục phím thô:** VNI + ngoặc, `"` `{` `8`
-  Backspace `4` Backspace giữ dấu `"`.
-- **Flow "Gỡ dấu trước" với từ không phải âm tiết không xoá nguyên âm:** `xuf{⌫` ra `xuƠ` như
-  các chế độ khác thay vì `xu`.
-- **Flow giữ Backspace đang nhấn không làm mất chữ vừa gõ:** gõ thêm chữ khi Backspace còn nhấn
-  ra `câ` thay vì `caâ`.
-- **Sửa dấu từ đã gõ hoạt động sau Backspace xoá hết từ mới:** `chào` `a` Backspace `s` ra
-  `cháo` thay vì `chàos`; Flow giữ `cháq` khi gõ tiếp.
-- **Flow "Gạch ngang dài" và "hai dấu cách" chạy sau phím mũi tên:** `-` Right `-` ra `—` và hai
-  dấu cách sau Right vẫn ra `. `.
-- **Emoji Telex không còn sót dấu `:`:** `:ghost:` ra `👻` ở mọi chế độ thay vì `:👻`.
-- **Gạch chân cập nhật đúng viết hoa đầu câu:** `a!` Backspace ` o` ra `a o`; Microsoft + Flow
-  `a ! d` ra `a ! D`.
-- **Gạch chân VNI + ngoặc không nhân đôi dấu ngoặc:** `}6⌫} ` ra `}} ` thay vì `}}} `.
-
-- **Sửa dấu đặt riêng cho ứng dụng hoạt động ngay khi quay lại cửa sổ:** mục toàn cục
-  Tắt, click vào từ rồi gõ phím dấu giờ sửa được ngay lần đầu thay vì chèn thừa phím dấu.
-- **Đổi lựa chọn trong cửa sổ cài đặt có hiệu lực ngay:** chọn lại "Sửa dấu từ đã gõ"
-  (hay các mục chọn khác) giờ được ghi vào cấu hình ngay, không phải chuyển sang cửa sổ
-  khác rồi quay lại mới dùng được; trước đây từ đầu tiên vẫn theo mục cũ.
-- **Sửa dấu từ đã gõ không còn sửa từ khi con trỏ ở đầu từ:** bật "Sửa dấu từ đã
-  gõ", đặt con trỏ trước từ (`|chao`) rồi gõ phím dấu giờ ra `schao` như gõ thường;
-  chỉ sửa khi con trỏ ở trong từ (với "Trong từ") hoặc ở cuối từ.
-- **Backspace sau từ hiện phím thô trong Gạch chân xoá đúng chữ đang thấy:** với
-  Telex W và "[ ] thành ơ ư" bật, gõ `ifxj}` rồi Backspace giờ ra `ij` ở mọi chế độ
-  thay vì Gạch chân ra `ifxj`.
-- **Dấu ngoặc sau khi Backspace mở lại từ không còn khác ở Gạch chân:** với
-  "[ ] thành ơ ư" bật, gõ `e][`, Backspace, `]` giờ ra `e]]` ở mọi chế độ thay vì
-  Gạch chân ra `e]ư`.
-- **Sửa dấu từ đã gõ sau phím mũi tên ở cuối từ hoạt động ở mọi chế độ:** bật
-  "Sửa dấu từ đã gõ", gõ `chao`, bấm mũi tên phải ở cuối dòng rồi `s` giờ ra `cháo`
-  ở cả Preedit, Surrounding, Flow và Forward Backspace, thay vì ba chế độ kia ra `chaos`.
-- **Âm đầu mở rộng không ghép từ có chữ số:** với Microsoft layout và bật "Cả z,
-  p, f, j & w", gõ `ja)8` hay `fa)8` giờ giữ phím thô ở cả Preedit như các chế
-  độ khác, thay vì Preedit ghép thành `jaĐ8` / `faĐ8`.
-- **Âm đầu mở rộng không giữ từ có dấu thanh lạc trên chữ ngoại:** bật "Chỉ f, j
-  & w" hay "Cả z, p, f, j & w" cùng "[ ] thành ơ ư", gõ `f}of` giờ trả phím thô
-  `f}of` ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành `fỪo`.
-- **Từ viết tắt giữ `đ` khi dấu ngoặc phá từ:** với Telex + VNI và "[ ] thành ơ ư"
-  bật, gõ `ddm}` hay `ddm{` giờ ra `đm}` / `đm{` ở cả Preedit và Flow như
-  Surrounding, thay vì mất `đ` thành `ddm}`.
-- **Âm đầu mở rộng chỉ nhận đúng một phụ âm đầu và một nhóm nguyên âm:** bật
-  "Cả z, p, f, j & w" với Microsoft layout, gõ `fdfa@h!` hay `pd$iiespa` giờ
-  giữ phím thô ở cả Preedit như các chế độ khác, thay vì Preedit ghép thành
-  `fdfaÂhĂ` / `pdÔiiespa`.
-- **Ngoặc phá từ không ghi dư ký tự:** với "[ ] thành ơ ư" đặt "Mọi vị trí" và
-  Telex + VNI, gõ `}}}` giờ ra `}}}` ở cả Surrounding và Forward Backspace,
-  thay vì `}}}}`.
-- **Gạch ngang dài không xoá từ đứng trước ở Preedit:** với VNI bàn phím Pháp, gõ
-  `oy--` giờ ra `oy—` ở mọi chế độ, thay vì Preedit chỉ còn `—`.
-- **Âm đầu mở rộng chỉ giữ những âm tiết tiếng Việt thật sự:** bật "Cả z, p, f,
-  j & w" rồi gõ `fire` hay `fwjw` giờ trả lại phím thô ở mọi chế độ như
-  Preedit, không còn ghép thành `fỉe`/`fụw`; các từ như `zông`, `fưng`, `juán`
-  vẫn ghép đúng ở mọi chế độ.
-- **Gạch ngang dài ổn định ở mọi chế độ hiển thị:** với VNI bàn phím Pháp và
-  "Gạch ngang dài" bật, gõ `--` giờ ra `—` ở cả Preedit, Flow lẫn Surrounding và
-  Forward Backspace, thay vì Preedit dư gạch (`—-`) hay Flow giữ `--`.
-- **Flow không còn ghi lặp lại từ đã ghép khi ngoặc phá từ:** gõ `ija9[,b` với
-  Telex + VNI và "[ ] thành ơ ư" bật giờ ra `ịa9[,b` thay vì `ịa9[ịa9[,b`.
-- **Bố cục Microsoft sau từ viết tắt không còn lệch giữa các chế độ hiển thị:** gõ
-  `dd{@` hoặc `dd{@x` giờ ra đúng chuỗi phím thô ở mọi chế độ, thay vì Preedit hiện
-  `đ{` còn Surrounding/Forward Backspace ra `dd{Â` rồi `dddd{Âx`.
-- **Dấu chấm của "hai dấu cách" không còn bị xoá khi từ sau đó trả về phím thô:** gõ
-  `a  life ` giờ giữ đúng `a. life ` ở mọi chế độ, thay vì mất cả dấu chấm ở
-  Surrounding/Forward Backspace (`alife `).
-- **Chữ đứng trước không còn bị xoá khi ngoặc làm đứt từ giữa chừng:** gõ `aior{x`
-  (Trừ đầu từ) hay `{h}x` (Mọi vị trí) giữ nguyên cả chuỗi ở mọi chế độ thay vì chỉ
-  còn `x`.
-- **Ngoặc gõ ở đầu từ với "Trừ đầu từ" không còn bị chữ sau xoá mất:** gõ `{r` giữ đúng
-  `{r` (và `{{` giữ đúng hai dấu) ở mọi chế độ, thay vì mất `{` ở Surrounding/Forward
-  Backspace hay thêm một `{` ở Preedit.
-- **Dấu ngoặc đóng sau từ đã về phím thô không còn làm mất cả từ:** bật "[ ] thành ơ ư" rồi
-  gõ `{h}` (hay `a{r}`) giữ nguyên chữ đã gõ, Backspace xoá đúng một ký tự.
-- **Tùy chỉnh riêng của ứng dụng có tác dụng với Xóa dấu bằng Backspace và Sửa dấu từ đã gõ:**
-  chọn "Xóa & nhả phím" hay "Trong từ, giữ chỗ" cho một app giờ chạy đúng, không theo
-  giá trị chung.
-- **Gõ tắt khớp theo chữ đang hiện trên màn hình:** khoá `cofee` vẫn mở thành `coffee` khi gõ
-  `coffee`, dù bộ gõ hiện `cofee`.
-- **Cửa sổ cài đặt không còn treo khi bấm ô tìm kiếm của bảng Gõ tắt ngay sau khi sửa một
-  khoá.**
-- **Backspace ngay sau khi gõ tắt vừa mở trả về đúng các phím đã gõ:** ví dụ gõ `cofee` ra
-  `coffee`, Backspace ra `cofe`, rồi gõ tiếp hoặc xoá tiếp đều đúng; trước đây ra `còe` và lần
-  gõ sau bị lệch.
-- **Ứng dụng không còn bị đánh dấu nhầm là bỏ qua lệnh xoá:** khi vùng chữ ứng dụng báo về đổi
-  kích thước, lần gõ tắt sau không còn rơi sang xoá từng ký tự khi bấm Backspace.
-- **Backspace ngay sau khi gõ tắt vừa mở hoạt động lại trên Google Docs:** ở Surrounding và Flow,
-  việc xoá bản mở rộng giờ đợi nhả phím rồi mới chạy, nên không còn chèn thêm chữ hoặc để bạn xoá
-  từng ký tự.
-- **Backspace hoàn dấu hoạt động lại trên Google Docs ở chế độ Surrounding:** sau khi gõ thêm
-  phím dấu làm mất dấu (ví dụ `tungf` rồi `f`), bấm Backspace giờ đưa dấu trở lại (`tùng`) thay vì
-  chỉ xoá chữ.
-- **Giữ Backspace xoá nhanh lại trên Google Docs:** phím lặp ở Preedit, Surrounding và
-  ForwardBackspace giờ gửi qua IBus thay vì bơm phím ảo, nên xoá đủ nhịp như Flow thay vì chậm
-  khoảng một nửa.
+- **Bảng mã cũ:** Gạch chân mã hoá đúng ngay khi gõ, kể cả từ dài và sau Backspace; Backspace và gõ tắt khớp độ rộng ký tự.
+- **Emoji:** mã khớp và không khớp xử lý đúng, chữ sau mã đã đóng không bị hiểu nhầm thành mã mới.
+- **Hai dấu cách thành dấu chấm:** chạy đúng sau chữ VIQR và không mất dấu chấm khi từ sau khôi phục.
+- **Backspace và khôi phục từ:** sửa các ca mất chữ, nhân chữ, sai dấu hoặc không ghép tiếp được sau Backspace ở cả bốn chế độ.
+- **Flow:** giữ đúng chữ khi gõ nhanh, Backspace qua từ, sau gạch ngang dài, mũi tên, emoji và phím lặp; không còn lặp hoặc mất từ.
+- **Tùy chỉnh theo ứng dụng và cài đặt:** sửa dấu, xoá dấu theo app có hiệu lực ngay; đổi lựa chọn áp dụng ngay; bảng Gõ tắt không treo.
+- **X11/XIM:** sửa dấu, thứ tự xoá và dấu kết thúc đúng khi ứng dụng không báo vùng chữ.
+- **Google Docs:** Backspace sau gõ tắt và hoàn dấu chạy lại ở Surrounding; giữ Backspace xoá nhanh đúng nhịp.
 
 ## [v1.4.1] - 20/12/2026
 
