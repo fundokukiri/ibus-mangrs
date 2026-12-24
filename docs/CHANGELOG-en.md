@@ -10,6 +10,10 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A stray key then Backspace:** Backspace restores the composed word in Delete & restore mark, Delete fully and Delete & release key.
+
 ## [v1.5.1] - 24/12/2026
 
 This release keeps key repeat raw off by default and fixes how the install dialogs are laid out.

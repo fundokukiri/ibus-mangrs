@@ -276,6 +276,12 @@ pub struct Engine {
     /// there, so the word end lands them and not the composed shape (`perest`
     /// showed `perest` and the space landed `pết`).
     preedit_shows_keys: bool,
+    /// Full visible text before the latest key.
+    prev_screen: String,
+    /// The word before the latest key was a valid syllable.
+    prev_screen_valid: bool,
+    /// The latest action was a typed key, so the next Backspace removes it.
+    last_was_key: bool,
     /// `client` from `FocusInId`, e.g. `gtk4-im:chrome`. `None` before the
     /// first focus.
     client: Option<String>,
@@ -867,6 +873,9 @@ impl Engine {
             preedit_visible: false,
             word_keys_on_screen: false,
             preedit_shows_keys: false,
+            prev_screen: String::new(),
+            prev_screen_valid: false,
+            last_was_key: false,
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),
@@ -2827,8 +2836,23 @@ impl Engine {
         // rest recomposes, with no tone model applied — there is no visible
         // mark to take back. `ues` used to reach `ú` in the preedit and `uue`
         // in the committing modes with the tone-key dropdown on.
-        if self.wrapper.restored_word_live() {
-            return Some(self.backspace_restored(mode));
+        let first_after_key = self.last_was_key;
+        self.last_was_key = false;
+        let allowed_model = matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+            || (matches!(self.backspace_tone, BackspaceToneConfig::WholeChar)
+                && !self.backspace_tone_follow_style);
+        let raw_reverted = allowed_model
+            && first_after_key
+            && self.prev_screen_valid
+            && !self.prev_screen.is_ascii()
+            && !self.prev_screen.contains(' ')
+            && !self.wrapper.raw().is_empty()
+            && !self.wrapper.raw().chars().any(|c| c.is_ascii_digit())
+            && (self.preedit_shows_keys
+                || self.wrapper.screen_holds_raw_keys()
+                || self.wrapper.output() == self.wrapper.raw());
+        if self.wrapper.restored_word_live() || raw_reverted {
+            return Some(self.backspace_restored(mode, first_after_key && allowed_model));
         }
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped

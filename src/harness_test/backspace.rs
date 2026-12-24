@@ -2,6 +2,34 @@
 
 pub(super) use super::*;
 
+// raw revert restore
+mod raw_revert_restore {
+    //! Removing a wrong extra key that made a valid word show raw keys must
+    //! bring the composed word back in the restore Backspace models.
+
+    use super::*;
+    use crate::config::BackspaceToneConfig as B;
+
+    #[test]
+    fn removing_the_wrong_tail_key_restores_the_word() {
+        for mode in MODES {
+            for (model, follow, want) in [
+                (B::WholeCharRestore, false, "ác"),
+                (B::WholeCharRestore, true, "ác"),
+                (B::WholeChar, true, "ác"),
+            ] {
+                let mut app = new_app_method(Method::Telex, mode, Client::Direct, model, follow);
+                for c in "acsq\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{model:?} in {mode:?}");
+            }
+        }
+    }
+}
+
 // backspace held char
 mod backspace_held_char {
     //! backspace held char regression tests.
@@ -198,7 +226,7 @@ mod backspace_models {
                 after_key(&mut app, Pace::Slow, c);
             }
             app.settle();
-            assert_eq!(app.screen(), "tungf", "Xóa từng ký tự in {mode:?}");
+            assert_eq!(app.screen(), "tùng", "Xóa & nhả phím in {mode:?}");
         }
         // A half-built shape reverted by its last key is plain text: the
         // whole-character models delete its character and leave it alone.
@@ -213,7 +241,12 @@ mod backspace_models {
                     after_key(&mut app, Pace::Slow, c);
                 }
                 app.settle();
-                assert_eq!(app.screen(), "pus", "{name} in {mode:?}");
+                let want = if matches!(model, B::WholeChar) && follow {
+                    "pus"
+                } else {
+                    "pú"
+                };
+                assert_eq!(app.screen(), want, "{name} in {mode:?}");
             }
         }
     }

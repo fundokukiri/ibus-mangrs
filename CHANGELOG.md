@@ -7,6 +7,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở ba chế độ Xóa & hoàn dấu, Xóa đầy đủ và Xóa & nhả phím.
+
 ## [v1.5.1] - 24/12/2026
 
 Bản này giữ mặc định tắt cho phím lặp như bàn phím thường và sửa lỗi hiển thị của các hộp thoại cài đặt.

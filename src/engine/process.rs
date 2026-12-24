@@ -62,12 +62,38 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        self.prev_screen_valid = self.wrapper.is_valid();
+        self.prev_screen = if self.effective_mode() == Mode::Preedit {
+            let word = self.wrapper.output();
+            let raw = self.wrapper.raw().to_string();
+            if raw.is_empty() {
+                word
+            } else {
+                let keys = self.wrapper.restore_raw();
+                if word == raw && keys != raw
+                    || self.should_auto_restore(
+                        &word,
+                        &raw,
+                        self.wrapper.is_valid_prefix(),
+                        self.wrapper.is_valid(),
+                        false,
+                    )
+                {
+                    keys
+                } else {
+                    word
+                }
+            }
+        } else {
+            self.tail.clone()
+        };
         // A Backspace rewrite still waiting for the key release lands first,
         // so a key pressed straight after applies on the rewritten screen.
         let mut actions = self.take_deferred_inline_backspace_actions();
         actions.extend(self.take_deferred_macro_revert_actions());
         actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
+        self.last_was_key = true;
         actions
     }
 
@@ -3434,7 +3460,7 @@ impl Engine {
     /// rest recomposes, and the display follows the ordinary restore rule, so
     /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
     /// `use`).
-    pub(super) fn backspace_restored(&mut self, mode: Mode) -> Vec<Action> {
+    pub(super) fn backspace_restored(&mut self, mode: Mode, allow_recompose: bool) -> Vec<Action> {
         self.reopen_erasing = true;
         let raw = self.wrapper.restore_raw();
         // A literal prefix the word sits after (`{ier` under "not at word
@@ -3489,15 +3515,50 @@ impl Engine {
             return actions;
         }
         self.wrapper.reload_raw(&keys);
-        // The screen loses the letter and stays on the keys: the word was
-        // given back to them, so a mark must not come back (`user` + two
-        // Backspaces is `us`; recomposing wrote `ú`, which is a different
-        // word and not what the press asked for).
-        self.wrapper.resync_output_to(&keys);
-        self.word_keys_on_screen = true;
-        let text = keys.clone();
+        let composed = self.wrapper.output();
+        let recompose = allow_recompose
+            && composed == self.prev_screen
+            && !composed.is_empty()
+            && composed != keys;
+        if !recompose {
+            // The screen loses the letter and stays on the keys: the word was
+            // given back to them, so a mark must not come back (`user` + two
+            // Backspaces is `us`; recomposing wrote `ú`, which is a different
+            // word and not what the press asked for).
+            self.wrapper.resync_output_to(&keys);
+            self.word_keys_on_screen = true;
+        }
+        let text = if recompose { composed } else { keys.clone() };
         let encoded = encode(self.charset, &text);
         let full = format!("{prefix}{encoded}");
+        if mode == Mode::Flow && recompose {
+            let mut actions = Vec::new();
+            self.land_parked_batch(&mut actions);
+            let base = self.tail.clone();
+            let on_screen = self.flow_restore_base_on_screen(&base);
+            if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen, false) {
+                self.tail = full;
+                if let Some(c) = self.tail.chars().last() {
+                    self.note_char(c);
+                }
+                debug_log::log("del mode=per_key fix=restored atomic=1");
+                self.note_backspace_forwarded();
+                return atomic;
+            }
+            self.tail = replace_tail(&self.tail, 1, "");
+            self.deferred_fix = Some((
+                Instant::now()
+                    + Duration::from_millis(
+                        self.rule_tuning
+                            .flow_backspace_restore_delay_ms
+                            .unwrap_or(self.flow_backspace_restore_delay_ms),
+                    ),
+                full,
+            ));
+            self.note_backspace_forwarded();
+            actions.push(Action::Forward);
+            return actions;
+        }
         if mode == Mode::Flow {
             // Same transport, same reason: the forwarded press erases the
             // letter on screen (the short keys are the rest of the word) and
