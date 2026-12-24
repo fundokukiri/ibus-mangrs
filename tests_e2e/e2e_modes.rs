@@ -171,7 +171,7 @@ fn forward_backspace_xim(s: &mut common::Sess) {
     // profiles ride ForwardBackspace since the merge: the tail rewrite
     // erases with forwarded Backspace keys — the Shift+Left selection
     // transport is gone — and the rewrite commits land behind them.
-    s.focus(CAPS_BOTH, "xim");
+    s.focus(0, "xim");
     s.drain();
     let sigs = s.type_plain("tieengs");
     assert!(
