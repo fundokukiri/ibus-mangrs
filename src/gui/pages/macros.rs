@@ -33,10 +33,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
     let settings = adw::PreferencesGroup::builder()
-        .title(t(
-            "groups.macros.main.title",
-            "Gợi ý &amp; gõ tắt",
-        ))
+        .title(t("groups.macros.main.title", "Gợi ý &amp; gõ tắt"))
         .build();
     settings.add(&ui.macro_enabled);
     settings.add(&ui.capitalize_macro);
@@ -62,7 +59,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         gtk4::glib::timeout_add_seconds_local(1, tick);
     }
     page.add(&settings);
-
 
     let raw = adw::PreferencesGroup::new();
     let editor = key_value_editor::section(

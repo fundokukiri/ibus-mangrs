@@ -78,9 +78,10 @@ pub(super) fn the_per_app_tuning_window_can_be_closed() {
     // widget hands back "&" for an escaped "&amp;" in the source; comparing the
     // text a reader sees keeps this independent of the libadwaita version.
     let visible = |text: &str| text.replace("&amp;", "&");
-    let titles: Vec<String> = descendants::<adw::PreferencesGroup>(window.upcast_ref())
+    let titles: Vec<String> = descendants::<gtk4::Label>(window.upcast_ref())
         .into_iter()
-        .map(|g| visible(&g.title()))
+        .filter(|label| label.has_css_class("heading"))
+        .map(|label| visible(&label.text()))
         .collect();
     // The trial group is not drawn while the gate is shut, so it is not
     // expected either: the window shows what can apply right now.

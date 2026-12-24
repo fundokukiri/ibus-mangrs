@@ -218,21 +218,82 @@ pub(super) fn ellipsize_dropdown(drop: &gtk4::DropDown) {
     });
     drop.set_factory(Some(&factory));
     drop.set_list_factory(Some(&list_factory));
-    unset_hover_select(drop.upcast_ref());
 }
 
-pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::ComboRow {
-    let row = adw::ComboRow::new();
-    row.set_use_markup(false);
-    row.set_title(title);
-    row.set_subtitle(subtitle);
-    row.set_model(Some(&StringList::new(items)));
-    row.set_selected(0);
-    row.set_list_factory(Some(&combo_popup_factory()));
-    // The popup ListView is a template child, built with the row — walkable
-    // and fixable right away.
-    unset_hover_select(row.upcast_ref());
-    row
+#[derive(Clone)]
+pub(crate) struct Combo {
+    pub row: adw::ActionRow,
+    pub pick: gtk4::DropDown,
+}
+
+#[allow(dead_code)]
+impl Combo {
+    pub fn set_selected(&self, index: u32) {
+        self.pick.set_selected(index);
+    }
+    pub fn selected(&self) -> u32 {
+        self.pick.selected()
+    }
+    pub fn model(&self) -> Option<StringList> {
+        self.pick.model().and_downcast::<StringList>()
+    }
+    pub fn set_model(&self, model: Option<&StringList>) {
+        self.pick.set_model(model);
+    }
+    pub fn connect_selected_notify<F: Fn(&gtk4::DropDown) + 'static>(&self, f: F) {
+        self.pick.connect_selected_notify(f);
+    }
+    pub fn set_title_lines(&self, lines: i32) {
+        self.row.set_title_lines(lines);
+    }
+    pub fn set_subtitle_lines(&self, lines: i32) {
+        self.row.set_subtitle_lines(lines);
+    }
+    pub fn set_subtitle(&self, text: &str) {
+        self.row.set_subtitle(text);
+    }
+    pub fn set_tooltip_text(&self, text: Option<&str>) {
+        self.row.set_tooltip_text(text);
+    }
+    pub fn is_sensitive(&self) -> bool {
+        self.row.is_sensitive()
+    }
+    pub fn is_visible(&self) -> bool {
+        self.row.is_visible()
+    }
+    pub fn add_css_class(&self, class: &str) {
+        self.row.add_css_class(class);
+    }
+    pub fn set_sensitive(&self, on: bool) {
+        self.row.set_sensitive(on);
+    }
+    pub fn widen(&self) {
+        self.pick.set_hexpand(true);
+    }
+    pub fn subtitle(&self) -> Option<gtk4::glib::GString> {
+        self.row.subtitle()
+    }
+    pub fn title(&self) -> gtk4::glib::GString {
+        self.row.title()
+    }
+    pub fn uses_markup(&self) -> bool {
+        self.row.uses_markup()
+    }
+    pub fn measure(&self, orientation: gtk4::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+        self.row.measure(orientation, for_size)
+    }
+    pub fn upcast_ref(&self) -> &gtk4::Widget {
+        self.row.upcast_ref()
+    }
+}
+
+pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> Combo {
+    let row = action_row(title, subtitle);
+    let pick = gtk4::DropDown::new(Some(StringList::new(items)), gtk4::Expression::NONE);
+    pick.set_valign(gtk4::Align::Center);
+    ellipsize_dropdown(&pick);
+    row.add_suffix(&pick);
+    Combo { row, pick }
 }
 
 /// The popup ListView must not select whatever row the pointer crosses:
@@ -243,6 +304,7 @@ pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> adw::Com
 /// click gesture selects the clicked item before firing the activate action
 /// upstream commits from. The inline value view is walked too; its flag was
 /// already off, so this is a no-op there.
+#[allow(dead_code)]
 pub(super) fn unset_hover_select(w: &gtk4::Widget) {
     if let Some(view) = w.downcast_ref::<gtk4::ListView>() {
         view.set_single_click_activate(false);
@@ -265,6 +327,7 @@ pub(super) fn unset_hover_select(w: &gtk4::Widget) {
 /// upstream commits and pops the popover down. The item rides a weak ref:
 /// a strong one would cycle (item → controller → closure → item) and leak
 /// every pooled popup item.
+#[allow(dead_code)]
 fn combo_popup_factory() -> gtk4::SignalListItemFactory {
     let factory = gtk4::SignalListItemFactory::new();
     let wired: Rc<std::cell::RefCell<std::collections::HashSet<usize>>> =
@@ -345,6 +408,7 @@ fn combo_popup_factory() -> gtk4::SignalListItemFactory {
 /// The one path that commits a pick: select the pressed row in the popup model,
 /// then fire the action upstream's handler commits from. Attached to the row
 /// widget, so it cannot miss a click the popup accepted.
+#[allow(dead_code)]
 fn add_pick_gesture(row: &gtk4::Widget, item: &gtk4::ListItem) {
     let weak_item = gtk4::glib::WeakRef::new();
     weak_item.set(Some(item));
@@ -579,6 +643,7 @@ pub(super) fn first_label<W: IsA<gtk4::Widget>>(w: &W) -> Option<gtk4::Label> {
 /// The inline value view of an AdwComboRow: a ListView showing the
 /// selected item, hidden behind internals with no public accessor — this
 /// reaches it so the value label can be aligned inside it.
+#[allow(dead_code)]
 pub(super) fn combo_value_view<W: IsA<gtk4::Widget>>(row: &W) -> Option<gtk4::ListView> {
     fn walk(w: &gtk4::Widget) -> Option<gtk4::ListView> {
         if let Some(view) = w.downcast_ref::<gtk4::ListView>() {

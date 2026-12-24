@@ -188,7 +188,6 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     toolbar.set_margin_end(10);
     toolbar.set_margin_bottom(8);
 
-
     // A dropdown beside the search box: six chips of bare nouns took the
     // page's minimum width and still said too little, and the search box was
     // the one place a reader looks for "show me only these".
@@ -742,10 +741,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
         let read_slow = Rc::clone(&read_slow);
         Rc::new(move || match read_slow().engine {
             Some(engine) => {
-                let selected = engine
-                    .selected
-                    .as_deref()
-                    .unwrap_or("?");
+                let selected = engine.selected.as_deref().unwrap_or("?");
                 if selected != engine_probe::ENGINE_NAME {
                     set_head_state(&head_tile, false);
                     set_if_changed(

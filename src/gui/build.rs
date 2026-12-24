@@ -77,23 +77,16 @@ pub(super) fn widgets() -> Rc<Ui> {
     );
     // Built-in shortcut rows: the keycap display carries the row title for
     // its accessible description; capture happens in the shared dialog.
-    let hotkey_display =
-        ShortcutDisplay::new(&t("rows.hotkey_mode.title", "Đổi chế độ gõ"));
+    let hotkey_display = ShortcutDisplay::new(&t("rows.hotkey_mode.title", "Đổi chế độ gõ"));
     let hotkey_value = Rc::new(RefCell::new(String::new()));
-    let enabled_hotkey_display = ShortcutDisplay::new(&t(
-        "rows.hotkey_enabled.title",
-        "Bật/tắt tiếng Việt",
-    ));
+    let enabled_hotkey_display =
+        ShortcutDisplay::new(&t("rows.hotkey_enabled.title", "Bật/tắt tiếng Việt"));
     let enabled_hotkey_value = Rc::new(RefCell::new(String::new()));
-    let app_rule_hotkey_display = ShortcutDisplay::new(&t(
-        "rows.hotkey_app_rule.title",
-        "Chọn chế độ cho ứng dụng",
-    ));
+    let app_rule_hotkey_display =
+        ShortcutDisplay::new(&t("rows.hotkey_app_rule.title", "Chọn chế độ cho ứng dụng"));
     let app_rule_hotkey_value = Rc::new(RefCell::new(String::new()));
-    let app_tuning_hotkey_display = ShortcutDisplay::new(&t(
-        "rows.hotkey_app_tuning.title",
-        "Tùy chỉnh cho ứng dụng",
-    ));
+    let app_tuning_hotkey_display =
+        ShortcutDisplay::new(&t("rows.hotkey_app_tuning.title", "Tùy chỉnh cho ứng dụng"));
     let app_tuning_hotkey_value = Rc::new(RefCell::new(String::new()));
     let modern = switch_row(
         &t("rows.modern.title", "Kiểu dấu mới"),
@@ -262,16 +255,15 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
     );
     let mut language_labels = vec![t("rows.suggest_words.off", "Tắt")];
-    language_labels.extend(labels(SUGGEST_LANGUAGE_CHOICES).into_iter().map(str::to_string));
-    let label_refs: Vec<&str> = language_labels.iter().map(String::as_str).collect();
-    let suggest_language = gtk4::DropDown::new(
-        Some(StringList::new(&label_refs)),
-        gtk4::Expression::NONE,
+    language_labels.extend(
+        labels(SUGGEST_LANGUAGE_CHOICES)
+            .into_iter()
+            .map(str::to_string),
     );
-    suggest_language.set_tooltip_text(Some(&t(
-        "rows.suggest_language.title",
-        "Ngôn ngữ gợi ý",
-    )));
+    let label_refs: Vec<&str> = language_labels.iter().map(String::as_str).collect();
+    let suggest_language =
+        gtk4::DropDown::new(Some(StringList::new(&label_refs)), gtk4::Expression::NONE);
+    suggest_language.set_tooltip_text(Some(&t("rows.suggest_language.title", "Ngôn ngữ gợi ý")));
     suggest_language.set_valign(gtk4::Align::Center);
     ellipsize_dropdown(&suggest_language);
     suggest_words.add_suffix(&suggest_language);
@@ -349,8 +341,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.emoji_enabled.title", "Gõ tắt emoji"),
         &t("rows.emoji_enabled.subtitle", "Gõ :tên: thành emoji"),
     );
-    let emoji_hotkey_display =
-        ShortcutDisplay::new(&t("rows.hotkey_emoji.title", "Mở bảng emoji"));
+    let emoji_hotkey_display = ShortcutDisplay::new(&t("rows.hotkey_emoji.title", "Mở bảng emoji"));
     let emoji_hotkey_value = Rc::new(RefCell::new(String::new()));
     let emoji_text = text_view("");
 

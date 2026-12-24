@@ -33,17 +33,11 @@ impl Ui {
             ),
             (
                 self.app_rule_hotkey_value.borrow().clone(),
-                t(
-                    "rows.hotkey_app_rule.title",
-                    "Chế độ gõ cho ứng dụng",
-                ),
+                t("rows.hotkey_app_rule.title", "Chế độ gõ cho ứng dụng"),
             ),
             (
                 self.app_tuning_hotkey_value.borrow().clone(),
-                t(
-                    "rows.hotkey_app_tuning.title",
-                    "Tùy chỉnh cho ứng dụng",
-                ),
+                t("rows.hotkey_app_tuning.title", "Tùy chỉnh cho ứng dụng"),
             ),
             (
                 self.emoji_hotkey_value.borrow().clone(),
@@ -402,10 +396,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     ));
     group.add(&default_row(
         ui,
-        &t(
-            "rows.hotkey_app_tuning.title",
-            "Tùy chỉnh cho ứng dụng",
-        ),
+        &t("rows.hotkey_app_tuning.title", "Tùy chỉnh cho ứng dụng"),
         &t(
             "rows.hotkey_app_tuning.subtitle",
             "Mở tùy chỉnh của ứng dụng đang dùng",
@@ -419,10 +410,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     ));
     group.add(&default_row(
         ui,
-        &t(
-            "rows.hotkey_app_rule.title",
-            "Chế độ gõ cho ứng dụng",
-        ),
+        &t("rows.hotkey_app_rule.title", "Chế độ gõ cho ứng dụng"),
         &t(
             "rows.hotkey_app_rule.subtitle",
             "Mở menu chế độ gõ tại con trỏ",

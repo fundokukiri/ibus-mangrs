@@ -563,10 +563,8 @@ pub(crate) fn section(
                     .open(&path);
             }
             let uri = gtk4::gio::File::for_path(&path).uri();
-            let _ = gtk4::gio::AppInfo::launch_default_for_uri(
-                &uri,
-                gtk4::gio::AppLaunchContext::NONE,
-            );
+            let _ =
+                gtk4::gio::AppInfo::launch_default_for_uri(&uri, gtk4::gio::AppLaunchContext::NONE);
         });
     }
 

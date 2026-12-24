@@ -105,30 +105,12 @@ pub(super) fn the_trial_rows_follow_the_trial_gate() {
         choices.iter().any(|r| r.key == "flow_report_wait"),
         "gate on brings the trial rows back"
     );
-    let strip_row = choices
-        .iter()
-        .find(|r| r.key == "suggest_words")
-        .expect("the suggestion switch");
-    let strip = strip_row.switch.clone().expect("a switch");
-    assert!(strip.is_sensitive(), "the suggestion switch is editable");
-    // The language picker answers the strip's question, so it hides with the
-    // switch here exactly as it does on the experimental page.
     let picker = choices
         .iter()
         .find(|r| r.key == "suggest_language")
         .and_then(|r| r.choice.clone())
         .expect("the language picker");
-    let row = picker
-        .ancestor(adw::ActionRow::static_type())
-        .and_downcast::<adw::ActionRow>()
-        .expect("the row holding the picker");
-    // The row leaves the group while the strip is off and comes back with it.
-    let attached = |row: &adw::ActionRow| row.parent().is_some();
-    assert!(!attached(&row), "the picker is gone while the strip is off");
-    strip.set_active(true);
-    assert!(attached(&row), "and is back with the strip");
-    strip.set_active(false);
-    assert!(!attached(&row), "hidden again when the strip goes off");
+    assert!(picker.is_sensitive(), "the picker follows the strip choice");
 }
 
 /// Every choice row lists the settings window's own items, and every value it
@@ -768,16 +750,14 @@ pub(super) fn the_suggestion_language_row_follows_the_strip_switch() {
     .save()
     .expect("strip on");
     let win = crate::gui::content::build(&app, Some("tune"));
-    let labels: Vec<String> = crate::gui::SUGGEST_LANGUAGE_CHOICES
-        .iter()
-        .map(|(vi, en)| {
+    let labels: Vec<String> = std::iter::once(t("rows.suggest_words.off", "Tắt"))
+        .chain(crate::gui::SUGGEST_LANGUAGE_CHOICES.iter().map(|(vi, en)| {
             if crate::gui::text::is_english() {
-                en
+                en.to_string()
             } else {
-                vi
+                vi.to_string()
             }
-        })
-        .map(|text| text.to_string())
+        }))
         .collect();
     let picker = descendants::<gtk4::DropDown>(win.upcast_ref())
         .into_iter()
@@ -795,27 +775,13 @@ pub(super) fn the_suggestion_language_row_follows_the_strip_switch() {
         .expect("the suggestion language picker");
     assert_eq!(
         picker.selected(),
-        0,
+        1,
         "both languages lead, the shipped answer"
     );
     assert!(
         picker.is_visible(),
         "the picker stays in the strip row whether the strip is on or off"
     );
-    let switch = descendants::<gtk4::Switch>(win.upcast_ref())
-        .into_iter()
-        .find(|sw| {
-            sw.parent()
-                .and_then(|p| p.parent())
-                .and_then(|p| p.downcast::<adw::ActionRow>().ok())
-                .is_some_and(|row| row.title() == crate::gui::text::t("rows.suggest_words.title", ""))
-        })
-        .expect("the strip switch");
-    switch.set_active(false);
-    assert!(picker.is_visible(), "the picker stays in its row");
-    assert!(!picker.is_sensitive(), "the picker locks while the strip is off");
-    switch.set_active(true);
-    assert!(picker.is_sensitive(), "and unlocks with it");
     win.close();
     Config::default().save().expect("config back off");
 }

@@ -52,6 +52,7 @@ pub(crate) fn backspace_tone_line(choice: u32) -> String {
     t(key, vi)
 }
 
+#[allow(dead_code)]
 pub(crate) fn widen_value(row: &adw::ComboRow) {
     if let Some(view) = combo_value_view(row) {
         view.set_hexpand(true);
@@ -64,6 +65,7 @@ pub(crate) fn widen_value(row: &adw::ComboRow) {
 /// The item factory for the row's inline value: the label is born
 /// right-aligned, so every pick shows an aligned label without racing
 /// the item bind.
+#[allow(dead_code)]
 fn value_factory() -> gtk4::SignalListItemFactory {
     let factory = gtk4::SignalListItemFactory::new();
     factory.connect_setup(|_, obj| {
@@ -299,16 +301,15 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     let style = adw::PreferencesGroup::builder()
         .title(t("groups.typing.style.title", "Cách gõ"))
         .build();
-    style.add(&ui.method);
-    style.add(&ui.charset);
-    style.add(&ui.mode);
+    style.add(&ui.method.row);
+    style.add(&ui.charset.row);
+    style.add(&ui.mode.row);
     page.add(&style);
 
     // Two subtitle lines max, full value width: a long subtitle can never
     // squeeze the selected value again.
     for row in [&ui.method, &ui.charset, &ui.mode] {
         row.set_subtitle_lines(2);
-        widen_value(row);
     }
 
     // Extras: the focus extension and the on-demand update check sit together.

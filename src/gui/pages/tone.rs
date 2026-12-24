@@ -22,7 +22,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         .build();
     tones.add(&ui.modern);
     tones.add(&ui.free);
-    tones.add(&ui.retone_choice);
+    tones.add(&ui.retone_choice.row);
     page.add(&tones);
 
     let spelling = adw::PreferencesGroup::builder()
@@ -36,7 +36,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     spelling.add(&ui.abbrev);
     spelling.add(&ui.bypass_url);
     spelling.add(&ui.extended_finals);
-    spelling.add(&ui.extended_onsets);
+    spelling.add(&ui.extended_onsets.row);
     page.add(&spelling);
 
     let automatic = adw::PreferencesGroup::builder()
@@ -52,8 +52,8 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     automatic.add(&ui.auto_capitalize);
     automatic.add(&ui.double_space);
     automatic.add(&ui.em_dash);
-    automatic.add(&ui.w2u);
-    automatic.add(&ui.bracket);
+    automatic.add(&ui.w2u.row);
+    automatic.add(&ui.bracket.row);
     // double_space graduated: no "Thử nghiệm" badge, not gated by the
     // experimental master switch.
     page.add(&automatic);

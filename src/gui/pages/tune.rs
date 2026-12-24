@@ -36,11 +36,11 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let marks = adw::PreferencesGroup::builder()
         .title(t("groups.tune.marks.title", "Dấu &amp; điều hướng"))
         .build();
-    marks.add(&ui.backspace_tone_row);
+    marks.add(&ui.backspace_tone_row.row);
     // The address-bar fix and the navigation choice change the typing feel
     // too, so they sit with the two caret edits instead of in the table.
-    marks.add(&ui.dodge_fix);
-    marks.add(&ui.nav_key_while_preedit);
+    marks.add(&ui.dodge_fix.row);
+    marks.add(&ui.nav_key_while_preedit.row);
     page.add(&marks);
 
     // Every timing of the four transports in one table: the uinput pacing,

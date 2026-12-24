@@ -70,7 +70,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::ToastOverlay {
     )));
     interface.add(&ui.desktop_icon);
     interface.add(&ui.show_toasts);
-    interface.add(&ui.language);
+    interface.add(&ui.language.row);
     page.add(&interface);
 
     // Advanced: the debug-log switches and the destructive reset share one

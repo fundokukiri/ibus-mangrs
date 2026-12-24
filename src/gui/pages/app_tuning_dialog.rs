@@ -277,12 +277,7 @@ pub(crate) struct ChoiceRow {
 }
 
 /// Place one tile into the four-column grid.
-fn add_cell_4<W: IsA<gtk4::Widget>>(
-    grid: &gtk4::Grid,
-    widget: &W,
-    col: &mut i32,
-    row: &mut i32,
-) {
+fn add_cell_4<W: IsA<gtk4::Widget>>(grid: &gtk4::Grid, widget: &W, col: &mut i32, row: &mut i32) {
     grid.attach(widget, *col, *row, 1, 1);
     *col += 1;
     if *col >= 2 {
@@ -707,8 +702,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     pick.set_selected(in_force as u32);
                     let badge = modify_badge();
                     badge.set_visible(
-                        current.carries("suggest_words")
-                            || current.carries("suggest_language"),
+                        current.carries("suggest_words") || current.carries("suggest_language"),
                     );
                     {
                         let ui = ui.clone();
@@ -724,8 +718,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                                 let lang = values.get(sel - 1).copied().unwrap_or(values[0]);
                                 (
                                     (strip_global != true).then_some(true),
-                                    (!globals.choice_is("suggest_language", lang))
-                                        .then_some(lang),
+                                    (!globals.choice_is("suggest_language", lang)).then_some(lang),
                                 )
                             };
                             badge.set_visible(bool_override.is_some() || lang_override.is_some());
@@ -938,10 +931,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
     toolbar.append(&reset);
     // --- take another app's block as this one's own ---
     if !crate::gui::pages::import_dialog::plan(ui, pattern).is_empty() {
-        let open = gtk4::Button::with_label(&t(
-            "app_tuning.import.button",
-            "Chọn nguồn",
-        ));
+        let open = gtk4::Button::with_label(&t("app_tuning.import.button", "Chọn nguồn"));
         open.set_valign(gtk4::Align::Center);
         {
             let ui = ui.clone();

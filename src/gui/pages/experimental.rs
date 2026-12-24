@@ -63,14 +63,14 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let tuning = adw::PreferencesGroup::builder()
         .title(t("groups.experimental.tuning.title", "Cách chèn phím"))
         .build();
-    tuning.add(&ui.preferred_backend);
+    tuning.add(&ui.preferred_backend.row);
     page.add(&tuning);
 
     // The badge marks each feature's one row — the merged rows carry it
     // ahead of their own switch, the standalone rows on themselves.
     decorate_experimental(&ui.flow_report_wait);
     decorate_experimental(&ui.forward_report_delete);
-    decorate_experimental(&ui.preferred_backend);
+    decorate_experimental(&ui.preferred_backend.row);
     // The amber trough cannot be expressed with built-in classes; load the
     // tab's one CSS block onto the display (a display exists whenever the
     // GUI runs).

@@ -220,7 +220,10 @@ pub(super) fn experimental_gate_toggle_keeps_the_saved_values() {
     ui.restore_experimental_saved();
     ui.set_experimental_sensitive(true);
     ui.fire_save();
-    assert!(ui.suggest_words_switch.is_active(), "reopen restores the switch");
+    assert!(
+        ui.suggest_words_switch.is_active(),
+        "reopen restores the switch"
+    );
     assert_eq!(ui.echo_stale_spin.value(), 250.0, "reopen restores the ms");
     let reopened = Config::load();
     assert!(reopened.suggest_words);
