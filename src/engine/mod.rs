@@ -799,6 +799,22 @@ fn is_scheme_like(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
+/// A raw word the prediction model knows as English: Backspace deletes one
+/// character of it like an editor, it is not a Vietnamese word a stray key
+/// hurt and should put back.
+pub(crate) fn is_english_word(
+    model: &Option<std::sync::Arc<crate::predict::PredictModel>>,
+    word: &str,
+) -> bool {
+    let Some(model) = model else {
+        return false;
+    };
+    let lower = word.to_ascii_lowercase();
+    model
+        .id_of(&lower)
+        .is_some_and(|id| model.flags(id) & crate::predict::FLAG_EN_WORD != 0)
+}
+
 impl Engine {
     /// How long injected-key echoes may be missing before they count as
     /// lost and deferred commits flush anyway (ibus-bamboo's pacing
@@ -2847,6 +2863,7 @@ impl Engine {
         let allowed_model = matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
             || (matches!(self.backspace_tone, BackspaceToneConfig::WholeChar)
                 && !self.backspace_tone_follow_style);
+        let english_word = is_english_word(&self.model, self.wrapper.raw());
         let raw_reverted = allowed_model
             && first_after_key
             && self.prev_screen_valid
@@ -2858,7 +2875,12 @@ impl Engine {
                 || self.wrapper.screen_holds_raw_keys()
                 || self.wrapper.output() == self.wrapper.raw());
         if self.wrapper.restored_word_live() || raw_reverted {
-            return Some(self.backspace_restored(mode, first_after_key && allowed_model));
+            // An English word the model knows (`cheese`, `there`) is the user's
+            // own text, not a Vietnamese word a stray key hurt: the press
+            // deletes one character of it like an editor.
+            return Some(
+                self.backspace_restored(mode, first_after_key && allowed_model && !english_word),
+            );
         }
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped

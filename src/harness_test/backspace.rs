@@ -40,6 +40,26 @@ mod raw_revert_restore {
         }
     }
 
+    /// An English word the prediction model knows is the user's own text:
+    /// Backspace deletes a character of it, it is not put back as a
+    /// Vietnamese word. No model means no answer either way.
+    #[test]
+    fn an_english_word_is_not_put_back() {
+        let path = std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data/model-sample-v2.bin"
+        ));
+        let model = crate::predict::cached(path).expect("the sample model");
+        assert!(crate::engine::is_english_word(
+            &Some(model.clone()),
+            "hello"
+        ));
+        assert!(crate::engine::is_english_word(&Some(model), "Hello"));
+        assert!(!crate::engine::is_english_word(&None, "hello"));
+        let model = crate::predict::cached(path).expect("the sample model");
+        assert!(!crate::engine::is_english_word(&Some(model), "chacwsq"));
+    }
+
     #[test]
     fn removing_the_wrong_tail_key_restores_the_word() {
         for mode in MODES {
