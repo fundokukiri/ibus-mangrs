@@ -540,10 +540,11 @@ pub struct Engine {
     /// while the switch is off. Too small risks flushing the deferred
     /// commit over late echoes (lost characters); too large makes every
     /// word appear late in apps that never route injected keys back.
-    echo_stale_enabled: bool,
     echo_stale_ms: u64,
-    /// Commit a paused preedit word after `idle_commit_ms` of no keys.
-    idle_commit_enabled: bool,
+    /// Longest measured echo round trip since startup; the stale window adds
+    /// `ECHO_STALE_MARGIN_MS` on top so a slow machine raises it by itself.
+    echo_roundtrip_ms: Option<u64>,
+    /// Commit a paused preedit word after `idle_commit_ms` of no keys (0 = off).
     idle_commit_ms: u64,
     /// How long the per-key batch stays parked before it lands. Plain
     /// config: the delay row stands alone in the Tuning tab, outside the
@@ -804,7 +805,8 @@ impl Engine {
     /// ballpark). One shared value: the key handlers and the main-loop
     /// tick must agree or a lost echo holds the commit for different
     /// lengths of time — both read it through `echo_stale()`.
-    pub const DEFAULT_ECHO_STALE_MS: u64 = 150;
+    pub const DEFAULT_ECHO_STALE_MS: u64 = 5;
+    pub const ECHO_STALE_MARGIN_MS: u64 = 5;
 
     /// Floor for the two parked graces. A commit emitted in the same breath
     /// as its deletes overtakes them on a mutter relay (`titiến`), so a
@@ -986,10 +988,9 @@ impl Engine {
             focus_bounce_ms: 100,
             forward_repeat_delete: true,
             marker_wait_ms: 5,
-            echo_stale_enabled: false,
             echo_stale_ms: crate::config::Config::default().echo_stale_ms,
-            idle_commit_enabled: false,
-            idle_commit_ms: 300,
+            echo_roundtrip_ms: None,
+            idle_commit_ms: 0,
             flow_per_key_delay_ms: crate::config::Config::default().flow_per_key_delay_ms,
             flow_backspace_restore_delay_ms: crate::config::Config::default()
                 .flow_backspace_restore_delay_ms,
@@ -1167,7 +1168,6 @@ impl Engine {
         self.focus_bounce_ms = config.focus_bounce_ms;
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
-        self.echo_stale_enabled = config.echo_stale_enabled;
         // No experimental gate: the switch sits on "Tùy chỉnh gõ" and reads
         // exactly as it is set.
         self.adaptive_enabled = config.adaptive_wait_enabled;
@@ -1175,7 +1175,6 @@ impl Engine {
             self.adaptive.clear();
         }
         self.echo_stale_ms = config.echo_stale_ms;
-        self.idle_commit_enabled = config.idle_commit_enabled;
         self.idle_commit_ms = config.idle_commit_ms;
         // The per-key park delay: plain config, no gate bake-in.
         self.flow_per_key_delay_ms = config.flow_per_key_delay_ms;
@@ -1192,7 +1191,7 @@ impl Engine {
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
         self.backspace_tone_follow_style = config.backspace_tone_follow_style;
-        if !self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() == 0 {
             self.idle_committed = None;
         }
         self.bypass_url = config.bypass_url;
@@ -1353,23 +1352,23 @@ impl Engine {
         learnt.min(Self::ADAPTIVE_TOTAL_MAX_MS.saturating_sub(base))
     }
 
+    /// Effective idle-commit pause; zero disables the feature.
+    fn idle_commit_delay_ms(&self) -> u64 {
+        self.rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms)
+    }
+
     /// The lost-echo stale window: the custom value when the switch is on,
     /// else the built-in default. The key handlers and the main-loop tick
     /// must read the SAME value or a lost echo holds the commit for
     /// different lengths of time — both go through this getter.
     pub fn echo_stale(&self) -> Duration {
-        Duration::from_millis(if self.echo_stale_enabled {
-            self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms)
-        } else {
-            Self::DEFAULT_ECHO_STALE_MS
-        })
-    }
-
-    /// Whether the user enabled a custom lost-echo window: the server's
-    /// burst watchdog derives its deadline from that window instead of
-    /// the built-in grace.
-    pub fn echo_stale_custom(&self) -> bool {
-        self.echo_stale_enabled
+        let base = self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms);
+        let learned = self
+            .echo_roundtrip_ms
+            .map(|ms| ms.saturating_add(Self::ECHO_STALE_MARGIN_MS));
+        Duration::from_millis(learned.map(|ms| base.max(ms)).unwrap_or(base))
     }
 
     /// The per-key display's park delay: the user value clamped to a
@@ -1474,11 +1473,14 @@ impl Engine {
     pub fn take_injected_echo(&mut self) -> bool {
         if self.pending_injected > 0 {
             self.pending_injected -= 1;
+            let measured = self
+                .burst_start
+                .or(self.last_inject)
+                .map(|start| start.elapsed().as_millis() as u64);
+            if let Some(ms) = measured {
+                self.echo_roundtrip_ms = Some(self.echo_roundtrip_ms.unwrap_or(0).max(ms));
+            }
             if self.adaptive_enabled {
-                let measured = self
-                    .burst_start
-                    .or(self.last_inject)
-                    .map(|start| start.elapsed().as_millis() as u64);
                 if let Some(ms) = measured {
                     let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
                     let was = entry.extra_ms();
@@ -2216,13 +2218,11 @@ impl Engine {
         self.backspace_tone = effective.backspace_tone;
         self.backspace_tone_follow_style = effective.backspace_tone_follow_style;
         self.set_charset(effective.charset.into());
-        self.echo_stale_enabled = effective.echo_stale_enabled;
-        self.idle_commit_enabled = effective.idle_commit_enabled;
         self.adaptive_enabled = effective.adaptive_wait_enabled;
         if !self.adaptive_enabled {
             self.adaptive.clear();
         }
-        if !self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() == 0 {
             self.idle_committed = None;
         }
     }
@@ -2783,7 +2783,7 @@ impl Engine {
         // The key is physically down until the server reports the release.
         self.backspace_down = true;
         // The idle-commit clock, like process_char.
-        if self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() > 0 {
             self.last_key_at = Some(Instant::now());
         }
         // A word in flight follows the word-mode lock: a mid-word mode
@@ -4090,12 +4090,12 @@ impl Engine {
         }
         // The floor keeps a hand-edited 0 from committing between every
         // keystroke; the GUI range starts at 300 ms.
-        let idle_ms = self
+        let idle_raw = self
             .rule_tuning
             .idle_commit_ms
-            .unwrap_or(self.idle_commit_ms)
-            .max(50);
-        if self.idle_commit_enabled
+            .unwrap_or(self.idle_commit_ms);
+        let idle_ms = idle_raw.max(50);
+        if idle_raw > 0
             && self.preedit_commit_pending()
             && self
                 .last_key_at
@@ -4168,13 +4168,13 @@ impl Engine {
             }
         }
         // The idle-commit deadline: a paused preedit word must wake the loop.
-        if self.idle_commit_enabled && self.preedit_visible && !self.wrapper.output().is_empty() {
+        let idle_raw = self
+            .rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms);
+        if idle_raw > 0 && self.preedit_visible && !self.wrapper.output().is_empty() {
             if let Some(t) = self.last_key_at {
-                let idle_ms = self
-                    .rule_tuning
-                    .idle_commit_ms
-                    .unwrap_or(self.idle_commit_ms)
-                    .max(50) as u128;
+                let idle_ms = idle_raw.max(50) as u128;
                 deadlines.push(idle_ms.saturating_sub(t.elapsed().as_millis()).max(1) as u64);
             }
         }

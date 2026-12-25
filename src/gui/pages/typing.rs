@@ -33,14 +33,10 @@ pub(crate) fn backspace_tone_line(choice: u32) -> String {
             "hạ + ⌫ → h: mỗi lần xoá đúng một ký tự",
         ),
         3 => (
-            "rows.backspace_tone.sub.release",
-            "tiếng + ⌫ → tiêng: nhả phím dấu gõ cuối",
-        ),
-        4 => (
             "rows.backspace_tone.sub.mark",
             "chào, gõ f, ⌫ → chào: dấu vừa gỡ hiện lại",
         ),
-        5 => (
+        4 => (
             "rows.backspace_tone.sub.full",
             "tiếng + ⌫ → tiêng; chào, gõ f, ⌫ → chào",
         ),

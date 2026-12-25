@@ -177,19 +177,6 @@ pub(super) fn holds(w: &gtk4::Widget, view: &gtk4::Widget) -> bool {
     false
 }
 
-/// The nearest `adw::ActionRow` above a widget — a timing row's spin sits
-/// in suffixes, so no direct parent link leads to the row.
-pub(super) fn owning_row(widget: &impl IsA<gtk4::Widget>) -> adw::ActionRow {
-    let mut at = widget.parent();
-    while let Some(w) = at {
-        if let Ok(row) = w.clone().downcast::<adw::ActionRow>() {
-            return row;
-        }
-        at = w.parent();
-    }
-    panic!("the widget sits in an action row");
-}
-
 /// The mtimes of the three settings files, in config/macros/emoji order; a
 /// missing file stamps as None.
 pub(super) fn file_stamps() -> Vec<Option<std::time::SystemTime>> {

@@ -1335,11 +1335,7 @@ pub const ECHO_WATCHDOG_GRACE_MS: u64 = Engine::DEFAULT_ECHO_STALE_MS;
 /// value — the same fold `Engine::echo_stale` applies to the stale
 /// flushes.
 fn burst_watch_window(engine: &Engine) -> Duration {
-    let grace = if engine.echo_stale_custom() {
-        engine.echo_stale()
-    } else {
-        Duration::from_millis(ECHO_WATCHDOG_GRACE_MS)
-    };
+    let grace = engine.echo_stale();
     Duration::from_millis(engine.backspace_interval_ms()) + grace
 }
 

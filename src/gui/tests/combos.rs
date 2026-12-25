@@ -41,9 +41,9 @@ pub(super) fn the_backspace_row_offers_six_behaviours() {
         (B::UnikeyWalk, true, 1),
         (B::UnikeyWalk, false, 1),
         (B::WholeChar, true, 2),
-        (B::WholeChar, false, 3),
-        (B::WholeCharRestore, true, 4),
-        (B::WholeCharRestore, false, 5),
+        (B::WholeChar, false, 2),
+        (B::WholeCharRestore, true, 3),
+        (B::WholeCharRestore, false, 4),
     ];
     for (model, follow, want) in pairs {
         assert_eq!(
@@ -68,7 +68,7 @@ pub(super) fn the_backspace_row_offers_six_behaviours() {
     for _ in 0..10 {
         gtk4::glib::MainContext::default().iteration(false);
     }
-    // One control on the row, six items in it, and a pick round-trips.
+    // One control on the row, five items in it, and a pick round-trips.
     let items = ui
         .backspace_tone
         .model()
@@ -81,7 +81,7 @@ pub(super) fn the_backspace_row_offers_six_behaviours() {
         1,
         "one combo, not a second control beside it"
     );
-    for choice in 0..6 {
+    for choice in 0..crate::gui::BACKSPACE_TONE_CHOICES.len() as u32 {
         let (model, follow) = crate::gui::backspace_tone_value(choice);
         ui.backspace_tone.set_selected(choice);
         let read = ui.read();
@@ -108,18 +108,18 @@ pub(super) fn the_backspace_row_offers_six_behaviours() {
     // The row shows what the config file holds, and says what it does.
     let saved = Config {
         backspace_tone: B::WholeChar,
-        backspace_tone_follow_style: false,
+        backspace_tone_follow_style: true,
         ..Config::default()
     };
     ui.refresh(&saved, &crate::macros::Macros::load());
-    assert_eq!(ui.backspace_tone.selected(), 3);
+    assert_eq!(ui.backspace_tone.selected(), 2);
     let subtitle = ui
         .backspace_tone_row
         .subtitle()
         .map(|s| s.to_string())
         .unwrap_or_default();
     assert!(
-        subtitle.contains("tiêng"),
+        subtitle.contains("hạ"),
         "the subtitle spells out the picked behaviour: {subtitle}"
     );
     win.destroy();

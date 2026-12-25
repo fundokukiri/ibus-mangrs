@@ -349,7 +349,7 @@ sập ở g_utf8_offset_to_pointer và đăng xuất người dùng khỏi GNOME
 ### Xử lý cụm phím
 
 Mỗi cụm phím chèn bật watchdog echo riêng cho cụm. Mỗi echo được chờ đặt lại hạn (nhịp cộng thời
-gian chờ, với thời gian chờ mặc định bằng cửa sổ echo_stale 150 ms của bộ gõ), và hạn hết coi cụm
+gian chờ, với thời gian chờ mặc định bằng cửa sổ echo_stale 5 ms của bộ gõ), và hạn hết coi cụm
 là mất, chốt phần an toàn rồi ghi một dòng nhật ký. Các phím gõ trong lúc cụm chưa xong được đệm
 lại và phát lại theo thứ tự khi cụm xong, bên trong cổng giữ focus, để một cụm đang lắng không phát
 lại nhầm cửa sổ.

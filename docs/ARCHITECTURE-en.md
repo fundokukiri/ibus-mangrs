@@ -353,7 +353,7 @@ in g_utf8_offset_to_pointer and logs the user out of GNOME. The hard rules are:
 ### Burst handling
 
 Every injected batch arms the per-burst echo watchdog. Each expected echo re-arms a deadline
-(pacing plus grace, where the grace defaults to the engine's 150 ms echo-stale window), and an
+(pacing plus grace, where the grace defaults to the engine's 5 ms echo-stale window), and an
 expired deadline treats the burst as lost, flushes what is safe, and logs once. Keys typed while a
 burst is in flight are buffered and replayed in order once it completes, inside the focus-freeze
 gate, so a settling burst never replays to the wrong window.

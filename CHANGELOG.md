@@ -7,9 +7,15 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thay đổi
+
+- **Chờ phím ảo quay về:** mặc định 5 ms và tự cộng thêm 5 ms trên thời gian phím ảo trả về đã đo.
+- **Tự chốt từ khi ngừng gõ:** mặc định tắt; đặt 0 ms là tắt, không còn công tắc riêng.
+- **Xoá dấu bằng Backspace:** bỏ lựa chọn Xóa & nhả phím.
+
 ### Sửa lỗi
 
-- **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở ba chế độ Xóa & hoàn dấu, Xóa đầy đủ và Xóa & nhả phím.
+- **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở các chế độ xoá có khôi phục dấu.
 
 ## [v1.5.1] - 24/12/2026
 

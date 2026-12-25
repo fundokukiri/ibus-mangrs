@@ -270,12 +270,11 @@ pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "fjw", "all"];
 /// two whole-character models (the mark-first ones ignore it), so those two
 /// carry two entries each and the list has six, not eight.
 pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
-    ("Gỡ dấu trước", "Remove the mark"),
-    ("Lùi từng phím", "Walk back a key"),
-    ("Xóa từng ký tự", "Delete one character"),
-    ("Xóa & nhả phím", "Delete & release the key"),
-    ("Xóa & hoàn dấu", "Delete & restore the mark"),
-    ("Xóa đầy đủ", "Delete fully"),
+    ("Gỡ dấu", "Remove mark"),
+    ("Lùi phím", "Step back"),
+    ("Xóa ký tự", "Delete character"),
+    ("Xóa, khôi phục dấu", "Delete, restore mark"),
+    ("Xóa, khôi phục đủ", "Delete, full restore"),
 ];
 /// The `(backspace_tone, backspace_tone_follow_style)` pair behind each entry
 /// of `BACKSPACE_TONE_CHOICES`, in the same order.
@@ -283,7 +282,6 @@ pub(crate) const BACKSPACE_TONE_CHOICE_VALUES: &[(&str, bool)] = &[
     ("tonefirst", true),
     ("unikeywalk", true),
     ("wholechar", true),
-    ("wholechar", false),
     ("wholechar_restore", true),
     ("wholechar_restore", false),
 ];
@@ -293,7 +291,6 @@ pub(crate) const BACKSPACE_TONE_CHOICE_PAIRS: &[(&str, &str)] = &[
     ("tonefirst", "true"),
     ("unikeywalk", "true"),
     ("wholechar", "true"),
-    ("wholechar", "false"),
     ("wholechar_restore", "true"),
     ("wholechar_restore", "false"),
 ];
@@ -302,7 +299,7 @@ pub(crate) const BACKSPACE_TONE_CHOICE_PAIRS: &[(&str, &str)] = &[
 pub(crate) fn backspace_tone_choice(model: BackspaceToneConfig, follow: bool) -> u32 {
     let model = backspace_tone_name(model);
     let follow = match model {
-        "tonefirst" | "unikeywalk" => true,
+        "tonefirst" | "unikeywalk" | "wholechar" => true,
         _ => follow,
     };
     BACKSPACE_TONE_CHOICE_VALUES
@@ -714,9 +711,7 @@ struct Ui {
     focus_bounce_spin: gtk4::SpinButton,
     /// The "Nhịp gõ" rows that sit behind the experimental gate, filled by
     /// `pages::nhip::build` so the gate can lock them.
-    echo_stale_switch: gtk4::Switch,
     echo_stale_spin: gtk4::SpinButton,
-    idle_commit_switch: gtk4::Switch,
     idle_commit_spin: gtk4::SpinButton,
     flow_per_key_spin: gtk4::SpinButton,
     experimental_features: adw::SwitchRow,
@@ -1047,14 +1042,7 @@ impl Ui {
         self.preedit_xim.set_active(config.preedit_for_xim);
         self.backspace_interval
             .set_value(config.backspace_interval_ms as f64);
-        self.echo_stale_switch.set_active(config.echo_stale_enabled);
-        self.echo_stale_spin
-            .set_sensitive(config.echo_stale_enabled);
         self.echo_stale_spin.set_value(config.echo_stale_ms as f64);
-        self.idle_commit_switch
-            .set_active(config.idle_commit_enabled);
-        self.idle_commit_spin
-            .set_sensitive(config.idle_commit_enabled);
         self.idle_commit_spin
             .set_value(config.idle_commit_ms as f64);
         self.flow_per_key_spin
@@ -1238,9 +1226,7 @@ impl Ui {
         config.emoji_enabled = self.emoji_enabled.is_active();
         config.emoji_hotkey = self.emoji_hotkey_value.borrow().clone();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
-        config.echo_stale_enabled = self.echo_stale_switch.is_active();
         config.echo_stale_ms = self.echo_stale_spin.value() as u64;
-        config.idle_commit_enabled = self.idle_commit_switch.is_active();
         config.idle_commit_ms = self.idle_commit_spin.value() as u64;
         config.flow_per_key_delay_ms = self.flow_per_key_spin.value() as u64;
         config.echo_apply_grace_ms = self.echo_apply_grace_spin.value() as u64;
@@ -1345,7 +1331,6 @@ impl Ui {
         self.forward_report_delete
             .set_active(d.forward_report_delete);
         self.preferred_backend.set_selected(0);
-        self.idle_commit_switch.set_active(d.idle_commit_enabled);
         self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }
@@ -1361,7 +1346,6 @@ impl Ui {
             .set_active(c.forward_report_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.idle_commit_switch.set_active(c.idle_commit_enabled);
         self.idle_commit_spin.set_value(c.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }

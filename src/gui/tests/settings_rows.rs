@@ -495,33 +495,6 @@ pub(super) fn row_popover_items_read_from_the_left() {
     }
 }
 
-/// A row whose switch is off fades as a whole, but the switch itself stays
-/// clickable — the feature can still come back.
-pub(super) fn the_switch_rows_fade_with_their_switch() {
-    let ui = widgets();
-    let _page = crate::gui::pages::tune::build(&ui);
-    for (switch, spin) in [
-        (&ui.echo_stale_switch, &ui.echo_stale_spin),
-        (&ui.idle_commit_switch, &ui.idle_commit_spin),
-    ] {
-        let row = owning_row(spin);
-        let off = |row: &adw::ActionRow| row.has_css_class("nhip-off");
-        // Toggling saves through the shared funnel, which the later
-        // scenarios and the tests on other threads read back: put the
-        // switch where it was.
-        let was = switch.is_active();
-        switch.set_active(false);
-        assert!(off(&row), "switch off fades the row");
-        assert!(
-            switch.is_sensitive(),
-            "the switch stays live so the feature can come back"
-        );
-        switch.set_active(true);
-        assert!(!off(&row), "switch on restores the row");
-        switch.set_active(was);
-    }
-}
-
 /// Adw rows parse Pango markup in title/subtitle by default; the URL
 /// rule's subtitle carries a bare `&`, which failed to parse and rendered
 /// as nothing. The row builders switch markup off — assert one row per
@@ -625,12 +598,7 @@ pub(super) fn every_switch_triggers_save() {
     }
     // The merged "Thử nghiệm" rows carry bare GtkSwitch suffixes — same
     // wiring, different widget type.
-    let switches: [&gtk4::Switch; 2] = [&ui.echo_stale_switch, &ui.idle_commit_switch];
-    for switch in switches {
-        let before = saves.get();
-        switch.set_active(!switch.is_active());
-        assert!(saves.get() > before, "a switch toggled without saving");
-    }
+
     // The reported bug end to end: the toggled state survives read(), so
     // the next save writes it and refresh restores it after a reopen.
     ui.hide_underline.set_active(true);

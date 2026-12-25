@@ -143,7 +143,7 @@ impl Engine {
         self.strip_key = Some(c);
         // The idle-commit clock: only stamped while the feature is on, so
         // the default path costs nothing.
-        if self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() > 0 {
             self.last_key_at = Some(Instant::now());
         }
         // Re-enter an idle-committed word: the next word character un-commits

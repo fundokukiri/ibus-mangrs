@@ -465,34 +465,30 @@ fn the_experimental_gate_leaves_the_shorthand_switch_alone() {
 }
 
 #[test]
-fn echo_stale_window_is_flag_gated() {
-    // Default: the built-in 150 ms, whatever a hand edit put in the value.
+fn echo_stale_window_uses_the_configured_value() {
     let e = engine(Mode::Surrounding, Config::default());
-    assert_eq!(e.echo_stale(), Duration::from_millis(150));
+    assert_eq!(e.echo_stale(), Duration::from_millis(5));
     let e = engine(
         Mode::Surrounding,
         Config {
-            echo_stale_enabled: false,
-            echo_stale_ms: 400,
-            ..Config::default()
-        },
-    );
-    assert_eq!(
-        e.echo_stale(),
-        Duration::from_millis(150),
-        "the switch off must ignore the stored value"
-    );
-    // Switch on: the custom window applies.
-    let e = engine(
-        Mode::Surrounding,
-        Config {
-            experimental_features: true,
-            echo_stale_enabled: true,
             echo_stale_ms: 400,
             ..Config::default()
         },
     );
     assert_eq!(e.echo_stale(), Duration::from_millis(400));
+}
+
+#[test]
+fn echo_stale_adds_five_ms_over_the_measured_roundtrip() {
+    let mut e = engine(Mode::Surrounding, Config::default());
+    e.add_injected(1);
+    std::thread::sleep(Duration::from_millis(12));
+    assert!(e.take_injected_echo());
+    assert!(
+        e.echo_stale() >= Duration::from_millis(17),
+        "measured roundtrip plus the 5 ms margin: {:?}",
+        e.echo_stale()
+    );
 }
 
 #[test]

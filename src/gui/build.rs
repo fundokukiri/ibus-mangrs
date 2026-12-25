@@ -480,12 +480,8 @@ pub(super) fn widgets() -> Rc<Ui> {
     // The "Nhịp gõ" table (pages/nhip.rs) builds its grid from these spins;
     // the table itself carries the labels, the shipped default and a reset.
     let backspace_interval = spin_button(1.0, 100.0, 1.0);
-    let echo_stale_spin = spin_button(50.0, 1000.0, 10.0);
-    echo_stale_spin.set_sensitive(false);
-    let echo_stale_switch = gtk4::Switch::new();
-    let idle_commit_spin = spin_button(300.0, 2000.0, 50.0);
-    idle_commit_spin.set_sensitive(false);
-    let idle_commit_switch = gtk4::Switch::new();
+    let echo_stale_spin = spin_button(5.0, 1000.0, 1.0);
+    let idle_commit_spin = spin_button(0.0, 2000.0, 50.0);
     let flow_per_key_spin = spin_button(0.0, 500.0, 5.0);
     // The parked grace has a floor: a commit sent in the same breath as its
     // deletes overtakes them (engine MIN_PARK_MS).
@@ -695,16 +691,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
     );
     tip!(
-        echo_stale_switch,
-        "tips.echo_stale",
-        "Chờ các phím Backspace ảo quay về trước khi hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 50."
-    );
-    tip!(
-        idle_commit_switch,
-        "tips.idle_commit",
-        "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
-    );
-    tip!(
         flow_per_key_spin,
         "tips.flow_per_key",
         "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
@@ -804,9 +790,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         backspace_interval,
         echo_apply_grace_spin,
         focus_bounce_spin,
-        echo_stale_switch,
         echo_stale_spin,
-        idle_commit_switch,
         idle_commit_spin,
         flow_per_key_spin,
         experimental_features,

@@ -10,9 +10,15 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Changed
+
+- **Wait for virtual keys to return:** default 5 ms, adding 5 ms over the measured virtual-key round trip.
+- **Commit on pause:** off by default at 0 ms, with no separate switch.
+- **Delete tones with Backspace:** removed the Delete & release key choice.
+
 ### Fixed
 
-- **A stray key then Backspace:** Backspace restores the composed word in Delete & restore mark, Delete fully and Delete & release key.
+- **A stray key then Backspace:** Backspace restores the composed word in the delete options that restore marks.
 
 ## [v1.5.1] - 24/12/2026
 

@@ -371,7 +371,6 @@ subtitle = "Một phím Backspace sẽ sửa dấu thế nào"
 first = "Đã gõ hạ (h + a + f), nhấn ⌫ → ha: gỡ dấu trước, chữ còn nguyên"
 walk = "Đã gõ hạ (h + a + f), nhấn ⌫ → hã: mỗi lần lùi một phím đã bấm"
 one = "Đã gõ hạ (h + a + f), nhấn ⌫ → h: mỗi lần xoá đúng một ký tự"
-release = "Đã gõ tiếng, nhấn ⌫ → tiêng: nhả phím dấu gõ cuối"
 mark = "Đã gõ chào rồi gõ f, nhấn ⌫ → chào: dấu vừa gỡ hiện lại"
 full = "Đã gõ tiếng, nhấn ⌫ → tiêng; đã gõ chào rồi gõ f, nhấn ⌫ → chào"
 
@@ -815,7 +814,7 @@ extension_logout = "Đăng xuất rồi đăng nhập lại để GNOME nạp ex
 reset_defaults = "Ghi đè config.toml bằng giá trị mặc định, kể cả menu IBus, luật theo ứng dụng và phím tắt. Gõ tắt vẫn giữ."
 experimental_features = "Đây là công tắc chính của trang Thử nghiệm. Tắt thì các mục bên dưới không đổi được, bộ gõ dùng giá trị mặc định, còn giá trị bạn đã đặt vẫn được lưu."
 macro_valid_words = "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản việc gõ. Bật thì gõ tắt được ưu tiên; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại khoá đó."
-echo_stale = "Chờ tín hiệu phím Backspace ảo trả về rồi mới hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 50."
+echo_stale = "Chờ tín hiệu phím Backspace ảo trả về rồi mới hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 5."
 idle_commit = "Ngừng gõ quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
 flow_per_key = "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
 flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ dấu mới thì từ vẫn đổi dấu tiếp thay vì trở lại chữ không dấu."
@@ -942,7 +941,7 @@ scope = "Flow, Surrounding và ForwardBackspace"
 effect = "Tăng: chờ lâu hơn nên ít mất chữ nhưng chữ hiện trễ; giảm: gửi từ sớm, dễ mất chữ khi phím ảo về chậm."
 
 [nhip.idle_commit_ms]
-purpose = "Ngừng gõ quá lâu thì tự chốt từ đang được gạch chân, như vừa nhấn dấu cách."
+purpose = "Ngừng gõ quá lâu thì tự chốt từ đang được gạch chân, như vừa nhấn dấu cách. Đặt 0 để tắt."
 scope = "Preedit, chế độ gạch chân từ đang gõ"
 effect = "Tăng: từ giữ nguyên gạch chân lâu hơn; giảm: tự chốt từ sớm, gõ tiếp thành từ mới."
 

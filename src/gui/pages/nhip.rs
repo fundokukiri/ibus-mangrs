@@ -322,7 +322,7 @@ pub(crate) const TIMINGS: [TimingMeta; 6] = [
         per_app: true,
         default_of: |c| c.echo_stale_ms,
         spin_of: |ui: &Ui| ui.echo_stale_spin.clone(),
-        switch_of: Some(|ui: &Ui| ui.echo_stale_switch.clone()),
+        switch_of: None,
     },
     TimingMeta {
         config: "idle_commit_ms",
@@ -336,7 +336,7 @@ pub(crate) const TIMINGS: [TimingMeta; 6] = [
         per_app: true,
         default_of: |c| c.idle_commit_ms,
         spin_of: |ui: &Ui| ui.idle_commit_spin.clone(),
-        switch_of: Some(|ui: &Ui| ui.idle_commit_switch.clone()),
+        switch_of: None,
     },
 ];
 
