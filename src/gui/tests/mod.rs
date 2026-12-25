@@ -115,6 +115,7 @@ fn gtk_widget_scenarios() {
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
     a_picker_request_opens_the_app_tuning_window();
+    a_popup_only_process_quits_and_a_launch_consumes_its_marker();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
     the_table_draws_a_key_and_a_value_column();

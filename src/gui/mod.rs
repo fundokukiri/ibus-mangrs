@@ -133,36 +133,40 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // another (one control panel at a time).
     let first_activate = std::rc::Rc::new(std::cell::Cell::new(true));
     app.connect_activate(move |app| {
+        // Nothing may outlive the popup in this mode: no settings window is
+        // on screen, so closing the popup ends the process.
+        let open_popup = |app: &adw::Application| match content::build_dialog_only(app) {
+            Some(dialog) => {
+                let app = app.clone();
+                dialog.connect_close_request(move |_| {
+                    let app = app.clone();
+                    gtk4::glib::idle_add_local_once(move || {
+                        if !content::popup_is_open() && !settings_window_on_screen() {
+                            app.quit();
+                        }
+                    });
+                    gtk4::glib::Propagation::Proceed
+                });
+            }
+            None => app.quit(),
+        };
         if dialog_only {
             if first_activate.replace(false) {
-                match content::build_dialog_only(app) {
-                    // Nothing may outlive the dialog in this mode: no settings
-                    // window was shown, so closing the popup ends the process.
-                    Some(dialog) => {
-                        let app = app.clone();
-                        dialog.connect_close_request(move |_| {
-                            let app = app.clone();
-                            gtk4::glib::idle_add_local_once(move || {
-                                let has_settings = app
-                                    .windows()
-                                    .iter()
-                                    .any(|w| w.is::<adw::ApplicationWindow>());
-                                if !content::popup_is_open() && !has_settings {
-                                    app.quit();
-                                }
-                            });
-                            gtk4::glib::Propagation::Proceed
-                        });
-                    }
-                    None => app.quit(),
-                }
+                open_popup(app);
                 return;
             }
             if !crate::config::take_main_window_request() {
-                content::present_popup();
+                // A closed popup leaves no window to present: the request this
+                // launch wrote still deserves one.
+                if !content::present_popup() {
+                    open_popup(app);
+                }
                 return;
             }
         }
+        // A launch that became the primary has answered its own marker: left
+        // on disk it would pop the settings window on a later popup launch.
+        take_launch_marker();
         if let Some(window) = app
             .windows()
             .into_iter()
@@ -175,6 +179,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     app.run_with_args::<&str>(&[]);
     Ok(())
+}
+
+/// A launch that became the primary has answered its own marker: left on
+/// disk it would pop the settings window on a later popup activation.
+pub(crate) fn take_launch_marker() {
+    let _ = crate::config::take_main_window_request();
+}
+
+/// A settings window the user can see. The hidden one a tuning-only launch
+/// builds for the widgets is always listed, so it must not count.
+pub(crate) fn settings_window_on_screen() -> bool {
+    gtk4::Window::list_toplevels().into_iter().any(|w| {
+        w.downcast::<adw::ApplicationWindow>()
+            .is_ok_and(|w| w.is_visible())
+    })
 }
 
 /// (Vietnamese, English) display labels for the combo item lists. POSITION

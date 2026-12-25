@@ -22,6 +22,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Cấu hình cũ của Xoá dấu bằng Backspace:** lựa chọn Từng ký tự luôn xoá đúng một ký tự dù config cũ còn cờ nhả phím.
 - **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở các chế độ xoá có khôi phục dấu.
+- **Tùy chỉnh riêng theo ứng dụng:** bấm phím tắt lần nữa sau khi đóng bảng không còn mở nhầm cửa sổ cài đặt chính, và bảng mở lại được ngay.
 
 ## [v1.5.1] - 24/12/2026
 
