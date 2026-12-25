@@ -1213,7 +1213,7 @@ impl Default for Config {
             app_tuning_hotkey: String::new(),
             emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
-            hide_underline: false,
+            hide_underline: true,
             backspace_interval_ms: 1,
             post_delay_ms: 1,
             unicode_channel: UnicodeChannel::Commit,

@@ -283,7 +283,7 @@ pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "fjw", "all"];
 pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
     ("Gỡ dấu", "Remove mark"),
     ("Lùi phím", "Step back"),
-    ("Xóa ký tự", "Delete character"),
+    ("Xóa từng ký tự", "Delete one character"),
     ("Xóa, khôi phục dấu", "Delete, restore mark"),
     ("Xóa, khôi phục đủ", "Delete, full restore"),
 ];

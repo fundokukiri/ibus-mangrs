@@ -12,6 +12,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Chờ phím ảo quay về:** mặc định 5 ms và tự cộng thêm 5 ms trên thời gian phím ảo trả về đã đo.
 - **Tự chốt từ khi ngừng gõ:** mặc định tắt; đặt 0 ms là tắt, không còn công tắc riêng.
 - **Xoá dấu bằng Backspace:** bỏ lựa chọn Xóa & nhả phím.
+- **Ẩn gạch chân khi cài mới:** bật sẵn cho cài đặt mới.
 
 ### Sửa lỗi
 

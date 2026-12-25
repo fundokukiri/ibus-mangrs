@@ -15,6 +15,7 @@ sections are never edited.
 - **Wait for virtual keys to return:** default 5 ms, adding 5 ms over the measured virtual-key round trip.
 - **Commit on pause:** off by default at 0 ms, with no separate switch.
 - **Delete tones with Backspace:** removed the Delete & release key choice.
+- **Hide underline on new installs:** enabled by default.
 
 ### Fixed
 
