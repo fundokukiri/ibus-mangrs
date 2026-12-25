@@ -620,16 +620,19 @@ Per-app rules use [[app_rules]] entries with pattern and mode. Per-app timings u
 [app_tuning."<pattern>"] blocks; an unset key falls back to the global value, so an untuned app has
 no block and clearing the last key removes it. The engine resolves the app rule and its tuning at
 focus, inside the cached rule lookup, and every timing getter reads the per-app value or the global
-fallback. Nothing is parsed on the key path. The two feature-gated timings (echo_stale_ms and
-idle_commit_ms) take per-app numbers too, while their on/off switches stay global.
+fallback. Nothing is parsed on the key path. The two parked timings (echo_stale_ms and
+idle_commit_ms) take per-app numbers too, with no separate on/off switch.
 
 The timing and pacing keys are backspace_interval_ms, post_delay_ms, unicode_channel,
-echo_stale_enabled with echo_stale_ms, adaptive_wait_enabled, idle_commit_enabled with
+echo_stale_ms, adaptive_wait_enabled,
 idle_commit_ms, flow_per_key_delay_ms, flow_backspace_restore_delay_ms, echo_apply_grace_ms,
 key_delete_grace_ms, focus_bounce_ms, marker_wait_ms and forward_repeat_delete. unicode_channel
 accepts only the commit channel; the removed clipboard value parses as commit. echo_stale_ms sets
-the lost-echo window used by the injection modes; too small risks lost characters, too large
-delays words. idle_commit commits a paused preedit word after idle_commit_ms of no keys.
+the lost-echo window used by the injection modes, defaults to 5 ms and widens itself to the
+measured echo round trip plus 5 ms; too small risks lost characters, too large delays words.
+idle_commit commits a paused preedit word after idle_commit_ms of no keys; 0 turns it off and is
+the default. The old echo_stale_enabled and idle_commit_enabled keys are still parsed but do
+nothing.
 flow_per_key_delay_ms paces Flow's per-key display only, while the server-side rewrite parks stay
 on the built-in constants. flow_backspace_restore_delay_ms waits out the user's Backspace before
 the deferred Flow screen correction. echo_apply_grace_ms parks a rewrite commit after the last
@@ -700,14 +703,16 @@ per-app timing window instead of picking a mode. The engine cannot pass argument
 single-instance settings window, so it writes a one-shot
 ~/.config/ibus-mangrs/tuning-request (epoch and pattern, TTL 10 s, removed when taken) and spawns
 -gui --tuning-window. That flag builds the widgets read() needs but presents only the dialog, and
-the process quits when the dialog closes, so the dialog flushes the save itself on close (spin
-update(), then save_all()). With the settings window already open, its 500 ms poller takes the
-request and opens the dialog over it. When there is no app to name (no extension), the row opens
+the process quits when the dialog closes unless the settings window is open, so the dialog
+flushes the save itself on close (spin update(), then save_all()). A normal second launch leaves
+main-window-request; the popup process consumes it and builds the settings window, and closing
+the popup keeps the process alive while that window remains open. With the settings window
+already open, its 500 ms poller takes the request and opens the dialog over it. When there is no app to name (no extension), the row opens
 the window on --page=tune instead, since the whole table is the only global editor.
 
 The two parked timings (echo_stale and idle_commit) and the adaptive wait sit outside the
-experimental gate: their rows are on Tuning, their switches lock only their own number, and the
-engine reads them as plain settings.
+experimental gate: their rows are on Tuning and the engine reads them as plain settings; idle
+commit turns off at 0.
 
 ### Experimental gate
 
@@ -737,9 +742,8 @@ loop. The correction cannot be emitted with the key because injected presses dur
 never reach the app; the server reports the Backspace key-up (note_backspace_released) and the tick
 fires only when the key is up, with a fallback if the release is missed. If another key arrives
 before the delay ends, the pending correction folds into that key's normal compose delta with no
-extra injection. When the Backspace model takes a trailing tone key back ("Delete & release the
-key"), a legacy-encoded marked letter counts as one screen character rather than its encoded width,
-so `boy1` Backspace gives `boy`; erasing the whole encoded letter ("Delete & restore the mark")
+extra injection. When the Backspace model takes a trailing tone key back ("Khôi phục phím"), a legacy-encoded marked letter counts as one screen character rather than its encoded width,
+so `boy1` Backspace gives `boy`; erasing the whole encoded letter ("Khôi phục dấu")
 keeps the width and holds the extra injected Backspace until the key release, because a relay
 drops an injected press sent while Backspace is down (`ins ok=0 why=echo_stale`, leaving `boy` for
 `bo`). When the client accepts the protocol delete and its report holds at least the erased width,

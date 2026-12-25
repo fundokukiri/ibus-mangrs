@@ -54,7 +54,7 @@ X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã ho�
 
 - Dấu kiểu mới hòa hay kiểu cũ hoà (*Đặt dấu kiểu mới*).
 - Gõ dấu tự do (hoangf → hoàng): dấu vẫn đặt được dù gõ sai vị trí.
-- Tự sửa âm tiết không hợp lệ (âm tiết như vậy quay về phím đã gõ, trừ từ còn mở như đuo).
+- Khôi phục từ không phải tiếng Việt (âm tiết không hợp lệ quay về phím đã gõ, trừ từ còn mở như đuo).
 - Tự giữ nguyên từ tiếng nước ngoài (windowf giữ nguyên): từ điển cá nhân không bao giờ bị tự sửa.
 - Giữ nguyên phím gõ sau URL, email và đường dẫn (example.tieeng không thành example.tiêng); chỉ URL thật (https://…, www., word://) mới áp dụng, kể cả phần sau dấu ? và phần neo. Thêm ký tự
   giữ nguyên riêng trong trang *Thử nghiệm*.
@@ -62,16 +62,15 @@ X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã ho�
 
 ### Backspace và xoá dấu
 
-Dropdown *Xoá dấu bằng Backspace* (trang *Dấu & chính tả*) quyết định Backspace xử lý từ đang có dấu thế nào. Từ v1.3.3 đây là **một** hàng với sáu lựa chọn: câu hỏi "phím dấu gõ cuối thì sao" được gộp vào cùng danh sách thay vì ở dropdown thứ hai.
+Dropdown *Xoá dấu bằng Backspace* (trang *Dấu & chính tả*) quyết định Backspace xử lý từ đang có dấu thế nào. Đây là **một** hàng với năm lựa chọn.
 
 | Lựa chọn | Hành vi | Ví dụ |
 | --- | --- | --- |
-| **Gỡ dấu trước** | bỏ dấu trước, rồi mới tới chữ | haj + Backspace → ha; tieengs → tiêng |
-| **Lùi từng phím** | hoàn tác phím gõ cuối | hasf + Backspace → há |
-| **Xoá từng ký tự** (mặc định) | xoá ký tự cuối trên màn hình, dấu đi cùng chữ | haj → h; chaoff → chao |
-| **Xoá & nhả phím** | như trên, nhưng phím dấu gõ cuối được nhả lại trước | haj → ha; tieengs → tiêng |
-| **Xoá & hoàn dấu** | xoá chữ rồi bật lại dấu vừa gỡ | chaoff → chào; haj → h |
-| **Xoá đầy đủ** | gộp hai kiểu trên: nhả phím dấu và hoàn dấu | như cả hai dòng trên |
+| **Gỡ dấu** | bỏ dấu trước, rồi mới tới chữ | haj + Backspace → ha; tieengs → tiêng |
+| **Lùi phím** | hoàn tác phím gõ cuối | hasf + Backspace → há |
+| **Từng ký tự** | xoá ký tự cuối trên màn hình, dấu đi cùng chữ | haj → h; chaoff → chao |
+| **Khôi phục dấu** (mặc định) | xoá chữ rồi bật lại dấu vừa gỡ | chaoff → chào; haj → h |
+| **Khôi phục phím** | nhả phím dấu gõ cuối rồi khôi phục dấu | haj → ha; tieengs → tiêng; chaoff → chào |
 
 Ở **Flow**, xoá vào phần cuối của từ đã gõ xong chỉ là xoá thuần. **Một Backspace xoá đúng một ký tự**, không bơm phím nào. Xoá dấu cách sau chào thì chào quay lại nguyên trạng, **kể cả dấu**, để
 sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một từ gõ sai đứng trước không còn làm mất chữ của từ đã xong (gõ chịu t rồi nhấn Backspace hai lần vẫn giữ nguyên chịu).

@@ -50,7 +50,6 @@ This release adds a shortcut for the focused app's tuning window, simplifies ret
 
 ### Fixed
 
-- **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
 - **Legacy charsets:** Preedit encodes text as you type, including long words and after Backspace; Backspace and shorthands match the encoded width.
 - **Emoji:** matched and unmatched shortcodes work, and text after a closed shortcode stays literal.
 - **Double space becomes a period:** works after VIQR text and survives a following auto-restore.
@@ -101,7 +100,6 @@ default waits, and doubled tone keys and held keys are fixed.
 
 ### Fixed
 
-- **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
 - **A repeated tone key shows the raw keys at once while a mark remains:** tieengss gives
   tieengss, caaujj stays raw; Backspace restores the mark; push, tungf and pass stay.
 - **Held keys repeat like a keyboard no longer stops repeating after tapping the same key:** o then
@@ -124,7 +122,6 @@ are fixed, and the extended options now work as described.
 
 ### Fixed
 
-- **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
 - When a mark is cancelled by pressing its key again, the rest of the word stays literal:
   dooomday gives doomday instead of đoomay, booomsday gives boomsday, dooomx gives doomx,
   ddooomday gives đoomday.
@@ -196,7 +193,6 @@ and English words stop repeating a character.
 
 ### Fixed
 
-- **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
 - Backspace in Flow erases one character per press; the injected key never reached the document, so
   several presses were needed.
 - A restored word shows the keys that were typed in all four modes, not a composed form until the

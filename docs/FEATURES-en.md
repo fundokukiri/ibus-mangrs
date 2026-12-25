@@ -57,24 +57,22 @@ count, so the whole word is rewritten with the right number of deletes.
 
 - Modern tone placement (hòa) or traditional (hoà).
 - Free tone marking (hoangf → hoàng): a mark placed on the "wrong" key still applies.
-- Auto-correction of invalid syllables (they return the keys as typed; a still-open syllable like đuo keeps composing).
+- Restore non-Vietnamese words (invalid syllables return the keys as typed; a still-open syllable like đuo keeps composing).
 - Auto-restore of foreign words (windowf stays unchanged).
 - Keystrokes after URLs, email addresses and paths are kept raw (example.tieeng stays example.tieeng); only a real URL (https://…, www., word://) triggers this, including the query and fragment. Extra characters to keep on the _Experimental_ page.
 - w → ư, [ ] → ơ ư, -- → —, auto-capitalize after . ! ? and Enter, double space → period.
 
 ### Backspace and tone removal
 
-The _Delete tones with Backspace_ dropdown (_Tones & spelling_) decides how Backspace treats a tone-marked word. Since v1.3.3 it is **one** row with six choices: the question "what about a tone key typed
-last" moved into the same list instead of a second dropdown.
+The _Delete tones with Backspace_ dropdown (_Tones & spelling_) decides how Backspace treats a tone-marked word. It is **one** row with five choices.
 
 | Choice | Behavior | Example |
 | --- | --- | --- |
-| **Remove the mark** | the mark goes first, then the letters | haj + Backspace → ha; tieengs → tiêng |
-| **Walk back a key** | undoes the last raw key | hasf + Backspace → há |
-| **Delete one character** (default) | deletes the screen's last character, mark included | haj → h; chaoff → chao |
-| **Delete & release the key** | as above, but a tone key typed last is handed back first | haj → ha; tieengs → tiêng |
-| **Delete & restore the mark** | deletes the letter, then turns the mark just removed back on | chaoff → chào; haj → h |
-| **Delete fully** | both of the above: release the tone key and restore the mark | as both rows above |
+| **Remove mark** | the mark goes first, then the letters | haj + Backspace → ha; tieengs → tiêng |
+| **Step back** | undoes the last raw key | hasf + Backspace → há |
+| **Per character** | deletes the screen's last character, mark included | haj → h; chaoff → chao |
+| **Restore mark** (default) | deletes the letter, then turns the mark just removed back on | chaoff → chào; haj → h |
+| **Restore key** | hands the last tone key back and restores the mark | haj → ha; tieengs → tiêng; chaoff → chào |
 
 In **Flow**, erasing into a finished word is a plain delete. **One Backspace deletes exactly one character**, nothing injected. Deleting the space after chào brings the word back unchanged, **tone
 included**, for further editing; the next Backspace drops the tone per the dropdown. Deleting a mistyped word before a finished one no longer deletes characters from the finished word (type chịu t, press Backspace twice, and chịu stays).

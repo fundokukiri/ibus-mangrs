@@ -597,16 +597,17 @@ Luật theo app dùng các mục [[app_rules]] với pattern và mode. Tinh ch�
 [app_tuning."<pattern>"]; khóa không đặt rơi về giá trị chung, nên ứng dụng không tinh chỉnh không có
 khối và xóa khóa cuối thì khối biến mất. Bộ gõ chọn luật theo app và tinh chỉnh của nó lúc focus,
 trong bảng tra luật đã cache, và mọi hàm đọc thời gian chờ đọc giá trị theo app hoặc giá trị chung.
-Không có gì được phân tích trên đường phím. Hai thời gian chờ có công tắc riêng (echo_stale_ms và
-idle_commit_ms) cũng nhận số theo app, còn công tắc bật tắt vẫn dùng chung.
+Không có gì được phân tích trên đường phím. Hai thời gian chờ (echo_stale_ms và idle_commit_ms) cũng nhận số theo app; không còn công tắc bật tắt riêng.
 
 Các khóa thời gian và nhịp gồm backspace_interval_ms, post_delay_ms, unicode_channel,
-echo_stale_enabled cùng echo_stale_ms, adaptive_wait_enabled, idle_commit_enabled cùng
+echo_stale_ms, adaptive_wait_enabled,
 idle_commit_ms, flow_per_key_delay_ms, flow_backspace_restore_delay_ms, echo_apply_grace_ms,
 key_delete_grace_ms, focus_bounce_ms, marker_wait_ms và forward_repeat_delete. unicode_channel chỉ
 nhận kênh commit; giá trị clipboard đã bỏ được phân tích thành commit. echo_stale_ms đặt cửa sổ
-echo mất dùng cho các chế độ chèn phím; quá nhỏ dễ mất chữ, quá lớn làm từ hiện muộn.
-idle_commit chốt từ preedit đang tạm dừng sau idle_commit_ms không gõ phím. flow_per_key_delay_ms
+echo mất dùng cho các chế độ chèn phím, mặc định 5 ms và tự nới lên bằng vòng khứ hồi echo đo được
+cộng 5 ms; quá nhỏ dễ mất chữ, quá lớn làm từ hiện muộn. idle_commit chốt từ preedit đang tạm dừng
+sau idle_commit_ms không gõ phím; 0 là tắt và là mặc định. Hai khóa cũ echo_stale_enabled và
+idle_commit_enabled vẫn được phân tích nhưng không còn tác dụng. flow_per_key_delay_ms
 chỉ chỉnh nhịp hiển thị theo từng phím của Flow, còn các khoảng giữ commit phía server vẫn dùng hằng
 số dựng sẵn. flow_backspace_restore_delay_ms chờ Backspace của người dùng trước khi sửa màn hình
 Flow muộn. echo_apply_grace_ms giữ commit viết lại sau echo cuối của cụm; key_delete_grace_ms là
@@ -674,14 +675,15 @@ Tùy chỉnh (PickerKey::Tune, phím tắt s, hoặc Enter trên hàng), mở c�
 đang focus thay vì chọn chế độ. Bộ gõ không truyền được tham số cho cửa sổ cài đặt một phiên bản,
 nên nó ghi một yêu cầu dùng một lần vào ~/.config/ibus-mangrs/tuning-request (epoch và pattern, hạn
 10 s, bị xóa khi lấy) rồi khởi chạy -gui --tuning-window. Cờ đó dựng các widget mà read() cần nhưng
-chỉ hiện hộp thoại, và tiến trình thoát khi hộp thoại đóng, nên hộp thoại tự chốt lưu khi đóng
-(spin update(), rồi save_all()). Khi cửa sổ cài đặt đang mở, bộ hỏi vòng 500 ms của nó lấy yêu cầu
+chỉ hiện hộp thoại, và tiến trình thoát khi hộp thoại đóng trừ khi cửa sổ cài đặt đang mở, nên hộp thoại tự chốt lưu
+khi đóng (spin update(), rồi save_all()). Một lần mở cửa sổ cài đặt bình thường để lại
+main-window-request; tiến trình popup nhận tệp đó, dựng cửa sổ cài đặt, và đóng popup vẫn giữ tiến
+trình sống khi cửa sổ đó còn mở. Khi cửa sổ cài đặt đang mở, bộ hỏi vòng 500 ms của nó lấy yêu cầu
 và mở hộp thoại đè lên. Khi không có app để đặt tên (không có tiện ích), hàng đó mở cửa sổ ở
 --page=tune, vì cả bảng là trình sửa chung duy nhất.
 
-Hai thời gian chờ có khoảng giữ (echo_stale và idle_commit) và phần chờ thích ứng nằm ngoài cổng
-thí nghiệm: hàng của chúng ở trang Tinh chỉnh, công tắc chỉ khóa con số của chúng, và bộ gõ đọc
-chúng như cài đặt thường.
+Hai thời gian chờ (echo_stale và idle_commit) và phần chờ thích ứng nằm ngoài cổng thí nghiệm:
+hàng của chúng ở trang Tinh chỉnh và bộ gõ đọc chúng như cài đặt thường; idle_commit tắt khi đặt 0.
 
 ### Cổng thí nghiệm
 
@@ -710,9 +712,9 @@ Backspace của chính người dùng xóa, và bộ gõ viết lại vùng đó
 cùng với phím vì phím chèn trong lúc xử lý phím không bao giờ tới ứng dụng; server báo lúc nhả
 Backspace (note_backspace_released) và nhịp chỉ chạy khi phím đã nhả, có dự phòng nếu mất tín hiệu
 nhả. Nếu phím khác tới trước khi hết hạn, lần sửa đang chờ gộp vào phần chênh lệch ghép bình thường
-của phím đó, không chèn thêm. Khi lựa chọn Backspace nhả phím dấu cuối lại ("Xóa & nhả phím"),
+của phím đó, không chèn thêm. Khi lựa chọn Backspace nhả phím dấu cuối lại ("Khôi phục phím"),
 một chữ có dấu mã hoá bảng cũ tính là một ký tự màn hình chứ không theo bề rộng mã hoá, nên `boy1`
-rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Xóa & hoàn dấu"), bề rộng mã hoá được giữ và phím
+rồi Backspace ra `boy`; khi xoá cả chữ có dấu ("Khôi phục dấu"), bề rộng mã hoá được giữ và phím
 Backspace chèn thêm chờ tới lúc nhả phím, vì relay làm rơi phím chèn gửi khi Backspace còn nhấn
 (`ins ok=0 why=echo_stale`, để lại `boy` thay vì `bo`). Khi client nhận lệnh xoá giao thức và báo
 cáo có đủ bề rộng cần xoá, phím nhấn được thu lại và một DeleteBefore xoá cả chữ mã hoá trong cùng
