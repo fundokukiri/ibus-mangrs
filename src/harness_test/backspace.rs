@@ -1294,6 +1294,23 @@ mod bracket_backspace_recompose {
         }
     }
 
+    /// The removed "Xóa & nhả phím" choice left old configs with
+    /// wholechar + follow_style false; the row now shows Từng ký tự, so the
+    /// engine must delete one character and not hand the tone key back.
+    #[test]
+    fn a_legacy_wholechar_false_config_deletes_one_character() {
+        let cfg = Config::from_toml(
+            "backspace_tone = \"wholechar\"\nbackspace_tone_follow_style = false\n",
+        );
+        for mode in MODES {
+            assert_eq!(
+                run(Method::Telex, mode, Pace::Slow, &cfg, "haj\u{8}"),
+                "h",
+                "{mode:?}"
+            );
+        }
+    }
+
     /// Backspacing out of a released raw-restored word leaves the remaining
     /// letter live, as Flow already tracks it: `owg` + two Backspaces keeps `o`
     /// in the word, so the following `n]` is `on]` in every mode (a bracket

@@ -20,6 +20,7 @@ sections are never edited.
 
 ### Fixed
 
+- **Old Delete tones with Backspace config:** Per character now always deletes one character even when the old release-key flag is still saved.
 - **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
 - **A stray key then Backspace:** Backspace restores the composed word in the delete options that restore marks.
 

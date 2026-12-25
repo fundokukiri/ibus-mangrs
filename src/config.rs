@@ -1317,8 +1317,9 @@ impl Config {
     /// Parse the file. One bad value (a typo in `w2u`, say) must not discard
     /// every other setting — the GUI reads through here and would write the
     /// defaults back over the user's file.
-    fn from_toml(text: &str) -> Self {
-        if let Ok(config) = toml::from_str(text) {
+    pub(crate) fn from_toml(text: &str) -> Self {
+        if let Ok(mut config) = toml::from_str::<Self>(text) {
+            config.normalize_legacy_backspace_tone();
             return config;
         }
         // Slow path, only for a broken file: keep the keys that parse.
@@ -1336,7 +1337,18 @@ impl Config {
                 Err(e) => crate::debug_log::log(&format!("cfg ignore={key} err={e:?}")),
             }
         }
-        toml::Value::Table(kept).try_into().unwrap_or_default()
+        let mut config: Self = toml::Value::Table(kept).try_into().unwrap_or_default();
+        config.normalize_legacy_backspace_tone();
+        config
+    }
+
+    /// The removed "Xóa & nhả phím" choice wrote wholechar with follow_style
+    /// off; the visible row now means Per character, so old files load as
+    /// follow_style on.
+    fn normalize_legacy_backspace_tone(&mut self) {
+        if matches!(self.backspace_tone, BackspaceToneConfig::WholeChar) {
+            self.backspace_tone_follow_style = true;
+        }
     }
 
     /// Whether the engine writes the debug log: the pause switch keeps the
