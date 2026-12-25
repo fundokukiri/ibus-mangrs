@@ -285,7 +285,7 @@ pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
     ("Lùi phím", "Step back"),
     ("Từng ký tự", "Per character"),
     ("Khôi phục dấu", "Restore mark"),
-    ("Khôi phục đủ", "Full restore"),
+    ("Khôi phục phím", "Restore key"),
 ];
 /// The `(backspace_tone, backspace_tone_follow_style)` pair behind each entry
 /// of `BACKSPACE_TONE_CHOICES`, in the same order.
