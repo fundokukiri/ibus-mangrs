@@ -1668,7 +1668,7 @@ fn defer_focus_out_during_burst(
 ) -> bool {
     // The burst half alone is not enough — the echo counters may already
     // have settled while the commit is still parked behind its grace.
-    if !(engine.has_deferred() || burst.in_flight()) {
+    if !(engine.has_deferred() || burst.in_flight() || engine.has_live_word()) {
         return false;
     }
     *stash = stash_in_flight_rewrite(engine);

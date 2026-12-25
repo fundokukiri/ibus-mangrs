@@ -678,24 +678,12 @@ fn real_switch_drops_the_held_keys_a_bounce_keeps_them() {
 fn idle_focus_out_never_defers_or_stashes() {
     // Focus changes without a burst behave exactly as today: the branch
     // declines, no deadline arms, no stash is captured.
-    let mut injection = Injection::new();
     let mut e = Engine::new(Method::Telex, Mode::Preedit);
-    e.set_capabilities(1);
     let mut burst = BurstWatch::default();
-    let mut buffer = BurstBuffer::default();
+    let _buffer = BurstBuffer::default();
     let mut bounce_deadline = None;
     let mut stash = None;
-    let mut out = Vec::new();
-    assert!(press_key(
-        &mut e,
-        &mut injection,
-        &mut burst,
-        &mut buffer,
-        't' as u32,
-        30,
-        &mut out
-    ));
-    assert!(!e.has_deferred() && !burst.in_flight(), "idle typing");
+    assert!(!e.has_deferred() && !burst.in_flight() && !e.has_live_word());
     assert!(
         !defer_focus_out_during_burst(&mut e, &mut burst, &mut bounce_deadline, &mut stash,),
         "an idle focus-out takes today's path"
@@ -1048,4 +1036,62 @@ fn weak_or_garbage_anchors_arm_no_stash() {
         stash2.is_none(),
         "a non-suffix parked text manufactures no anchor"
     );
+}
+
+#[test]
+fn a_live_word_survives_a_quick_focus_loss_without_a_burst() {
+    let (mut injection, _ops) = recorded_injection();
+    let mut e = Engine::new(Method::Telex, Mode::Flow);
+    e.apply_config(&Config {
+        mode: Mode::Flow.into(),
+        focus_bounce_ms: 100,
+        ..Config::default()
+    });
+    e.set_client(Some("gtk4-im:test".into()));
+    e.set_uinput_available(true);
+    let mut burst = BurstWatch::default();
+    let mut buffer = BurstBuffer::default();
+    let mut bounce_deadline = None;
+    let mut stash = None;
+    let mut out = Vec::new();
+
+    for ch in "chao".chars() {
+        assert!(press_key(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            ch as u32,
+            30,
+            &mut out
+        ));
+        std::thread::sleep(e.per_key_delay() + Duration::from_millis(15));
+        bounce_pass(
+            &mut e,
+            &mut injection,
+            &mut burst,
+            &mut buffer,
+            &mut bounce_deadline,
+            &mut stash,
+            &mut out,
+        );
+    }
+    assert!(!burst.in_flight(), "no rewrite burst is pending");
+    assert!(e.has_live_word(), "the Flow word is still being composed");
+    assert!(
+        defer_focus_out_during_burst(&mut e, &mut burst, &mut bounce_deadline, &mut stash),
+        "a live word defers the focus-out reset"
+    );
+    assert!(
+        resolve_focus_bounce_on_focus_in(
+            &mut e,
+            &mut burst,
+            &mut buffer,
+            &mut bounce_deadline,
+            &mut stash,
+            Some("gtk4-im:test"),
+        ),
+        "the quick return keeps the word"
+    );
+    assert_eq!(e.tail(), "chao", "the word survives the focus bounce");
 }

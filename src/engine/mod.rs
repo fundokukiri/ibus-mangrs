@@ -1534,6 +1534,12 @@ impl Engine {
         !self.held_inject_actions.is_empty()
     }
 
+    /// Whether a word is still being composed, so a transient focus loss
+    /// should keep it rather than reset it.
+    pub fn has_live_word(&self) -> bool {
+        !self.tail.is_empty() || !self.wrapper.output().is_empty()
+    }
+
     /// How many injected-backspace echoes are still owed.
     pub fn pending_echo_count(&self) -> u32 {
         self.pending_injected

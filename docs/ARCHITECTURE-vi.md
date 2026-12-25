@@ -354,8 +354,8 @@ là mất, chốt phần an toàn rồi ghi một dòng nhật ký. Các phím g
 lại và phát lại theo thứ tự khi cụm xong, bên trong cổng giữ focus, để một cụm đang lắng không phát
 lại nhầm cửa sổ.
 
-Một FocusOut giữa cụm hoãn reset FOCUS_BOUNCE_MS (100 ms). Cùng client quay lại FocusIn trong
-khoảng đó thì cụm tiếp tục nguyên vẹn. Đổi focus thật thì hủy cụm và giữ phần viết lại đang bay
+Một FocusOut giữa cụm hoặc khi còn từ đang gõ hoãn reset FOCUS_BOUNCE_MS (100 ms). Cùng client
+quay lại FocusIn trong khoảng đó thì phần gõ tiếp tục nguyên vẹn. Đổi focus thật thì hủy cụm và giữ phần viết lại đang bay
 (StashedRewrite) để đối chiếu với báo cáo chữ quanh con trỏ ở lần focus sau trong vòng 2 s: khớp
 thì sửa, lệch thì bỏ, cả hai đều ghi nhật ký.
 

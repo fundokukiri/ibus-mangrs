@@ -358,8 +358,8 @@ expired deadline treats the burst as lost, flushes what is safe, and logs once. 
 burst is in flight are buffered and replayed in order once it completes, inside the focus-freeze
 gate, so a settling burst never replays to the wrong window.
 
-A focus-out mid-burst defers the reset for FOCUS_BOUNCE_MS (100 ms). A same-client FocusIn inside
-the window resumes the burst untouched. A real switch aborts it and stashes the in-flight rewrite
+A focus-out mid-burst or with a live word defers the reset for FOCUS_BOUNCE_MS (100 ms). A
+same-client FocusIn inside the window resumes the composition untouched. A real switch aborts it and stashes the in-flight rewrite
 (StashedRewrite) for reconciliation against the next focus's surrounding-text report within 2 s:
 a match repairs, a mismatch drops, and both are logged.
 
