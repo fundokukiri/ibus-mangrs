@@ -10,6 +10,36 @@ mod raw_revert_restore {
     use super::*;
     use crate::config::BackspaceToneConfig as B;
 
+    /// A word the stray key reverted keeps the restored word past the word
+    /// end too: the preedit shows it and every terminator must commit it, not
+    /// fall back to the raw keys the restore left behind.
+    #[test]
+    fn the_restored_word_survives_the_word_end() {
+        for mode in MODES {
+            for (model, follow) in [
+                (B::WholeCharRestore, false),
+                (B::WholeCharRestore, true),
+                (B::WholeChar, true),
+            ] {
+                for (script, want) in [
+                    ("cheese\u{8} ", "chế "),
+                    ("ddod\u{8} ", "đo "),
+                    ("cheese\u{8}. ", "chế. "),
+                    ("cheese\u{8}\n", "chế\n"),
+                ] {
+                    let mut app =
+                        new_app_method(Method::Telex, mode, Client::Direct, model, follow);
+                    for c in script.chars() {
+                        app.key(script_key(c));
+                        after_key(&mut app, Pace::Slow, c);
+                    }
+                    app.settle();
+                    assert_eq!(app.screen(), want, "{model:?} in {mode:?} for {script:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn removing_the_wrong_tail_key_restores_the_word() {
         for mode in MODES {

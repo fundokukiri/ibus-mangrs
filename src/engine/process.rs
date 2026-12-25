@@ -3527,6 +3527,11 @@ impl Engine {
             // word and not what the press asked for).
             self.wrapper.resync_output_to(&keys);
             self.word_keys_on_screen = true;
+        } else {
+            // The screen shows the composed word again, so the word end must
+            // land that word, not the raw keys the restore left behind.
+            self.word_keys_on_screen = false;
+            self.preedit_shows_keys = false;
         }
         let text = if recompose { composed } else { keys.clone() };
         let encoded = encode(self.charset, &text);
