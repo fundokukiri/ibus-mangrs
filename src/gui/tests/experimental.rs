@@ -46,6 +46,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
         experimental_features: true,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
+        idle_commit_ms: 600,
         flow_per_key_delay_ms: 200,
         ..Config::default()
     };
@@ -84,6 +85,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     // swap in a default.
     assert!(ui.echo_stale_spin.is_sensitive());
     assert_eq!(ui.echo_stale_spin.value(), 250.0);
+    assert_eq!(ui.idle_commit_spin.value(), 600.0);
 
     // A save with the gate off — the funnel reads the default-displaying
     // widgets — must not wipe the file's values.
@@ -91,6 +93,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     let closed = Config::load();
     assert!(!closed.experimental_features);
     assert_eq!(closed.echo_stale_ms, 250, "no wipe on save");
+    assert_eq!(closed.idle_commit_ms, 600, "no wipe on save");
     assert_eq!(closed.flow_per_key_delay_ms, 200);
 
     // Reopen (what the real toggle does: flip the switch, then the

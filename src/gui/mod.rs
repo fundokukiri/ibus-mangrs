@@ -1342,7 +1342,6 @@ impl Ui {
         self.forward_report_delete
             .set_active(d.forward_report_delete);
         self.preferred_backend.set_selected(0);
-        self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }
 
@@ -1357,7 +1356,6 @@ impl Ui {
             .set_active(c.forward_report_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.idle_commit_spin.set_value(c.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }
 

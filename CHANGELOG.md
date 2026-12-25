@@ -17,6 +17,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Tự chốt từ khi ngừng gõ:** giá trị đã đặt không còn bị xoá về 0 khi Tính năng thử nghiệm đang tắt.
 - **Hoãn đặt lại khi mất lựa chọn:** giữ từ đang gõ khi cửa sổ mất rồi nhận lại lựa chọn trong thời gian chờ.
 - **Cấu hình cũ của Xoá dấu bằng Backspace:** lựa chọn Từng ký tự luôn xoá đúng một ký tự dù config cũ còn cờ nhả phím.
 - **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.

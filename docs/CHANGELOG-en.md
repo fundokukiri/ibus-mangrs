@@ -20,6 +20,7 @@ sections are never edited.
 
 ### Fixed
 
+- **Commit on pause:** the saved value is no longer wiped to 0 while Experimental features is off.
 - **Focus bounce:** keeps a word being typed across a quick loss and return of window focus.
 - **Old Delete tones with Backspace config:** Per character now always deletes one character even when the old release-key flag is still saved.
 - **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
