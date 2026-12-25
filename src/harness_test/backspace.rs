@@ -412,6 +412,7 @@ mod preedit_backspace_shown_keys {
             method: method_config(Method::TelexW),
             mode: mode.into(),
             bracket: crate::config::BracketConfig::Everywhere,
+            backspace_tone: BackspaceToneConfig::WholeChar,
             ..Config::default()
         });
         for c in script.chars() {
@@ -455,6 +456,7 @@ mod viqr_backspace_duplicate {
                 let cfg = Config {
                     method: method_config(Method::Viqr),
                     mode: mode.into(),
+                    backspace_tone: BackspaceToneConfig::WholeChar,
                     ..Config::default()
                 };
                 let mut app = new_app_method(
@@ -1133,6 +1135,7 @@ mod reopen_word_after_backspace {
                 let cfg = Config {
                     method: method_config(method),
                     mode: mode.into(),
+                    backspace_tone: BackspaceToneConfig::WholeChar,
                     ..Config::default()
                 };
                 let mut app = new_app_method(
@@ -1299,6 +1302,7 @@ mod bracket_backspace_recompose {
     fn a_released_word_shortened_by_backspace_stays_live_in_the_inline_modes() {
         let cfg = Config {
             bracket: BracketConfig::Everywhere,
+            backspace_tone: BackspaceToneConfig::WholeChar,
             ..Config::default()
         };
         for mode in MODES {

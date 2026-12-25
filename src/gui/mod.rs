@@ -283,9 +283,9 @@ pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "fjw", "all"];
 pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
     ("Gỡ dấu", "Remove mark"),
     ("Lùi phím", "Step back"),
-    ("Xóa từng ký tự", "Delete one character"),
-    ("Xóa, khôi phục dấu", "Delete, restore mark"),
-    ("Xóa, khôi phục đủ", "Delete, full restore"),
+    ("Từng ký tự", "Per character"),
+    ("Khôi phục dấu", "Restore mark"),
+    ("Khôi phục đủ", "Full restore"),
 ];
 /// The `(backspace_tone, backspace_tone_follow_style)` pair behind each entry
 /// of `BACKSPACE_TONE_CHOICES`, in the same order.

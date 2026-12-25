@@ -13,6 +13,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Tự chốt từ khi ngừng gõ:** mặc định tắt; đặt 0 ms là tắt, không còn công tắc riêng.
 - **Xoá dấu bằng Backspace:** bỏ lựa chọn Xóa & nhả phím.
 - **Ẩn gạch chân khi cài mới:** bật sẵn cho cài đặt mới.
+- **Xoá dấu bằng Backspace:** mặc định chọn Khôi phục dấu.
 
 ### Sửa lỗi
 

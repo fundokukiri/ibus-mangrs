@@ -71,6 +71,7 @@ fn the_atomic_switch_writes_a_flow_mark_in_one_dispatch() {
             mode: Mode::Flow.into(),
             experimental_features: true,
             flow_atomic_rewrite: true,
+            backspace_tone: BackspaceToneConfig::WholeChar,
             ..Config::default()
         },
     );
@@ -144,6 +145,7 @@ fn a_client_without_a_report_keeps_the_flow_per_key_route() {
             mode: Mode::Flow.into(),
             experimental_features: true,
             flow_atomic_rewrite: true,
+            backspace_tone: BackspaceToneConfig::WholeChar,
             ..Config::default()
         },
     );
@@ -199,6 +201,7 @@ fn the_atomic_switch_keeps_the_recompose_word_and_its_fallbacks() {
             mode: Mode::Flow.into(),
             experimental_features: true,
             flow_atomic_rewrite: true,
+            backspace_tone: BackspaceToneConfig::WholeChar,
             ..Config::default()
         },
     );

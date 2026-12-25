@@ -277,6 +277,7 @@ pub(super) fn per_key_engine(mode: Mode) -> Engine {
             experimental_features: true,
             flow_report_wait: true,
             flow_atomic_rewrite: false,
+            backspace_tone: crate::config::BackspaceToneConfig::WholeChar,
             ..Config::default()
         },
     );

@@ -1191,7 +1191,7 @@ impl Default for Config {
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
-            backspace_tone: BackspaceToneConfig::WholeChar,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
             backspace_tone_follow_style: true,
             bypass_url: true,
             w2u: W2uConfig::Disabled,

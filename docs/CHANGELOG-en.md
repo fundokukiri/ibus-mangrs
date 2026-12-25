@@ -16,6 +16,7 @@ sections are never edited.
 - **Commit on pause:** off by default at 0 ms, with no separate switch.
 - **Delete tones with Backspace:** removed the Delete & release key choice.
 - **Hide underline on new installs:** enabled by default.
+- **Delete tones with Backspace:** Restore mark is the default.
 
 ### Fixed
 
