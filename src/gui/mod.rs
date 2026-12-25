@@ -122,6 +122,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // itself must stay closed (the owner asked for the popup only), so this
     // launch builds the widgets for `read()` but presents just the dialog.
     let dialog_only = std::env::args().any(|a| a == "--tuning-window");
+    if !dialog_only {
+        crate::config::request_main_window();
+    }
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs")
         .build();
@@ -131,32 +134,40 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let first_activate = std::rc::Rc::new(std::cell::Cell::new(true));
     app.connect_activate(move |app| {
         if dialog_only {
-            if content::present_popup() {
-                return;
-            }
-            if !first_activate.replace(false) {
-                return;
-            }
-            match content::build_dialog_only(app) {
-                // Nothing may outlive the dialog in this mode: no settings
-                // window was shown, so closing the popup ends the process.
-                Some(dialog) => {
-                    let app = app.clone();
-                    dialog.connect_close_request(move |_| {
+            if first_activate.replace(false) {
+                match content::build_dialog_only(app) {
+                    // Nothing may outlive the dialog in this mode: no settings
+                    // window was shown, so closing the popup ends the process.
+                    Some(dialog) => {
                         let app = app.clone();
-                        gtk4::glib::idle_add_local_once(move || {
-                            if !content::popup_is_open() {
-                                app.quit();
-                            }
+                        dialog.connect_close_request(move |_| {
+                            let app = app.clone();
+                            gtk4::glib::idle_add_local_once(move || {
+                                let has_settings = app
+                                    .windows()
+                                    .iter()
+                                    .any(|w| w.is::<adw::ApplicationWindow>());
+                                if !content::popup_is_open() && !has_settings {
+                                    app.quit();
+                                }
+                            });
+                            gtk4::glib::Propagation::Proceed
                         });
-                        gtk4::glib::Propagation::Proceed
-                    });
+                    }
+                    None => app.quit(),
                 }
-                None => app.quit(),
+                return;
             }
-            return;
+            if !crate::config::take_main_window_request() {
+                content::present_popup();
+                return;
+            }
         }
-        if let Some(window) = app.windows().first() {
+        if let Some(window) = app
+            .windows()
+            .into_iter()
+            .find(|w| w.is::<adw::ApplicationWindow>())
+        {
             window.present();
             return;
         }

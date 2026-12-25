@@ -1497,6 +1497,25 @@ pub fn request_app_tuning(pattern: &str) -> std::io::Result<()> {
     atomic_write(&path, format!("{stamp} {pattern}").as_bytes())
 }
 
+/// Second launch of the settings window: GApplication drops its arguments,
+/// so the new process leaves this marker for the already-running one.
+fn main_window_request_path() -> Option<std::path::PathBuf> {
+    Config::path().and_then(|p| p.parent().map(|dir| dir.join("main-window-request")))
+}
+
+pub fn request_main_window() {
+    if let Some(path) = main_window_request_path() {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, b"1");
+    }
+}
+
+pub fn take_main_window_request() -> bool {
+    main_window_request_path().is_some_and(|path| std::fs::remove_file(path).is_ok())
+}
+
 /// Take a pending request, if it is fresh. An old one is dropped: a window
 /// opened long after the hotkey must not pop a dialog.
 pub fn take_app_tuning_request() -> Option<String> {

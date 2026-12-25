@@ -15,6 +15,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở các chế độ xoá có khôi phục dấu.
 
 ## [v1.5.1] - 24/12/2026
@@ -44,6 +45,7 @@ Bản này thêm phím tắt mở tùy chỉnh theo ứng dụng, làm gọn S�
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Bảng mã cũ:** Gạch chân mã hoá đúng ngay khi gõ, kể cả từ dài và sau Backspace; Backspace và gõ tắt khớp độ rộng ký tự.
 - **Emoji:** mã khớp và không khớp xử lý đúng, chữ sau mã đã đóng không bị hiểu nhầm thành mã mới.
 - **Hai dấu cách thành dấu chấm:** chạy đúng sau chữ VIQR và không mất dấu chấm khi từ sau khôi phục.
@@ -92,6 +94,7 @@ ngắn hơn; lỗi phím dấu lặp và giữ phím cũng được sửa.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Gõ phím dấu lặp lại khi từ vẫn còn dấu giờ hiện đúng phím ngay:** tieengss ra tieengss,
   caaujj ra caaujj thay vì tiêngs, câuj; Backspace trả lại dấu; push, tungf, pass giữ như cũ.
 - **Giữ phím lặp như bàn phím thường không còn mất lặp khi vừa nhấn cùng phím rồi giữ:** nhấn o rồi
@@ -114,6 +117,7 @@ Gõ tiếng Anh không còn mất hay sai chữ ở cả bốn chế độ, nhi�
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Hủy dấu bằng phím lặp lại rồi gõ tiếp không còn làm sai chữ:** gõ dooomday ra doomday thay
   vì đoomay, booomsday ra boomsday, dooomx ra doomx, ddooomday ra đoomday.
 - **Bố cục Microsoft giữ số khi số đứng cuối từ, phím Shift ghép được chữ hoa:** trước đây gõ 1.
@@ -180,6 +184,7 @@ và gõ tiếng Anh không còn lặp ký tự.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Backspace ở Flow xoá ngay từ lần bấm đầu:** mỗi lần bấm xoá đúng một ký tự.
 - **Từ trả về phím gốc hiện đúng như đã gõ ở mọi chế độ:** "tues" ra "tues", không còn "túe".
 - **Từ đã trả về phím gốc không mất ký tự khi gõ tiếp:** "tirer" giữ nguyên, Flow không lặp chữ.
@@ -223,6 +228,7 @@ model gợi ý từ tải ngay trong cửa sổ cài đặt.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Ô địa chỉ Chrome hết lặp chữ:** "dđóc" trở lại "đóc", không đụng vùng bôi đen của người dùng.
 - **Xóa từng ký tự đúng nghĩa:** Backspace xoá đúng một ký tự, "push" ra "pus".
 
@@ -246,6 +252,7 @@ nhật.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Hộp thoại tải model không còn treo ở 1/96:** huỷ tải thì công tắc gợi ý tắt lại.
 
 ## [v1.3.4] - 07/12/2026
@@ -261,6 +268,7 @@ gói .deb và .rpm.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Trang Gỡ lỗi chỉ đúng engine đang gõ:** PID đúng, không còn báo "Có bản mới" sau khi vừa cài.
 - **Hai hàng tiêu đề nhóm không còn trống trên Ubuntu 24.04 và Fedora 41:** chữ "Dấu & Chính tả"
   không bị hiểu là markup.
@@ -276,6 +284,7 @@ hơn.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Gõ tiếng Anh:** "life" không còn ra "lìe", xoá cả từ rồi gõ tiếp không còn dính dấu.
 - **Flow, Surrounding, Forward Backspace:** hết đảo chữ trong URL, mất phần vừa gõ, mất chữ cái đầu
   sau khi bị nuốt phím xoá.
@@ -295,6 +304,7 @@ xuống cấp thành chữ thô cho tới lần ibus restart.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Backspace sau phím dấu lấy lại phím đó:** u e s rồi Backspace ra "ue", không còn "ú".
 - **Flow hết lặp chữ và hết mất chữ:** cùng một từ ra cùng kết quả dù gõ nhanh hay chậm.
 - **Gõ không còn xuống cấp tới lúc ibus restart:** engine chỉ kết luận app nuốt lệnh xoá khi thấy
@@ -317,5 +327,6 @@ mỗi app giữ được bản sao riêng của bảng _Tùy chỉnh gõ_.
 
 ### Sửa lỗi
 
+- **Cửa sổ cài đặt không mở lại sau khi mở tùy chỉnh riêng:** mở cửa sổ chính khi bảng tùy chỉnh theo ứng dụng đang chạy.
 - **Flow:** Backspace hoàn lại dấu vừa bỏ và gõ lại từ giống các chế độ khác.
 - **Ô địa chỉ trình duyệt:** phần sửa lỗi gõ trong ô địa chỉ bật sẵn.
