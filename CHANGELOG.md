@@ -24,6 +24,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Gõ sai một ký tự rồi xoá:** Backspace khôi phục lại từ có dấu ở các chế độ xoá có khôi phục dấu.
 - **Gõ sai một ký tự rồi xoá ở chế độ gạch chân:** từ đã khôi phục không còn bị trả về khoá gõ khi gặp dấu cách hay dấu kết thúc.
 - **Từ tiếng Anh rồi Backspace:** từ tiếng Anh có trong bộ từ điển gợi ý không còn bị trả lại thành từ có dấu, Backspace xoá một ký tự như bình thường.
+- **Ẩn gạch chân:** tắt mục này thì preedit có gạch chân trở lại trong ứng dụng GTK.
 - **Tùy chỉnh riêng theo ứng dụng:** bấm phím tắt lần nữa sau khi đóng bảng không còn mở nhầm cửa sổ cài đặt chính, và bảng mở lại được ngay.
 
 ## [v1.5.1] - 24/12/2026

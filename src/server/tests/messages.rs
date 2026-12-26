@@ -131,7 +131,7 @@ fn hide_preedit_reuses_the_preedit_signal() {
 }
 
 #[test]
-fn hide_underline_drops_the_underline_attribute() {
+fn hide_underline_sends_a_no_underline_attribute() {
     let mut e = Engine::new(Method::Telex, Mode::Surrounding);
     e.apply_config(&Config {
         hide_underline: true,
@@ -150,9 +150,13 @@ fn hide_underline_drops_the_underline_attribute() {
     let (text, ..) = out[0]
         .read4::<Variant<Box<dyn RefArg>>, u32, bool, u32>()
         .expect("(vubu) arguments");
-    // No IBusAttribute inside the attr list.
+    // An explicit no-underline attribute (type 1, value 0): an empty list
+    // leaves the client on its own default, which underlines the preedit.
     let rendered = format!("{:?}", text.0);
-    assert!(!rendered.contains("IBusAttribute"), "{rendered}");
+    assert!(
+        rendered.contains("1, 0, 0, 5"),
+        "the preedit must carry a no-underline attribute: {rendered}"
+    );
 }
 
 #[test]

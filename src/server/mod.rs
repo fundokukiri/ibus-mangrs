@@ -2062,10 +2062,15 @@ fn emit_with(
                     // Both display choices keep the classic preedit beside
                     // the table; a batch without candidates sends it alone.
                     let len = text.chars().count() as u32;
+                    // Hiding needs an explicit "no underline": an empty list
+                    // leaves the client on its default, which underlines the
+                    // preedit. Showing stays empty so clients that draw the
+                    // underline themselves (Chrome) keep doing it, and GTK
+                    // gets its own default back.
                     let attrs: &[Attr] = if hide_underline {
-                        &[]
+                        &[Attr::no_underline(0, len)]
                     } else {
-                        &[Attr::underline(0, len)]
+                        &[]
                     };
                     out.push(
                         signal("UpdatePreeditText")

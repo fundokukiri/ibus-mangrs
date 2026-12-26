@@ -27,6 +27,7 @@ sections are never edited.
 - **A stray key then Backspace:** Backspace restores the composed word in the delete options that restore marks.
 - **A stray key then Backspace in Underline mode:** the restored word no longer falls back to its raw keys at the word end.
 - **An English word then Backspace:** an English word the suggestion dictionary knows is no longer put back as a marked word; Backspace deletes one character as usual.
+- **Hide underline:** turning it off brings the preedit underline back in GTK apps.
 - **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
 
 ## [v1.5.1] - 24/12/2026

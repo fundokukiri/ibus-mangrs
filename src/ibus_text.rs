@@ -41,6 +41,18 @@ impl Attr {
             end,
         }
     }
+
+    /// An explicit "no underline" attribute: an empty attribute list leaves
+    /// the client on its own default (an underline under the preedit), so
+    /// hiding it means saying so.
+    pub fn no_underline(start: u32, end: u32) -> Self {
+        Self {
+            kind: 1,
+            value: 0,
+            start,
+            end,
+        }
+    }
 }
 
 /// Encode an `IBusText` as the `(sa{sv}sv)` tuple IBus expects inside a `v`.
