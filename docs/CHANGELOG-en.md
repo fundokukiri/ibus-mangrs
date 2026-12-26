@@ -35,6 +35,8 @@ sections are never edited.
 - **A stray key on a reopened word:** Backspace returns the word in all four modes.
 - **Uppercase reopened word in a legacy charset:** typing on after Backspace restores the raw keys with their capitals in Underline and Flow.
 - **Deleting a newline after reopening a word:** the next mark key no longer composes into the old word.
+- **Backspace after a stray key in a legacy charset:** a marked word (such as `chào`) recomposes in all four modes instead of staying raw.
+- **Backspace on a single composed key:** a letter such as `ư` in Telex W and legacy charsets composes again even when the dictionary treats the raw word as English.
 - **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
 
 ## [v1.5.1] - 24/12/2026

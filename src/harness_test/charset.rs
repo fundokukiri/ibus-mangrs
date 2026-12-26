@@ -377,3 +377,74 @@ mod legacy_reopened_word_restore {
         }
     }
 }
+
+mod legacy_backspace_keeps_composed_letter {
+    use super::*;
+    use crate::config::{CharsetConfig, Config};
+    #[test]
+    fn a_backspace_on_a_composed_legacy_word_keeps_the_encoded_letter() {
+        for (charset, cs) in [
+            (CharsetConfig::Vni, crate::bamboo_wrapper::Charset::Vni),
+            (CharsetConfig::Tcvn3, crate::bamboo_wrapper::Charset::Tcvn3),
+        ] {
+            let want = crate::bamboo_wrapper::encode(cs, "ư");
+            for mode in MODES {
+                let mut app = new_app_method(
+                    Method::TelexW,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeCharRestore,
+                    false,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(Method::TelexW),
+                    mode: mode.into(),
+                    charset,
+                    backspace_tone: BackspaceToneConfig::WholeCharRestore,
+                    backspace_tone_follow_style: true,
+                    ..Config::default()
+                });
+                for c in "wd\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{charset:?} in {mode:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_restored_tone_word_recomposes_after_a_stray_key_in_every_mode() {
+        let want = "chào";
+        for (charset, cs) in [
+            (CharsetConfig::Vni, crate::bamboo_wrapper::Charset::Vni),
+            (CharsetConfig::Tcvn3, crate::bamboo_wrapper::Charset::Tcvn3),
+        ] {
+            let encoded = crate::bamboo_wrapper::encode(cs, want);
+            for mode in MODES {
+                let mut app = new_app_method(
+                    Method::Telex,
+                    mode,
+                    Client::Relay,
+                    BackspaceToneConfig::WholeCharRestore,
+                    true,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(Method::Telex),
+                    mode: mode.into(),
+                    charset,
+                    backspace_tone: BackspaceToneConfig::WholeCharRestore,
+                    backspace_tone_follow_style: true,
+                    ..Config::default()
+                });
+                for c in "chaofq\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), encoded, "{charset:?} in {mode:?}");
+            }
+        }
+    }
+}

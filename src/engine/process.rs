@@ -3588,7 +3588,12 @@ impl Engine {
     /// rest recomposes, and the display follows the ordinary restore rule, so
     /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
     /// `use`).
-    pub(super) fn backspace_restored(&mut self, mode: Mode, allow_recompose: bool) -> Vec<Action> {
+    pub(super) fn backspace_restored(
+        &mut self,
+        mode: Mode,
+        allow_recompose: bool,
+        allow_single: bool,
+    ) -> Vec<Action> {
         self.reopen_erasing = true;
         let raw = self.wrapper.restore_raw();
         // A literal prefix the word sits after (`{ier` under "not at word
@@ -3644,8 +3649,11 @@ impl Engine {
         }
         self.wrapper.reload_raw(&keys);
         let composed = self.wrapper.output();
-        let recompose = allow_recompose
-            && composed == self.prev_screen
+        let single_letter =
+            composed.chars().count() == 1 && keys.chars().count() == 1 && composed != keys;
+        let screen_matches = composed == self.prev_screen
+            || (mode != Mode::Preedit && encode(self.charset, &composed) == self.prev_screen);
+        let recompose = (allow_recompose && screen_matches || allow_single && single_letter)
             && !composed.is_empty()
             && composed != keys;
         if !recompose {

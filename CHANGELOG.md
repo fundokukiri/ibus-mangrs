@@ -33,6 +33,8 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Gõ lạc một ký tự sau khi mở lại từ:** Backspace trả lại từ đã mở ở cả bốn chế độ.
 - **Từ viết hoa mở lại ở bảng mã cũ:** Backspace rồi gõ tiếp trả lại phím thô đúng chữ hoa ở Gạch chân và Flow.
 - **Xoá dòng mới sau khi mở lại từ:** gõ dấu tiếp theo không còn ghép nhầm vào từ cũ.
+- **Backspace sau khi gõ lạc phím ở bảng mã cũ:** cụm có dấu (như `chào`) ghép lại đúng ở cả bốn chế độ, không còn giữ phím thô.
+- **Backspace trên một ký tự ghép:** chữ như `ư` ở Telex W và bảng mã cũ được ghép lại kể cả khi bộ từ điển coi cụm gốc là từ tiếng Anh.
 
 ## [v1.5.1] - 24/12/2026
 

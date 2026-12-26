@@ -2896,9 +2896,11 @@ impl Engine {
             // An English word the model knows (`cheese`, `there`) is the user's
             // own text, not a Vietnamese word a stray key hurt: the press
             // deletes one character of it like an editor.
-            return Some(
-                self.backspace_restored(mode, first_after_key && allowed_model && !english_word),
-            );
+            return Some(self.backspace_restored(
+                mode,
+                first_after_key && allowed_model && !english_word,
+                first_after_key && allowed_model,
+            ));
         }
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped
