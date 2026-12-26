@@ -207,6 +207,37 @@ mod backspace_models {
         ("Xóa đầy đủ", B::WholeCharRestore, false),
     ];
 
+    /// Gỡ dấu strips the tone keys from the raw run; the per-key mask from
+    /// the longer run must not survive into the shorter keys and make the
+    /// preedit show fewer letters than the screen.
+    #[test]
+    fn tone_first_strips_the_tone_run_without_losing_a_letter() {
+        for method in [Method::Telex, Method::TelexW] {
+            for mode in MODES {
+                let mut app = new_app_method(
+                    method,
+                    mode,
+                    Client::Relay,
+                    BackspaceToneConfig::ToneFirst,
+                    true,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(method),
+                    mode: mode.into(),
+                    backspace_tone: BackspaceToneConfig::ToneFirst,
+                    backspace_tone_follow_style: true,
+                    ..Config::default()
+                });
+                for c in "uxfru\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Steady, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), "uu", "{method:?} in {mode:?}");
+            }
+        }
+    }
+
     /// Every choice reads the same in Flow as in Preedit.
     #[test]
     fn every_backspace_choice_agrees_with_preedit() {

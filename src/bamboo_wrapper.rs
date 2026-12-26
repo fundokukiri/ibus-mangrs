@@ -441,6 +441,7 @@ impl BambooWrapper {
         }
         self.engine.reset();
         self.raw = raw.to_string();
+        self.raw_superseded.clear();
         self.composing = !raw.is_empty();
         self.undo_in_word = false;
         self.literal_tail = false;

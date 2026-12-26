@@ -37,6 +37,7 @@ sections are never edited.
 - **Deleting a newline after reopening a word:** the next mark key no longer composes into the old word.
 - **Backspace after a stray key in a legacy charset:** a marked word (such as `chào`) recomposes in all four modes instead of staying raw.
 - **Backspace on a single composed key:** a letter such as `ư` in Telex W and legacy charsets composes again even when the dictionary treats the raw word as English.
+- **Tone removal on a retoned word:** Backspace removes only the mark and no longer drops a letter in Underline.
 - **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
 
 ## [v1.5.1] - 24/12/2026
