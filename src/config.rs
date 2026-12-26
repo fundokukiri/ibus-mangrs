@@ -133,6 +133,10 @@ pub struct Config {
     pub double_space_period: bool,
     /// Expand macros on word end.
     pub macro_enabled: bool,
+    /// Whether a shorthand expands on its last key as a preview, lands and
+    /// stays, or waits for the word end.
+    #[serde(default)]
+    pub macro_timing: MacroTimingConfig,
     /// Match macro keys case-insensitively and capitalize the expansion.
     pub capitalize_macro: bool,
     /// Expand macros even when Vietnamese processing is off.
@@ -737,6 +741,21 @@ fn retone_mode_from_toml<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Reton
 /// config onto this per keystroke (the uinput modes force `UnikeyWalk`:
 /// their screen shows the raw keys, which a skipped tone would desync from
 /// the wrapper).
+/// When a shorthand turns into its replacement while typing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MacroTimingConfig {
+    /// Show the replacement on the last key; a letter typed right after
+    /// takes it back and continues the raw keys, a word end lands it.
+    #[default]
+    Preview,
+    /// Show the replacement on the last key and keep it: the next key goes
+    /// after it.
+    Instant,
+    /// Only expand at the word end: the keys stay raw while typing.
+    WordEnd,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BackspaceToneConfig {
@@ -1200,6 +1219,7 @@ impl Default for Config {
             auto_capitalize: false,
             double_space_period: false,
             macro_enabled: true,
+            macro_timing: MacroTimingConfig::Preview,
             capitalize_macro: true,
             macro_in_off_mode: false,
             macro_expand_valid_words: false,

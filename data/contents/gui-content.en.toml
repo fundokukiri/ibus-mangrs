@@ -63,6 +63,27 @@ none = "No results"
 page_kind = "Page"
 
 [misc]
+uptime_days = "{days}d {hours}h"
+uptime_hours = "{hours}h {minutes}m"
+uptime_minutes = "{minutes}m"
+uptime_seconds = "{secs}s"
+ext_run_failed = "Could not run gnome-extensions: {e}"
+ext_cmd_failed = "gnome-extensions {verb} failed: {err}"
+ext_write_failed = "Could not write {path}: {e}"
+ext_install_failed = "gnome-extensions install failed: {err}"
+ext_installed_note = "Installed through gnome-extensions (GNOME's official channel). "
+ext_enabled_note = "Enabled. Log out and back in for it to run (GNOME keeps the old module in memory)."
+ext_enable_failed_note = "Could not enable it from here. Open the Extensions app and turn it on, or run: gnome-extensions enable mangrs-focus@fundokukiri"
+desktop_dir_missing = "Could not find ~/.local/share/applications"
+override_write_failed = "Could not write the override file: {e}"
+focus_ext_bad_reply = "The extension returned data in an unexpected form"
+debug_empty_body = "Type in the Try box on the right to make the engine write its first line."
+debug_empty_title = "No log yet"
+debug_paused_body = "Turn the switch back on so the engine keeps writing."
+debug_paused_title = "Paused"
+metric_pair = "Avg / max latency"
+needs_trial_short = "Turn on Experimental to use this"
+reset_button = "Reset…"
 pick_search = "Search functions by name"
 pick_modes = "Mode & table"
 pick_features = "On/off features"
@@ -290,6 +311,7 @@ line_end = "Fix, caret to line end"
 keep_position = "Fix, caret keeps its place"
 
 [rows.suggest_words]
+off = "Off"
 title = "Word suggestions while typing"
 subtitle = "A suggestion strip by the caret"
 
@@ -392,6 +414,10 @@ subtitle = "Default: {n}"
 title = "Enable shorthand"
 subtitle = "Key expands into a phrase at word end"
 
+[rows.macro_timing]
+title = "Shorthand expansion"
+subtitle = "Show then revert, keep, or wait for end"
+
 [rows.capitalize_macro]
 title = "Capitalize shorthand"
 subtitle = "Uppercase key capitalizes the expansion"
@@ -468,12 +494,16 @@ tooltip = "Drag to reorder rules"
 title = "Shorthand &amp; Suggestions"
 
 [rows.rule_menu]
+tune = "Customize"
 tooltip = "Actions for this rule"
 up = "Up"
 down = "Down"
 delete = "Delete"
 
 [app_tuning]
+import.empty = "No app has its own settings to take yet"
+reset.button = "Reset"
+search = "Find a setting…"
 reset_button = "Restore"
 overridden = "Different"
 title = "Customize for {app}"
@@ -516,6 +546,7 @@ title = "Panel menu"
 description = "Customize the IBus menu on the top bar."
 
 [panel]
+reset_button = "Reset"
 add_body = "Pick an item to add to the end of the menu."
 add_button = "Add an item"
 add_tooltip = "Append an item to the end of the menu"
@@ -634,6 +665,7 @@ description = "Click a row, then press a new key combination."
 title = "Interface"
 
 [other]
+restart_confirm_apply = "Restart"
 restart_confirm_heading = "Restart IBus?"
 restart_confirm_body = "Text you were typing in open windows is lost. Use it when IBus is stuck or after reinstalling the engine."
 
@@ -761,6 +793,8 @@ hotkey_macro_editor = "Open the Shorthand page"
 hotkey_settings = "Open Settings"
 
 [tips]
+suggest_language = "Choose the suggestion strip's language: both, Vietnamese or English."
+restart_engine = "Restart IBus; the engine drops out for a moment in every app."
 debug_buffer = "The text in the try box. The value comes from the entry itself, not from the engine."
 debug_log_pause = "Stops adding lines to the log until you switch it back on. The engine keeps running."
 debug_hide = "On: the report replaces typed text with *** and only counts macros. Off: the report keeps typed text and macros."
@@ -795,6 +829,7 @@ em_dash = "Two hyphens in a row become one em dash."
 auto_capitalize = "Capitalizes the first letter after a period, exclamation mark, question mark or Enter."
 double_space = "Two spaces in a row become a period and a space."
 macro_enabled = "Turns the shorthand table on: a key string expands when the word ends."
+macro_timing = "How a shorthand opens: Show, revert on next key shows the replacement at once and hands the raw keys back when you keep typing; Show and keep expands at once and keeps it; Wait for word end waits for a space or punctuation before expanding."
 capitalize_macro = "An uppercase key makes the expansion uppercase too."
 macro_in_off_mode = "Shorthand keeps working while Vietnamese typing is off."
 emoji_enabled = "Typing :smile: gives an emoji. A name that does not match stays as typed."
@@ -858,6 +893,7 @@ arch = "Architecture"
 env = "Environment variables"
 
 [rows.debug_info]
+env = "Environment variables"
 backend = "Insertion"
 version = "Version"
 session = "Session"
@@ -876,6 +912,9 @@ cancel = "Cancel"
 delete = "Delete"
 
 [debug_report]
+adaptive_calm = "+{extra} ms — the machine settled"
+adaptive_roundtrip = "+{extra} ms — virtual keys returned after {ms} ms"
+needs_a_look = "- needs a look"
 config_section = "config.toml in force"
 copied = "Report copied"
 log_section = "Last log lines"
@@ -943,6 +982,7 @@ scope = "Preedit, which underlines the word being typed"
 effect = "Higher: the underline lasts longer; lower: the word commits early and the next keys start a new word."
 
 [checks]
+adaptive_none = "No wait increase is needed on this machine yet."
 group = "Quick check"
 engine_ok = "Engine is running"
 engine_missing = "Engine is not running"
@@ -1018,3 +1058,92 @@ dialog_body = "You are on version {v}. Press Update now to install the new versi
 later = "Later"
 now = "Update now"
 tooltip = "Version {v} is out, click to see it"
+
+[groups.app_tuning.tone]
+title = "Tones, spelling &amp; navigation"
+
+[choices.method]
+telex = "Telex"
+telex2 = "Telex 2"
+telexw = "Telex W"
+telexvni = "Telex + VNI"
+telexvniviqr = "Telex + VNI + VIQR"
+vni = "VNI"
+vnifrench = "VNI (French keyboard)"
+viqr = "VIQR"
+microsoft = "Microsoft layout"
+
+[choices.mode]
+preedit = "Underline"
+surrounding = "Surrounding text"
+flow = "Flow"
+forwardbackspace = "Forward Backspace"
+off = "OFF"
+
+[choices.charset]
+unicode = "Unicode"
+nfd = "Unicode (combining)"
+tcvn3 = "TCVN3"
+vni = "VNI"
+viqr = "VIQR"
+viscii = "VISCII"
+vps = "VPS"
+cp1258 = "Windows 1258"
+bkhcm = "BKHCM"
+vietwarex = "Vietware X"
+vietwarefull = "Vietware Full"
+
+[choices.dodge]
+off = "Off"
+raw = "Rewrite while typing"
+marker = "Type a · first"
+
+[choices.on_off]
+off = "Off"
+nonstart = "Not at word start"
+everywhere = "Everywhere"
+
+[choices.onset]
+off = "Off"
+zp = "z & p only"
+fjw = "f, j & w only"
+all = "z, p, f, j & w"
+
+[choices.macro_timing]
+preview = "Show, revert on next key"
+instant = "Show and keep"
+word_end = "Wait for word end"
+
+[choices.backspace_tone]
+remove_mark = "Remove mark"
+step_back = "Step back"
+per_char = "Per character"
+restore_mark = "Restore mark"
+restore_key = "Restore key"
+
+[choices.retone]
+off = "Off"
+mark = "Word end"
+mark_line_end = "Line end"
+keep_position = "Keep position"
+
+[choices.suggest_language]
+both = "Both"
+vi = "Vietnamese"
+en = "English"
+
+[choices.nav_key]
+forward = "Move at once"
+swallow = "Swallow the first press"
+replay = "Replay the key"
+
+[choices.language]
+vi = "Vietnamese"
+en = "English"
+
+[choices.backend]
+auto = "Automatic"
+uinput = "Uinput"
+xtest = "Xtest"
+wlroots = "Wlroots"
+libei = "Libei"

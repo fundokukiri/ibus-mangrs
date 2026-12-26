@@ -175,7 +175,7 @@ pub(super) fn language_handler_rebuilds_both_ways() {
                 r.model()
                     .and_then(|m| m.item(0))
                     .and_downcast::<gtk4::StringObject>()
-                    .map(|first| first.string() == "Tiếng Việt")
+                    .map(|first| matches!(first.string().as_str(), "Tiếng Việt" | "Vietnamese"))
                     .unwrap_or(false)
             })
             .expect("the language combo")

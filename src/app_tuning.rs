@@ -73,6 +73,8 @@ pub struct Tuning {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub macro_expand_valid_words: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macro_timing: Option<crate::config::MacroTimingConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emoji_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abbreviations: Option<bool>,
@@ -167,6 +169,9 @@ impl Tuning {
         if let Some(v) = self.retone_committed {
             c.retone_committed = v;
         }
+        if let Some(v) = self.macro_timing {
+            c.macro_timing = v;
+        }
         if let Some(v) = self.method {
             c.method = v;
         }
@@ -252,6 +257,7 @@ impl Tuning {
             },
             "suggest_language" => is!(self.suggest_language),
             "retone_committed" => is!(self.retone_committed),
+            "macro_timing" => is!(self.macro_timing),
             "nav_key_while_preedit" => self.nav_key_while_preedit.as_deref() == Some(value),
             "autocomplete_fix" => is!(self.autocomplete_fix),
             "w2u" => is!(self.w2u),
@@ -284,6 +290,7 @@ impl Tuning {
             capitalize_macro: Some(c.capitalize_macro),
             macro_in_off_mode: Some(c.macro_in_off_mode),
             macro_expand_valid_words: Some(c.macro_expand_valid_words),
+            macro_timing: Some(c.macro_timing),
             emoji_enabled: Some(c.emoji_enabled),
             abbreviations: Some(c.abbreviations),
             hide_underline: Some(c.hide_underline),
@@ -361,6 +368,7 @@ impl Tuning {
             "backspace_tone_follow_style" => self.backspace_tone_follow_style.is_some(),
             "suggest_language" => self.suggest_language.is_some(),
             "retone_committed" => self.retone_committed.is_some(),
+            "macro_timing" => self.macro_timing.is_some(),
             "nav_key_while_preedit" => self.nav_key_while_preedit.is_some(),
             "autocomplete_fix" => self.autocomplete_fix.is_some(),
             "w2u" => self.w2u.is_some(),
@@ -381,6 +389,7 @@ impl Tuning {
             }
             "suggest_language" => self.suggest_language = value.and_then(from_value),
             "retone_committed" => self.retone_committed = value.and_then(from_value),
+            "macro_timing" => self.macro_timing = value.and_then(from_value),
             "nav_key_while_preedit" => {
                 self.nav_key_while_preedit = value.map(str::to_string);
             }

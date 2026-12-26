@@ -7,6 +7,10 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+### Thêm
+
+- **Mở gõ tắt:** chọn Hiện ngay, gõ tiếp trả lại; Hiện ngay, giữ nguyên; hoặc Đợi hết từ.
+
 ### Thay đổi
 
 - **Chờ phím ảo quay về:** mặc định 5 ms và tự cộng thêm 5 ms trên thời gian phím ảo trả về đã đo.

@@ -32,13 +32,12 @@ pub(crate) fn formats_line(
 pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
 
-    let settings = adw::PreferencesGroup::builder()
-        .title(t("groups.macros.main.title", "Gợi ý &amp; gõ tắt"))
-        .build();
+    let settings = adw::PreferencesGroup::new();
     settings.add(&ui.macro_enabled);
     settings.add(&ui.capitalize_macro);
     settings.add(&ui.macro_in_off_mode);
     settings.add(&ui.macro_valid_words);
+    settings.add(&ui.macro_timing.row);
     settings.add(&ui.suggest_words);
     settings.add(&ui.formats_row);
     // The preview shows the current moment, so it has to keep time: one tick a

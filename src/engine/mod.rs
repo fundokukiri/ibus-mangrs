@@ -477,14 +477,19 @@ pub struct Engine {
     auto_capitalize: bool,
     double_space_period: bool,
     macro_enabled: bool,
+    macro_timing: crate::config::MacroTimingConfig,
     capitalize_macro: bool,
     macro_in_off_mode: bool,
     macro_expand_valid_words: bool,
     time_format: String,
     date_format: String,
-    macros: Macros,
+    pub(crate) macros: Macros,
     /// The immediate shorthand expansion the next Backspace may take back.
     pub(super) macro_revert: Option<MacroRevert>,
+    /// An expansion shown on its last key in an inline mode, kept as a
+    /// preview: the next ordinary key takes it back to the raw keys and
+    /// continues the word (as Preedit does), while a word end lands it.
+    inline_macro_preview: Option<(String, String)>,
     /// A shorthand revert waiting for the user's Backspace to go up: its
     /// deletes are injected Backspace presses, which the input stack drops
     /// while the same key is still held down.
@@ -926,10 +931,12 @@ impl Engine {
             capitalize_macro: true,
             macro_in_off_mode: false,
             macro_expand_valid_words: false,
+            macro_timing: crate::config::MacroTimingConfig::Preview,
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
             macro_revert: None,
+            inline_macro_preview: None,
             deferred_macro_revert: None,
             deferred_inline_backspace: None,
             macros_mtime: None,
@@ -1124,6 +1131,7 @@ impl Engine {
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
         self.macro_enabled = config.macro_enabled;
+        self.macro_timing = config.macro_timing;
         self.capitalize_macro = config.capitalize_macro;
         self.macro_in_off_mode = config.macro_in_off_mode;
         self.macro_expand_valid_words = config.macro_expand_valid_words;
@@ -2217,6 +2225,7 @@ impl Engine {
         self.capitalize_macro = effective.capitalize_macro;
         self.macro_in_off_mode = effective.macro_in_off_mode;
         self.macro_expand_valid_words = effective.macro_expand_valid_words;
+        self.macro_timing = effective.macro_timing;
         self.preedit_for_xim = effective.preedit_for_xim;
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
@@ -2827,6 +2836,7 @@ impl Engine {
         // release: injected presses sent while the same key is held never
         // reach the application (Google Docs: the delete burst timed out and
         // the commit landed on top of the old word).
+        self.inline_macro_preview = None;
         if let Some(revert) = self.macro_revert.take() {
             if self.revert_waits_for_release(revert.mode) {
                 // The press is consumed here, so there is no own delete to
@@ -3335,6 +3345,7 @@ impl Engine {
         self.raw_word_start = 0;
         self.idle_committed = None;
         self.macro_revert = None;
+        self.inline_macro_preview = None;
         self.deferred_macro_revert = None;
         self.deferred_inline_backspace = None;
         self.held_inject_actions.clear();

@@ -260,6 +260,7 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "capitalize_macro",
         "macro_in_off_mode",
         "macro_expand_valid_words",
+        "macro_timing",
         "emoji_enabled",
         "abbreviations",
         "hide_underline",

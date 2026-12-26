@@ -10,6 +10,10 @@ sections are never edited.
 
 ## [Unreleased]
 
+### Added
+
+- **Shorthand timing:** choose Show and revert, Show and keep, or Wait for word end.
+
 ### Changed
 
 - **Wait for virtual keys to return:** default 5 ms, adding 5 ms over the measured virtual-key round trip.

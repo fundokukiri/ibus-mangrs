@@ -362,8 +362,15 @@ pub(super) fn adaptive_from_log(lines: &[String]) -> Option<String> {
         .nth(1)
         .map(|m| m.split_whitespace().next().unwrap_or(""));
     Some(match (why, roundtrip) {
-        (Some("calm"), _) => format!("+{extra} ms — máy đã êm lại"),
-        (_, Some(ms)) => format!("+{extra} ms — phím ảo về sau {ms} ms"),
+        (Some("calm"), _) => {
+            t("debug_report.adaptive_calm", "+{extra} ms — máy đã êm lại").replace("{extra}", extra)
+        }
+        (_, Some(ms)) => t(
+            "debug_report.adaptive_roundtrip",
+            "+{extra} ms — phím ảo về sau {ms} ms",
+        )
+        .replace("{extra}", extra)
+        .replace("{ms}", ms),
         _ => format!("+{extra} ms"),
     })
 }

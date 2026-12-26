@@ -13,7 +13,7 @@ fn function_label(action: &str) -> String {
     crate::config::CUSTOM_HOTKEY_ACTIONS
         .iter()
         .position(|k| *k == action)
-        .map(|idx| t(CUSTOM_ACTION_KEYS[idx].1, CUSTOM_ACTION_DEFAULTS[idx]))
+        .map(|idx| t(CUSTOM_ACTION_KEYS[idx].1, ""))
         .unwrap_or_else(|| action.to_string())
 }
 
@@ -234,8 +234,7 @@ pub(crate) fn locked_actions(_ui: &Ui) -> Vec<&'static str> {
 pub(crate) fn action_choices(_ui: &Ui) -> Vec<(&'static str, String)> {
     CUSTOM_ACTION_KEYS
         .iter()
-        .zip(CUSTOM_ACTION_DEFAULTS)
-        .map(|((action, content), fallback)| (*action, t(content, fallback)))
+        .map(|(action, content)| (*action, t(content, "")))
         .collect()
 }
 

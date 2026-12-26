@@ -719,13 +719,7 @@ pub(super) fn the_suggestion_language_row_follows_the_strip_switch() {
     .expect("strip on");
     let win = crate::gui::content::build(&app, Some("tune"));
     let labels: Vec<String> = std::iter::once(t("rows.suggest_words.off", "Tắt"))
-        .chain(crate::gui::SUGGEST_LANGUAGE_CHOICES.iter().map(|(vi, en)| {
-            if crate::gui::text::is_english() {
-                en.to_string()
-            } else {
-                vi.to_string()
-            }
-        }))
+        .chain(crate::gui::labels(crate::gui::SUGGEST_LANGUAGE_CHOICES))
         .collect();
     let picker = descendants::<gtk4::DropDown>(win.upcast_ref())
         .into_iter()

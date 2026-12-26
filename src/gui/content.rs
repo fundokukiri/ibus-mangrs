@@ -1028,6 +1028,10 @@ fn build_inner(
         }
         {
             let s = Rc::clone(&save_now);
+            ui.macro_timing.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = Rc::clone(&save_now);
             ui.backspace_tone.connect_selected_notify(move |_| s());
         }
         {

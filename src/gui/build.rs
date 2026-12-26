@@ -185,6 +185,14 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Khóa mở rộng khi từ kết thúc",
         ),
     );
+    let macro_timing = combo_row(
+        &t("rows.macro_timing.title", "Mở gõ tắt"),
+        &t(
+            "rows.macro_timing.subtitle",
+            "Hiện và giữ, hiện rồi trả lại, hay chỉ khi hết từ",
+        ),
+        &labels(MACRO_TIMING_CHOICES),
+    );
     let capitalize_macro = switch_row(
         &t("rows.capitalize_macro.title", "Viết hoa gõ tắt"),
         &t(
@@ -255,11 +263,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
     );
     let mut language_labels = vec![t("rows.suggest_words.off", "Tắt")];
-    language_labels.extend(
-        labels(SUGGEST_LANGUAGE_CHOICES)
-            .into_iter()
-            .map(str::to_string),
-    );
+    language_labels.extend(labels(SUGGEST_LANGUAGE_CHOICES));
     let label_refs: Vec<&str> = language_labels.iter().map(String::as_str).collect();
     let suggest_language =
         gtk4::DropDown::new(Some(StringList::new(&label_refs)), gtk4::Expression::NONE);
@@ -275,9 +279,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.dodge_fix.title", "Sửa lỗi gõ trong ô địa chỉ"),
         &t("rows.dodge_fix.subtitle", "Trước ra oỏ, giờ ra ỏ"),
         &[
-            &t("rows.dodge_fix.off", "Tắt"),
-            &t("rows.dodge_fix.raw", "Xoá thẳng"),
-            &t("rows.dodge_fix.marker", "Chèn ký tự ·"),
+            t("rows.dodge_fix.off", "Tắt"),
+            t("rows.dodge_fix.raw", "Xoá thẳng"),
+            t("rows.dodge_fix.marker", "Chèn ký tự ·"),
         ],
     );
     let preferred_backend = combo_row(
@@ -285,7 +289,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.preferred_backend.subtitle", "Ưu tiên cách chèn phím"),
         // Order pinned by preferred_backend_index: auto, uinput, xtest,
         // wlr-virtual-keyboard, libei.
-        &["Tự động", "Uinput", "Xtest", "Wlroots", "Libei"],
+        &labels(PREFERRED_BACKEND_CHOICES),
     );
     // One row for both formats: two plain dropdowns with a dot between
     // them, and the live example of each on the subtitle. A format the old
@@ -330,11 +334,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         &date_format,
         DATE_FORMATS,
     ));
-    // The item labels are proper names (LANGUAGES), never translated.
+    // Each language shows its own name (Tiếng Việt / Vietnamese in English).
     let language = combo_row(
         &t("rows.language.title", "Ngôn ngữ"),
         &t("rows.language.subtitle", "Ngôn ngữ cửa sổ cài đặt"),
-        LANGUAGES,
+        &labels(LANGUAGES),
     );
     let macros_text = text_view("");
     let emoji_enabled = switch_row(
@@ -361,7 +365,12 @@ pub(super) fn widgets() -> Rc<Ui> {
     let rules_overlay = adw::ToastOverlay::new();
     // The add-rule form's mode picker; its model follows `mode_choices`.
     let rule_add_mode_pick = gtk4::DropDown::new(
-        Some(StringList::new(&mode_labels(&mode_choices))),
+        Some(StringList::new(
+            &mode_labels(&mode_choices)
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+        )),
         gtk4::Expression::NONE,
     );
     rule_add_mode_pick.set_selected(mode_index(&mode_choices, ModeConfig::Preedit));
@@ -605,6 +614,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Bật gõ tắt: khi gõ xong khoá, cụm từ thay thế sẽ thay vào vị trí của khoá."
     );
     tip!(
+        macro_timing,
+        "tips.macro_timing",
+        "Cách khoá gõ tắt mở ra: Hiện rồi trả lại hiện cụm thay thế ngay nhưng gõ tiếp thì trả lại phím thô; Hiện và giữ mở ngay và giữ nguyên; Chỉ khi hết từ đợi dấu cách hay dấu câu mới mở."
+    );
+    tip!(
         capitalize_macro,
         "tips.capitalize_macro",
         "Khoá viết hoa thì nội dung cũng viết hoa theo."
@@ -731,6 +745,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         auto_capitalize,
         double_space,
         macro_enabled,
+        macro_timing,
         capitalize_macro,
         macro_in_off_mode,
         macro_valid_words,

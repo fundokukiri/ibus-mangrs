@@ -44,9 +44,12 @@ pub(super) fn focused_app_name() -> Result<(String, String), String> {
                 "Không liên lạc được với extension MăngRS Focus",
             )
         })?;
-    let (class, title) = reply
-        .get::<(String, String)>()
-        .ok_or("Extension trả dữ liệu không đúng dạng")?;
+    let (class, title) = reply.get::<(String, String)>().ok_or_else(|| {
+        t(
+            "misc.focus_ext_bad_reply",
+            "Extension trả dữ liệu không đúng dạng",
+        )
+    })?;
     if class.is_empty() {
         return Err(t("misc.focus_none", "Không có cửa sổ nào đang focus"));
     }
@@ -323,9 +326,10 @@ impl Combo {
     }
 }
 
-pub(super) fn combo_row(title: &str, subtitle: &str, items: &[&str]) -> Combo {
+pub(super) fn combo_row(title: &str, subtitle: &str, items: &[String]) -> Combo {
     let row = action_row(title, subtitle);
-    let pick = gtk4::DropDown::new(Some(StringList::new(items)), gtk4::Expression::NONE);
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let pick = gtk4::DropDown::new(Some(StringList::new(&refs)), gtk4::Expression::NONE);
     pick.set_valign(gtk4::Align::Center);
     ellipsize_dropdown(&pick);
     row.add_suffix(&pick);
@@ -425,6 +429,10 @@ pub(super) fn action_row(title: &str, subtitle: &str) -> adw::ActionRow {
     row.set_use_markup(false);
     row.set_title(title);
     row.set_subtitle(subtitle);
+    // One line each, ellipsized: a narrowed window must not wrap the title
+    // into a vertical stack behind the row's suffix controls.
+    row.set_title_lines(1);
+    row.set_subtitle_lines(1);
     row.set_activatable(false);
     row
 }

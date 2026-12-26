@@ -62,6 +62,8 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        let mut preset = self.cancel_inline_macro_preview(c);
+        preset.extend(self.flush_preedit_shorthand(c));
         self.prev_screen_valid = self.wrapper.is_valid();
         self.prev_screen = if self.effective_mode() == Mode::Preedit {
             let word = self.wrapper.output();
@@ -89,11 +91,82 @@ impl Engine {
         };
         // A Backspace rewrite still waiting for the key release lands first,
         // so a key pressed straight after applies on the rewritten screen.
-        let mut actions = self.take_deferred_inline_backspace_actions();
+        let mut actions = std::mem::take(&mut preset);
+        actions.extend(self.take_deferred_inline_backspace_actions());
         actions.extend(self.take_deferred_macro_revert_actions());
         actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
         self.last_was_key = true;
+        actions
+    }
+
+    /// A shorthand shown on its last key in an inline mode stays a preview
+    /// until the word ends: a normal key takes it back to the raw keys and
+    /// keeps composing (`vn` `X` gives `vnX`, as in Preedit), while a word
+    /// terminator lands the expanded word.
+    fn cancel_inline_macro_preview(&mut self, c: char) -> Vec<Action> {
+        let Some((shown, raw)) = self.inline_macro_preview.take() else {
+            return Vec::new();
+        };
+        if crate::bamboo_wrapper::is_word_terminator(c) || raw.is_empty() {
+            return Vec::new();
+        }
+        let mode = self.effective_mode();
+        if !matches!(
+            mode,
+            Mode::Surrounding | Mode::Flow | Mode::ForwardBackspace
+        ) {
+            return Vec::new();
+        }
+        let shown_chars = shown.chars().count() as u32;
+        let raw_chars = raw.chars().count();
+        let mut actions = Vec::new();
+        if mode == Mode::Flow {
+            let out = encode(self.charset, &raw);
+            let want = replace_tail(&self.tail, shown_chars as usize, &out);
+            actions.extend(self.per_key_coalesce(want));
+        } else {
+            actions.push(self.delete_action(mode, shown_chars, raw_chars));
+            if !raw.is_empty() {
+                actions.push(Action::Commit(encode(self.charset, &raw)));
+            }
+        }
+        self.wrapper.replay_raw(&raw);
+        self.tail = raw;
+        self.word_mode = Some(mode);
+        self.macro_revert = None;
+        actions
+    }
+
+    /// Instant shorthand timing in Preedit: the preview shown on the last key
+    /// lands as committed text before the next ordinary key starts its own
+    /// word, so the key goes after the replacement instead of rebuilding the
+    /// preedit from the raw keys.
+    fn flush_preedit_shorthand(&mut self, c: char) -> Vec<Action> {
+        if !matches!(self.macro_timing, crate::config::MacroTimingConfig::Instant)
+            || self.effective_mode() != Mode::Preedit
+            || crate::bamboo_wrapper::is_word_terminator(c)
+            || !self.wrapper.has_composition()
+        {
+            return Vec::new();
+        }
+        let raw = self.wrapper.raw().to_string();
+        let word = self.wrapper.output();
+        let valid = self.wrapper.is_valid();
+        let Some(exp) = self.instant_macro(&raw, &word, valid) else {
+            return Vec::new();
+        };
+        let _ = self.wrapper.finish_word();
+        self.release_word_mode();
+        self.tail.clear();
+        self.reopen_word = None;
+        self.reopen_restored = false;
+        let encoded = encode(self.charset, &exp);
+        let mut actions = self.hide_if_visible();
+        actions.push(Action::Commit(encoded.clone()));
+        if let Some(ch) = encoded.chars().last() {
+            self.note_char(ch);
+        }
         actions
     }
 
@@ -1025,6 +1098,9 @@ impl Engine {
         if self.emoji_word || !self.wrapper.has_composition() {
             return None;
         }
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
+            return None;
+        }
         if !self.deletes_allowed() && !forwards_delete(mode) {
             return None;
         }
@@ -1054,6 +1130,9 @@ impl Engine {
         self.release_word_mode();
         self.strip_landing = false;
         self.arm_macro_revert(&encoded, &raw, mode);
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::Preview) {
+            self.inline_macro_preview = Some((encoded.clone(), raw));
+        }
         actions.extend(self.suggest_step());
         Some(actions)
     }
@@ -1062,6 +1141,9 @@ impl Engine {
     /// no terminator.
     fn macro_now_flow(&mut self, mode: Mode) -> Option<Vec<Action>> {
         if self.emoji_word || !self.wrapper.has_composition() {
+            return None;
+        }
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
             return None;
         }
         let raw = self.wrapper.raw().to_string();
@@ -1078,6 +1160,9 @@ impl Engine {
         self.strip_landing = false;
         let shown = encode(self.charset, &exp);
         self.arm_macro_revert(&shown, &raw, mode);
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::Preview) {
+            self.inline_macro_preview = Some((shown.clone(), raw));
+        }
         let mut actions = self.uinput_rewrite(&exp, None, old_word_chars);
         actions.extend(self.suggest_step());
         Some(actions)
@@ -1142,9 +1227,11 @@ impl Engine {
             return keys;
         }
         let valid = self.wrapper.is_valid();
-        if let Some(exp) = self.instant_macro(raw, &word, valid) {
-            self.preedit_shows_keys = false;
-            return exp;
+        if !matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
+            if let Some(exp) = self.instant_macro(raw, &word, valid) {
+                self.preedit_shows_keys = false;
+                return exp;
+            }
         }
         if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
             // The keys a later tone key made redundant stay out: the user's
