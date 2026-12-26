@@ -2616,7 +2616,6 @@ impl Engine {
             && self.wrapper.output() != self.wrapper.raw()
             // An undone mark has its own arm above: that word's raw keys are
             // already the user's own deletion trail.
-            && !self.wrapper.undo_in_word()
             && !self.wrapper.undid_mark()
         {
             let raw_now = self.wrapper.raw().to_string();

@@ -238,6 +238,32 @@ mod backspace_models {
         }
     }
 
+    /// A doubled tone key leaves the preedit on the raw keys; the first
+    /// Backspace restores the mark and the second returns the tone key in
+    /// Flow too (`iss` -> `is` -> `í` -> `i`).
+    #[test]
+    fn returning_the_tone_key_after_an_undone_mark_works_in_flow() {
+        for method in [Method::Telex, Method::TelexW] {
+            for mode in MODES {
+                let mut app =
+                    new_app_method(method, mode, Client::Relay, B::WholeCharRestore, true);
+                app.e.apply_config(&Config {
+                    method: method_config(method),
+                    mode: mode.into(),
+                    backspace_tone: B::WholeCharRestore,
+                    backspace_tone_follow_style: false,
+                    ..Config::default()
+                });
+                for c in "iss\u{8}\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), "i", "{method:?} in {mode:?}");
+            }
+        }
+    }
+
     /// Every choice reads the same in Flow as in Preedit.
     #[test]
     fn every_backspace_choice_agrees_with_preedit() {
