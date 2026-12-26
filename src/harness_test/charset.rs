@@ -333,3 +333,47 @@ mod preedit_legacy_charset_display {
         );
     }
 }
+
+mod legacy_reopened_word_restore {
+    //! A reopened word followed by an impossible letter restores the raw keys
+    //! in every mode under a legacy charset too.
+    use super::*;
+    use crate::config::{CharsetConfig, Config};
+
+    fn screen(mode: Mode, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            charset: CharsetConfig::Tcvn3,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
+            backspace_tone_follow_style: true,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    /// TCVN3 encodes `Ò` as one byte (`ß`), and the reopened word after the
+    /// erased space kept the composed letter in Preedit and Flow when the next
+    /// key made the word impossible: `Of` Space Backspace `C` gave `ßC` against
+    /// the raw `OfC` in Surrounding and Forward Backspace (and in Unicode).
+    #[test]
+    fn a_stray_key_on_a_reopened_word_keeps_the_raw_keys_in_every_mode() {
+        for mode in MODES {
+            for script in ["Of \u{8}C", "Of/\u{8}C", "Of,\u{8}C"] {
+                assert_eq!(screen(mode, script), "OfC", "{script:?} in {mode:?}");
+            }
+        }
+    }
+}

@@ -1233,7 +1233,13 @@ impl Engine {
                 return exp;
             }
         }
-        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
+        let restore =
+            if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
+                Some(self.wrapper.restore_raw())
+            } else {
+                self.restore_raw_word()
+            };
+        if let Some(keys) = restore {
             // The keys a later tone key made redundant stay out: the user's
             // `f`/`s` toggles are one tone, not fifteen letters.
             // The preedit IS the screen in this mode: record that it holds
@@ -1243,7 +1249,7 @@ impl Engine {
             // preedit (`rguerrilla`).
             self.wrapper.note_screen_raw();
             self.preedit_shows_keys = true;
-            return self.wrapper.restore_raw();
+            return keys;
         }
         self.preedit_shows_keys = false;
         word
@@ -2261,7 +2267,12 @@ impl Engine {
         if behind.is_empty() {
             return false;
         }
-        let screen = if self.charset == Charset::Unicode || self.tail_plain {
+        let stored = self.flow_unicode_word.take().filter(|word| {
+            self.charset == Charset::Unicode || encode(self.charset, word) == behind
+        });
+        let screen = if let Some(word) = stored {
+            word
+        } else if self.charset == Charset::Unicode || self.tail_plain {
             behind.clone()
         } else {
             crate::bamboo_wrapper::decode(self.charset, &behind)
@@ -2399,7 +2410,12 @@ impl Engine {
                 .chars()
                 .last()
                 .is_some_and(crate::bamboo_wrapper::is_word_terminator);
-            let screen = if self.charset == Charset::Unicode {
+            let stored = self.flow_unicode_word.take().filter(|word| {
+                self.charset == Charset::Unicode || encode(self.charset, word) == behind
+            });
+            let screen = if let Some(word) = stored {
+                word
+            } else if self.charset == Charset::Unicode {
                 behind
             } else {
                 crate::bamboo_wrapper::decode(self.charset, &behind)
@@ -2720,9 +2736,19 @@ impl Engine {
             // The pop search only deletes whole raw keys — a screen whose
             // tone outlives its key (`tùng` -> `tùn`) never matches. The
             // re-encoder rebuilds a live composition for it instead, so the
-            // next mark key keeps editing here too.
-            let screen_target = target_unicode.as_deref().unwrap_or(&target);
-            matched = self.wrapper.retrack_from_screen(screen_target);
+            // next mark key keeps editing here too. A legacy encoding that
+            // lost the letter's case (TCVN3 `Ò` and `ò` share a byte) uses
+            // the stored Unicode word so the raw keys keep their capitals.
+            let stored = self
+                .flow_unicode_word
+                .take()
+                .filter(|word| encode(self.charset, word) == target);
+            if let Some(word) = stored {
+                matched = self.wrapper.retrack_from_screen(&word);
+            } else {
+                let screen_target = target_unicode.as_deref().unwrap_or(&target);
+                matched = self.wrapper.retrack_from_screen(screen_target);
+            }
         }
         if matched {
             // Tracking survives: the recomposition IS the post-delete
@@ -3056,6 +3082,9 @@ impl Engine {
         // with raw codepoints at its last step (TCVN3 typed `®­îc` and
         // committed `được`).
         let source = text;
+        if terminator.is_some() && !source.is_empty() {
+            self.flow_unicode_word = Some(source.to_string());
+        }
         let text = encode(self.charset, source);
         self.tail_plain = self.charset != Charset::Unicode
             && crate::bamboo_wrapper::decode(self.charset, &text) != source;
@@ -3294,10 +3323,15 @@ impl Engine {
                 &word
             };
             let committed = encode(self.charset, text);
-            actions.push(Action::Commit(committed.clone()));
-            self.landed_plain = self.charset != Charset::Unicode
+            // A legacy encoding that cannot round-trip (TCVN3 `Ò` and `ò`
+            // share a byte) would reopen as the wrong word: keep the Unicode
+            // text and skip the decode for it. Every other encoding keeps the
+            // encoded screen text so the reopened region erases by it.
+            let lossy = self.charset != Charset::Unicode
                 && crate::bamboo_wrapper::decode(self.charset, &committed) != *text;
-            self.landed_after_finish = Some(committed);
+            actions.push(Action::Commit(committed.clone()));
+            self.landed_plain = lossy;
+            self.landed_after_finish = Some(if lossy { text.to_string() } else { committed });
         } else if (self.word_keys_on_screen || self.wrapper.screen_holds_raw_keys())
             && !restore_raw.is_empty()
         {

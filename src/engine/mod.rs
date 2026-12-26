@@ -313,6 +313,10 @@ pub struct Engine {
     /// Screen characters typed after that terminator that are not part of a
     /// live word: a Backspace erases them before the terminator itself.
     reopen_literals: u32,
+    /// The Unicode word Flow last landed with its terminator: a legacy
+    /// encoding can lose a letter's case (`Ò` and `ò` share a TCVN3 byte), so
+    /// reopening the word uses this instead of decoding the screen back.
+    flow_unicode_word: Option<String>,
     /// Screen word landed by the last `on_finish_inner` call, read by the
     /// terminator key path to arm `reopen_word`.
     landed_after_finish: Option<String>,
@@ -908,6 +912,7 @@ impl Engine {
             reopen_raw_screen: false,
             reopen_erasing: false,
             reopen_literals: 0,
+            flow_unicode_word: None,
             landed_after_finish: None,
             landed_plain: false,
             landed_raw_screen: false,
@@ -3328,6 +3333,7 @@ impl Engine {
         };
         self.tail.clear();
         self.reopen_word = None;
+        self.flow_unicode_word = None;
         self.landed_after_finish = None;
         self.landed_region.clear();
         self.landed_region_ends_word = false;

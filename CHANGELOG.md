@@ -31,6 +31,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Ẩn gạch chân:** tắt mục này thì preedit có gạch chân trở lại trong ứng dụng GTK.
 - **Tùy chỉnh riêng theo ứng dụng:** bấm phím tắt lần nữa sau khi đóng bảng không còn mở nhầm cửa sổ cài đặt chính, và bảng mở lại được ngay.
 - **Gõ lạc một ký tự sau khi mở lại từ:** Backspace trả lại từ đã mở ở cả bốn chế độ.
+- **Từ viết hoa mở lại ở bảng mã cũ:** Backspace rồi gõ tiếp trả lại phím thô đúng chữ hoa ở Gạch chân và Flow.
 - **Xoá dòng mới sau khi mở lại từ:** gõ dấu tiếp theo không còn ghép nhầm vào từ cũ.
 
 ## [v1.5.1] - 24/12/2026
