@@ -161,6 +161,11 @@ impl Engine {
                 && self.preedit_reentry_delete_ok(need, reopened)
             {
                 debug_log::log("buf commit=reentry");
+                // The committed word is still the screen before the key: a
+                // Backspace after it must return to that word, not delete a
+                // character of the raw keys (`aa ` Backspace `g` Backspace).
+                self.prev_screen = committed;
+                self.prev_screen_valid = true;
                 self.wrapper.replay_raw(&raw);
                 reentry_delete = Some(Action::DeleteBefore(need));
             }

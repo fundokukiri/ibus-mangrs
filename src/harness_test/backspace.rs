@@ -580,6 +580,43 @@ mod reopen_word_after_backspace {
         app.screen()
     }
 
+    /// A stray key typed on a reopened word restores the raw keys, and the
+    /// Backspace that follows takes the stray key back to the word it came
+    /// from, as it does on a live word. Preedit re-entered the reopened word
+    /// from an empty previous screen, so it deleted one of the raw keys
+    /// instead (`aa ` Backspace `g` Backspace gave `aa` against `â`).
+    #[test]
+    fn a_stray_key_on_a_reopened_word_is_taken_back() {
+        for mode in ALL_MODES {
+            for (keys, ime) in [
+                ("aa \u{8}g\u{8}", "â"),
+                ("aa1\u{8}g\u{8}", "â"),
+                ("aa2\u{8}g\u{8}", "â"),
+                ("aa \u{8}g\u{8}\u{8}", ""),
+                ("ddaay1\u{8}g\u{8}", "đây"),
+            ] {
+                let want = if mode == Mode::Off {
+                    raw_after_backspaces(keys)
+                } else {
+                    ime.to_string()
+                };
+                let mut app = new_app_method(
+                    Method::Telex,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeCharRestore,
+                    false,
+                );
+                for c in keys.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{keys:?} in {mode:?}");
+            }
+        }
+    }
+
     #[test]
     fn deleting_a_terminator_reopens_the_word_in_every_mode() {
         for mode in ALL_MODES {
