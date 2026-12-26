@@ -2773,7 +2773,10 @@ impl Engine {
         let Some(last) = chars.next_back() else {
             return false;
         };
-        if !crate::bamboo_wrapper::is_word_terminator(last) {
+        // An editing key (Enter, Tab) closes the word; erasing its newline
+        // must not bring the word back live (`aa ` Backspace Enter Backspace
+        // `s` typed `ấ` in Preedit and Flow against `âs` inline).
+        if !crate::bamboo_wrapper::is_word_terminator(last) || matches!(last, '\n' | '\r' | '\t') {
             return false;
         }
         let before: String = chars.collect();

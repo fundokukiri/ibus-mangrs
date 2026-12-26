@@ -29,6 +29,7 @@ sections are never edited.
 - **An English word then Backspace:** an English word the suggestion dictionary knows is no longer put back as a marked word; Backspace deletes one character as usual.
 - **Hide underline:** turning it off brings the preedit underline back in GTK apps.
 - **A stray key on a reopened word:** Backspace returns the word in all four modes.
+- **Deleting a newline after reopening a word:** the next mark key no longer composes into the old word.
 - **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
 
 ## [v1.5.1] - 24/12/2026

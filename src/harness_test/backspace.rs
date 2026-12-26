@@ -617,6 +617,42 @@ mod reopen_word_after_backspace {
         }
     }
 
+    /// An editing key ends the reopened word: with the reopened word still on
+    /// screen, Enter or Tab closes it, and the tone key typed after deleting
+    /// the newline must not replay the committed word into a new composition.
+    /// Preedit and Flow kept the reopened word alive across Enter and Tab, so
+    /// `aa ` Backspace Enter Backspace `s` gave `ấ` against `âs`.
+    #[test]
+    fn an_editing_key_ends_the_reopened_word() {
+        for mode in ALL_MODES {
+            for (keys, ime) in [
+                ("aa \u{8}\n\u{8}s", "âs"),
+                ("aa \u{8}\t\u{8}s", "âs"),
+                ("aa \u{8}\n\u{8}g", "âg"),
+                ("aa1\u{8}\n\u{8}s", "âs"),
+            ] {
+                let want = if mode == Mode::Off {
+                    raw_after_backspaces(keys)
+                } else {
+                    ime.to_string()
+                };
+                let mut app = new_app_method(
+                    Method::Telex,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeCharRestore,
+                    false,
+                );
+                for c in keys.chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), want, "{keys:?} in {mode:?}");
+            }
+        }
+    }
+
     #[test]
     fn deleting_a_terminator_reopens_the_word_in_every_mode() {
         for mode in ALL_MODES {
