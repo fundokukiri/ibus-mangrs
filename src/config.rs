@@ -754,6 +754,9 @@ pub enum MacroTimingConfig {
     Instant,
     /// Only expand at the word end: the keys stay raw while typing.
     WordEnd,
+    /// Like `Preview`, and Backspace back to the shorthand's raw keys
+    /// reopens the preview in every mode.
+    PreviewAfterBackspace,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

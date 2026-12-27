@@ -12,6 +12,7 @@ sections are never edited.
 
 ### Added
 
+- **Shorthand display:** add the Preview again on backspace option to reopen the preview when Backspace returns the word to the exact key.
 - **Shorthand timing:** choose Show and revert, Show and keep, or Wait for word end.
 
 ### Changed
@@ -24,6 +25,7 @@ sections are never edited.
 
 ### Fixed
 
+- **Shorthand after Backspace:** a macro no longer expands on the word-end key right after Backspace edits the word; typing another key clears the block.
 - **Commit on pause:** the saved value is no longer wiped to 0 while Experimental features is off.
 - **Focus bounce:** keeps a word being typed across a quick loss and return of window focus.
 - **Old Delete tones with Backspace config:** Per character now always deletes one character even when the old release-key flag is still saved.

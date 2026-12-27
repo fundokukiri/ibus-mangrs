@@ -103,7 +103,7 @@ pub(crate) const GROUPS: &[Group] = &[
             Row::Pick {
                 key: "macro_timing",
                 text: "macro_timing",
-                title: "Mở gõ tắt",
+                title: "Hiện gõ tắt",
                 pairs: crate::gui::MACRO_TIMING_CHOICES,
                 values: crate::gui::MACRO_TIMING_VALUES,
             },

@@ -9,6 +9,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thêm
 
+- **Hiện gõ tắt:** thêm lựa chọn Hiện lại sau xoá để bung lại bản xem trước khi Backspace đưa từ về đúng khoá.
 - **Mở gõ tắt:** chọn Hiện ngay, gõ tiếp trả lại; Hiện ngay, giữ nguyên; hoặc Đợi hết từ.
 
 ### Thay đổi
@@ -21,6 +22,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Sửa lỗi
 
+- **Gõ tắt sau Backspace:** macro không còn tự mở khi gặp dấu kết từ ngay sau khi Backspace sửa từ; gõ tiếp phím mới thì mở bình thường.
 - **Tự chốt từ khi ngừng gõ:** giá trị đã đặt không còn bị xoá về 0 khi Tính năng thử nghiệm đang tắt.
 - **Hoãn đặt lại khi mất lựa chọn:** giữ từ đang gõ khi cửa sổ mất rồi nhận lại lựa chọn trong thời gian chờ.
 - **Cấu hình cũ của Xoá dấu bằng Backspace:** lựa chọn Từng ký tự luôn xoá đúng một ký tự dù config cũ còn cờ nhả phím.

@@ -46,6 +46,158 @@ fn a_shorthand_preview_is_taken_back_by_the_next_key() {
     }
 }
 
+/// A Backspace inside a shorthand word blocks the word-end expansion of
+/// the raw keys left behind (`vna` Backspace + Space stays `vn `), except
+/// under PreviewAfterBackspace which previews the expansion again.
+#[test]
+fn backspace_blocks_the_word_end_expansion_until_the_word_ends() {
+    let terms = ["vna\u{8} ", "vna\u{8}\n", "vna\u{8}-", "vna\u{8}\t"];
+    for mode in MODES {
+        for timing in [MacroTimingConfig::Preview, MacroTimingConfig::WordEnd] {
+            for script in terms {
+                let want = match script.chars().last() {
+                    Some(' ') => "vn ",
+                    Some('\n') => "vn\n",
+                    Some('-') => "vn-",
+                    Some('\t') => "vn\t",
+                    _ => unreachable!(),
+                };
+                assert_eq!(
+                    screen_with(mode, timing, script),
+                    want,
+                    "{timing:?} {script:?} in {mode:?}"
+                );
+            }
+            assert_eq!(
+                screen_with(mode, timing, "vn\u{8}n "),
+                "Việt Nam ",
+                "{timing:?} in {mode:?}"
+            );
+        }
+        assert_eq!(
+            screen_with(mode, MacroTimingConfig::PreviewAfterBackspace, "vna\u{8} "),
+            "Việt Nam ",
+            "{mode:?}"
+        );
+    }
+}
+
+/// The optional PreviewAfterBackspace timing reopens the preview after
+/// Backspace returns to the shorthand's raw keys in every mode.
+#[test]
+fn preview_after_backspace_reopens_in_every_mode() {
+    for mode in MODES {
+        assert_eq!(
+            screen_with(mode, MacroTimingConfig::PreviewAfterBackspace, "vna\u{8}"),
+            "Việt Nam",
+            "{mode:?}"
+        );
+        assert_eq!(
+            screen_with(
+                mode,
+                MacroTimingConfig::PreviewAfterBackspace,
+                "vna\u{8}\u{8}"
+            ),
+            "v",
+            "{mode:?}"
+        );
+        assert_eq!(
+            screen_with(mode, MacroTimingConfig::PreviewAfterBackspace, "vnX"),
+            "vnX",
+            "{mode:?}"
+        );
+    }
+}
+
+/// PreviewAfterBackspace on vna Backspace emits one combined delete, not two
+/// adjacent DeleteBefore actions that clients collapse to one.
+#[test]
+fn the_backspace_preview_rewrite_has_one_delete() {
+    for mode in [Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::PreviewAfterBackspace,
+            ..Config::default()
+        });
+        for c in "vna".chars() {
+            app.key(script_key(c));
+        }
+        let actions = app.e.backspace().unwrap_or_default();
+        let deletes: Vec<u32> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::DeleteBefore(n) => Some(*n),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(deletes, vec![3], "{mode:?}: {actions:?}");
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::Commit(t) if t == "Việt Nam")),
+            "{mode:?}: {actions:?}"
+        );
+    }
+}
+
+/// Backspace back to the shorthand's raw keys stays raw in Preedit too,
+/// matching the inline modes (`vna` Backspace gives `vn`).
+#[test]
+fn backspace_to_the_raw_keys_does_not_reopen_the_preview() {
+    for mode in MODES {
+        assert_eq!(screen(mode, "vna\u{8}"), "vn", "{mode:?}");
+    }
+}
+
+/// Cancelling the preview and typing the next letter is one commit after
+/// the erase, not two: a client keeping only the last commit must still
+/// show `vna`.
+#[test]
+fn a_preview_cancel_and_its_next_letter_are_one_commit() {
+    for mode in [Mode::Surrounding, Mode::ForwardBackspace] {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::Preview,
+            ..Config::default()
+        });
+        app.key(script_key('v'));
+        app.key(script_key('n'));
+        let actions = app.e.process_char('a');
+        let commits: Vec<&str> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::Commit(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(commits, vec!["vna"], "{mode:?}: {actions:?}");
+    }
+}
+
 /// Backspace takes the preview back to the shorter raw keys in every mode,
 /// including Flow, which waits for the key release before reverting.
 #[test]

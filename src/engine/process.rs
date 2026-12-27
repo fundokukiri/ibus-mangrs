@@ -22,6 +22,21 @@ pub(super) enum CandidateEnd {
 /// (`tô` repaired, then deleted, came back as `ôoo` for `too`). The folded
 /// delete counts once: presses grow only past the repaired suffix, and the
 /// edit's insert rides the repair commit.
+/// Consecutive commits or protocol deletes in one key's action list become
+/// one message: clients keep only the last of two adjacent commits and only
+/// one of two adjacent surrounding deletes.
+pub(super) fn merge_adjacent_actions(actions: &mut Vec<Action>) {
+    let mut merged: Vec<Action> = Vec::with_capacity(actions.len());
+    for action in actions.drain(..) {
+        match (merged.last_mut(), action) {
+            (Some(Action::Commit(prev)), Action::Commit(next)) => prev.push_str(&next),
+            (Some(Action::DeleteBefore(prev)), Action::DeleteBefore(next)) => *prev += next,
+            (_, action) => merged.push(action),
+        }
+    }
+    *actions = merged;
+}
+
 fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
     let mut i = 0;
     while i + 2 < actions.len() {
@@ -62,6 +77,9 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        if !crate::bamboo_wrapper::is_word_terminator(c) {
+            self.macro_blocked = false;
+        }
         let mut preset = self.cancel_inline_macro_preview(c);
         preset.extend(self.flush_preedit_shorthand(c));
         self.prev_screen_valid = self.wrapper.is_valid();
@@ -96,6 +114,7 @@ impl Engine {
         actions.extend(self.take_deferred_macro_revert_actions());
         actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
+        merge_adjacent_actions(&mut actions);
         self.last_was_key = true;
         actions
     }
@@ -136,6 +155,26 @@ impl Engine {
         self.word_mode = Some(mode);
         self.macro_revert = None;
         actions
+    }
+
+    /// The optional preview that reopens when Backspace returns a word to
+    /// a shorthand's raw keys.
+    pub(super) fn preview_macro_after_backspace(&mut self, mode: Mode) -> Vec<Action> {
+        if !self.macro_enabled
+            || !matches!(
+                self.macro_timing,
+                crate::config::MacroTimingConfig::PreviewAfterBackspace
+            )
+        {
+            return Vec::new();
+        }
+        if mode == Mode::Flow {
+            self.macro_now_flow(mode).unwrap_or_default()
+        } else if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
+            self.macro_now_inline(mode).unwrap_or_default()
+        } else {
+            Vec::new()
+        }
     }
 
     /// Instant shorthand timing in Preedit: the preview shown on the last key
@@ -849,6 +888,7 @@ impl Engine {
                 // A shortcode candidate word never word-macro-expands.
                 if !candidate
                     && self.macro_enabled
+                    && !self.macro_blocked_at_word_end()
                     && self.macro_in_off_mode
                     && !raw.is_empty()
                     && self.deletes_allowed()
@@ -888,6 +928,14 @@ impl Engine {
                 vec![Action::Forward]
             }
         }
+    }
+
+    fn macro_blocked_at_word_end(&self) -> bool {
+        self.macro_blocked
+            && !matches!(
+                self.macro_timing,
+                crate::config::MacroTimingConfig::PreviewAfterBackspace
+            )
     }
 
     fn expand_macro(&self, raw: &str, word: &str, valid: bool) -> Option<String> {
@@ -1130,7 +1178,11 @@ impl Engine {
         self.release_word_mode();
         self.strip_landing = false;
         self.arm_macro_revert(&encoded, &raw, mode);
-        if matches!(self.macro_timing, crate::config::MacroTimingConfig::Preview) {
+        if matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::Preview
+                | crate::config::MacroTimingConfig::PreviewAfterBackspace
+        ) {
             self.inline_macro_preview = Some((encoded.clone(), raw));
         }
         actions.extend(self.suggest_step());
@@ -1160,7 +1212,11 @@ impl Engine {
         self.strip_landing = false;
         let shown = encode(self.charset, &exp);
         self.arm_macro_revert(&shown, &raw, mode);
-        if matches!(self.macro_timing, crate::config::MacroTimingConfig::Preview) {
+        if matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::Preview
+                | crate::config::MacroTimingConfig::PreviewAfterBackspace
+        ) {
             self.inline_macro_preview = Some((shown.clone(), raw));
         }
         let mut actions = self.uinput_rewrite(&exp, None, old_word_chars);
@@ -1209,6 +1265,17 @@ impl Engine {
     /// expansion and the auto-restore to the raw keys, exactly like
     /// ibus-bamboo shows the processed string in its preedit.
     pub(super) fn preedit_text(&mut self) -> String {
+        self.preedit_text_with_macro(true)
+    }
+
+    /// A Backspace that leaves a shorthand's raw keys (`vna` -> `vn`) shows
+    /// those keys rather than re-opening the macro preview: the inline modes
+    /// do the same.
+    pub(super) fn preedit_text_after_backspace(&mut self) -> String {
+        self.preedit_text_with_macro(false)
+    }
+
+    fn preedit_text_with_macro(&mut self, allow_macro: bool) -> String {
         let word = self.wrapper.output();
         let raw = self.wrapper.raw();
         if raw.is_empty() {
@@ -1227,7 +1294,13 @@ impl Engine {
             return keys;
         }
         let valid = self.wrapper.is_valid();
-        if !matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
+        let preview_after_backspace = matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::PreviewAfterBackspace
+        );
+        if (allow_macro || preview_after_backspace)
+            && !matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd)
+        {
             if let Some(exp) = self.instant_macro(raw, &word, valid) {
                 self.preedit_shows_keys = false;
                 return exp;
@@ -2920,7 +2993,7 @@ impl Engine {
         // Macros win, as in every mode: the expansion replaces the raw keys.
         // A shortcode candidate word never word-macro-expands — the ':name:'
         // key is the emoji path's own lookup.
-        if !raw.is_empty() && !candidate {
+        if !raw.is_empty() && !candidate && !self.macro_blocked_at_word_end() {
             if let Some(exp) = self.expand_macro(&raw, &word, valid) {
                 return self.uinput_rewrite(&exp, c, old_word_chars);
             }
@@ -3209,7 +3282,7 @@ impl Engine {
         // Macros win over auto-restore. Inline expansion rewrites committed
         // text; without a delete transport the commit would duplicate the
         // raw keys the application already holds.
-        if !raw.is_empty() && !skip_macro {
+        if !raw.is_empty() && !skip_macro && !self.macro_blocked_at_word_end() {
             let expansion = if inline && !self.deletes_allowed() && !forwards_delete(mode) {
                 None
             } else {

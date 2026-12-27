@@ -295,9 +295,11 @@ pub(crate) const MACRO_TIMING_CHOICES: &[&str] = &[
     "choices.macro_timing.preview",
     "choices.macro_timing.instant",
     "choices.macro_timing.word_end",
+    "choices.macro_timing.preview_after_backspace",
 ];
 /// The config spellings behind each entry of `MACRO_TIMING_CHOICES`.
-pub(crate) const MACRO_TIMING_VALUES: &[&str] = &["preview", "instant", "word_end"];
+pub(crate) const MACRO_TIMING_VALUES: &[&str] =
+    &["preview", "instant", "word_end", "preview_after_backspace"];
 
 /// The stored timing maps back to its combo entry.
 pub(crate) fn macro_timing_choice(timing: crate::config::MacroTimingConfig) -> u32 {
@@ -305,6 +307,7 @@ pub(crate) fn macro_timing_choice(timing: crate::config::MacroTimingConfig) -> u
         crate::config::MacroTimingConfig::Preview => "preview",
         crate::config::MacroTimingConfig::Instant => "instant",
         crate::config::MacroTimingConfig::WordEnd => "word_end",
+        crate::config::MacroTimingConfig::PreviewAfterBackspace => "preview_after_backspace",
     };
     MACRO_TIMING_VALUES
         .iter()
@@ -317,6 +320,7 @@ pub(crate) fn macro_timing_at(index: u32) -> crate::config::MacroTimingConfig {
     match MACRO_TIMING_VALUES.get(index as usize) {
         Some(&"instant") => crate::config::MacroTimingConfig::Instant,
         Some(&"word_end") => crate::config::MacroTimingConfig::WordEnd,
+        Some(&"preview_after_backspace") => crate::config::MacroTimingConfig::PreviewAfterBackspace,
         _ => crate::config::MacroTimingConfig::Preview,
     }
 }

@@ -481,6 +481,9 @@ pub struct Engine {
     auto_capitalize: bool,
     double_space_period: bool,
     macro_enabled: bool,
+    /// A Backspace edited the current word: the word-end macro expansion is
+    /// skipped until this word ends (unless the timing previews after it).
+    macro_blocked: bool,
     macro_timing: crate::config::MacroTimingConfig,
     capitalize_macro: bool,
     macro_in_off_mode: bool,
@@ -933,6 +936,7 @@ impl Engine {
             auto_capitalize: false,
             double_space_period: false,
             macro_enabled: true,
+            macro_blocked: false,
             capitalize_macro: true,
             macro_in_off_mode: false,
             macro_expand_valid_words: false,
@@ -2861,6 +2865,7 @@ impl Engine {
         if mode == Mode::Off {
             return None;
         }
+        self.macro_blocked = true;
         // The tone-skip belongs to committed-text transports: the uinput
         // modes show the raw keys, and a skipped tone would desync the
         // screen from the wrapper. They keep the unikey undo.
@@ -2926,6 +2931,8 @@ impl Engine {
             // down (list for the shorter word, hide once it is gone) — the
             // same contract as the other modes' Backspace arms.
             actions.extend(self.suggest_step_after_erase());
+            actions.extend(self.preview_macro_after_backspace(mode));
+            process::merge_adjacent_actions(&mut actions);
             return Some(actions);
         }
         let edit = self.wrapper.backspace();
@@ -3127,7 +3134,7 @@ impl Engine {
         self.note_retone_after_backspace();
         match mode {
             Mode::Preedit => {
-                let logical = self.preedit_text();
+                let logical = self.preedit_text_after_backspace();
                 let last = logical.chars().last().or_else(|| self.tail.chars().last());
                 self.note_after_erase(last);
                 let mut actions = if logical.is_empty() {
@@ -3186,7 +3193,7 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     return Some(actions);
                 }
-                let actions = if self.charset == Charset::Unicode {
+                let mut actions = if self.charset == Charset::Unicode {
                     self.inline_backspace_rewrite(mode, &edit)
                 } else {
                     let mut actions = self.rewrite(mode);
@@ -3197,6 +3204,8 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     actions
                 };
+                actions.extend(self.preview_macro_after_backspace(mode));
+                process::merge_adjacent_actions(&mut actions);
                 Some(actions)
             }
         }
@@ -3351,6 +3360,7 @@ impl Engine {
         self.undo_key_at = None;
         self.repair_delete = None;
         self.release_word_mode();
+        self.macro_blocked = false;
         self.url_word = false;
         self.url_span = false;
         self.scheme_pending = false;

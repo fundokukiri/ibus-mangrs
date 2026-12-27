@@ -417,8 +417,8 @@ title = "Bật gõ tắt"
 subtitle = "Khoá mở rộng khi từ kết thúc"
 
 [rows.macro_timing]
-title = "Mở gõ tắt"
-subtitle = "Hiện rồi trả lại, giữ nguyên, đợi hết từ"
+title = "Hiện gõ tắt"
+subtitle = "Cách cụm thay thế xuất hiện khi gõ"
 
 [rows.capitalize_macro]
 title = "Viết hoa gõ tắt"
@@ -832,7 +832,7 @@ em_dash = "Hai gạch ngang liền nhau thành một gạch dài."
 auto_capitalize = "Bộ gõ tự viết hoa chữ đầu câu sau dấu chấm, dấu chấm than, dấu hỏi hoặc Enter."
 double_space = "Hai dấu cách liền nhau thành dấu chấm kèm một dấu cách."
 macro_enabled = "Bật gõ tắt: khi gõ xong khoá, cụm từ thay thế sẽ thay vào vị trí của khoá."
-macro_timing = "Cách khoá gõ tắt mở ra: Hiện ngay, gõ tiếp trả lại hiện cụm thay thế ngay nhưng gõ tiếp thì trả lại phím thô; Hiện ngay, giữ nguyên mở ngay và giữ nguyên; Đợi hết từ chờ dấu cách hay dấu câu mới mở."
+macro_timing = "Cách hiện gõ tắt: Hiện tạm trả lại hiện cụm thay thế rồi trả lại phím thô khi gõ tiếp; Hiện luôn giữ giữ cụm thay thế; Chờ hết từ chờ dấu cách hay dấu câu; Hiện lại sau xoá mở lại xem trước khi Backspace về đúng khoá."
 capitalize_macro = "Khoá viết hoa thì cụm từ thay thế cũng viết hoa theo."
 macro_in_off_mode = "Gõ tắt vẫn hoạt động khi tiếng Việt đang tắt."
 emoji_enabled = "Gõ :cuoi: ra emoji. Tên không khớp thì giữ nguyên chữ đã gõ."
@@ -1113,9 +1113,10 @@ fjw = "Chỉ f, j & w"
 all = "Cả z, p, f, j & w"
 
 [choices.macro_timing]
-preview = "Hiện ngay, gõ tiếp trả lại"
-instant = "Hiện ngay, giữ nguyên"
-word_end = "Đợi hết từ"
+preview = "Hiện tạm trả lại"
+preview_after_backspace = "Hiện lại sau xoá"
+instant = "Hiện luôn giữ"
+word_end = "Chờ hết từ"
 
 [choices.backspace_tone]
 remove_mark = "Gỡ dấu"

@@ -415,8 +415,8 @@ title = "Enable shorthand"
 subtitle = "Key expands into a phrase at word end"
 
 [rows.macro_timing]
-title = "Shorthand expansion"
-subtitle = "Show then revert, keep, or wait for end"
+title = "Shorthand display"
+subtitle = "How the replacement appears while typing"
 
 [rows.capitalize_macro]
 title = "Capitalize shorthand"
@@ -829,7 +829,7 @@ em_dash = "Two hyphens in a row become one em dash."
 auto_capitalize = "Capitalizes the first letter after a period, exclamation mark, question mark or Enter."
 double_space = "Two spaces in a row become a period and a space."
 macro_enabled = "Turns the shorthand table on: a key string expands when the word ends."
-macro_timing = "How a shorthand opens: Show, revert on next key shows the replacement at once and hands the raw keys back when you keep typing; Show and keep expands at once and keeps it; Wait for word end waits for a space or punctuation before expanding."
+macro_timing = "How a shorthand shows: Preview then revert shows the replacement at once and hands the raw keys back when you keep typing; Show and keep keeps it; Wait for word end waits for a space or punctuation; Preview again on backspace reopens the preview when Backspace returns to the exact keys."
 capitalize_macro = "An uppercase key makes the expansion uppercase too."
 macro_in_off_mode = "Shorthand keeps working while Vietnamese typing is off."
 emoji_enabled = "Typing :smile: gives an emoji. A name that does not match stays as typed."
@@ -1110,7 +1110,8 @@ fjw = "f, j & w only"
 all = "z, p, f, j & w"
 
 [choices.macro_timing]
-preview = "Show, revert on next key"
+preview = "Preview then revert"
+preview_after_backspace = "Preview again on backspace"
 instant = "Show and keep"
 word_end = "Wait for word end"
 

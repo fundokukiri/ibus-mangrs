@@ -186,7 +186,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         ),
     );
     let macro_timing = combo_row(
-        &t("rows.macro_timing.title", "Mở gõ tắt"),
+        &t("rows.macro_timing.title", "Hiện gõ tắt"),
         &t(
             "rows.macro_timing.subtitle",
             "Hiện và giữ, hiện rồi trả lại, hay chỉ khi hết từ",
