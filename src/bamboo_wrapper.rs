@@ -930,24 +930,7 @@ impl BambooWrapper {
         // is exempt from the digit terminator too.
         // A VIQR mark only acts after a vowel: on `vn.` the dot is the
         // sentence's full stop, not a nặng mark with no vowel to land on.
-        let mark_has_vowel = self.raw.chars().any(is_vowel_letter);
-        let viqr_mark_key = match self.method {
-            Method::Viqr => {
-                (mark_has_vowel
-                    && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '('))
-                    || c == '0'
-            }
-            // The combined preset drops `+` (literal there, probed) and marks
-            // `.` (nặng) — which pure Telex keeps as a sentence separator.
-            Method::TelexVniViqr => {
-                mark_has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '(')
-            }
-            // The French-layout VNI preset marks on the AZERTY digit row
-            // characters it actually implements: huyền hỏi ngã nặng. A mark
-            // with no vowel to land on is punctuation and ends the word.
-            Method::VniFrench => mark_has_vowel && matches!(c, '"' | '\'' | '(' | '-'),
-            _ => false,
-        };
+        let viqr_mark_key = method_mark_key(self.method, c, self.raw.chars().any(is_vowel_letter));
         // The Microsoft layout types ư/ơ only through the bracket keys, so
         // they must reach bamboo-core for this method regardless of the
         // bracket option.
@@ -2344,7 +2327,7 @@ fn tone_cluster(word: &str) -> Option<String> {
 
 /// Whether the character is a Vietnamese vowel letter — the arming mark of
 /// `strip_tone_keys`: a tone key only acts after a vowel.
-fn is_vowel_letter(c: char) -> bool {
+pub(crate) fn is_vowel_letter(c: char) -> bool {
     matches!(
         c.to_lowercase().next(),
         Some('a' | 'ă' | 'â' | 'e' | 'ê' | 'i' | 'o' | 'ô' | 'ơ' | 'u' | 'ư' | 'y')
@@ -2470,6 +2453,26 @@ fn has_vietnamese_mark(text: &str) -> bool {
 
 fn is_tone_letter(method: Method, c: char) -> bool {
     c.is_ascii_alphabetic() && tone_keys(method).contains(&c.to_ascii_lowercase())
+}
+
+/// A punctuation key that acts as a mark for a method: it only takes that
+/// role after a vowel, so a bare `vn.` or `vn-` still ends the word.
+pub(crate) fn method_mark_key(method: Method, c: char, has_vowel: bool) -> bool {
+    match method {
+        Method::Viqr => {
+            (has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '('))
+                || c == '0'
+        }
+        // The combined preset drops `+` (literal there, probed) and marks
+        // `.` (nặng) — which pure Telex keeps as a sentence separator.
+        Method::TelexVniViqr => {
+            has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '(')
+        }
+        // The French-layout VNI preset marks on the AZERTY digit row
+        // characters it actually implements: huyền hỏi ngã nặng.
+        Method::VniFrench => has_vowel && matches!(c, '"' | '\'' | '(' | '-'),
+        _ => false,
+    }
 }
 
 /// A digit-row key that types a letter in the Microsoft layout rather than

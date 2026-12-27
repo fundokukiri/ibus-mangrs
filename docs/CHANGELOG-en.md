@@ -29,6 +29,7 @@ sections are never edited.
 - **VIQR with a full stop:** a shorthand like `vn` followed by `.` expands in Underline like the other modes.
 - **Microsoft layout letter keys:** a key like `!` after a shorthand no longer differs between Underline and the other modes.
 - **VNI French with a hyphen:** a shorthand like `vn` followed by `-` expands in Underline like the other modes.
+- **TelexVniViqr with Remove mark:** Backspace in a word with mark keys like `u?(` removes the mark in Flow like the other modes.
 - **Commit on pause:** the saved value is no longer wiped to 0 while Experimental features is off.
 - **Focus bounce:** keeps a word being typed across a quick loss and return of window focus.
 - **Old Delete tones with Backspace config:** Per character now always deletes one character even when the old release-key flag is still saved.

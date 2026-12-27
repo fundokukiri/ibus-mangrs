@@ -26,6 +26,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **VIQR với dấu chấm:** từ gõ tắt như `vn` theo sau dấu `.` mở đúng ở Gạch chân như các chế độ khác.
 - **MsLayout với phím tạo chữ:** phím như `!` sau từ gõ tắt không còn cho kết quả khác nhau giữa Gạch chân và các chế độ kia.
 - **VNI French với dấu gạch nối:** từ gõ tắt như `vn` theo sau dấu `-` mở đúng ở Gạch chân như các chế độ khác.
+- **TelexVniViqr khi Gỡ dấu:** Backspace trong từ có phím dấu như `u?(` gỡ dấu đúng ở Flow như các chế độ khác.
 - **Tự chốt từ khi ngừng gõ:** giá trị đã đặt không còn bị xoá về 0 khi Tính năng thử nghiệm đang tắt.
 - **Hoãn đặt lại khi mất lựa chọn:** giữ từ đang gõ khi cửa sổ mất rồi nhận lại lựa chọn trong thời gian chờ.
 - **Cấu hình cũ của Xoá dấu bằng Backspace:** lựa chọn Từng ký tự luôn xoá đúng một ký tự dù config cũ còn cờ nhả phím.

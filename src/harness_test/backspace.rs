@@ -264,6 +264,35 @@ mod backspace_models {
         }
     }
 
+    /// A VIQR-style mark inside the word is not a terminator: Backspace under
+    /// Gỡ dấu removes the mark in Flow too (`u?(` -> `u(`).
+    #[test]
+    fn a_mark_key_at_the_tail_is_not_a_terminator_in_flow() {
+        for mode in MODES {
+            let mut app = new_app_method(
+                Method::TelexVniViqr,
+                mode,
+                Client::Relay,
+                B::ToneFirst,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::TelexVniViqr),
+                mode: mode.into(),
+                backspace_tone: B::ToneFirst,
+                backspace_tone_follow_style: true,
+                auto_correct: false,
+                ..Config::default()
+            });
+            for c in "u?(\u{8}".chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "u(", "{mode:?}");
+        }
+    }
+
     /// Every choice reads the same in Flow as in Preedit.
     #[test]
     fn every_backspace_choice_agrees_with_preedit() {

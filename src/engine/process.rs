@@ -2538,6 +2538,17 @@ impl Engine {
         // popping that would delete a second character (`tungf ` + two
         // Backspaces ate the `g`).
         let region_len = self.tail.chars().count();
+        let tail_is_mark = self.tail.chars().last().is_some_and(|last| {
+            crate::bamboo_wrapper::is_word_terminator(last)
+                && crate::bamboo_wrapper::method_mark_key(
+                    self.wrapper.method(),
+                    last,
+                    self.wrapper
+                        .raw()
+                        .chars()
+                        .any(crate::bamboo_wrapper::is_vowel_letter),
+                )
+        });
         if matches!(
             self.backspace_tone,
             BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk
@@ -2557,16 +2568,19 @@ impl Engine {
             && !self.url_word
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its
-            // tone (`chào ` + Backspace must stay `chào`).
-            && !self
-                .tail
-                .chars()
-                .last()
-                .is_some_and(crate::bamboo_wrapper::is_word_terminator)
+            // tone (`chào ` + Backspace must stay `chào`). A punctuation
+            // mark inside the word (`u?(`) is part of the word, not its
+            // terminator.
+            && (tail_is_mark
+                || !self
+                    .tail
+                    .chars()
+                    .last()
+                    .is_some_and(crate::bamboo_wrapper::is_word_terminator))
             // A digit ends the word for the Telex-family presets but is not a
             // terminator character, so the check above misses it: erasing the
             // digit is a delete too (`việt` + `6` + Backspace stays `việt`).
-            && !self.tail_ends_word
+            && (tail_is_mark || !self.tail_ends_word)
             // A one-key plain region over a finished word is the litter-erase
             // case: the plain path below erases the stray key, and the next
             // Backspace deletes the terminator to re-enter the word.
