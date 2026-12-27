@@ -41,6 +41,7 @@ sections are never edited.
 - **Returning the tone key after a doubled key:** Flow gives the tone key back on the second Backspace instead of erasing the whole letter.
 - **Capitalization after punctuation then Tab:** with auto-capitalize on, the next letter after `!` and Tab is capitalized in Flow.
 - **Retone to line end:** a word typed after a space no longer attaches to the just-retouched word in Surrounding.
+- **Telex 2 in legacy charsets:** Backspace after a stray key recomposes the word in Underline like the other modes.
 - **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
 
 ## [v1.5.1] - 24/12/2026

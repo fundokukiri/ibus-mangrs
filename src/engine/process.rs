@@ -3650,8 +3650,8 @@ impl Engine {
         let composed = self.wrapper.output();
         let single_letter =
             composed.chars().count() == 1 && keys.chars().count() == 1 && composed != keys;
-        let screen_matches = composed == self.prev_screen
-            || (mode != Mode::Preedit && encode(self.charset, &composed) == self.prev_screen);
+        let screen_matches =
+            composed == self.prev_screen || encode(self.charset, &composed) == self.prev_screen;
         let recompose = (allow_recompose && screen_matches || allow_single && single_letter)
             && !composed.is_empty()
             && composed != keys;

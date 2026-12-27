@@ -39,6 +39,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Khôi phục phím sau khi gõ đúp dấu:** Flow trả lại phím dấu ở lần Backspace thứ hai thay vì xoá cả chữ.
 - **Viết hoa sau dấu câu khi gặp Tab:** bật tự viết hoa đầu câu thì chữ sau `!` và Tab được viết hoa ở Flow.
 - **Chữa dấu về cuối dòng:** từ gõ sau dấu cách không còn bị dính vào từ vừa chữa dấu ở Surrounding.
+- **Telex 2 ở bảng mã cũ:** Backspace sau khi gõ lạc phím ghép lại đúng ở Gạch chân như các chế độ khác.
 
 ## [v1.5.1] - 24/12/2026
 

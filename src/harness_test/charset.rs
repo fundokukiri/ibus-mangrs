@@ -447,4 +447,37 @@ mod legacy_backspace_keeps_composed_letter {
             }
         }
     }
+
+    #[test]
+    fn a_telex2_word_recomposes_in_preedit_with_a_legacy_charset() {
+        for (charset, cs) in [
+            (CharsetConfig::Vni, crate::bamboo_wrapper::Charset::Vni),
+            (CharsetConfig::Tcvn3, crate::bamboo_wrapper::Charset::Tcvn3),
+        ] {
+            let encoded = crate::bamboo_wrapper::encode(cs, "ưc");
+            for mode in MODES {
+                let mut app = new_app_method(
+                    Method::Telex2,
+                    mode,
+                    Client::Direct,
+                    BackspaceToneConfig::WholeCharRestore,
+                    true,
+                );
+                app.e.apply_config(&Config {
+                    method: method_config(Method::Telex2),
+                    mode: mode.into(),
+                    charset,
+                    backspace_tone: BackspaceToneConfig::WholeCharRestore,
+                    backspace_tone_follow_style: false,
+                    ..Config::default()
+                });
+                for c in "wc \u{8}f\u{8}".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Steady, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), encoded, "{charset:?} in {mode:?}");
+            }
+        }
+    }
 }
