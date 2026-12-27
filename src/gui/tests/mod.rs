@@ -97,7 +97,6 @@ fn gtk_widget_scenarios() {
     nhip_rows_name_their_config_key();
     nhip_header_carries_the_reset();
     nhip_rows_name_their_modes();
-    the_switch_rows_fade_with_their_switch();
     the_timing_catalogue_matches_the_table();
     rules_add_group_merges_the_focus_chip();
     rule_rows_round_trip_through_read();
@@ -116,6 +115,7 @@ fn gtk_widget_scenarios() {
     the_reset_puts_the_rows_back_in_front_of_the_user();
     the_import_window_offers_sources_and_lands_the_block();
     a_picker_request_opens_the_app_tuning_window();
+    a_popup_only_process_quits_and_a_launch_consumes_its_marker();
     macro_page_preview_follows_chrono();
     the_text_view_sits_in_its_card();
     the_table_draws_a_key_and_a_value_column();
@@ -220,10 +220,10 @@ fn labels_follow_the_language() {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     set_language("vi");
-    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Gỡ dấu trước");
+    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Gỡ dấu");
     assert_eq!(mode_label(ModeConfig::Preedit), "Gạch chân");
     set_language("en");
-    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Remove the mark");
+    assert_eq!(labels(BACKSPACE_TONE_CHOICES)[0], "Remove mark");
     assert_eq!(mode_label(ModeConfig::Preedit), "Underline");
     // Restore for other tests; LANG is process-global and the GTK scenario
     // runner asserts Vietnamese text in a parallel thread.

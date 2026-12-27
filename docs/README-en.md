@@ -57,21 +57,21 @@ else's code, so read it first if that matters to you.
 
 | Package | For |
 |---|---|
-| ibus-mangrs_1.3.8_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.8.bookworm_amd64.deb | Debian 12 |
-| ibus-mangrs-1.3.8-1.x86_64.rpm | Fedora 41+ |
-| ibus-mangrs-v1.3.8-x86_64-linux.tar.gz | Other distributions, installed with scripts/install.sh |
+| ibus-mangrs_1.5.2_amd64.deb | Ubuntu 24.04+, Debian 13+ |
+| ibus-mangrs_1.5.2.bookworm_amd64.deb | Debian 12 |
+| ibus-mangrs-1.5.2-1.x86_64.rpm | Fedora 41+ |
+| ibus-mangrs-v1.5.2-x86_64-linux.tar.gz | Other distributions, installed with scripts/install.sh |
 
 Ubuntu / Debian:
 
 ```sh
-sudo apt install ./ibus-mangrs_1.3.8_amd64.deb
+sudo apt install ./ibus-mangrs_1.5.2_amd64.deb
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install ./ibus-mangrs-1.3.8-1.x86_64.rpm
+sudo dnf install ./ibus-mangrs-1.5.2-1.x86_64.rpm
 ```
 
 Then run:
@@ -82,7 +82,7 @@ ibus restart
 
 The packages declare the minimum glibc, GTK and libadwaita versions, so an older system refuses the
 install instead of installing something that cannot run. IBus registration, icons, the desktop entry
-and the /dev/uinput permission are handled. They **do not** carry the 96 MB prediction model; see
+and the /dev/uinput permission are handled. They **do not** carry the ~100 MB prediction model; see
 [After installing](#after-installing).
 
 ### From source

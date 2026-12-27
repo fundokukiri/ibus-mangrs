@@ -289,6 +289,11 @@ pub struct BambooWrapper {
     /// Whether a tone key typed last comes back before the delete model runs
     /// (`backspace_tone_follow_style` off). On by default: the model runs.
     take_tone_key_back: bool,
+    /// Raw user keys of the word bamboo-core stashed at a clean word end,
+    /// waiting for Backspace to reopen it from original transformations.
+    reopen_raw: Option<String>,
+    /// Experimental switch: expose the bamboo-core reopen stash at all.
+    reopen_committed: bool,
 }
 
 /// What one Backspace model decided, so the caller knows whose press it is.
@@ -311,8 +316,12 @@ fn has_bracket_key(keys: &str) -> bool {
 
 impl BambooWrapper {
     pub fn new(method: Method, config: Config) -> Self {
+        let mut engine = Engine::with_config(method.to_bamboo(), config);
+        // MăngRS never reads bamboo's retained full text; keeping it off
+        // lets the reopen stash survive word ends without growing history.
+        engine.set_full_text_tracking(false);
         Self {
-            engine: Engine::with_config(method.to_bamboo(), config),
+            engine,
             method,
             config,
             enabled: true,
@@ -346,6 +355,15 @@ impl BambooWrapper {
             pending_commit: None,
             backspace_tone: BackspaceToneConfig::ToneFirst,
             take_tone_key_back: false,
+            reopen_raw: None,
+            reopen_committed: false,
+        }
+    }
+
+    pub fn set_reopen_committed(&mut self, on: bool) {
+        self.reopen_committed = on;
+        if !on {
+            self.reopen_raw = None;
         }
     }
 
@@ -366,6 +384,8 @@ impl BambooWrapper {
         if method != self.method {
             self.method = method;
             self.engine = Engine::with_config(method.to_bamboo(), self.config);
+            self.engine.set_full_text_tracking(false);
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -388,6 +408,8 @@ impl BambooWrapper {
         if config != self.config {
             self.config = config;
             self.engine = Engine::with_config(self.method.to_bamboo(), config);
+            self.engine.set_full_text_tracking(false);
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -407,6 +429,7 @@ impl BambooWrapper {
     pub fn set_enabled(&mut self, enabled: bool) {
         if !enabled {
             self.engine.reset();
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -440,7 +463,9 @@ impl BambooWrapper {
             return;
         }
         self.engine.reset();
+        self.reopen_raw = None;
         self.raw = raw.to_string();
+        self.raw_superseded.clear();
         self.composing = !raw.is_empty();
         self.undo_in_word = false;
         self.literal_tail = false;
@@ -478,6 +503,8 @@ impl BambooWrapper {
         let saved_repeat = self.repeat_watch.take();
         self.keep_repeats_raw = false;
         self.engine = Engine::with_config(self.method.to_bamboo(), self.config);
+        self.engine.set_full_text_tracking(false);
+        self.reopen_raw = None;
         self.raw.clear();
         self.raw_superseded.clear();
         self.tone_run = 0;
@@ -887,6 +914,7 @@ impl BambooWrapper {
         self.tone_run_start = 0;
         self.composing = false;
         self.engine.reset();
+        self.reopen_raw = None;
         self.last_output.clear();
         self.output_override = None;
         self.abbrev_fixed = false;
@@ -927,18 +955,9 @@ impl BambooWrapper {
         // instead of ending the word (unikey convention). `0` is VIQR's
         // remove-tone key — the only digit the method uses as a mark, so it
         // is exempt from the digit terminator too.
-        let viqr_mark_key = match self.method {
-            Method::Viqr => {
-                matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '(') || c == '0'
-            }
-            // The combined preset drops `+` (literal there, probed) and marks
-            // `.` (nặng) — which pure Telex keeps as a sentence separator.
-            Method::TelexVniViqr => matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '('),
-            // The French-layout VNI preset marks on the AZERTY digit row
-            // characters it actually implements: huyền hỏi ngã nặng.
-            Method::VniFrench => matches!(c, '"' | '\'' | '(' | '-'),
-            _ => false,
-        };
+        // A VIQR mark only acts after a vowel: on `vn.` the dot is the
+        // sentence's full stop, not a nặng mark with no vowel to land on.
+        let viqr_mark_key = method_mark_key(self.method, c, self.raw.chars().any(is_vowel_letter));
         // The Microsoft layout types ư/ơ only through the bracket keys, so
         // they must reach bamboo-core for this method regardless of the
         // bracket option.
@@ -946,8 +965,7 @@ impl BambooWrapper {
         // Its digit row types ă/â/ê/ô/đ and the shifted row the capitals: those
         // keys reach bamboo-core inside a word instead of ending it, and the
         // word end gives the keys back when the word lands on one.
-        let ms_digit_key = self.method == Method::MsLayout
-            && matches!(c, '1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')');
+        let ms_digit_key = ms_letter_key(self.method, c);
         // Telex 2 is the same idea with only `[`/`]` (its `}` stays a brace).
         let telex2_bracket_key = self.method == Method::Telex2 && matches!(c, '[' | ']');
         if (is_word_terminator(c) || digit_key)
@@ -969,15 +987,39 @@ impl BambooWrapper {
             let valid = self.is_valid();
             let valid_prefix = self.is_valid_prefix();
             let restore = self.restore_raw();
+            let reopenable = self.reopen_committed
+                && !word.is_empty()
+                && self.output_override.is_none()
+                && !self.undo_in_word
+                && !self.literal_tail
+                && !self.undid_mark
+                && !self.abbrev_fixed
+                && !self.kept_composition
+                && !self.reverted_live
+                && !self.screen_raw
+                && !self.deferred_double
+                && !self.deferred_hold
+                && !self.deferred_hidden;
+            let raw_keys = std::mem::take(&mut self.raw);
+            if reopenable {
+                self.reopen_raw = Some(raw_keys.clone());
+                self.engine.commit();
+            } else if self.reopen_committed && word.is_empty() && self.output_override.is_none() {
+                // A literal terminator after a landed word keeps the stash
+                // and its keys so Backspace can still reopen the word.
+                self.engine.commit();
+            } else {
+                self.reopen_raw = None;
+                self.engine.reset();
+            }
             let keys = WordKeys {
-                raw: std::mem::take(&mut self.raw),
+                raw: raw_keys,
                 restore,
             };
             self.raw_superseded.clear();
             self.tone_run = 0;
             self.tone_run_start = 0;
             self.composing = false;
-            self.engine.reset();
             self.last_output.clear();
             self.output_override = None;
             self.abbrev_fixed = false;
@@ -1004,6 +1046,7 @@ impl BambooWrapper {
         if !self.composing {
             self.raw.clear();
             self.raw_superseded.clear();
+            self.reopen_raw = None;
             // The restored-keys record describes one word too: left standing
             // after the word end it sent every Backspace into the restored
             // path with no keys to drop, which deleted nothing (Flow, `tues`
@@ -1872,6 +1915,7 @@ impl BambooWrapper {
     /// keys edit that word. Used by the surrounding-text repair path.
     pub fn rebuild(&mut self, text: &str) {
         self.engine.rebuild_from_text(text);
+        self.reopen_raw = None;
         self.last_output = self.engine.output_str().to_string();
         self.raw.clear();
         self.composing = true;
@@ -1930,6 +1974,7 @@ impl BambooWrapper {
         self.raw.clear();
         self.raw_superseded.clear();
         self.engine.reset();
+        self.reopen_raw = None;
         self.output_override = None;
         self.kept_composition = false;
         self.undo_in_word = false;
@@ -2026,8 +2071,46 @@ impl BambooWrapper {
         self.output() == screen && self.has_composition()
     }
 
+    /// Reopen the word bamboo-core stashed at a clean word end, rebuilt from
+    /// its original transformations instead of re-encoding the screen text.
+    /// Returns the reopened composition, or `None` when no fresh stash is
+    /// waiting (the caller falls back to re-tracking the screen).
+    pub fn reopen_last_committed(&mut self) -> Option<String> {
+        if !self.reopen_committed {
+            return None;
+        }
+        let raw = self.reopen_raw.take()?;
+        if !self.engine.reopen_last_committed() {
+            return None;
+        }
+        let output = self.engine.output_str().to_string();
+        self.raw = raw;
+        self.raw_superseded = vec![false; self.raw.chars().count()];
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.output_override = None;
+        self.undo_in_word = false;
+        self.undo_from_repeat = false;
+        self.literal_tail = false;
+        self.undid_mark = false;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.reverted_live = false;
+        self.screen_raw = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.deferred_hidden = false;
+        self.trail_live = false;
+        self.released = None;
+        self.pending_commit = None;
+        self.composing = true;
+        self.last_output = output.clone();
+        Some(output)
+    }
+
     pub fn reset(&mut self) {
         self.engine.reset();
+        self.reopen_raw = None;
         // Focus changes and config reloads go through here; a parked release
         // must not cross them (that is how it reached another application).
         self.released = None;
@@ -2336,7 +2419,7 @@ fn tone_cluster(word: &str) -> Option<String> {
 
 /// Whether the character is a Vietnamese vowel letter — the arming mark of
 /// `strip_tone_keys`: a tone key only acts after a vowel.
-fn is_vowel_letter(c: char) -> bool {
+pub(crate) fn is_vowel_letter(c: char) -> bool {
     matches!(
         c.to_lowercase().next(),
         Some('a' | 'ă' | 'â' | 'e' | 'ê' | 'i' | 'o' | 'ô' | 'ơ' | 'u' | 'ư' | 'y')
@@ -2464,6 +2547,33 @@ fn is_tone_letter(method: Method, c: char) -> bool {
     c.is_ascii_alphabetic() && tone_keys(method).contains(&c.to_ascii_lowercase())
 }
 
+/// A punctuation key that acts as a mark for a method: it only takes that
+/// role after a vowel, so a bare `vn.` or `vn-` still ends the word.
+pub(crate) fn method_mark_key(method: Method, c: char, has_vowel: bool) -> bool {
+    match method {
+        Method::Viqr => {
+            (has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '('))
+                || c == '0'
+        }
+        // The combined preset drops `+` (literal there, probed) and marks
+        // `.` (nặng) — which pure Telex keeps as a sentence separator.
+        Method::TelexVniViqr => {
+            has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '(')
+        }
+        // The French-layout VNI preset marks on the AZERTY digit row
+        // characters it actually implements: huyền hỏi ngã nặng.
+        Method::VniFrench => has_vowel && matches!(c, '"' | '\'' | '(' | '-'),
+        _ => false,
+    }
+}
+
+/// A digit-row key that types a letter in the Microsoft layout rather than
+/// ending the word (`!` is ă, not punctuation, in that method).
+pub(crate) fn ms_letter_key(method: Method, c: char) -> bool {
+    method == Method::MsLayout
+        && matches!(c, '1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')')
+}
+
 pub fn is_word_terminator(c: char) -> bool {
     matches!(
         c,
@@ -2532,28 +2642,46 @@ mod tests {
     }
 
     #[test]
-    fn a_long_word_stays_in_one_composition() {
-        // bamboo-core's transformation stack is dynamic: 40 plain keys no
-        // longer split at the old 32-slot boundary, so no committed word is
-        // handed over mid-word and the whole run finishes as one word.
+    fn overflow_boundary_hands_the_word_over_and_appends() {
+        // bamboo-core 0.6.0 (#41): past the 32-slot transformation limit the
+        // engine commits the word and re-creates the current key on an empty
+        // composition. The wrapper must hand the committed word over and
+        // keep every later delta appending the fresh word — a delete here
+        // erases committed text on screen (the "xóa trắng").
         let mut w = wrapper(Method::Telex);
+        let mut committed = String::new();
         let mut last_edit = None;
         for i in 0..40 {
             match w.process_char('b') {
                 Outcome::Edit(e) => {
+                    if !committed.is_empty() {
+                        assert_eq!(e.delete_chars, 0, "key {i} deletes committed text");
+                    }
                     last_edit = Some(e);
                 }
                 Outcome::PassThrough => {}
                 Outcome::Finish { .. } => panic!("letters do not end words"),
             }
-            assert!(w.take_pending_commit().is_none(), "no boundary at key {i}");
+            if let Some(word) = w.take_pending_commit() {
+                assert!(committed.is_empty(), "one boundary word per composition");
+                committed = word;
+            }
         }
-        assert_eq!(w.output().chars().count(), 40);
+        assert!(
+            !committed.is_empty(),
+            "40 plain keys must cross the 32-slot boundary"
+        );
+        // Nothing was lost: the committed word plus the fresh composition
+        // cover every key typed.
+        assert_eq!(committed.chars().count() + w.output().chars().count(), 40);
         let e = last_edit.expect("the last key produced an edit");
-        assert!(e.delete_chars <= 1);
+        assert_eq!(e.delete_chars, 0);
         assert_eq!(e.insert, "b");
+        // The word ends normally at the space, and the next word still
+        // composes — no boundary state poisons it.
+        let len = w.output().chars().count();
         match w.process_char(' ') {
-            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(40)),
+            Outcome::Finish { word, .. } => assert_eq!(word, "b".repeat(len)),
             o => panic!("the space must finish the word: {o:?}"),
         }
         for c in "vieejt".chars() {

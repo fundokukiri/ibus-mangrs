@@ -59,8 +59,8 @@ fn commit_on_space(s: &mut common::Sess) {
     );
     assert_eq!(pre.last().unwrap().0, "việt", "last preedit");
     assert!(
-        underlines(&sigs).iter().all(|u| *u),
-        "default preedit carries the underline attribute: {sigs:?}"
+        underlines(&sigs).iter().all(|u| !*u),
+        "default preedit hides the underline attribute: {sigs:?}"
     );
     assert!(deletes(&sigs).is_empty(), "preedit never deletes: {sigs:?}");
 

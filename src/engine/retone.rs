@@ -356,6 +356,10 @@ impl Engine {
                     .count();
                 if rest > 0 {
                     debug_log::log(&format!("buf retone caret=line_end n={rest}"));
+                    // The moved caret sits past the rest of the line, so the
+                    // repaired word no longer touches it: the next letter
+                    // starts a new word, not an extension of this one.
+                    self.tail.clear();
                     actions.push(Action::ForwardRight(rest as u32));
                 }
             }
@@ -393,7 +397,9 @@ impl Engine {
         // no raw keys for it, so leaving `tail` non-empty made the next
         // Backspace rebuild a live composition from the screen and the key
         // after that auto-restore its derived raw keys (`chasq` for `cháq`).
-        self.tail = if moved.mode == Mode::Flow {
+        let moved_past_suffix =
+            matches!(self.retone, crate::config::RetoneMode::MarkLineEnd) && moved.rest > 0;
+        self.tail = if moved.mode == Mode::Flow || moved_past_suffix {
             String::new()
         } else if keep {
             moved

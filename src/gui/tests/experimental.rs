@@ -46,6 +46,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
         experimental_features: true,
         echo_stale_enabled: true,
         echo_stale_ms: 250,
+        idle_commit_ms: 600,
         flow_per_key_delay_ms: 200,
         ..Config::default()
     };
@@ -58,8 +59,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     );
     assert!(ui.suggest_words.is_sensitive());
     assert!(ui.suggest_words_switch.is_sensitive());
-    // The merged row locks as one unit with the gate.
-    assert!(ui.echo_stale_switch.is_sensitive());
+    assert!(ui.echo_stale_spin.is_sensitive());
     assert_eq!(ui.echo_stale_spin.value(), 250.0);
 
     // Off (driven through the file, as the real funnel produces it): rows
@@ -81,15 +81,11 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
         ui.retone_choice.is_sensitive(),
         "the retone row left the gate"
     );
-    // The two parked timings left the gate: off does not lock them and does
-    // not swap in a default (the reported "cannot toggle them" bug).
-    assert!(ui.echo_stale_switch.is_sensitive());
-    assert_eq!(ui.echo_stale_spin.value(), 250.0);
-    // Their own switch is the only thing that locks the number.
-    ui.echo_stale_switch.set_active(false);
-    assert!(!ui.echo_stale_spin.is_sensitive());
-    ui.echo_stale_switch.set_active(true);
+    // The echo window left the gate: off does not lock it and does not
+    // swap in a default.
     assert!(ui.echo_stale_spin.is_sensitive());
+    assert_eq!(ui.echo_stale_spin.value(), 250.0);
+    assert_eq!(ui.idle_commit_spin.value(), 600.0);
 
     // A save with the gate off — the funnel reads the default-displaying
     // widgets — must not wipe the file's values.
@@ -97,6 +93,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     let closed = Config::load();
     assert!(!closed.experimental_features);
     assert_eq!(closed.echo_stale_ms, 250, "no wipe on save");
+    assert_eq!(closed.idle_commit_ms, 600, "no wipe on save");
     assert_eq!(closed.flow_per_key_delay_ms, 200);
 
     // Reopen (what the real toggle does: flip the switch, then the
@@ -105,7 +102,7 @@ pub(super) fn experimental_gate_locks_rows_and_preserves_values() {
     ui.experimental_features.set_active(true);
     ui.restore_experimental_saved();
     ui.set_experimental_sensitive(true);
-    assert!(ui.echo_stale_switch.is_sensitive());
+    assert!(ui.echo_stale_spin.is_sensitive());
     assert_eq!(
         ui.echo_stale_spin.value(),
         250.0,

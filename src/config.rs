@@ -66,6 +66,11 @@ pub struct Config {
     /// Backspaces; this routes the rewrite the way that lands there. It can
     /// make Forward feel like Flow, so it stays off by default.
     pub forward_report_delete: bool,
+    /// Reopening a landed word after Backspace uses bamboo-core's
+    /// last-committed transformations for every input method and display
+    /// mode, instead of re-encoding the displayed screen text. On by default.
+    /// Off: the screen re-encoder stays the only path.
+    pub reopen_last_committed: bool,
     /// A tone key repairs a word that is already committed.
     /// Put the caret inside or at the end of the word (an arrow key or a
     /// click) and type the tone key: `chao` + `f` gives `chào`, `chào` + `s`
@@ -133,6 +138,10 @@ pub struct Config {
     pub double_space_period: bool,
     /// Expand macros on word end.
     pub macro_enabled: bool,
+    /// Whether a shorthand expands on its last key as a preview, lands and
+    /// stays, or waits for the word end.
+    #[serde(default)]
+    pub macro_timing: MacroTimingConfig,
     /// Match macro keys case-insensitively and capitalize the expansion.
     pub capitalize_macro: bool,
     /// Expand macros even when Vietnamese processing is off.
@@ -737,6 +746,24 @@ fn retone_mode_from_toml<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Reton
 /// config onto this per keystroke (the uinput modes force `UnikeyWalk`:
 /// their screen shows the raw keys, which a skipped tone would desync from
 /// the wrapper).
+/// When a shorthand turns into its replacement while typing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MacroTimingConfig {
+    /// Show the replacement on the last key; a letter typed right after
+    /// takes it back and continues the raw keys, a word end lands it.
+    #[default]
+    Preview,
+    /// Show the replacement on the last key and keep it: the next key goes
+    /// after it.
+    Instant,
+    /// Only expand at the word end: the keys stay raw while typing.
+    WordEnd,
+    /// Like `Preview`, and Backspace back to the shorthand's raw keys
+    /// reopens the preview in every mode.
+    PreviewAfterBackspace,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BackspaceToneConfig {
@@ -1185,13 +1212,14 @@ impl Default for Config {
             flow_atomic_rewrite: true,
             flow_report_wait: false,
             forward_report_delete: false,
+            reopen_last_committed: true,
             retone_committed: RetoneMode::Off,
             suggest_words: false,
             suggest_language: SuggestLanguageConfig::Both,
             dodge_inline_autocomplete: true,
             autocomplete_fix: AutocompleteFix::Raw,
             preferred_backend: PreferredBackendConfig::Auto,
-            backspace_tone: BackspaceToneConfig::WholeChar,
+            backspace_tone: BackspaceToneConfig::WholeCharRestore,
             backspace_tone_follow_style: true,
             bypass_url: true,
             w2u: W2uConfig::Disabled,
@@ -1200,6 +1228,7 @@ impl Default for Config {
             auto_capitalize: false,
             double_space_period: false,
             macro_enabled: true,
+            macro_timing: MacroTimingConfig::Preview,
             capitalize_macro: true,
             macro_in_off_mode: false,
             macro_expand_valid_words: false,
@@ -1213,15 +1242,15 @@ impl Default for Config {
             app_tuning_hotkey: String::new(),
             emoji_hotkey: "Ctrl+`".into(),
             emoji_enabled: false,
-            hide_underline: false,
+            hide_underline: true,
             backspace_interval_ms: 1,
             post_delay_ms: 1,
             unicode_channel: UnicodeChannel::Commit,
             echo_stale_enabled: false,
             adaptive_wait_enabled: true,
-            echo_stale_ms: 50,
+            echo_stale_ms: 5,
             idle_commit_enabled: false,
-            idle_commit_ms: 300,
+            idle_commit_ms: 0,
             flow_per_key_delay_ms: 5,
             flow_backspace_restore_delay_ms: 1,
             echo_apply_grace_ms: 20,
@@ -1317,8 +1346,9 @@ impl Config {
     /// Parse the file. One bad value (a typo in `w2u`, say) must not discard
     /// every other setting — the GUI reads through here and would write the
     /// defaults back over the user's file.
-    fn from_toml(text: &str) -> Self {
-        if let Ok(config) = toml::from_str(text) {
+    pub(crate) fn from_toml(text: &str) -> Self {
+        if let Ok(mut config) = toml::from_str::<Self>(text) {
+            config.normalize_legacy_backspace_tone();
             return config;
         }
         // Slow path, only for a broken file: keep the keys that parse.
@@ -1336,7 +1366,18 @@ impl Config {
                 Err(e) => crate::debug_log::log(&format!("cfg ignore={key} err={e:?}")),
             }
         }
-        toml::Value::Table(kept).try_into().unwrap_or_default()
+        let mut config: Self = toml::Value::Table(kept).try_into().unwrap_or_default();
+        config.normalize_legacy_backspace_tone();
+        config
+    }
+
+    /// The removed "Xóa & nhả phím" choice wrote wholechar with follow_style
+    /// off; the visible row now means Per character, so old files load as
+    /// follow_style on.
+    fn normalize_legacy_backspace_tone(&mut self) {
+        if matches!(self.backspace_tone, BackspaceToneConfig::WholeChar) {
+            self.backspace_tone_follow_style = true;
+        }
     }
 
     /// Whether the engine writes the debug log: the pause switch keeps the
@@ -1495,6 +1536,25 @@ pub fn request_app_tuning(pattern: &str) -> std::io::Result<()> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     atomic_write(&path, format!("{stamp} {pattern}").as_bytes())
+}
+
+/// Second launch of the settings window: GApplication drops its arguments,
+/// so the new process leaves this marker for the already-running one.
+fn main_window_request_path() -> Option<std::path::PathBuf> {
+    Config::path().and_then(|p| p.parent().map(|dir| dir.join("main-window-request")))
+}
+
+pub fn request_main_window() {
+    if let Some(path) = main_window_request_path() {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, b"1");
+    }
+}
+
+pub fn take_main_window_request() -> bool {
+    main_window_request_path().is_some_and(|path| std::fs::remove_file(path).is_ok())
 }
 
 /// Take a pending request, if it is fresh. An old one is dropped: a window
@@ -2358,6 +2418,13 @@ children = ["preedit", "flow"]
         assert!(!Config::default().forward_report_delete);
         let c: Config = toml::from_str("forward_report_delete = true").unwrap();
         assert!(c.forward_report_delete);
+    }
+
+    #[test]
+    fn reopen_last_committed_defaults_on_and_round_trips() {
+        assert!(Config::default().reopen_last_committed);
+        let c: Config = toml::from_str("reopen_last_committed = false").unwrap();
+        assert!(!c.reopen_last_committed);
     }
 
     #[test]

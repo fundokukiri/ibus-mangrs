@@ -22,6 +22,21 @@ pub(super) enum CandidateEnd {
 /// (`tô` repaired, then deleted, came back as `ôoo` for `too`). The folded
 /// delete counts once: presses grow only past the repaired suffix, and the
 /// edit's insert rides the repair commit.
+/// Consecutive commits or protocol deletes in one key's action list become
+/// one message: clients keep only the last of two adjacent commits and only
+/// one of two adjacent surrounding deletes.
+pub(super) fn merge_adjacent_actions(actions: &mut Vec<Action>) {
+    let mut merged: Vec<Action> = Vec::with_capacity(actions.len());
+    for action in actions.drain(..) {
+        match (merged.last_mut(), action) {
+            (Some(Action::Commit(prev)), Action::Commit(next)) => prev.push_str(&next),
+            (Some(Action::DeleteBefore(prev)), Action::DeleteBefore(next)) => *prev += next,
+            (_, action) => merged.push(action),
+        }
+    }
+    *actions = merged;
+}
+
 fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
     let mut i = 0;
     while i + 2 < actions.len() {
@@ -62,12 +77,153 @@ fn fold_repair_overlapped_delete(actions: &mut Vec<Action>) {
 impl Engine {
     /// Process one character (already decoded from a keysym).
     pub fn process_char(&mut self, c: char) -> Vec<Action> {
+        if !crate::bamboo_wrapper::is_word_terminator(c) {
+            self.macro_blocked = false;
+        }
+        let mut preset = self.cancel_inline_macro_preview(c);
+        preset.extend(self.flush_preedit_shorthand(c));
+        self.prev_screen_valid = self.wrapper.is_valid();
+        self.prev_screen = if self.effective_mode() == Mode::Preedit {
+            let word = self.wrapper.output();
+            let raw = self.wrapper.raw().to_string();
+            if raw.is_empty() {
+                word
+            } else {
+                let keys = self.wrapper.restore_raw();
+                if word == raw && keys != raw
+                    || self.should_auto_restore(
+                        &word,
+                        &raw,
+                        self.wrapper.is_valid_prefix(),
+                        self.wrapper.is_valid(),
+                        false,
+                    )
+                {
+                    keys
+                } else {
+                    word
+                }
+            }
+        } else {
+            self.tail.clone()
+        };
         // A Backspace rewrite still waiting for the key release lands first,
         // so a key pressed straight after applies on the rewritten screen.
-        let mut actions = self.take_deferred_inline_backspace_actions();
+        let mut actions = std::mem::take(&mut preset);
+        actions.extend(self.take_deferred_inline_backspace_actions());
         actions.extend(self.take_deferred_macro_revert_actions());
         actions.extend(self.process_char_inner(c));
         fold_repair_overlapped_delete(&mut actions);
+        merge_adjacent_actions(&mut actions);
+        self.last_was_key = true;
+        actions
+    }
+
+    /// A shorthand shown on its last key in an inline mode stays a preview
+    /// until the word ends: a normal key takes it back to the raw keys and
+    /// keeps composing (`vn` `X` gives `vnX`, as in Preedit), while a word
+    /// terminator lands the expanded word.
+    fn cancel_inline_macro_preview(&mut self, c: char) -> Vec<Action> {
+        let Some((shown, raw)) = self.inline_macro_preview.take() else {
+            return Vec::new();
+        };
+        let mark_key = crate::bamboo_wrapper::method_mark_key(
+            self.wrapper.method(),
+            c,
+            raw.chars().any(crate::bamboo_wrapper::is_vowel_letter),
+        );
+        if (crate::bamboo_wrapper::is_word_terminator(c)
+            && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c)
+            && !mark_key)
+            || raw.is_empty()
+        {
+            return Vec::new();
+        }
+        let mode = self.effective_mode();
+        if !matches!(
+            mode,
+            Mode::Surrounding | Mode::Flow | Mode::ForwardBackspace
+        ) {
+            return Vec::new();
+        }
+        let shown_chars = shown.chars().count() as u32;
+        let raw_chars = raw.chars().count();
+        let mut actions = Vec::new();
+        if mode == Mode::Flow {
+            let out = encode(self.charset, &raw);
+            let want = replace_tail(&self.tail, shown_chars as usize, &out);
+            actions.extend(self.per_key_coalesce(want));
+        } else {
+            actions.push(self.delete_action(mode, shown_chars, raw_chars));
+            if !raw.is_empty() {
+                actions.push(Action::Commit(encode(self.charset, &raw)));
+            }
+        }
+        self.wrapper.replay_raw(&raw);
+        self.tail = raw;
+        self.word_mode = Some(mode);
+        self.macro_revert = None;
+        actions
+    }
+
+    /// The optional preview that reopens when Backspace returns a word to
+    /// a shorthand's raw keys.
+    pub(super) fn preview_macro_after_backspace(&mut self, mode: Mode) -> Vec<Action> {
+        if !self.macro_enabled
+            || !matches!(
+                self.macro_timing,
+                crate::config::MacroTimingConfig::PreviewAfterBackspace
+            )
+        {
+            return Vec::new();
+        }
+        if mode == Mode::Flow {
+            self.macro_now_flow(mode).unwrap_or_default()
+        } else if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
+            self.macro_now_inline(mode).unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Instant shorthand timing in Preedit: the preview shown on the last key
+    /// lands as committed text before the next ordinary key starts its own
+    /// word, so the key goes after the replacement instead of rebuilding the
+    /// preedit from the raw keys.
+    fn flush_preedit_shorthand(&mut self, c: char) -> Vec<Action> {
+        if !matches!(self.macro_timing, crate::config::MacroTimingConfig::Instant)
+            || self.effective_mode() != Mode::Preedit
+            || (crate::bamboo_wrapper::is_word_terminator(c)
+                && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c)
+                && !crate::bamboo_wrapper::method_mark_key(
+                    self.wrapper.method(),
+                    c,
+                    self.wrapper
+                        .raw()
+                        .chars()
+                        .any(crate::bamboo_wrapper::is_vowel_letter),
+                ))
+            || !self.wrapper.has_composition()
+        {
+            return Vec::new();
+        }
+        let raw = self.wrapper.raw().to_string();
+        let word = self.wrapper.output();
+        let valid = self.wrapper.is_valid();
+        let Some(exp) = self.instant_macro(&raw, &word, valid) else {
+            return Vec::new();
+        };
+        let _ = self.wrapper.finish_word();
+        self.release_word_mode();
+        self.tail.clear();
+        self.reopen_word = None;
+        self.reopen_restored = false;
+        let encoded = encode(self.charset, &exp);
+        let mut actions = self.hide_if_visible();
+        actions.push(Action::Commit(encoded.clone()));
+        if let Some(ch) = encoded.chars().last() {
+            self.note_char(ch);
+        }
         actions
     }
 
@@ -117,7 +273,7 @@ impl Engine {
         self.strip_key = Some(c);
         // The idle-commit clock: only stamped while the feature is on, so
         // the default path costs nothing.
-        if self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() > 0 {
             self.last_key_at = Some(Instant::now());
         }
         // Re-enter an idle-committed word: the next word character un-commits
@@ -135,6 +291,11 @@ impl Engine {
                 && self.preedit_reentry_delete_ok(need, reopened)
             {
                 debug_log::log("buf commit=reentry");
+                // The committed word is still the screen before the key: a
+                // Backspace after it must return to that word, not delete a
+                // character of the raw keys (`aa ` Backspace `g` Backspace).
+                self.prev_screen = committed;
+                self.prev_screen_valid = true;
                 self.wrapper.replay_raw(&raw);
                 reentry_delete = Some(Action::DeleteBefore(need));
             }
@@ -745,6 +906,7 @@ impl Engine {
                 // A shortcode candidate word never word-macro-expands.
                 if !candidate
                     && self.macro_enabled
+                    && !self.macro_blocked_at_word_end()
                     && self.macro_in_off_mode
                     && !raw.is_empty()
                     && self.deletes_allowed()
@@ -784,6 +946,14 @@ impl Engine {
                 vec![Action::Forward]
             }
         }
+    }
+
+    fn macro_blocked_at_word_end(&self) -> bool {
+        self.macro_blocked
+            && !matches!(
+                self.macro_timing,
+                crate::config::MacroTimingConfig::PreviewAfterBackspace
+            )
     }
 
     fn expand_macro(&self, raw: &str, word: &str, valid: bool) -> Option<String> {
@@ -994,6 +1164,9 @@ impl Engine {
         if self.emoji_word || !self.wrapper.has_composition() {
             return None;
         }
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
+            return None;
+        }
         if !self.deletes_allowed() && !forwards_delete(mode) {
             return None;
         }
@@ -1023,6 +1196,13 @@ impl Engine {
         self.release_word_mode();
         self.strip_landing = false;
         self.arm_macro_revert(&encoded, &raw, mode);
+        if matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::Preview
+                | crate::config::MacroTimingConfig::PreviewAfterBackspace
+        ) {
+            self.inline_macro_preview = Some((encoded.clone(), raw));
+        }
         actions.extend(self.suggest_step());
         Some(actions)
     }
@@ -1031,6 +1211,9 @@ impl Engine {
     /// no terminator.
     fn macro_now_flow(&mut self, mode: Mode) -> Option<Vec<Action>> {
         if self.emoji_word || !self.wrapper.has_composition() {
+            return None;
+        }
+        if matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd) {
             return None;
         }
         let raw = self.wrapper.raw().to_string();
@@ -1047,6 +1230,13 @@ impl Engine {
         self.strip_landing = false;
         let shown = encode(self.charset, &exp);
         self.arm_macro_revert(&shown, &raw, mode);
+        if matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::Preview
+                | crate::config::MacroTimingConfig::PreviewAfterBackspace
+        ) {
+            self.inline_macro_preview = Some((shown.clone(), raw));
+        }
         let mut actions = self.uinput_rewrite(&exp, None, old_word_chars);
         actions.extend(self.suggest_step());
         Some(actions)
@@ -1093,6 +1283,17 @@ impl Engine {
     /// expansion and the auto-restore to the raw keys, exactly like
     /// ibus-bamboo shows the processed string in its preedit.
     pub(super) fn preedit_text(&mut self) -> String {
+        self.preedit_text_with_macro(true)
+    }
+
+    /// A Backspace that leaves a shorthand's raw keys (`vna` -> `vn`) shows
+    /// those keys rather than re-opening the macro preview: the inline modes
+    /// do the same.
+    pub(super) fn preedit_text_after_backspace(&mut self) -> String {
+        self.preedit_text_with_macro(false)
+    }
+
+    fn preedit_text_with_macro(&mut self, allow_macro: bool) -> String {
         let word = self.wrapper.output();
         let raw = self.wrapper.raw();
         if raw.is_empty() {
@@ -1111,11 +1312,25 @@ impl Engine {
             return keys;
         }
         let valid = self.wrapper.is_valid();
-        if let Some(exp) = self.instant_macro(raw, &word, valid) {
-            self.preedit_shows_keys = false;
-            return exp;
+        let preview_after_backspace = matches!(
+            self.macro_timing,
+            crate::config::MacroTimingConfig::PreviewAfterBackspace
+        );
+        if (allow_macro || preview_after_backspace)
+            && !matches!(self.macro_timing, crate::config::MacroTimingConfig::WordEnd)
+        {
+            if let Some(exp) = self.instant_macro(raw, &word, valid) {
+                self.preedit_shows_keys = false;
+                return exp;
+            }
         }
-        if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
+        let restore =
+            if self.should_auto_restore(&word, raw, self.wrapper.is_valid_prefix(), valid, false) {
+                Some(self.wrapper.restore_raw())
+            } else {
+                self.restore_raw_word()
+            };
+        if let Some(keys) = restore {
             // The keys a later tone key made redundant stay out: the user's
             // `f`/`s` toggles are one tone, not fifteen letters.
             // The preedit IS the screen in this mode: record that it holds
@@ -1125,7 +1340,7 @@ impl Engine {
             // preedit (`rguerrilla`).
             self.wrapper.note_screen_raw();
             self.preedit_shows_keys = true;
-            return self.wrapper.restore_raw();
+            return keys;
         }
         self.preedit_shows_keys = false;
         word
@@ -2124,7 +2339,9 @@ impl Engine {
         let Some(last) = chars.next_back() else {
             return false;
         };
-        if !crate::bamboo_wrapper::is_word_terminator(last) {
+        // An editing key (Enter, Tab) closes the word; erasing its newline
+        // must not bring the word back live.
+        if !crate::bamboo_wrapper::is_word_terminator(last) || matches!(last, '\n' | '\r' | '\t') {
             return false;
         }
         let before: String = chars.collect();
@@ -2141,13 +2358,18 @@ impl Engine {
         if behind.is_empty() {
             return false;
         }
-        let screen = if self.charset == Charset::Unicode || self.tail_plain {
+        let stored = self.flow_unicode_word.take().filter(|word| {
+            self.charset == Charset::Unicode || encode(self.charset, word) == behind
+        });
+        let screen = if let Some(word) = stored {
+            word
+        } else if self.charset == Charset::Unicode || self.tail_plain {
             behind.clone()
         } else {
             crate::bamboo_wrapper::decode(self.charset, &behind)
         };
         self.tail = behind;
-        if self.wrapper.retrack_from_screen(&screen) {
+        if self.reopen_screen(&screen) {
             self.region_plain = false;
             if self.landed_raw_screen {
                 self.wrapper.note_screen_raw();
@@ -2279,12 +2501,17 @@ impl Engine {
                 .chars()
                 .last()
                 .is_some_and(crate::bamboo_wrapper::is_word_terminator);
-            let screen = if self.charset == Charset::Unicode {
+            let stored = self.flow_unicode_word.take().filter(|word| {
+                self.charset == Charset::Unicode || encode(self.charset, word) == behind
+            });
+            let screen = if let Some(word) = stored {
+                word
+            } else if self.charset == Charset::Unicode {
                 behind
             } else {
                 crate::bamboo_wrapper::decode(self.charset, &behind)
             };
-            if bare_word && self.wrapper.retrack_from_screen(&screen) {
+            if bare_word && self.reopen_screen(&screen) {
                 self.region_plain = false;
                 if self.landed_raw_screen {
                     self.wrapper.note_screen_raw();
@@ -2325,6 +2552,17 @@ impl Engine {
         // popping that would delete a second character (`tungf ` + two
         // Backspaces ate the `g`).
         let region_len = self.tail.chars().count();
+        let tail_is_mark = self.tail.chars().last().is_some_and(|last| {
+            crate::bamboo_wrapper::is_word_terminator(last)
+                && crate::bamboo_wrapper::method_mark_key(
+                    self.wrapper.method(),
+                    last,
+                    self.wrapper
+                        .raw()
+                        .chars()
+                        .any(crate::bamboo_wrapper::is_vowel_letter),
+                )
+        });
         if matches!(
             self.backspace_tone,
             BackspaceToneConfig::ToneFirst | BackspaceToneConfig::UnikeyWalk
@@ -2344,16 +2582,19 @@ impl Engine {
             && !self.url_word
             // Erasing a word terminator is a delete of that character: the
             // word behind it comes back for editing, it does not lose its
-            // tone (`chào ` + Backspace must stay `chào`).
-            && !self
-                .tail
-                .chars()
-                .last()
-                .is_some_and(crate::bamboo_wrapper::is_word_terminator)
+            // tone (`chào ` + Backspace must stay `chào`). A punctuation
+            // mark inside the word (`u?(`) is part of the word, not its
+            // terminator.
+            && (tail_is_mark
+                || !self
+                    .tail
+                    .chars()
+                    .last()
+                    .is_some_and(crate::bamboo_wrapper::is_word_terminator))
             // A digit ends the word for the Telex-family presets but is not a
             // terminator character, so the check above misses it: erasing the
             // digit is a delete too (`việt` + `6` + Backspace stays `việt`).
-            && !self.tail_ends_word
+            && (tail_is_mark || !self.tail_ends_word)
             // A one-key plain region over a finished word is the litter-erase
             // case: the plain path below erases the stray key, and the next
             // Backspace deletes the terminator to re-enter the word.
@@ -2480,7 +2721,6 @@ impl Engine {
             && self.wrapper.output() != self.wrapper.raw()
             // An undone mark has its own arm above: that word's raw keys are
             // already the user's own deletion trail.
-            && !self.wrapper.undo_in_word()
             && !self.wrapper.undid_mark()
         {
             let raw_now = self.wrapper.raw().to_string();
@@ -2600,9 +2840,19 @@ impl Engine {
             // The pop search only deletes whole raw keys — a screen whose
             // tone outlives its key (`tùng` -> `tùn`) never matches. The
             // re-encoder rebuilds a live composition for it instead, so the
-            // next mark key keeps editing here too.
-            let screen_target = target_unicode.as_deref().unwrap_or(&target);
-            matched = self.wrapper.retrack_from_screen(screen_target);
+            // next mark key keeps editing here too. A legacy encoding that
+            // lost the letter's case (TCVN3 `Ò` and `ò` share a byte) uses
+            // the stored Unicode word so the raw keys keep their capitals.
+            let stored = self
+                .flow_unicode_word
+                .take()
+                .filter(|word| encode(self.charset, word) == target);
+            if let Some(word) = stored {
+                matched = self.reopen_screen(&word);
+            } else {
+                let screen_target = target_unicode.as_deref().unwrap_or(&target);
+                matched = self.wrapper.retrack_from_screen(screen_target);
+            }
         }
         if matched {
             // Tracking survives: the recomposition IS the post-delete
@@ -2775,7 +3025,7 @@ impl Engine {
         // Macros win, as in every mode: the expansion replaces the raw keys.
         // A shortcode candidate word never word-macro-expands — the ':name:'
         // key is the emoji path's own lookup.
-        if !raw.is_empty() && !candidate {
+        if !raw.is_empty() && !candidate && !self.macro_blocked_at_word_end() {
             if let Some(exp) = self.expand_macro(&raw, &word, valid) {
                 return self.uinput_rewrite(&exp, c, old_word_chars);
             }
@@ -2936,6 +3186,9 @@ impl Engine {
         // with raw codepoints at its last step (TCVN3 typed `®­îc` and
         // committed `được`).
         let source = text;
+        if terminator.is_some() && !source.is_empty() {
+            self.flow_unicode_word = Some(source.to_string());
+        }
         let text = encode(self.charset, source);
         self.tail_plain = self.charset != Charset::Unicode
             && crate::bamboo_wrapper::decode(self.charset, &text) != source;
@@ -3061,7 +3314,7 @@ impl Engine {
         // Macros win over auto-restore. Inline expansion rewrites committed
         // text; without a delete transport the commit would duplicate the
         // raw keys the application already holds.
-        if !raw.is_empty() && !skip_macro {
+        if !raw.is_empty() && !skip_macro && !self.macro_blocked_at_word_end() {
             let expansion = if inline && !self.deletes_allowed() && !forwards_delete(mode) {
                 None
             } else {
@@ -3174,10 +3427,15 @@ impl Engine {
                 &word
             };
             let committed = encode(self.charset, text);
-            actions.push(Action::Commit(committed.clone()));
-            self.landed_plain = self.charset != Charset::Unicode
+            // A legacy encoding that cannot round-trip (TCVN3 `Ò` and `ò`
+            // share a byte) would reopen as the wrong word: keep the Unicode
+            // text and skip the decode for it. Every other encoding keeps the
+            // encoded screen text so the reopened region erases by it.
+            let lossy = self.charset != Charset::Unicode
                 && crate::bamboo_wrapper::decode(self.charset, &committed) != *text;
-            self.landed_after_finish = Some(committed);
+            actions.push(Action::Commit(committed.clone()));
+            self.landed_plain = lossy;
+            self.landed_after_finish = Some(if lossy { text.to_string() } else { committed });
         } else if (self.word_keys_on_screen || self.wrapper.screen_holds_raw_keys())
             && !restore_raw.is_empty()
         {
@@ -3434,7 +3692,12 @@ impl Engine {
     /// rest recomposes, and the display follows the ordinary restore rule, so
     /// every mode erases the letter the user sees (`ues` -> `ue`, `user` ->
     /// `use`).
-    pub(super) fn backspace_restored(&mut self, mode: Mode) -> Vec<Action> {
+    pub(super) fn backspace_restored(
+        &mut self,
+        mode: Mode,
+        allow_recompose: bool,
+        allow_single: bool,
+    ) -> Vec<Action> {
         self.reopen_erasing = true;
         let raw = self.wrapper.restore_raw();
         // A literal prefix the word sits after (`{ier` under "not at word
@@ -3489,15 +3752,58 @@ impl Engine {
             return actions;
         }
         self.wrapper.reload_raw(&keys);
-        // The screen loses the letter and stays on the keys: the word was
-        // given back to them, so a mark must not come back (`user` + two
-        // Backspaces is `us`; recomposing wrote `ú`, which is a different
-        // word and not what the press asked for).
-        self.wrapper.resync_output_to(&keys);
-        self.word_keys_on_screen = true;
-        let text = keys.clone();
+        let composed = self.wrapper.output();
+        let single_letter =
+            composed.chars().count() == 1 && keys.chars().count() == 1 && composed != keys;
+        let screen_matches =
+            composed == self.prev_screen || encode(self.charset, &composed) == self.prev_screen;
+        let recompose = (allow_recompose && screen_matches || allow_single && single_letter)
+            && !composed.is_empty()
+            && composed != keys;
+        if !recompose {
+            // The screen loses the letter and stays on the keys: the word was
+            // given back to them, so a mark must not come back (`user` + two
+            // Backspaces is `us`; recomposing wrote `ú`, which is a different
+            // word and not what the press asked for).
+            self.wrapper.resync_output_to(&keys);
+            self.word_keys_on_screen = true;
+        } else {
+            // The screen shows the composed word again, so the word end must
+            // land that word, not the raw keys the restore left behind.
+            self.word_keys_on_screen = false;
+            self.preedit_shows_keys = false;
+        }
+        let text = if recompose { composed } else { keys.clone() };
         let encoded = encode(self.charset, &text);
         let full = format!("{prefix}{encoded}");
+        if mode == Mode::Flow && recompose {
+            let mut actions = Vec::new();
+            self.land_parked_batch(&mut actions);
+            let base = self.tail.clone();
+            let on_screen = self.flow_restore_base_on_screen(&base);
+            if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen, false) {
+                self.tail = full;
+                if let Some(c) = self.tail.chars().last() {
+                    self.note_char(c);
+                }
+                debug_log::log("del mode=per_key fix=restored atomic=1");
+                self.note_backspace_forwarded();
+                return atomic;
+            }
+            self.tail = replace_tail(&self.tail, 1, "");
+            self.deferred_fix = Some((
+                Instant::now()
+                    + Duration::from_millis(
+                        self.rule_tuning
+                            .flow_backspace_restore_delay_ms
+                            .unwrap_or(self.flow_backspace_restore_delay_ms),
+                    ),
+                full,
+            ));
+            self.note_backspace_forwarded();
+            actions.push(Action::Forward);
+            return actions;
+        }
         if mode == Mode::Flow {
             // Same transport, same reason: the forwarded press erases the
             // letter on screen (the short keys are the rest of the word) and

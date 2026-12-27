@@ -141,11 +141,9 @@ pub(super) fn the_extension_row_offers_one_action_per_state() {
 /// The picker's two label tables are zipped by position, so a name left
 /// behind after a feature is dropped renames every entry under it.
 pub(super) fn the_custom_action_names_line_up() {
-    assert_eq!(
-        CUSTOM_ACTION_KEYS.len(),
-        CUSTOM_ACTION_DEFAULTS.len(),
-        "one label per action, in the same order"
-    );
+    for (_, content) in CUSTOM_ACTION_KEYS {
+        assert!(!t(content, "").is_empty(), "{content} has no label");
+    }
     let keys: Vec<&str> = CUSTOM_ACTION_KEYS.iter().map(|(key, _)| *key).collect();
     assert_eq!(
         keys,

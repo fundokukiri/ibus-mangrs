@@ -185,6 +185,14 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Khóa mở rộng khi từ kết thúc",
         ),
     );
+    let macro_timing = combo_row(
+        &t("rows.macro_timing.title", "Hiện gõ tắt"),
+        &t(
+            "rows.macro_timing.subtitle",
+            "Hiện và giữ, hiện rồi trả lại, hay chỉ khi hết từ",
+        ),
+        &labels(MACRO_TIMING_CHOICES),
+    );
     let capitalize_macro = switch_row(
         &t("rows.capitalize_macro.title", "Viết hoa gõ tắt"),
         &t(
@@ -233,6 +241,16 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Ứng dụng báo đúng từ thì dùng lệnh xoá",
         ),
     );
+    let reopen_last_committed = switch_row(
+        &t(
+            "rows.reopen_last_committed.title",
+            "Mở lại từ bằng trạng thái gốc",
+        ),
+        &t(
+            "rows.reopen_last_committed.subtitle",
+            "Tắt là dò lại phím như cũ",
+        ),
+    );
     // One row, one choice: each entry pairs a fix mode with its scope, so the
     // row reads as one answer instead of two controls to combine. A combo row
     // like every other choice in the window, so the picked value sits where
@@ -255,11 +273,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.suggest_words.subtitle", "Dải gợi ý cạnh con trỏ"),
     );
     let mut language_labels = vec![t("rows.suggest_words.off", "Tắt")];
-    language_labels.extend(
-        labels(SUGGEST_LANGUAGE_CHOICES)
-            .into_iter()
-            .map(str::to_string),
-    );
+    language_labels.extend(labels(SUGGEST_LANGUAGE_CHOICES));
     let label_refs: Vec<&str> = language_labels.iter().map(String::as_str).collect();
     let suggest_language =
         gtk4::DropDown::new(Some(StringList::new(&label_refs)), gtk4::Expression::NONE);
@@ -275,9 +289,9 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.dodge_fix.title", "Sửa lỗi gõ trong ô địa chỉ"),
         &t("rows.dodge_fix.subtitle", "Trước ra oỏ, giờ ra ỏ"),
         &[
-            &t("rows.dodge_fix.off", "Tắt"),
-            &t("rows.dodge_fix.raw", "Xoá thẳng"),
-            &t("rows.dodge_fix.marker", "Chèn ký tự ·"),
+            t("rows.dodge_fix.off", "Tắt"),
+            t("rows.dodge_fix.raw", "Xoá thẳng"),
+            t("rows.dodge_fix.marker", "Chèn ký tự ·"),
         ],
     );
     let preferred_backend = combo_row(
@@ -285,7 +299,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         &t("rows.preferred_backend.subtitle", "Ưu tiên cách chèn phím"),
         // Order pinned by preferred_backend_index: auto, uinput, xtest,
         // wlr-virtual-keyboard, libei.
-        &["Tự động", "Uinput", "Xtest", "Wlroots", "Libei"],
+        &labels(PREFERRED_BACKEND_CHOICES),
     );
     // One row for both formats: two plain dropdowns with a dot between
     // them, and the live example of each on the subtitle. A format the old
@@ -330,11 +344,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         &date_format,
         DATE_FORMATS,
     ));
-    // The item labels are proper names (LANGUAGES), never translated.
+    // Each language shows its own name (Tiếng Việt / Vietnamese in English).
     let language = combo_row(
         &t("rows.language.title", "Ngôn ngữ"),
         &t("rows.language.subtitle", "Ngôn ngữ cửa sổ cài đặt"),
-        LANGUAGES,
+        &labels(LANGUAGES),
     );
     let macros_text = text_view("");
     let emoji_enabled = switch_row(
@@ -361,7 +375,12 @@ pub(super) fn widgets() -> Rc<Ui> {
     let rules_overlay = adw::ToastOverlay::new();
     // The add-rule form's mode picker; its model follows `mode_choices`.
     let rule_add_mode_pick = gtk4::DropDown::new(
-        Some(StringList::new(&mode_labels(&mode_choices))),
+        Some(StringList::new(
+            &mode_labels(&mode_choices)
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+        )),
         gtk4::Expression::NONE,
     );
     rule_add_mode_pick.set_selected(mode_index(&mode_choices, ModeConfig::Preedit));
@@ -480,12 +499,8 @@ pub(super) fn widgets() -> Rc<Ui> {
     // The "Nhịp gõ" table (pages/nhip.rs) builds its grid from these spins;
     // the table itself carries the labels, the shipped default and a reset.
     let backspace_interval = spin_button(1.0, 100.0, 1.0);
-    let echo_stale_spin = spin_button(50.0, 1000.0, 10.0);
-    echo_stale_spin.set_sensitive(false);
-    let echo_stale_switch = gtk4::Switch::new();
-    let idle_commit_spin = spin_button(300.0, 2000.0, 50.0);
-    idle_commit_spin.set_sensitive(false);
-    let idle_commit_switch = gtk4::Switch::new();
+    let echo_stale_spin = spin_button(5.0, 1000.0, 1.0);
+    let idle_commit_spin = spin_button(0.0, 2000.0, 50.0);
     let flow_per_key_spin = spin_button(0.0, 500.0, 5.0);
     // The parked grace has a floor: a commit sent in the same breath as its
     // deletes overtakes them (engine MIN_PARK_MS).
@@ -609,6 +624,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Bật gõ tắt: khi gõ xong khoá, cụm từ thay thế sẽ thay vào vị trí của khoá."
     );
     tip!(
+        macro_timing,
+        "tips.macro_timing",
+        "Cách khoá gõ tắt mở ra: Hiện rồi trả lại hiện cụm thay thế ngay nhưng gõ tiếp thì trả lại phím thô; Hiện và giữ mở ngay và giữ nguyên; Chỉ khi hết từ đợi dấu cách hay dấu câu mới mở."
+    );
+    tip!(
         capitalize_macro,
         "tips.capitalize_macro",
         "Khoá viết hoa thì nội dung cũng viết hoa theo."
@@ -675,6 +695,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
     );
     tip!(
+        reopen_last_committed,
+        "tips.reopen_last_committed",
+        "Khi xoá dấu ngăn cách để mở lại từ vừa chốt, bộ gõ dùng trạng thái bamboo-core đã lưu lúc chốt thay vì dò lại phím từ chữ hiển thị. Có tác dụng ở mọi kiểu gõ và mọi chế độ hiển thị. Tắt để dò lại phím như cũ. Mặc định bật."
+    );
+    tip!(
         retone_choice,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng gửi vùng chữ quanh con trỏ lên. Mặc định tắt."
@@ -693,16 +718,6 @@ pub(super) fn widgets() -> Rc<Ui> {
         preferred_backend,
         "tips.preferred_backend",
         "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
-    );
-    tip!(
-        echo_stale_switch,
-        "tips.echo_stale",
-        "Chờ các phím Backspace ảo quay về trước khi hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 50."
-    );
-    tip!(
-        idle_commit_switch,
-        "tips.idle_commit",
-        "Dừng tay quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
     );
     tip!(
         flow_per_key_spin,
@@ -745,12 +760,14 @@ pub(super) fn widgets() -> Rc<Ui> {
         auto_capitalize,
         double_space,
         macro_enabled,
+        macro_timing,
         capitalize_macro,
         macro_in_off_mode,
         macro_valid_words,
         keep_repeats_raw,
         flow_report_wait,
         forward_report_delete,
+        reopen_last_committed,
         retone_choice,
         suggest_words,
         suggest_words_switch,
@@ -804,9 +821,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         backspace_interval,
         echo_apply_grace_spin,
         focus_bounce_spin,
-        echo_stale_switch,
         echo_stale_spin,
-        idle_commit_switch,
         idle_commit_spin,
         flow_per_key_spin,
         experimental_features,

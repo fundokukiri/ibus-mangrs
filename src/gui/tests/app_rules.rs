@@ -260,6 +260,7 @@ pub(super) fn the_app_dialog_offers_every_per_app_setting() {
         "capitalize_macro",
         "macro_in_off_mode",
         "macro_expand_valid_words",
+        "macro_timing",
         "emoji_enabled",
         "abbreviations",
         "hide_underline",
@@ -521,4 +522,46 @@ pub(super) fn the_address_bar_row_maps_both_keys() {
     assert_eq!(dodge_from_index(0), (false, None));
     assert_eq!(dodge_from_index(1), (true, Some(AutocompleteFix::Raw)));
     assert_eq!(dodge_from_index(2), (true, Some(AutocompleteFix::Marker)));
+}
+
+/// A tuning-only process must exit once its popup closes, so the next hotkey
+/// brings a fresh one: the hidden settings window it builds for the widgets
+/// never counts as one the user can see. And a normal launch must consume its
+/// own marker, or the next popup activation pops the settings window instead.
+pub(super) fn a_popup_only_process_quits_and_a_launch_consumes_its_marker() {
+    close_test_windows();
+    let app = adw::Application::builder()
+        .application_id("org.freedesktop.IBus.mangrs.test-popup-lifetime")
+        .build();
+    Config::default().save().expect("config on");
+    crate::config::request_app_tuning("kate").expect("request");
+    let dialog = crate::gui::content::build_dialog_only(&app).expect("a dialog");
+    let hidden_settings = gtk4::Window::list_toplevels()
+        .into_iter()
+        .filter(|w| w.is::<adw::ApplicationWindow>() && !w.is_visible())
+        .count();
+    assert!(
+        hidden_settings >= 1,
+        "the popup build leaves a hidden settings window behind"
+    );
+    assert!(
+        !crate::gui::settings_window_on_screen(),
+        "only the popup is on screen, the built settings window stays hidden"
+    );
+    dialog.close();
+    for _ in 0..20 {
+        gtk4::glib::MainContext::default().iteration(false);
+    }
+    assert!(
+        !crate::gui::settings_window_on_screen(),
+        "a closed popup with no settings window on screen quits the process"
+    );
+
+    crate::config::request_main_window();
+    crate::gui::take_launch_marker();
+    assert!(
+        !crate::config::take_main_window_request(),
+        "the primary launch consumed its own marker"
+    );
+    dialog.destroy();
 }

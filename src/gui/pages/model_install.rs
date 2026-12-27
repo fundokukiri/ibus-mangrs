@@ -204,14 +204,6 @@ fn window_of(anchor: &impl IsA<gtk4::Widget>) -> Option<adw::ApplicationWindow> 
         .and_then(|root| root.downcast::<adw::ApplicationWindow>().ok())
 }
 
-/// Downloads without asking: the Debug page's own button.
-#[allow(dead_code)]
-pub(crate) fn start(anchor: &impl IsA<gtk4::Widget>, overlay: &adw::ToastOverlay) {
-    if let Some(parent) = window_of(anchor) {
-        run(&parent, overlay, Rc::new(|| {}));
-    }
-}
-
 /// What the worker sends back to the window: a part finished, or the result.
 enum Msg {
     Part(usize),

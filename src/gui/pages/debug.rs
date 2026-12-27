@@ -1258,13 +1258,17 @@ fn uptime_label(secs: u64) -> String {
     let hours = minutes / 60;
     let days = hours / 24;
     if days > 0 {
-        format!("{days} ngày {}", hours % 24)
+        t("misc.uptime_days", "{days} ngày {hours}")
+            .replace("{days}", &days.to_string())
+            .replace("{hours}", &(hours % 24).to_string())
     } else if hours > 0 {
-        format!("{hours} giờ {}", minutes % 60)
+        t("misc.uptime_hours", "{hours} giờ {minutes}")
+            .replace("{hours}", &hours.to_string())
+            .replace("{minutes}", &(minutes % 60).to_string())
     } else if minutes > 0 {
-        format!("{minutes} phút")
+        t("misc.uptime_minutes", "{minutes} phút").replace("{minutes}", &minutes.to_string())
     } else {
-        format!("{secs} giây")
+        t("misc.uptime_seconds", "{secs} giây").replace("{secs}", &secs.to_string())
     }
 }
 

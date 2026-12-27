@@ -65,6 +65,27 @@ none = "Không có kết quả"
 page_kind = "Trang"
 
 [misc]
+uptime_days = "{days} ngày {hours}"
+uptime_hours = "{hours} giờ {minutes}"
+uptime_minutes = "{minutes} phút"
+uptime_seconds = "{secs} giây"
+ext_run_failed = "Không chạy được gnome-extensions: {e}"
+ext_cmd_failed = "gnome-extensions {verb} thất bại: {err}"
+ext_write_failed = "Không ghi được {path}: {e}"
+ext_install_failed = "gnome-extensions install thất bại: {err}"
+ext_installed_note = "Đã cài qua gnome-extensions (kênh chính thức của GNOME). "
+ext_enabled_note = "Đã bật. Đăng xuất rồi đăng nhập lại để nó chạy (GNOME giữ module cũ trong bộ nhớ)."
+ext_enable_failed_note = "Chưa bật được từ đây. Mở ứng dụng Extensions và bật, hoặc chạy: gnome-extensions enable mangrs-focus@fundokukiri"
+desktop_dir_missing = "Không tìm thấy thư mục ~/.local/share/applications"
+override_write_failed = "Không ghi được file override: {e}"
+focus_ext_bad_reply = "Extension trả dữ liệu không đúng dạng"
+debug_empty_body = "Gõ vào ô Gõ thử bên phải để bộ gõ ghi dòng đầu tiên."
+debug_empty_title = "Chưa có log"
+debug_paused_body = "Bật lại công tắc để bộ gõ ghi tiếp."
+debug_paused_title = "Đã tạm dừng"
+metric_pair = "Trễ TB / tối đa"
+needs_trial_short = "Cần bật Thử nghiệm để dùng chức năng này"
+reset_button = "Khôi phục…"
 pick_search = "Tìm chức năng theo tên"
 pick_modes = "Chế độ & bảng mã"
 pick_features = "Bật/tắt tính năng"
@@ -278,6 +299,10 @@ subtitle = "Chờ báo cáo đã xoá; tắt là như cũ"
 title = "Forward xoá bằng lệnh"
 subtitle = "Ứng dụng báo đúng từ thì dùng lệnh xoá"
 
+[rows.reopen_last_committed]
+title = "Mở lại từ bằng trạng thái gốc"
+subtitle = "Tắt là dò lại phím như cũ"
+
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp như bàn phím thường"
 subtitle = "giữ o → oooo, không ghép thành ô"
@@ -292,6 +317,7 @@ line_end = "Sửa, con trỏ về cuối dòng"
 keep_position = "Sửa, con trỏ giữ nguyên vị trí"
 
 [rows.suggest_words]
+off = "Tắt"
 title = "Gợi ý từ khi gõ"
 subtitle = "Dải gợi ý cạnh con trỏ"
 
@@ -371,7 +397,6 @@ subtitle = "Một phím Backspace sẽ sửa dấu thế nào"
 first = "Đã gõ hạ (h + a + f), nhấn ⌫ → ha: gỡ dấu trước, chữ còn nguyên"
 walk = "Đã gõ hạ (h + a + f), nhấn ⌫ → hã: mỗi lần lùi một phím đã bấm"
 one = "Đã gõ hạ (h + a + f), nhấn ⌫ → h: mỗi lần xoá đúng một ký tự"
-release = "Đã gõ tiếng, nhấn ⌫ → tiêng: nhả phím dấu gõ cuối"
 mark = "Đã gõ chào rồi gõ f, nhấn ⌫ → chào: dấu vừa gỡ hiện lại"
 full = "Đã gõ tiếng, nhấn ⌫ → tiêng; đã gõ chào rồi gõ f, nhấn ⌫ → chào"
 
@@ -394,6 +419,10 @@ subtitle = "Mặc định: {n}"
 [rows.macro_enabled]
 title = "Bật gõ tắt"
 subtitle = "Khoá mở rộng khi từ kết thúc"
+
+[rows.macro_timing]
+title = "Hiện gõ tắt"
+subtitle = "Cách cụm thay thế xuất hiện khi gõ"
 
 [rows.capitalize_macro]
 title = "Viết hoa gõ tắt"
@@ -471,12 +500,16 @@ tooltip = "Kéo để đổi thứ tự luật"
 title = "Gõ tắt &amp; Gợi ý"
 
 [rows.rule_menu]
+tune = "Tùy chỉnh"
 tooltip = "Thao tác với luật này"
 up = "Lên"
 down = "Xuống"
 delete = "Xoá"
 
 [app_tuning]
+import.empty = "Chưa có ứng dụng nào có tùy chỉnh riêng để lấy"
+reset.button = "Khôi phục"
+search = "Tìm cài đặt…"
 reset_button = "Khôi phục"
 overridden = "Khác"
 title = "Tùy chỉnh riêng cho {app}"
@@ -519,6 +552,7 @@ title = "Menu IBus"
 description = "Tùy chỉnh menu IBus trên thanh trên cùng."
 
 [panel]
+reset_button = "Đặt lại"
 add_body = "Chọn một mục để thêm vào cuối menu."
 add_button = "Thêm mục"
 add_tooltip = "Thêm mục vào cuối menu"
@@ -637,6 +671,7 @@ description = "Bấm vào một dòng rồi nhấn tổ hợp phím mới."
 title = "Giao diện"
 
 [other]
+restart_confirm_apply = "Khởi động lại"
 restart_confirm_heading = "Khởi động lại IBus?"
 restart_confirm_body = "Chữ bạn đang gõ còn dang dở trong các cửa sổ sẽ mất. Dùng khi IBus bị treo hoặc sau khi cài lại bộ gõ."
 
@@ -764,6 +799,8 @@ hotkey_macro_editor = "Mở trang Gõ tắt"
 hotkey_settings = "Mở cửa sổ cài đặt"
 
 [tips]
+suggest_language = "Chọn ngôn ngữ của dải gợi ý: cả hai, tiếng Việt hoặc tiếng Anh."
+restart_engine = "Khởi động lại IBus, bộ gõ sẽ ngắt trong giây lát ở mọi ứng dụng."
 debug_buffer = "Chữ đang có trong ô Gõ thử. Giá trị này đọc từ chính ô nhập, không lấy từ bộ gõ."
 debug_log_pause = "Dừng ghi thêm dòng vào nhật ký cho tới khi bạn bật lại. Bộ gõ vẫn chạy bình thường."
 debug_hide = "Bật: báo cáo thay chữ đã gõ bằng *** và chỉ ghi số lượng mục gõ tắt. Tắt: báo cáo giữ nguyên chữ đã gõ và mục gõ tắt."
@@ -788,6 +825,7 @@ retone_committed = "Đặt con trỏ trong hoặc sau từ đã gõ rồi gõ ph
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
 flow_report_wait = "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
 forward_report_delete = "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
+reopen_last_committed = "Khi xoá dấu ngăn cách để mở lại từ vừa chốt, bộ gõ dùng trạng thái bamboo-core đã lưu lúc chốt thay vì dò lại phím từ chữ hiển thị. Có tác dụng ở mọi kiểu gõ và mọi chế độ hiển thị. Tắt để dò lại phím như cũ. Mặc định bật."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
 suggest_learn = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Từ đã học chỉ được ưu tiên trong nhóm ngôn ngữ của từ đó."
 preferred_backend = "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
@@ -799,6 +837,7 @@ em_dash = "Hai gạch ngang liền nhau thành một gạch dài."
 auto_capitalize = "Bộ gõ tự viết hoa chữ đầu câu sau dấu chấm, dấu chấm than, dấu hỏi hoặc Enter."
 double_space = "Hai dấu cách liền nhau thành dấu chấm kèm một dấu cách."
 macro_enabled = "Bật gõ tắt: khi gõ xong khoá, cụm từ thay thế sẽ thay vào vị trí của khoá."
+macro_timing = "Cách hiện gõ tắt: Hiện tạm trả lại hiện cụm thay thế rồi trả lại phím thô khi gõ tiếp; Hiện luôn giữ giữ cụm thay thế; Chờ hết từ chờ dấu cách hay dấu câu; Hiện lại sau xoá mở lại xem trước khi Backspace về đúng khoá."
 capitalize_macro = "Khoá viết hoa thì cụm từ thay thế cũng viết hoa theo."
 macro_in_off_mode = "Gõ tắt vẫn hoạt động khi tiếng Việt đang tắt."
 emoji_enabled = "Gõ :cuoi: ra emoji. Tên không khớp thì giữ nguyên chữ đã gõ."
@@ -815,7 +854,7 @@ extension_logout = "Đăng xuất rồi đăng nhập lại để GNOME nạp ex
 reset_defaults = "Ghi đè config.toml bằng giá trị mặc định, kể cả menu IBus, luật theo ứng dụng và phím tắt. Gõ tắt vẫn giữ."
 experimental_features = "Đây là công tắc chính của trang Thử nghiệm. Tắt thì các mục bên dưới không đổi được, bộ gõ dùng giá trị mặc định, còn giá trị bạn đã đặt vẫn được lưu."
 macro_valid_words = "Khoá gõ tắt trùng một từ tiếng Việt thật, ví dụ cam, thì không mở rộng để không cản việc gõ. Bật thì gõ tắt được ưu tiên; muốn gõ từ thật, bấm Backspace một lần rồi gõ lại khoá đó."
-echo_stale = "Chờ tín hiệu phím Backspace ảo trả về rồi mới hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 50."
+echo_stale = "Chờ tín hiệu phím Backspace ảo trả về rồi mới hiện từ đã chốt, để không mất chữ trên Wayland. Số ms là thời hạn chờ, mặc định 5."
 idle_commit = "Ngừng gõ quá lâu trên một từ còn gạch chân thì từ đó tự chốt như vừa nhấn dấu cách. Số ms là ngưỡng ngừng gõ."
 flow_per_key = "Flow hiện chữ có dấu ngay khi gõ. Số ms là độ trễ hiện chữ, thấp thì dấu hiện sớm hơn."
 flow_backspace_retrack = "Xoá một ký tự của từ đã gõ xong rồi gõ dấu mới thì từ vẫn đổi dấu tiếp thay vì trở lại chữ không dấu."
@@ -862,6 +901,7 @@ arch = "Kiến trúc"
 env = "Biến môi trường"
 
 [rows.debug_info]
+env = "Biến môi trường"
 backend = "Cách chèn"
 version = "Phiên bản"
 session = "Phiên"
@@ -880,6 +920,9 @@ cancel = "Huỷ"
 delete = "Xoá"
 
 [debug_report]
+adaptive_calm = "+{extra} ms — máy đã êm lại"
+adaptive_roundtrip = "+{extra} ms — phím ảo về sau {ms} ms"
+needs_a_look = "- cần xem"
 config_section = "config.toml đang nạp"
 copied = "Đã sao chép báo cáo"
 log_section = "Dòng nhật ký cuối"
@@ -942,11 +985,12 @@ scope = "Flow, Surrounding và ForwardBackspace"
 effect = "Tăng: chờ lâu hơn nên ít mất chữ nhưng chữ hiện trễ; giảm: gửi từ sớm, dễ mất chữ khi phím ảo về chậm."
 
 [nhip.idle_commit_ms]
-purpose = "Ngừng gõ quá lâu thì tự chốt từ đang được gạch chân, như vừa nhấn dấu cách."
+purpose = "Ngừng gõ quá lâu thì tự chốt từ đang được gạch chân, như vừa nhấn dấu cách. Đặt 0 để tắt."
 scope = "Preedit, chế độ gạch chân từ đang gõ"
 effect = "Tăng: từ giữ nguyên gạch chân lâu hơn; giảm: tự chốt từ sớm, gõ tiếp thành từ mới."
 
 [checks]
+adaptive_none = "Chưa cần tăng thời gian chờ trên máy này."
 group = "Kiểm tra nhanh"
 engine_ok = "Bộ gõ đang chạy"
 engine_missing = "Bộ gõ chưa chạy"
@@ -1022,3 +1066,93 @@ dialog_body = "Phiên bản hiện tại: {v}. Nhấn Cập nhật ngay để c�
 later = "Để sau"
 now = "Cập nhật ngay"
 tooltip = "Có bản mới {v}, nhấn để xem"
+
+[groups.app_tuning.tone]
+title = "Dấu, Chính tả &amp; điều hướng"
+
+[choices.method]
+telex = "Telex"
+telex2 = "Telex 2"
+telexw = "Telex W"
+telexvni = "Telex + VNI"
+telexvniviqr = "Telex + VNI + VIQR"
+vni = "VNI"
+vnifrench = "VNI bàn phím Pháp"
+viqr = "VIQR"
+microsoft = "Microsoft layout"
+
+[choices.mode]
+preedit = "Gạch chân"
+surrounding = "Surrounding text"
+flow = "Flow"
+forwardbackspace = "Forward Backspace"
+off = "OFF"
+
+[choices.charset]
+unicode = "Unicode"
+nfd = "Unicode tổ hợp"
+tcvn3 = "TCVN3"
+vni = "VNI"
+viqr = "VIQR"
+viscii = "VISCII"
+vps = "VPS"
+cp1258 = "Windows 1258"
+bkhcm = "BKHCM"
+vietwarex = "Vietware X"
+vietwarefull = "Vietware Full"
+
+[choices.dodge]
+off = "Tắt"
+raw = "Xoá thẳng"
+marker = "Chèn ký tự ·"
+
+[choices.on_off]
+off = "Tắt"
+nonstart = "Trừ đầu từ"
+everywhere = "Mọi vị trí"
+
+[choices.onset]
+off = "Tắt"
+zp = "Chỉ z & p"
+fjw = "Chỉ f, j & w"
+all = "Cả z, p, f, j & w"
+
+[choices.macro_timing]
+preview = "Hiện tạm trả lại"
+preview_after_backspace = "Hiện lại sau xoá"
+instant = "Hiện luôn giữ"
+word_end = "Chờ hết từ"
+
+[choices.backspace_tone]
+remove_mark = "Gỡ dấu"
+step_back = "Lùi phím"
+per_char = "Từng ký tự"
+restore_mark = "Khôi phục dấu"
+restore_key = "Khôi phục phím"
+
+[choices.retone]
+off = "Tắt"
+mark = "Về cuối từ"
+mark_line_end = "Về cuối dòng"
+keep_position = "Giữ vị trí"
+
+[choices.suggest_language]
+both = "Cả hai"
+vi = "Tiếng Việt"
+en = "Tiếng Anh"
+
+[choices.nav_key]
+forward = "Chuyển ngay"
+swallow = "Nuốt phím đầu"
+replay = "Phát lại phím"
+
+[choices.language]
+vi = "Tiếng Việt"
+en = "English"
+
+[choices.backend]
+auto = "Tự động"
+uinput = "Uinput"
+xtest = "Xtest"
+wlroots = "Wlroots"
+libei = "Libei"

@@ -276,6 +276,12 @@ pub struct Engine {
     /// there, so the word end lands them and not the composed shape (`perest`
     /// showed `perest` and the space landed `pết`).
     preedit_shows_keys: bool,
+    /// Full visible text before the latest key.
+    prev_screen: String,
+    /// The word before the latest key was a valid syllable.
+    prev_screen_valid: bool,
+    /// The latest action was a typed key, so the next Backspace removes it.
+    last_was_key: bool,
     /// `client` from `FocusInId`, e.g. `gtk4-im:chrome`. `None` before the
     /// first focus.
     client: Option<String>,
@@ -307,6 +313,10 @@ pub struct Engine {
     /// Screen characters typed after that terminator that are not part of a
     /// live word: a Backspace erases them before the terminator itself.
     reopen_literals: u32,
+    /// The Unicode word Flow last landed with its terminator: a legacy
+    /// encoding can lose a letter's case (`Ò` and `ò` share a TCVN3 byte), so
+    /// reopening the word uses this instead of decoding the screen back.
+    flow_unicode_word: Option<String>,
     /// Screen word landed by the last `on_finish_inner` call, read by the
     /// terminator key path to arm `reopen_word`.
     landed_after_finish: Option<String>,
@@ -460,6 +470,9 @@ pub struct Engine {
     /// `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
+    /// `reopen_last_committed`: reopen landed words from bamboo-core's
+    /// stashed transformations for every method and mode.
+    reopen_last_committed: bool,
     /// Experimental `flow_report_wait`: Flow waits for the client's report
     /// to confirm the injected deletes landed, with the echo grace as the
     /// fallback; off restores the immediate commit.
@@ -471,18 +484,26 @@ pub struct Engine {
     auto_capitalize: bool,
     double_space_period: bool,
     macro_enabled: bool,
+    /// A Backspace edited the current word: the word-end macro expansion is
+    /// skipped until this word ends (unless the timing previews after it).
+    macro_blocked: bool,
+    macro_timing: crate::config::MacroTimingConfig,
     capitalize_macro: bool,
     macro_in_off_mode: bool,
     macro_expand_valid_words: bool,
     time_format: String,
     date_format: String,
-    macros: Macros,
+    pub(crate) macros: Macros,
     /// The immediate shorthand expansion the next Backspace may take back.
     pub(super) macro_revert: Option<MacroRevert>,
+    /// An expansion shown on its last key in an inline mode, kept as a
+    /// preview: the next ordinary key takes it back to the raw keys and
+    /// continues the word (as Preedit does), while a word end lands it.
+    inline_macro_preview: Option<(String, String)>,
     /// A shorthand revert waiting for the user's Backspace to go up: its
     /// deletes are injected Backspace presses, which the input stack drops
     /// while the same key is still held down.
-    deferred_macro_revert: Option<(Instant, MacroRevert)>,
+    pub(crate) deferred_macro_revert: Option<(Instant, MacroRevert)>,
     /// An inline Backspace rewrite (a mark coming back on a key-delete-only
     /// client such as Google Docs) held until the Backspace goes up, for the
     /// same reason: its deletes are injected presses.
@@ -534,10 +555,11 @@ pub struct Engine {
     /// while the switch is off. Too small risks flushing the deferred
     /// commit over late echoes (lost characters); too large makes every
     /// word appear late in apps that never route injected keys back.
-    echo_stale_enabled: bool,
     echo_stale_ms: u64,
-    /// Commit a paused preedit word after `idle_commit_ms` of no keys.
-    idle_commit_enabled: bool,
+    /// Longest measured echo round trip since startup; the stale window adds
+    /// `ECHO_STALE_MARGIN_MS` on top so a slow machine raises it by itself.
+    echo_roundtrip_ms: Option<u64>,
+    /// Commit a paused preedit word after `idle_commit_ms` of no keys (0 = off).
     idle_commit_ms: u64,
     /// How long the per-key batch stays parked before it lands. Plain
     /// config: the delay row stands alone in the Tuning tab, outside the
@@ -792,13 +814,30 @@ fn is_scheme_like(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
+/// A raw word the prediction model knows as English: Backspace deletes one
+/// character of it like an editor, it is not a Vietnamese word a stray key
+/// hurt and should put back.
+pub(crate) fn is_english_word(
+    model: &Option<std::sync::Arc<crate::predict::PredictModel>>,
+    word: &str,
+) -> bool {
+    let Some(model) = model else {
+        return false;
+    };
+    let lower = word.to_ascii_lowercase();
+    model
+        .id_of(&lower)
+        .is_some_and(|id| model.flags(id) & crate::predict::FLAG_EN_WORD != 0)
+}
+
 impl Engine {
     /// How long injected-key echoes may be missing before they count as
     /// lost and deferred commits flush anyway (ibus-bamboo's pacing
     /// ballpark). One shared value: the key handlers and the main-loop
     /// tick must agree or a lost echo holds the commit for different
     /// lengths of time — both read it through `echo_stale()`.
-    pub const DEFAULT_ECHO_STALE_MS: u64 = 150;
+    pub const DEFAULT_ECHO_STALE_MS: u64 = 5;
+    pub const ECHO_STALE_MARGIN_MS: u64 = 5;
 
     /// Floor for the two parked graces. A commit emitted in the same breath
     /// as its deletes overtakes them on a mutter relay (`titiến`), so a
@@ -867,6 +906,9 @@ impl Engine {
             preedit_visible: false,
             word_keys_on_screen: false,
             preedit_shows_keys: false,
+            prev_screen: String::new(),
+            prev_screen_valid: false,
+            last_was_key: false,
             client: None,
             charset: Charset::Unicode,
             tail: String::new(),
@@ -876,6 +918,7 @@ impl Engine {
             reopen_raw_screen: false,
             reopen_erasing: false,
             reopen_literals: 0,
+            flow_unicode_word: None,
             landed_after_finish: None,
             landed_plain: false,
             landed_raw_screen: false,
@@ -890,19 +933,23 @@ impl Engine {
             auto_restore: true,
             extended_onsets: ExtendedOnsetsConfig::Off,
             flow_atomic_rewrite: true,
+            reopen_last_committed: true,
             flow_report_wait: false,
             forward_report_delete: false,
             em_dash: false,
             auto_capitalize: false,
             double_space_period: false,
             macro_enabled: true,
+            macro_blocked: false,
             capitalize_macro: true,
             macro_in_off_mode: false,
             macro_expand_valid_words: false,
+            macro_timing: crate::config::MacroTimingConfig::Preview,
             time_format: "%H:%M".into(),
             date_format: "%d/%m/%Y".into(),
             macros: Macros::load(),
             macro_revert: None,
+            inline_macro_preview: None,
             deferred_macro_revert: None,
             deferred_inline_backspace: None,
             macros_mtime: None,
@@ -977,10 +1024,9 @@ impl Engine {
             focus_bounce_ms: 100,
             forward_repeat_delete: true,
             marker_wait_ms: 5,
-            echo_stale_enabled: false,
             echo_stale_ms: crate::config::Config::default().echo_stale_ms,
-            idle_commit_enabled: false,
-            idle_commit_ms: 300,
+            echo_roundtrip_ms: None,
+            idle_commit_ms: 0,
             flow_per_key_delay_ms: crate::config::Config::default().flow_per_key_delay_ms,
             flow_backspace_restore_delay_ms: crate::config::Config::default()
                 .flow_backspace_restore_delay_ms,
@@ -1094,10 +1140,14 @@ impl Engine {
         self.flow_atomic_rewrite = config.flow_atomic_rewrite;
         self.set_flow_report_wait(experimental && config.flow_report_wait);
         self.forward_report_delete = experimental && config.forward_report_delete;
+        self.reopen_last_committed = config.reopen_last_committed;
+        self.wrapper
+            .set_reopen_committed(self.reopen_last_committed);
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
         self.macro_enabled = config.macro_enabled;
+        self.macro_timing = config.macro_timing;
         self.capitalize_macro = config.capitalize_macro;
         self.macro_in_off_mode = config.macro_in_off_mode;
         self.macro_expand_valid_words = config.macro_expand_valid_words;
@@ -1158,7 +1208,6 @@ impl Engine {
         self.focus_bounce_ms = config.focus_bounce_ms;
         self.forward_repeat_delete = config.forward_repeat_delete;
         self.marker_wait_ms = config.marker_wait_ms;
-        self.echo_stale_enabled = config.echo_stale_enabled;
         // No experimental gate: the switch sits on "Tùy chỉnh gõ" and reads
         // exactly as it is set.
         self.adaptive_enabled = config.adaptive_wait_enabled;
@@ -1166,7 +1215,6 @@ impl Engine {
             self.adaptive.clear();
         }
         self.echo_stale_ms = config.echo_stale_ms;
-        self.idle_commit_enabled = config.idle_commit_enabled;
         self.idle_commit_ms = config.idle_commit_ms;
         // The per-key park delay: plain config, no gate bake-in.
         self.flow_per_key_delay_ms = config.flow_per_key_delay_ms;
@@ -1183,7 +1231,7 @@ impl Engine {
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
         self.backspace_tone_follow_style = config.backspace_tone_follow_style;
-        if !self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() == 0 {
             self.idle_committed = None;
         }
         self.bypass_url = config.bypass_url;
@@ -1344,23 +1392,23 @@ impl Engine {
         learnt.min(Self::ADAPTIVE_TOTAL_MAX_MS.saturating_sub(base))
     }
 
+    /// Effective idle-commit pause; zero disables the feature.
+    fn idle_commit_delay_ms(&self) -> u64 {
+        self.rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms)
+    }
+
     /// The lost-echo stale window: the custom value when the switch is on,
     /// else the built-in default. The key handlers and the main-loop tick
     /// must read the SAME value or a lost echo holds the commit for
     /// different lengths of time — both go through this getter.
     pub fn echo_stale(&self) -> Duration {
-        Duration::from_millis(if self.echo_stale_enabled {
-            self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms)
-        } else {
-            Self::DEFAULT_ECHO_STALE_MS
-        })
-    }
-
-    /// Whether the user enabled a custom lost-echo window: the server's
-    /// burst watchdog derives its deadline from that window instead of
-    /// the built-in grace.
-    pub fn echo_stale_custom(&self) -> bool {
-        self.echo_stale_enabled
+        let base = self.rule_tuning.echo_stale_ms.unwrap_or(self.echo_stale_ms);
+        let learned = self
+            .echo_roundtrip_ms
+            .map(|ms| ms.saturating_add(Self::ECHO_STALE_MARGIN_MS));
+        Duration::from_millis(learned.map(|ms| base.max(ms)).unwrap_or(base))
     }
 
     /// The per-key display's park delay: the user value clamped to a
@@ -1465,11 +1513,14 @@ impl Engine {
     pub fn take_injected_echo(&mut self) -> bool {
         if self.pending_injected > 0 {
             self.pending_injected -= 1;
+            let measured = self
+                .burst_start
+                .or(self.last_inject)
+                .map(|start| start.elapsed().as_millis() as u64);
+            if let Some(ms) = measured {
+                self.echo_roundtrip_ms = Some(self.echo_roundtrip_ms.unwrap_or(0).max(ms));
+            }
             if self.adaptive_enabled {
-                let measured = self
-                    .burst_start
-                    .or(self.last_inject)
-                    .map(|start| start.elapsed().as_millis() as u64);
                 if let Some(ms) = measured {
                     let entry = self.adaptive.entry(self.adaptive_key.clone()).or_default();
                     let was = entry.extra_ms();
@@ -1521,6 +1572,12 @@ impl Engine {
     /// Injected actions held back while the physical Backspace is down.
     pub fn has_held_inject(&self) -> bool {
         !self.held_inject_actions.is_empty()
+    }
+
+    /// Whether a word is still being composed, so a transient focus loss
+    /// should keep it rather than reset it.
+    pub fn has_live_word(&self) -> bool {
+        !self.tail.is_empty() || !self.wrapper.output().is_empty()
     }
 
     /// How many injected-backspace echoes are still owed.
@@ -2171,6 +2228,9 @@ impl Engine {
         self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
         self.forward_report_delete =
             gated("forward_report_delete", effective.forward_report_delete);
+        self.reopen_last_committed = effective.reopen_last_committed;
+        self.wrapper
+            .set_reopen_committed(self.reopen_last_committed);
         if !self.flow_report_wait {
             self.park_after_delete = None;
             self.park_applied = false;
@@ -2184,6 +2244,7 @@ impl Engine {
         self.capitalize_macro = effective.capitalize_macro;
         self.macro_in_off_mode = effective.macro_in_off_mode;
         self.macro_expand_valid_words = effective.macro_expand_valid_words;
+        self.macro_timing = effective.macro_timing;
         self.preedit_for_xim = effective.preedit_for_xim;
         self.nav_key_while_preedit =
             NavKeyWhilePreedit::from_config_value(&effective.nav_key_while_preedit);
@@ -2207,13 +2268,11 @@ impl Engine {
         self.backspace_tone = effective.backspace_tone;
         self.backspace_tone_follow_style = effective.backspace_tone_follow_style;
         self.set_charset(effective.charset.into());
-        self.echo_stale_enabled = effective.echo_stale_enabled;
-        self.idle_commit_enabled = effective.idle_commit_enabled;
         self.adaptive_enabled = effective.adaptive_wait_enabled;
         if !self.adaptive_enabled {
             self.adaptive.clear();
         }
-        if !self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() == 0 {
             self.idle_committed = None;
         }
     }
@@ -2659,6 +2718,31 @@ impl Engine {
         }
     }
 
+    /// Reopen the last cleanly committed word from bamboo-core's own stash
+    /// when its composition still matches `screen`; a mismatch resets the
+    /// wrapper so the caller can fall back to re-tracking the screen.
+    fn reopen_from_stash(&mut self, screen: &str) -> bool {
+        match self.wrapper.reopen_last_committed() {
+            Some(shown) if shown == screen => true,
+            Some(_) => {
+                self.wrapper.reset();
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// Reopen a landed word by its displayed screen text. With the
+    /// experimental switch on, try bamboo-core's stashed original
+    /// transformations first; the screen re-encoder stays the fallback and
+    /// the only path when the switch is off.
+    fn reopen_screen(&mut self, screen: &str) -> bool {
+        if self.reopen_last_committed && self.reopen_from_stash(screen) {
+            return true;
+        }
+        self.wrapper.retrack_from_screen(screen)
+    }
+
     /// Bring a landed inline word back live from its screen text. Returns
     /// true when the screen retracked and the reopen state is armed for the
     /// next key; Flow and OFF own no reopen record here.
@@ -2672,7 +2756,7 @@ impl Engine {
             } else {
                 crate::bamboo_wrapper::decode(self.charset, word)
             };
-            if self.wrapper.retrack_from_screen(&screen) {
+            if self.reopen_screen(&screen) {
                 let raw = self.wrapper.raw().to_string();
                 self.wrapper.reset();
                 self.tail.clear();
@@ -2696,7 +2780,7 @@ impl Engine {
             return false;
         }
         if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
-            if self.wrapper.retrack_from_screen(word) {
+            if self.reopen_screen(word) {
                 // The screen holds the legacy encoding, not the Unicode word:
                 // the next edit deletes by it.
                 self.tail = encode(self.charset, word);
@@ -2742,7 +2826,10 @@ impl Engine {
         let Some(last) = chars.next_back() else {
             return false;
         };
-        if !crate::bamboo_wrapper::is_word_terminator(last) {
+        // An editing key (Enter, Tab) closes the word; erasing its newline
+        // must not bring the word back live (`aa ` Backspace Enter Backspace
+        // `s` typed `ấ` in Preedit and Flow against `âs` inline).
+        if !crate::bamboo_wrapper::is_word_terminator(last) || matches!(last, '\n' | '\r' | '\t') {
             return false;
         }
         let before: String = chars.collect();
@@ -2774,7 +2861,7 @@ impl Engine {
         // The key is physically down until the server reports the release.
         self.backspace_down = true;
         // The idle-commit clock, like process_char.
-        if self.idle_commit_enabled {
+        if self.idle_commit_delay_ms() > 0 {
             self.last_key_at = Some(Instant::now());
         }
         // A word in flight follows the word-mode lock: a mid-word mode
@@ -2793,6 +2880,7 @@ impl Engine {
         // release: injected presses sent while the same key is held never
         // reach the application (Google Docs: the delete burst timed out and
         // the commit landed on top of the old word).
+        self.inline_macro_preview = None;
         if let Some(revert) = self.macro_revert.take() {
             if self.revert_waits_for_release(revert.mode) {
                 // The press is consumed here, so there is no own delete to
@@ -2812,6 +2900,7 @@ impl Engine {
         if mode == Mode::Off {
             return None;
         }
+        self.macro_blocked = true;
         // The tone-skip belongs to committed-text transports: the uinput
         // modes show the raw keys, and a skipped tone would desync the
         // screen from the wrapper. They keep the unikey undo.
@@ -2827,8 +2916,31 @@ impl Engine {
         // rest recomposes, with no tone model applied — there is no visible
         // mark to take back. `ues` used to reach `ú` in the preedit and `uue`
         // in the committing modes with the tone-key dropdown on.
-        if self.wrapper.restored_word_live() {
-            return Some(self.backspace_restored(mode));
+        let first_after_key = self.last_was_key;
+        self.last_was_key = false;
+        let allowed_model = matches!(self.backspace_tone, BackspaceToneConfig::WholeCharRestore)
+            || (matches!(self.backspace_tone, BackspaceToneConfig::WholeChar)
+                && !self.backspace_tone_follow_style);
+        let english_word = is_english_word(&self.model, self.wrapper.raw());
+        let raw_reverted = allowed_model
+            && first_after_key
+            && self.prev_screen_valid
+            && !self.prev_screen.is_ascii()
+            && !self.prev_screen.contains(' ')
+            && !self.wrapper.raw().is_empty()
+            && !self.wrapper.raw().chars().any(|c| c.is_ascii_digit())
+            && (self.preedit_shows_keys
+                || self.wrapper.screen_holds_raw_keys()
+                || self.wrapper.output() == self.wrapper.raw());
+        if self.wrapper.restored_word_live() || raw_reverted {
+            // An English word the model knows (`cheese`, `there`) is the user's
+            // own text, not a Vietnamese word a stray key hurt: the press
+            // deletes one character of it like an editor.
+            return Some(self.backspace_restored(
+                mode,
+                first_after_key && allowed_model && !english_word,
+                first_after_key && allowed_model,
+            ));
         }
         // Flow: the application owns the on-screen text under the per-key
         // display, so the Backspace passes through with a reverse-mapped
@@ -2854,6 +2966,8 @@ impl Engine {
             // down (list for the shorter word, hide once it is gone) — the
             // same contract as the other modes' Backspace arms.
             actions.extend(self.suggest_step_after_erase());
+            actions.extend(self.preview_macro_after_backspace(mode));
+            process::merge_adjacent_actions(&mut actions);
             return Some(actions);
         }
         let edit = self.wrapper.backspace();
@@ -3055,7 +3169,7 @@ impl Engine {
         self.note_retone_after_backspace();
         match mode {
             Mode::Preedit => {
-                let logical = self.preedit_text();
+                let logical = self.preedit_text_after_backspace();
                 let last = logical.chars().last().or_else(|| self.tail.chars().last());
                 self.note_after_erase(last);
                 let mut actions = if logical.is_empty() {
@@ -3114,7 +3228,7 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     return Some(actions);
                 }
-                let actions = if self.charset == Charset::Unicode {
+                let mut actions = if self.charset == Charset::Unicode {
                     self.inline_backspace_rewrite(mode, &edit)
                 } else {
                     let mut actions = self.rewrite(mode);
@@ -3125,6 +3239,8 @@ impl Engine {
                     actions.extend(self.suggest_step_after_erase());
                     actions
                 };
+                actions.extend(self.preview_macro_after_backspace(mode));
+                process::merge_adjacent_actions(&mut actions);
                 Some(actions)
             }
         }
@@ -3240,7 +3356,13 @@ impl Engine {
                 actions.extend(finished);
             }
         }
+        let last = self.tail.chars().last();
         actions.extend(self.drop_pending_word(true));
+        if mode == Mode::Flow {
+            if let Some(c) = last {
+                self.note_char(c);
+            }
+        }
         actions
     }
 
@@ -3263,6 +3385,7 @@ impl Engine {
         };
         self.tail.clear();
         self.reopen_word = None;
+        self.flow_unicode_word = None;
         self.landed_after_finish = None;
         self.landed_region.clear();
         self.landed_region_ends_word = false;
@@ -3272,6 +3395,7 @@ impl Engine {
         self.undo_key_at = None;
         self.repair_delete = None;
         self.release_word_mode();
+        self.macro_blocked = false;
         self.url_word = false;
         self.url_span = false;
         self.scheme_pending = false;
@@ -3280,6 +3404,7 @@ impl Engine {
         self.raw_word_start = 0;
         self.idle_committed = None;
         self.macro_revert = None;
+        self.inline_macro_preview = None;
         self.deferred_macro_revert = None;
         self.deferred_inline_backspace = None;
         self.held_inject_actions.clear();
@@ -4066,12 +4191,12 @@ impl Engine {
         }
         // The floor keeps a hand-edited 0 from committing between every
         // keystroke; the GUI range starts at 300 ms.
-        let idle_ms = self
+        let idle_raw = self
             .rule_tuning
             .idle_commit_ms
-            .unwrap_or(self.idle_commit_ms)
-            .max(50);
-        if self.idle_commit_enabled
+            .unwrap_or(self.idle_commit_ms);
+        let idle_ms = idle_raw.max(50);
+        if idle_raw > 0
             && self.preedit_commit_pending()
             && self
                 .last_key_at
@@ -4144,13 +4269,13 @@ impl Engine {
             }
         }
         // The idle-commit deadline: a paused preedit word must wake the loop.
-        if self.idle_commit_enabled && self.preedit_visible && !self.wrapper.output().is_empty() {
+        let idle_raw = self
+            .rule_tuning
+            .idle_commit_ms
+            .unwrap_or(self.idle_commit_ms);
+        if idle_raw > 0 && self.preedit_visible && !self.wrapper.output().is_empty() {
             if let Some(t) = self.last_key_at {
-                let idle_ms = self
-                    .rule_tuning
-                    .idle_commit_ms
-                    .unwrap_or(self.idle_commit_ms)
-                    .max(50) as u128;
+                let idle_ms = idle_raw.max(50) as u128;
                 deadlines.push(idle_ms.saturating_sub(t.elapsed().as_millis()).max(1) as u64);
             }
         }

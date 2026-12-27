@@ -444,6 +444,10 @@ impl App {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;
             }
+            if let Some((at, _)) = self.e.deferred_macro_revert.as_mut() {
+                *at = Instant::now() - Duration::from_millis(1);
+                pending = true;
+            }
             for (at, _) in self.e.timed_commits.iter_mut() {
                 *at = Instant::now() - Duration::from_millis(1);
                 pending = true;
@@ -1834,47 +1838,11 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
     }
 }
 
-mod app_rule_tuning;
-mod auto_capitalize;
-mod backspace_held_char;
-mod backspace_models;
-mod bracket_backspace_recompose;
-mod bracket_keys;
-mod cancelled_mark_literal_tail;
-mod charset_flow_tone_removal;
-mod charset_flow_word_end;
-mod double_space;
-mod doubled_tone_key_raw;
-mod em_dash;
-mod em_dash_vni_french;
-mod emoji_close_inline;
-mod english_word_end;
-mod extended_finals;
-mod flow_atomic_first_word;
-mod flow_backspace_legacy_model;
-mod flow_backspace_legacy_retrack;
-mod flow_key_right_after_backspace;
-mod flow_loses_text_when_keys_arrive_close;
-mod flow_raw_takeback;
-mod flow_reset_pending;
-mod flow_unikey_shape_backspace;
-mod held_keys;
-mod keep_repeats_flow;
-mod kept_word_bracket_break;
-mod legacy_midword_restore;
-mod mark_key_repeated_apart_from_its_twin;
-mod ms_layout_abbrev_override;
-mod ms_layout_digit_types_a_letter;
-mod pair_rewrite_after_caret_key;
-mod preedit_backspace_shown_keys;
-mod preedit_legacy_charset_display;
-mod reopen_word_after_backspace;
-mod restored_word_word_end;
-mod retone_after_edit_key;
-mod retone_at_word_start;
-mod retone_flow_backspace;
-mod retone_keep_position;
-mod retone_relay_inside_word;
-mod viqr_backspace_duplicate;
-mod whole_char_backspace;
-mod x11_no_surrounding_report;
+mod backspace;
+mod charset;
+mod flow;
+mod integration;
+mod layouts;
+mod macros;
+mod orthography;
+mod retone;

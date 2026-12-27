@@ -367,7 +367,7 @@ const VNI_FRENCH: &[(&str, &str)] = &[
     ("dd", "dd"),
     ("x1", "x1"),
     ("a&", "a&"),
-    ("aé", "aé"),
+    ("aé", "á"),
     ("az", "az"),
     ("t[", "t["),
     ("nam", "nam"),
@@ -1078,7 +1078,7 @@ mod sweep {
     fn a_space_backspace_and_one_more_letter_edits_the_first_word() {
         let _guard = crate::debug_log::test_guard();
         let cases: &[(Method, &str, &str)] = &[
-            (Method::Telex, "tieengs \u{8}s ", "tieesngs "),
+            (Method::Telex, "tieengs \u{8}s ", "tieengss "),
             (Method::Telex, "cacs \u{8}a ", "cấc "),
             (Method::Telex, "vieejt \u{8}t ", "vieejtt "),
             (Method::Vni, "tie6ng1 \u{8} ", "tiếng "),

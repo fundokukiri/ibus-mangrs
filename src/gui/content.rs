@@ -31,6 +31,17 @@ pub(super) fn popup_is_open() -> bool {
     POPUP.with(|popup| popup.borrow().as_ref().is_some_and(|w| w.is_visible()))
 }
 
+pub(super) fn present_popup() -> bool {
+    POPUP.with(|popup| {
+        if let Some(window) = popup.borrow().as_ref() {
+            window.present();
+            true
+        } else {
+            false
+        }
+    })
+}
+
 /// Build the whole settings window (pages, shell, wiring) and present it.
 /// Returns the window so the language rebuild and tests hold it directly —
 /// GTK's own `app.windows()` proved unreliable to depend on.
@@ -1017,6 +1028,10 @@ fn build_inner(
         }
         {
             let s = Rc::clone(&save_now);
+            ui.macro_timing.connect_selected_notify(move |_| s());
+        }
+        {
+            let s = Rc::clone(&save_now);
             ui.backspace_tone.connect_selected_notify(move |_| s());
         }
         {
@@ -1207,8 +1222,6 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.bypass_url);
     on_change!(ui.em_dash);
     on_change!(ui.auto_capitalize);
-    on_change!(ui.echo_stale_switch);
-    on_change!(ui.idle_commit_switch);
     on_change!(ui.experimental_features);
     on_change!(ui.show_toasts);
     on_change!(ui.double_space);
@@ -1219,6 +1232,7 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.keep_repeats_raw);
     on_change!(ui.flow_report_wait);
     on_change!(ui.forward_report_delete);
+    on_change!(ui.reopen_last_committed);
     {
         // Suggestions are useless without the model file, and the engine prefers
         // the copy in the user's config directory, so the switch offers to fetch

@@ -495,33 +495,6 @@ pub(super) fn row_popover_items_read_from_the_left() {
     }
 }
 
-/// A row whose switch is off fades as a whole, but the switch itself stays
-/// clickable — the feature can still come back.
-pub(super) fn the_switch_rows_fade_with_their_switch() {
-    let ui = widgets();
-    let _page = crate::gui::pages::tune::build(&ui);
-    for (switch, spin) in [
-        (&ui.echo_stale_switch, &ui.echo_stale_spin),
-        (&ui.idle_commit_switch, &ui.idle_commit_spin),
-    ] {
-        let row = owning_row(spin);
-        let off = |row: &adw::ActionRow| row.has_css_class("nhip-off");
-        // Toggling saves through the shared funnel, which the later
-        // scenarios and the tests on other threads read back: put the
-        // switch where it was.
-        let was = switch.is_active();
-        switch.set_active(false);
-        assert!(off(&row), "switch off fades the row");
-        assert!(
-            switch.is_sensitive(),
-            "the switch stays live so the feature can come back"
-        );
-        switch.set_active(true);
-        assert!(!off(&row), "switch on restores the row");
-        switch.set_active(was);
-    }
-}
-
 /// Adw rows parse Pango markup in title/subtitle by default; the URL
 /// rule's subtitle carries a bare `&`, which failed to parse and rendered
 /// as nothing. The row builders switch markup off — assert one row per
@@ -592,7 +565,7 @@ pub(super) fn every_switch_triggers_save() {
     let saves = Rc::new(Cell::new(0u32));
     let counter = saves.clone();
     wire_switch_saves(&ui, Rc::new(move || counter.set(counter.get() + 1)));
-    let rows: [&adw::SwitchRow; 22] = [
+    let rows: [&adw::SwitchRow; 23] = [
         &ui.enabled,
         &ui.modern,
         &ui.free,
@@ -613,6 +586,7 @@ pub(super) fn every_switch_triggers_save() {
         &ui.forward_report_delete,
         &ui.emoji_enabled,
         &ui.hide_underline,
+        &ui.reopen_last_committed,
         // `debug_log` has its own confirmation dialog and is covered by
         // `debug_mode_switch_keeps_the_dialog_choice` instead.
         &ui.x11_delete,
@@ -625,12 +599,7 @@ pub(super) fn every_switch_triggers_save() {
     }
     // The merged "Thử nghiệm" rows carry bare GtkSwitch suffixes — same
     // wiring, different widget type.
-    let switches: [&gtk4::Switch; 2] = [&ui.echo_stale_switch, &ui.idle_commit_switch];
-    for switch in switches {
-        let before = saves.get();
-        switch.set_active(!switch.is_active());
-        assert!(saves.get() > before, "a switch toggled without saving");
-    }
+
     // The reported bug end to end: the toggled state survives read(), so
     // the next save writes it and refresh restores it after a reopen.
     ui.hide_underline.set_active(true);
@@ -751,13 +720,7 @@ pub(super) fn the_suggestion_language_row_follows_the_strip_switch() {
     .expect("strip on");
     let win = crate::gui::content::build(&app, Some("tune"));
     let labels: Vec<String> = std::iter::once(t("rows.suggest_words.off", "Tắt"))
-        .chain(crate::gui::SUGGEST_LANGUAGE_CHOICES.iter().map(|(vi, en)| {
-            if crate::gui::text::is_english() {
-                en.to_string()
-            } else {
-                vi.to_string()
-            }
-        }))
+        .chain(crate::gui::labels(crate::gui::SUGGEST_LANGUAGE_CHOICES))
         .collect();
     let picker = descendants::<gtk4::DropDown>(win.upcast_ref())
         .into_iter()

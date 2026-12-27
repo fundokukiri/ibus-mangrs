@@ -1335,11 +1335,7 @@ pub const ECHO_WATCHDOG_GRACE_MS: u64 = Engine::DEFAULT_ECHO_STALE_MS;
 /// value — the same fold `Engine::echo_stale` applies to the stale
 /// flushes.
 fn burst_watch_window(engine: &Engine) -> Duration {
-    let grace = if engine.echo_stale_custom() {
-        engine.echo_stale()
-    } else {
-        Duration::from_millis(ECHO_WATCHDOG_GRACE_MS)
-    };
+    let grace = engine.echo_stale();
     Duration::from_millis(engine.backspace_interval_ms()) + grace
 }
 
@@ -1672,7 +1668,7 @@ fn defer_focus_out_during_burst(
 ) -> bool {
     // The burst half alone is not enough — the echo counters may already
     // have settled while the commit is still parked behind its grace.
-    if !(engine.has_deferred() || burst.in_flight()) {
+    if !(engine.has_deferred() || burst.in_flight() || engine.has_live_word()) {
         return false;
     }
     *stash = stash_in_flight_rewrite(engine);
@@ -2066,10 +2062,15 @@ fn emit_with(
                     // Both display choices keep the classic preedit beside
                     // the table; a batch without candidates sends it alone.
                     let len = text.chars().count() as u32;
+                    // Hiding needs an explicit "no underline": an empty list
+                    // leaves the client on its default, which underlines the
+                    // preedit. Showing stays empty so clients that draw the
+                    // underline themselves (Chrome) keep doing it, and GTK
+                    // gets its own default back.
                     let attrs: &[Attr] = if hide_underline {
-                        &[]
+                        &[Attr::no_underline(0, len)]
                     } else {
-                        &[Attr::underline(0, len)]
+                        &[]
                     };
                     out.push(
                         signal("UpdatePreeditText")

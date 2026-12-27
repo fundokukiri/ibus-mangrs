@@ -44,7 +44,7 @@ mod update_check;
 mod update_install;
 mod widgets;
 
-use text::{is_english, set_language, t};
+use text::{set_language, t};
 
 use content::*;
 use hotkey::*;
@@ -122,43 +122,78 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // itself must stay closed (the owner asked for the popup only), so this
     // launch builds the widgets for `read()` but presents just the dialog.
     let dialog_only = std::env::args().any(|a| a == "--tuning-window");
+    if !dialog_only {
+        crate::config::request_main_window();
+    }
     let app = adw::Application::builder()
         .application_id("org.freedesktop.IBus.mangrs")
         .build();
     // GApplication is single-instance: a second launch activates the first
     // one, which must present its existing window instead of building
     // another (one control panel at a time).
+    let first_activate = std::rc::Rc::new(std::cell::Cell::new(true));
     app.connect_activate(move |app| {
-        if let Some(window) = app.windows().first() {
-            window.present();
-            return;
-        }
-        // A popup-only process can still be asked for the settings window: a
-        // second launch activates this one instead of starting another, so
-        // build the window and keep the popup on top of it.
-        if dialog_only && content::popup_is_open() {
-            build(app, page.as_deref());
-            return;
-        }
-        if dialog_only {
-            match content::build_dialog_only(app) {
-                // Nothing may outlive the dialog in this mode: no settings
-                // window was shown, so closing the popup ends the process.
-                Some(dialog) => {
+        // Nothing may outlive the popup in this mode: no settings window is
+        // on screen, so closing the popup ends the process.
+        let open_popup = |app: &adw::Application| match content::build_dialog_only(app) {
+            Some(dialog) => {
+                let app = app.clone();
+                dialog.connect_close_request(move |_| {
                     let app = app.clone();
-                    dialog.connect_close_request(move |_| {
-                        app.quit();
-                        gtk4::glib::Propagation::Proceed
+                    gtk4::glib::idle_add_local_once(move || {
+                        if !content::popup_is_open() && !settings_window_on_screen() {
+                            app.quit();
+                        }
                     });
-                }
-                None => app.quit(),
+                    gtk4::glib::Propagation::Proceed
+                });
             }
+            None => app.quit(),
+        };
+        if dialog_only {
+            if first_activate.replace(false) {
+                open_popup(app);
+                return;
+            }
+            if !crate::config::take_main_window_request() {
+                // A closed popup leaves no window to present: the request this
+                // launch wrote still deserves one.
+                if !content::present_popup() {
+                    open_popup(app);
+                }
+                return;
+            }
+        }
+        // A launch that became the primary has answered its own marker: left
+        // on disk it would pop the settings window on a later popup launch.
+        take_launch_marker();
+        if let Some(window) = app
+            .windows()
+            .into_iter()
+            .find(|w| w.is::<adw::ApplicationWindow>())
+        {
+            window.present();
             return;
         }
         build(app, page.as_deref());
     });
     app.run_with_args::<&str>(&[]);
     Ok(())
+}
+
+/// A launch that became the primary has answered its own marker: left on
+/// disk it would pop the settings window on a later popup activation.
+pub(crate) fn take_launch_marker() {
+    let _ = crate::config::take_main_window_request();
+}
+
+/// A settings window the user can see. The hidden one a tuning-only launch
+/// builds for the widgets is always listed, so it must not count.
+pub(crate) fn settings_window_on_screen() -> bool {
+    gtk4::Window::list_toplevels().into_iter().any(|w| {
+        w.downcast::<adw::ApplicationWindow>()
+            .is_ok_and(|w| w.is_visible())
+    })
 }
 
 /// (Vietnamese, English) display labels for the combo item lists. POSITION
@@ -177,35 +212,30 @@ pub(crate) const METHOD_VALUES: &[&str] = &[
     "viqr",
     "microsoft",
 ];
-pub(crate) const METHODS: &[(&str, &str)] = &[
-    ("Telex", "Telex"),
-    ("Telex 2", "Telex 2"),
-    ("Telex W", "Telex W"),
-    ("Telex + VNI", "Telex + VNI"),
-    ("Telex + VNI + VIQR", "Telex + VNI + VIQR"),
-    ("VNI", "VNI"),
-    ("VNI bàn phím Pháp", "VNI (French keyboard)"),
-    ("VIQR", "VIQR"),
-    ("Microsoft layout", "Microsoft layout"),
+pub(crate) const METHODS: &[&str] = &[
+    "choices.method.telex",
+    "choices.method.telex2",
+    "choices.method.telexw",
+    "choices.method.telexvni",
+    "choices.method.telexvniviqr",
+    "choices.method.vni",
+    "choices.method.vnifrench",
+    "choices.method.viqr",
+    "choices.method.microsoft",
 ];
 /// (mode, Vietnamese label, English label) for every display mode, in the
 /// panel's fixed order. Labels are looked up by VALUE now: a hidden mode
 /// leaves holes in the visible list, so position is no longer a mapping
 /// contract.
-const MODE_LABELS: &[(ModeConfig, &str, &str)] = &[
-    (ModeConfig::Preedit, "Gạch chân", "Underline"),
-    (
-        ModeConfig::Surrounding,
-        "Surrounding text",
-        "Surrounding text",
-    ),
-    (ModeConfig::Flow, "Flow", "Flow"),
+const MODE_LABELS: &[(ModeConfig, &str)] = &[
+    (ModeConfig::Preedit, "choices.mode.preedit"),
+    (ModeConfig::Surrounding, "choices.mode.surrounding"),
+    (ModeConfig::Flow, "choices.mode.flow"),
     (
         ModeConfig::ForwardBackspace,
-        "Forward Backspace",
-        "Forward Backspace",
+        "choices.mode.forwardbackspace",
     ),
-    (ModeConfig::Off, "OFF", "OFF"),
+    (ModeConfig::Off, "choices.mode.off"),
 ];
 pub(crate) const CHARSET_VALUES: &[&str] = &[
     "unicode",
@@ -220,57 +250,90 @@ pub(crate) const CHARSET_VALUES: &[&str] = &[
     "vietwarex",
     "vietwarefull",
 ];
-pub(crate) const CHARSETS: &[(&str, &str)] = &[
-    ("Unicode", "Unicode"),
-    ("Unicode tổ hợp", "Unicode (combining)"),
-    ("TCVN3", "TCVN3"),
-    ("VNI", "VNI"),
-    ("VIQR", "VIQR"),
-    ("VISCII", "VISCII"),
-    ("VPS", "VPS"),
-    ("Windows 1258", "Windows 1258"),
-    ("BKHCM", "BKHCM"),
-    ("Vietware X", "Vietware X"),
-    ("Vietware Full", "Vietware Full"),
+pub(crate) const CHARSETS: &[&str] = &[
+    "choices.charset.unicode",
+    "choices.charset.nfd",
+    "choices.charset.tcvn3",
+    "choices.charset.vni",
+    "choices.charset.viqr",
+    "choices.charset.viscii",
+    "choices.charset.vps",
+    "choices.charset.cp1258",
+    "choices.charset.bkhcm",
+    "choices.charset.vietwarex",
+    "choices.charset.vietwarefull",
 ];
 /// `bracket`: off, not at word start, everywhere.
 pub(crate) const ON_OFF_VALUES: &[&str] = &["disabled", "nonstart", "everywhere"];
 /// The address-bar fix as one three-way row: off, then the two fix styles.
-pub(crate) const DODGE_CHOICES: &[(&str, &str)] = &[
-    ("Tắt", "Off"),
-    ("Xoá thẳng", "Rewrite while typing"),
-    ("Chèn ký tự ·", "Type a · first"),
+pub(crate) const DODGE_CHOICES: &[&str] = &[
+    "choices.dodge.off",
+    "choices.dodge.raw",
+    "choices.dodge.marker",
 ];
 /// The (dodge, fix) config spellings behind each entry of `DODGE_CHOICES`.
 pub(crate) const DODGE_VALUES: &[(&str, &str)] =
     &[("false", "raw"), ("true", "raw"), ("true", "marker")];
-pub(crate) const ON_OFF_MODES: &[(&str, &str)] = &[
-    ("Tắt", "Off"),
-    ("Trừ đầu từ", "Not at word start"),
-    ("Mọi vị trí", "Everywhere"),
+pub(crate) const ON_OFF_MODES: &[&str] = &[
+    "choices.on_off.off",
+    "choices.on_off.nonstart",
+    "choices.on_off.everywhere",
 ];
 /// The "âm đầu mở rộng" row: which rare onsets count as Vietnamese. Off is
 /// the shipped behaviour, z and p are the loanword onsets, and all four adds
 /// f, j and w through bamboo-core.
-pub(crate) const ONSET_CHOICES: &[(&str, &str)] = &[
-    ("Tắt", "Off"),
-    ("Chỉ z & p", "z & p only"),
-    ("Chỉ f, j & w", "f, j & w only"),
-    ("Cả z, p, f, j & w", "z, p, f, j & w"),
+pub(crate) const ONSET_CHOICES: &[&str] = &[
+    "choices.onset.off",
+    "choices.onset.zp",
+    "choices.onset.fjw",
+    "choices.onset.all",
 ];
 /// The config spellings behind each entry of `ONSET_CHOICES`.
 pub(crate) const ONSET_VALUES: &[&str] = &["off", "zp", "fjw", "all"];
+/// When a shorthand turns into its replacement while typing.
+pub(crate) const MACRO_TIMING_CHOICES: &[&str] = &[
+    "choices.macro_timing.preview",
+    "choices.macro_timing.instant",
+    "choices.macro_timing.word_end",
+    "choices.macro_timing.preview_after_backspace",
+];
+/// The config spellings behind each entry of `MACRO_TIMING_CHOICES`.
+pub(crate) const MACRO_TIMING_VALUES: &[&str] =
+    &["preview", "instant", "word_end", "preview_after_backspace"];
+
+/// The stored timing maps back to its combo entry.
+pub(crate) fn macro_timing_choice(timing: crate::config::MacroTimingConfig) -> u32 {
+    let key = match timing {
+        crate::config::MacroTimingConfig::Preview => "preview",
+        crate::config::MacroTimingConfig::Instant => "instant",
+        crate::config::MacroTimingConfig::WordEnd => "word_end",
+        crate::config::MacroTimingConfig::PreviewAfterBackspace => "preview_after_backspace",
+    };
+    MACRO_TIMING_VALUES
+        .iter()
+        .position(|value| *value == key)
+        .unwrap_or(0) as u32
+}
+
+/// The timing a combo index stores.
+pub(crate) fn macro_timing_at(index: u32) -> crate::config::MacroTimingConfig {
+    match MACRO_TIMING_VALUES.get(index as usize) {
+        Some(&"instant") => crate::config::MacroTimingConfig::Instant,
+        Some(&"word_end") => crate::config::MacroTimingConfig::WordEnd,
+        Some(&"preview_after_backspace") => crate::config::MacroTimingConfig::PreviewAfterBackspace,
+        _ => crate::config::MacroTimingConfig::Preview,
+    }
+}
 /// The Backspace tone models as the user meets them: one entry per behaviour
 /// instead of a model plus a second switch. The tone-key flag only moves the
 /// two whole-character models (the mark-first ones ignore it), so those two
 /// carry two entries each and the list has six, not eight.
-pub(crate) const BACKSPACE_TONE_CHOICES: &[(&str, &str)] = &[
-    ("Gỡ dấu trước", "Remove the mark"),
-    ("Lùi từng phím", "Walk back a key"),
-    ("Xóa từng ký tự", "Delete one character"),
-    ("Xóa & nhả phím", "Delete & release the key"),
-    ("Xóa & hoàn dấu", "Delete & restore the mark"),
-    ("Xóa đầy đủ", "Delete fully"),
+pub(crate) const BACKSPACE_TONE_CHOICES: &[&str] = &[
+    "choices.backspace_tone.remove_mark",
+    "choices.backspace_tone.step_back",
+    "choices.backspace_tone.per_char",
+    "choices.backspace_tone.restore_mark",
+    "choices.backspace_tone.restore_key",
 ];
 /// The `(backspace_tone, backspace_tone_follow_style)` pair behind each entry
 /// of `BACKSPACE_TONE_CHOICES`, in the same order.
@@ -278,7 +341,6 @@ pub(crate) const BACKSPACE_TONE_CHOICE_VALUES: &[(&str, bool)] = &[
     ("tonefirst", true),
     ("unikeywalk", true),
     ("wholechar", true),
-    ("wholechar", false),
     ("wholechar_restore", true),
     ("wholechar_restore", false),
 ];
@@ -288,7 +350,6 @@ pub(crate) const BACKSPACE_TONE_CHOICE_PAIRS: &[(&str, &str)] = &[
     ("tonefirst", "true"),
     ("unikeywalk", "true"),
     ("wholechar", "true"),
-    ("wholechar", "false"),
     ("wholechar_restore", "true"),
     ("wholechar_restore", "false"),
 ];
@@ -297,7 +358,7 @@ pub(crate) const BACKSPACE_TONE_CHOICE_PAIRS: &[(&str, &str)] = &[
 pub(crate) fn backspace_tone_choice(model: BackspaceToneConfig, follow: bool) -> u32 {
     let model = backspace_tone_name(model);
     let follow = match model {
-        "tonefirst" | "unikeywalk" => true,
+        "tonefirst" | "unikeywalk" | "wholechar" => true,
         _ => follow,
     };
     BACKSPACE_TONE_CHOICE_VALUES
@@ -333,11 +394,11 @@ pub(crate) fn backspace_tone_value(choice: u32) -> (BackspaceToneConfig, bool) {
 /// is repaired (at the word's end, at the line's end, or where it stood).
 /// Every active choice repairs a caret anywhere inside or at the end of the
 /// word, never at its start.
-pub(crate) const RETONE_CHOICES: &[(&str, &str)] = &[
-    ("Tắt", "Off"),
-    ("Về cuối từ", "Word end"),
-    ("Về cuối dòng", "Line end"),
-    ("Giữ vị trí", "Keep position"),
+pub(crate) const RETONE_CHOICES: &[&str] = &[
+    "choices.retone.off",
+    "choices.retone.mark",
+    "choices.retone.mark_line_end",
+    "choices.retone.keep_position",
 ];
 /// One heading of a picker list: the entries that belong together, under a
 /// title and a rule — the shape both the panel menu's add list and the
@@ -349,10 +410,10 @@ pub(crate) struct PickSection {
 
 /// Which languages the suggestion strip may offer, in the order the combo
 /// shows them (`suggest_language` config value order: both, vi, en).
-pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[(&str, &str)] = &[
-    ("Cả hai", "Both"),
-    ("Tiếng Việt", "Vietnamese"),
-    ("Tiếng Anh", "English"),
+pub(crate) const SUGGEST_LANGUAGE_CHOICES: &[&str] = &[
+    "choices.suggest_language.both",
+    "choices.suggest_language.vi",
+    "choices.suggest_language.en",
 ];
 /// The config value behind each entry of `SUGGEST_LANGUAGE_CHOICES`.
 pub(crate) const SUGGEST_LANGUAGE_VALUES: &[&str] = &["both", "vi", "en"];
@@ -393,32 +454,30 @@ pub(crate) fn retone_choice_index(mode: crate::config::RetoneMode) -> u32 {
 /// combo index is the mapping contract for `refresh`/`read`. The default
 /// leads, like every combo in the window.
 pub(crate) const NAV_KEY_VALUES: &[&str] = &["forward", "swallow", "replay"];
-pub(crate) const NAV_KEY_MODES: &[(&str, &str)] = &[
-    ("Chuyển ngay", "Move at once"),
-    ("Nuốt phím đầu", "Swallow the first press"),
-    ("Phát lại phím", "Replay the key"),
+pub(crate) const NAV_KEY_MODES: &[&str] = &[
+    "choices.nav_key.forward",
+    "choices.nav_key.swallow",
+    "choices.nav_key.replay",
 ];
 
 /// The combo item labels for `pairs` in the window's language.
-pub(crate) fn labels<'a>(pairs: &'a [(&'a str, &'a str)]) -> Vec<&'a str> {
-    let en = is_english();
-    pairs.iter().map(|p| if en { p.1 } else { p.0 }).collect()
+pub(crate) fn labels(keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|key| t(key, "")).collect()
 }
 
 /// One mode's label in the window's language.
-pub(crate) fn mode_label(mode: ModeConfig) -> &'static str {
-    let en = is_english();
+pub(crate) fn mode_label(mode: ModeConfig) -> String {
     MODE_LABELS
         .iter()
-        .find(|(m, ..)| *m == mode)
-        .map(|(_, vi, en_label)| if en { *en_label } else { *vi })
-        .unwrap_or("")
+        .find(|(m, _)| *m == mode)
+        .map(|(_, key)| t(key, ""))
+        .unwrap_or_default()
 }
 
 /// The labels of an ordered mode list, for a combo/dropdown model.
 /// Whether `model` already lists exactly `labels`, which is the case on every
 /// reload that does not touch the visible-mode setting.
-fn holds_labels(model: Option<StringList>, labels: &[&str]) -> bool {
+fn holds_labels(model: Option<StringList>, labels: &[String]) -> bool {
     let Some(list) = model else {
         return false;
     };
@@ -426,11 +485,11 @@ fn holds_labels(model: Option<StringList>, labels: &[&str]) -> bool {
         && (0..list.n_items()).all(|at| {
             list.item(at)
                 .and_downcast::<gtk4::StringObject>()
-                .is_some_and(|text| text.string().as_str() == labels[at as usize])
+                .is_some_and(|text| text.string().as_str() == labels[at as usize].as_str())
         })
 }
 
-pub(crate) fn mode_labels(choices: &[ModeConfig]) -> Vec<&'static str> {
+pub(crate) fn mode_labels(choices: &[ModeConfig]) -> Vec<String> {
     choices.iter().map(|m| mode_label(*m)).collect()
 }
 
@@ -468,9 +527,17 @@ pub(crate) fn format_labels(presets: &[&str]) -> Vec<String> {
         .map(|pattern| now.format(pattern).to_string())
         .collect()
 }
-/// The interface languages, in combo order. The labels are proper names —
-/// they stay the same in every language.
-const LANGUAGES: &[&str] = &["Tiếng Việt", "English"];
+/// The interface languages, in combo order: each shows its own name.
+pub(crate) const LANGUAGES: &[&str] = &["choices.language.vi", "choices.language.en"];
+/// The preferred injection backends in menu order (pinned by
+/// `preferred_backend_index`: auto, uinput, xtest, wlroots, libei).
+pub(crate) const PREFERRED_BACKEND_CHOICES: &[&str] = &[
+    "choices.backend.auto",
+    "choices.backend.uinput",
+    "choices.backend.xtest",
+    "choices.backend.wlroots",
+    "choices.backend.libei",
+];
 
 /// The custom-shortcut functions, in `config::CUSTOM_HOTKEY_ACTIONS` order:
 /// (action key, gui-content key) plus the code fallback labels — the
@@ -499,28 +566,6 @@ const CUSTOM_ACTION_KEYS: &[(&str, &str)] = &[
     ),
     ("macro_editor", "actions.hotkey_macro_editor"),
     ("settings", "actions.hotkey_settings"),
-];
-/// One label per `CUSTOM_ACTION_KEYS` entry, in the same order: the two
-/// tables are zipped, so a name left behind shifts every label after it.
-const CUSTOM_ACTION_DEFAULTS: &[&str] = &[
-    "Đổi chế độ gõ",
-    "Mở bảng emoji",
-    "Xoay bảng mã",
-    "Xoay kiểu gõ",
-    "Tự viết hoa",
-    "Viết tắt",
-    "Từ không phải tiếng Việt giữ nguyên ký tự đã gõ",
-    "Không dấu sau URL",
-    "2 dấu cách = chấm",
-    "Gạch ngang dài",
-    "Dấu tự do",
-    "Kiểu dấu mới",
-    "Ẩn gạch chân",
-    "Gợi ý từ khi gõ",
-    "Gõ tắt",
-    "Ưu tiên gõ tắt cho từ hợp lệ",
-    "Mở trang Gõ tắt",
-    "Mở Cài đặt",
 ];
 
 struct Ui {
@@ -560,6 +605,7 @@ struct Ui {
     auto_capitalize: adw::SwitchRow,
     double_space: adw::SwitchRow,
     macro_enabled: adw::SwitchRow,
+    macro_timing: Combo,
     capitalize_macro: adw::SwitchRow,
     macro_in_off_mode: adw::SwitchRow,
     macro_valid_words: adw::SwitchRow,
@@ -572,6 +618,9 @@ struct Ui {
     /// Experimental "Forward xoá bằng lệnh": ForwardBackspace takes the
     /// protocol delete when the app reports our own word.
     forward_report_delete: adw::SwitchRow,
+    /// "Mở lại từ bằng trạng thái gốc": reopen a landed word from
+    /// bamboo-core's saved transformations for every method and mode.
+    reopen_last_committed: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": one combo row whose entries pair the
     /// fix with its scope, chosen together (see `engine::retone`).
     retone_choice: Combo,
@@ -709,9 +758,7 @@ struct Ui {
     focus_bounce_spin: gtk4::SpinButton,
     /// The "Nhịp gõ" rows that sit behind the experimental gate, filled by
     /// `pages::nhip::build` so the gate can lock them.
-    echo_stale_switch: gtk4::Switch,
     echo_stale_spin: gtk4::SpinButton,
-    idle_commit_switch: gtk4::Switch,
     idle_commit_spin: gtk4::SpinButton,
     flow_per_key_spin: gtk4::SpinButton,
     experimental_features: adw::SwitchRow,
@@ -894,8 +941,9 @@ impl Ui {
         // list view (an item it no longer owns gets unparented), and the
         // live-reload path runs this on every external config edit with the
         // same list.
+        let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         if !holds_labels(self.mode.model().and_downcast::<StringList>(), &labels) {
-            self.mode.set_model(Some(&StringList::new(&labels)));
+            self.mode.set_model(Some(&StringList::new(&label_refs)));
         }
         self.mode.set_selected(mode_index(&choices, selected));
         if !holds_labels(
@@ -903,7 +951,7 @@ impl Ui {
             &labels,
         ) {
             self.rule_add_mode_pick
-                .set_model(Some(&StringList::new(&labels)));
+                .set_model(Some(&StringList::new(&label_refs)));
         }
         self.rule_add_mode_pick
             .set_selected(mode_index(&choices, add_selected));
@@ -995,6 +1043,8 @@ impl Ui {
         self.auto_capitalize.set_active(config.auto_capitalize);
         self.double_space.set_active(config.double_space_period);
         self.macro_enabled.set_active(config.macro_enabled);
+        self.macro_timing
+            .set_selected(macro_timing_choice(config.macro_timing));
         self.capitalize_macro.set_active(config.capitalize_macro);
         self.macro_in_off_mode.set_active(config.macro_in_off_mode);
         self.macro_valid_words
@@ -1003,6 +1053,8 @@ impl Ui {
         self.flow_report_wait.set_active(config.flow_report_wait);
         self.forward_report_delete
             .set_active(config.forward_report_delete);
+        self.reopen_last_committed
+            .set_active(config.reopen_last_committed);
         let retone_choice = retone_choice_index(config.retone_committed);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
@@ -1042,14 +1094,7 @@ impl Ui {
         self.preedit_xim.set_active(config.preedit_for_xim);
         self.backspace_interval
             .set_value(config.backspace_interval_ms as f64);
-        self.echo_stale_switch.set_active(config.echo_stale_enabled);
-        self.echo_stale_spin
-            .set_sensitive(config.echo_stale_enabled);
         self.echo_stale_spin.set_value(config.echo_stale_ms as f64);
-        self.idle_commit_switch
-            .set_active(config.idle_commit_enabled);
-        self.idle_commit_spin
-            .set_sensitive(config.idle_commit_enabled);
         self.idle_commit_spin
             .set_value(config.idle_commit_ms as f64);
         self.flow_per_key_spin
@@ -1193,12 +1238,14 @@ impl Ui {
         config.auto_capitalize = self.auto_capitalize.is_active();
         config.double_space_period = self.double_space.is_active();
         config.macro_enabled = self.macro_enabled.is_active();
+        config.macro_timing = macro_timing_at(self.macro_timing.selected());
         config.capitalize_macro = self.capitalize_macro.is_active();
         config.macro_in_off_mode = self.macro_in_off_mode.is_active();
         config.macro_expand_valid_words = self.macro_valid_words.is_active();
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
         config.forward_report_delete = self.forward_report_delete.is_active();
+        config.reopen_last_committed = self.reopen_last_committed.is_active();
         let mode = RETONE_CHOICE_VALUES
             [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
         config.retone_committed = match mode {
@@ -1233,9 +1280,7 @@ impl Ui {
         config.emoji_enabled = self.emoji_enabled.is_active();
         config.emoji_hotkey = self.emoji_hotkey_value.borrow().clone();
         config.backspace_interval_ms = self.backspace_interval.value() as u64;
-        config.echo_stale_enabled = self.echo_stale_switch.is_active();
         config.echo_stale_ms = self.echo_stale_spin.value() as u64;
-        config.idle_commit_enabled = self.idle_commit_switch.is_active();
         config.idle_commit_ms = self.idle_commit_spin.value() as u64;
         config.flow_per_key_delay_ms = self.flow_per_key_spin.value() as u64;
         config.echo_apply_grace_ms = self.echo_apply_grace_spin.value() as u64;
@@ -1340,8 +1385,6 @@ impl Ui {
         self.forward_report_delete
             .set_active(d.forward_report_delete);
         self.preferred_backend.set_selected(0);
-        self.idle_commit_switch.set_active(d.idle_commit_enabled);
-        self.idle_commit_spin.set_value(d.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }
 
@@ -1356,8 +1399,6 @@ impl Ui {
             .set_active(c.forward_report_delete);
         self.preferred_backend
             .set_selected(preferred_backend_index(c.preferred_backend));
-        self.idle_commit_switch.set_active(c.idle_commit_enabled);
-        self.idle_commit_spin.set_value(c.idle_commit_ms as f64);
         self.suppress_save.set(false);
     }
 
@@ -1577,15 +1618,22 @@ fn gnome_extensions(args: &[&str]) -> Result<(), String> {
     let out = std::process::Command::new("gnome-extensions")
         .args(args)
         .output()
-        .map_err(|e| format!("Không chạy được gnome-extensions: {e}"))?;
+        .map_err(|e| {
+            t(
+                "misc.ext_run_failed",
+                "Không chạy được gnome-extensions: {e}",
+            )
+            .replace("{e}", &e.to_string())
+        })?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "gnome-extensions {} thất bại: {}",
-            args.first().copied().unwrap_or_default(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        ))
+        Err(t(
+            "misc.ext_cmd_failed",
+            "gnome-extensions {verb} thất bại: {err}",
+        )
+        .replace("{verb}", args.first().copied().unwrap_or_default())
+        .replace("{err}", String::from_utf8_lossy(&out.stderr).trim()))
     }
 }
 
@@ -1710,7 +1758,11 @@ pub(super) fn install_focus_extension() -> Result<String, String> {
         ("metadata.json", FOCUS_EXTENSION_META),
     ])?;
     let tmp = std::env::temp_dir().join(format!("mangrs-focus-{}.zip", std::process::id()));
-    std::fs::write(&tmp, zip).map_err(|e| format!("Không ghi được {}: {e}", tmp.display()))?;
+    std::fs::write(&tmp, zip).map_err(|e| {
+        t("misc.ext_write_failed", "Không ghi được {path}: {e}")
+            .replace("{path}", &tmp.display().to_string())
+            .replace("{e}", &e.to_string())
+    })?;
     let installed = std::process::Command::new("gnome-extensions")
         .args(["install", "--force"])
         .arg(&tmp)
@@ -1719,14 +1771,24 @@ pub(super) fn install_focus_extension() -> Result<String, String> {
     match installed {
         Ok(s) if s.status.success() => {}
         Ok(s) => {
-            return Err(format!(
-                "gnome-extensions install thất bại: {}",
-                String::from_utf8_lossy(&s.stderr).trim()
-            ))
+            return Err(t(
+                "misc.ext_install_failed",
+                "gnome-extensions install thất bại: {err}",
+            )
+            .replace("{err}", String::from_utf8_lossy(&s.stderr).trim()))
         }
-        Err(e) => return Err(format!("Không chạy được gnome-extensions: {e}")),
+        Err(e) => {
+            return Err(t(
+                "misc.ext_run_failed",
+                "Không chạy được gnome-extensions: {e}",
+            )
+            .replace("{e}", &e.to_string()))
+        }
     }
-    let mut note = String::from("Đã cài qua gnome-extensions (kênh chính thức của GNOME). ");
+    let mut note = t(
+        "misc.ext_installed_note",
+        "Đã cài qua gnome-extensions (kênh chính thức của GNOME). ",
+    );
     match std::process::Command::new("gnome-extensions")
         .args(["enable", FOCUS_EXT_UUID])
         .status()
@@ -1734,13 +1796,21 @@ pub(super) fn install_focus_extension() -> Result<String, String> {
         Ok(s) if s.success() => {
             let _ = writeln!(
                 note,
-                "Đã bật. Đăng xuất rồi đăng nhập lại để nó chạy (GNOME giữ module cũ trong bộ nhớ)."
+                "{}",
+                t(
+                    "misc.ext_enabled_note",
+                    "Đã bật. Đăng xuất rồi đăng nhập lại để nó chạy (GNOME giữ module cũ trong bộ nhớ)."
+                )
             );
         }
         _ => {
             let _ = writeln!(
                 note,
-                "Chưa bật được từ đây. Mở ứng dụng Extensions và bật, hoặc chạy: gnome-extensions enable mangrs-focus@fundokukiri"
+                "{}",
+                t(
+                    "misc.ext_enable_failed_note",
+                    "Chưa bật được từ đây. Mở ứng dụng Extensions và bật, hoặc chạy: gnome-extensions enable mangrs-focus@fundokukiri"
+                )
             );
         }
     }
@@ -1776,7 +1846,10 @@ fn system_desktop_entry_exists() -> bool {
 /// file replaces the system one, the spec does not merge keys.
 fn set_desktop_icon_hidden(hide: bool) -> Result<(), String> {
     let Some(path) = desktop_override_path() else {
-        return Err("Không tìm thấy thư mục ~/.local/share/applications".into());
+        return Err(t(
+            "misc.desktop_dir_missing",
+            "Không tìm thấy thư mục ~/.local/share/applications",
+        ));
     };
     let outcome = if hide {
         let mut text = DESKTOP_ENTRY.to_string();
@@ -1792,7 +1865,13 @@ fn set_desktop_icon_hidden(hide: bool) -> Result<(), String> {
             Err(e) => Err(e.to_string()),
         }
     };
-    outcome.map_err(|e| format!("Không ghi được file override: {e}"))?;
+    outcome.map_err(|e| {
+        t(
+            "misc.override_write_failed",
+            "Không ghi được file override: {e}",
+        )
+        .replace("{e}", &e.to_string())
+    })?;
     // Best effort: gio keeps a per-directory desktop-file cache.
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);

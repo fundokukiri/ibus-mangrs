@@ -23,7 +23,7 @@ pub(crate) enum Row {
         title: &'static str,
         /// The settings window's own item table, so both windows read the
         /// same words in the same order.
-        pairs: &'static [(&'static str, &'static str)],
+        pairs: &'static [&'static str],
         values: &'static [&'static str],
     },
     /// One list behind two config keys: the retone fix and its scope are a
@@ -32,7 +32,7 @@ pub(crate) enum Row {
     PickPair {
         keys: (&'static str, &'static str),
         title: &'static str,
-        pairs: &'static [(&'static str, &'static str)],
+        pairs: &'static [&'static str],
         values: &'static [(&'static str, &'static str)],
     },
 }
@@ -99,6 +99,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 key: "macro_expand_valid_words",
                 text: "macro_valid_words",
                 title: "Gõ tắt thắng từ tiếng Việt",
+            },
+            Row::Pick {
+                key: "macro_timing",
+                text: "macro_timing",
+                title: "Hiện gõ tắt",
+                pairs: crate::gui::MACRO_TIMING_CHOICES,
+                values: crate::gui::MACRO_TIMING_VALUES,
             },
             Row::Bool {
                 key: "suggest_words",
@@ -300,6 +307,22 @@ fn row_tooltip(text: &str, fallback: &str) -> String {
     }
 }
 
+/// Every label in a row ellipsizes at the end: a long title in one language
+/// must not widen the tile or wrap under the switch.
+fn ellipsize_labels<W: IsA<gtk4::Widget>>(w: &W) {
+    fn walk(w: &gtk4::Widget) {
+        if let Some(l) = w.downcast_ref::<gtk4::Label>() {
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        }
+        let mut c = w.first_child();
+        while let Some(ch) = c {
+            walk(&ch);
+            c = ch.next_sibling();
+        }
+    }
+    walk(w.upcast_ref());
+}
+
 /// One switch row: the window's shape (title, subtitle, an overridden badge and
 /// the switch), writing the per-app override and clearing it again when the
 /// answer matches the shared one. Used by the switch groups and by the two
@@ -325,6 +348,7 @@ fn bool_row(
     if !row_subtitle.is_empty() {
         row.set_subtitle(&row_subtitle);
     }
+    ellipsize_labels(&row);
     let tip = row_tooltip(text, &row.title());
     row.set_tooltip_text(Some(&tip));
     let set = current.bool_of(key);
@@ -422,6 +446,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
   border: 1px solid alpha(@window_fg_color, 0.15);
   border-radius: 10px;
   padding: 4px 6px;
+  min-width: 170px;
 }
 .app-tile.overridden { border-color: #ff7800; }
 .app-tile dropdown > button { min-width: 130px; max-width: 130px; }
@@ -609,6 +634,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     row.set_title(&t(&format!("rows.{text}.title"), title));
                     row.set_title_lines(1);
                     row.set_subtitle_lines(1);
+                    ellipsize_labels(&row);
                     let row_subtitle = t(&format!("rows.{text}.subtitle"), "");
                     if !row_subtitle.is_empty() {
                         row.set_subtitle(&row_subtitle);
@@ -618,7 +644,8 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     // No "inherit" entry: the menu shows the answer in force,
                     // and picking the global one again drops the override.
                     let labels = crate::gui::labels(pairs);
-                    let pick = gtk4::DropDown::from_strings(&labels);
+                    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                    let pick = gtk4::DropDown::from_strings(&label_refs);
                     ellipsize_dropdown(&pick);
                     pick.set_valign(gtk4::Align::Center);
                     pick.set_tooltip_text(Some(&tip));
@@ -709,9 +736,15 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     values,
                 } => {
                     let row = adw::ActionRow::new();
-                    row.set_title(title);
+                    let title_key = if keys.0 == "dodge_inline_autocomplete" {
+                        "rows.dodge_fix.title"
+                    } else {
+                        "rows.backspace_tone.title"
+                    };
+                    row.set_title(&t(title_key, title));
                     row.set_title_lines(1);
                     row.set_subtitle_lines(1);
+                    ellipsize_labels(&row);
                     let subtitle_key = if keys.0 == "dodge_inline_autocomplete" {
                         "rows.dodge_fix.subtitle".to_string()
                     } else {
@@ -724,7 +757,8 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     let tip = row_tooltip(keys.0, title);
                     row.set_tooltip_text(Some(&tip));
                     let labels = crate::gui::labels(pairs);
-                    let pick = gtk4::DropDown::from_strings(&labels);
+                    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+                    let pick = gtk4::DropDown::from_strings(&label_refs);
                     ellipsize_dropdown(&pick);
                     pick.set_valign(gtk4::Align::Center);
                     pick.set_tooltip_text(Some(&tip));
@@ -830,11 +864,7 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
                     );
                     row.set_tooltip_text(Some(&row_tooltip("suggest_words", &row.title())));
                     let mut labels = vec![t("rows.suggest_words.off", "Tắt")];
-                    labels.extend(
-                        crate::gui::labels(crate::gui::SUGGEST_LANGUAGE_CHOICES)
-                            .into_iter()
-                            .map(str::to_string),
-                    );
+                    labels.extend(crate::gui::labels(crate::gui::SUGGEST_LANGUAGE_CHOICES));
                     let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
                     let pick = gtk4::DropDown::new(
                         Some(StringList::new(&label_refs)),
@@ -945,7 +975,14 @@ pub(crate) fn build(ui: &Rc<Ui>, pattern: &str, readable: &str) -> Built {
             }
         }
         let heading = gtk4::Label::new(None);
-        heading.set_markup(&t(&format!("{}.title", group.key), group.title));
+        // A `pages.*` entry is the page's own name; the tuning dialog's tone
+        // group carries its own longer heading.
+        let heading_text = match group.key {
+            "pages.tone" => t("groups.app_tuning.tone.title", group.title),
+            "pages.experimental" => t("pages.experimental", group.title),
+            _ => t(&format!("{}.title", group.key), group.title),
+        };
+        heading.set_markup(&heading_text);
         heading.add_css_class("heading");
         heading.set_xalign(0.0);
         heading.set_margin_top(6);

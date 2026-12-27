@@ -10,6 +10,55 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.5.2] - 28/12/2026
+
+This release adds saved-state reopening of words and shorthand display choices, and fixes many
+shorthand, Backspace, Flow, legacy charset and settings window issues.
+
+### Added
+
+- **Reopen words from saved state:** new default-on option lets Backspace reopen a just-committed word
+  from bamboo-core's saved state in every input method and display mode.
+- **Shorthand display:** add the Preview again on backspace option to reopen the preview when
+  Backspace returns the word to the exact key.
+- **Shorthand display:** choose Preview then revert, Show and keep, or Wait for word end.
+
+### Changed
+
+- **Wait for virtual keys to return:** default 5 ms, adding 5 ms over the measured virtual-key round trip.
+- **Commit on pause:** off by default at 0 ms, with no separate switch.
+- **Delete tones with Backspace:** removed the Delete & release key choice.
+- **Hide underline on new installs:** enabled by default.
+- **Delete tones with Backspace:** Restore mark is the default.
+
+### Fixed
+
+- **Shorthand after Backspace:** a macro no longer expands on the word-end key right after Backspace edits the word; typing another key clears the block.
+- **VIQR with a full stop:** a shorthand like `vn` followed by `.` expands in Underline like the other modes.
+- **Microsoft layout letter keys:** a key like `!` after a shorthand no longer differs between Underline and the other modes.
+- **VNI French with a hyphen:** a shorthand like `vn` followed by `-` expands in Underline like the other modes.
+- **TelexVniViqr with Remove mark:** Backspace in a word with mark keys like `u?(` removes the mark in Flow like the other modes.
+- **VIQR dot after a vowel:** the dot composes as a tone mark and cancels the shorthand preview in all four modes.
+- **Commit on pause:** the saved value is no longer wiped to 0 while Experimental features is off.
+- **Focus bounce:** keeps a word being typed across a quick loss and return of window focus.
+- **Old Delete tones with Backspace config:** Per character now always deletes one character even when the old release-key flag is still saved.
+- **Settings window would not open after the per-app tuning popup:** a second launch now opens the main window while the popup stays up.
+- **A stray key then Backspace:** Backspace restores the composed word in the delete options that restore marks.
+- **A stray key then Backspace in Underline mode:** the restored word no longer falls back to its raw keys at the word end.
+- **An English word then Backspace:** an English word the suggestion dictionary knows is no longer put back as a marked word; Backspace deletes one character as usual.
+- **Hide underline:** turning it off brings the preedit underline back in GTK apps.
+- **A stray key on a reopened word:** Backspace returns the word in all four modes.
+- **Uppercase reopened word in a legacy charset:** typing on after Backspace restores the raw keys with their capitals in Underline and Flow.
+- **Deleting a newline after reopening a word:** the next mark key no longer composes into the old word.
+- **Backspace after a stray key in a legacy charset:** a marked word (such as `chào`) recomposes in all four modes instead of staying raw.
+- **Backspace on a single composed key:** a letter such as `ư` in Telex W and legacy charsets composes again even when the dictionary treats the raw word as English.
+- **Tone removal on a retoned word:** Backspace removes only the mark and no longer drops a letter in Underline.
+- **Returning the tone key after a doubled key:** Flow gives the tone key back on the second Backspace instead of erasing the whole letter.
+- **Capitalization after punctuation then Tab:** with auto-capitalize on, the next letter after `!` and Tab is capitalized in Flow.
+- **Retone to line end:** a word typed after a space no longer attaches to the just-retouched word in Surrounding.
+- **Telex 2 in legacy charsets:** Backspace after a stray key recomposes the word in Underline like the other modes.
+- **Per-app tuning hotkey:** pressing it again after closing the popup no longer opens the main settings window, and the popup opens again.
+
 ## [v1.5.1] - 24/12/2026
 
 This release keeps key repeat raw off by default and fixes how the install dialogs are laid out.

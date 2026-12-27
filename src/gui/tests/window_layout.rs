@@ -35,6 +35,7 @@ pub(super) fn refresh_round_trips_every_widget() {
         flow_atomic_rewrite: false,
         flow_report_wait: true,
         forward_report_delete: true,
+        reopen_last_committed: true,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,
@@ -48,6 +49,7 @@ pub(super) fn refresh_round_trips_every_widget() {
         em_dash: true,
         auto_capitalize: true,
         double_space_period: true,
+        macro_timing: crate::config::MacroTimingConfig::Instant,
         macro_enabled: false,
         capitalize_macro: false,
         macro_in_off_mode: true,
@@ -130,17 +132,23 @@ pub(super) fn refresh_round_trips_every_widget() {
     // labels are looked up by mode value now, so a hidden mode leaves no
     // positional hole to drift into.
     assert_eq!(
-        MODE_LABELS[0].0,
-        ModeConfig::Preedit,
+        crate::gui::mode_label(ModeConfig::Preedit),
+        crate::gui::t("choices.mode.preedit", ""),
         "the table must lead with the first display mode"
     );
-    assert!(
-        !MODE_LABELS
-            .iter()
-            .any(|(_, vi, en)| matches!(*vi, "Tự động" | "Gõ mặc định")
-                || matches!(*en, "Tự động" | "Gõ mặc định")),
-        "removed modes must not linger in the table"
-    );
+    for m in [
+        ModeConfig::Preedit,
+        ModeConfig::Surrounding,
+        ModeConfig::Flow,
+        ModeConfig::ForwardBackspace,
+        ModeConfig::Off,
+    ] {
+        let label = crate::gui::mode_label(m);
+        assert!(
+            label != "Tự động" && label != "Gõ mặc định",
+            "removed modes must not linger in the table"
+        );
+    }
     let all_modes = vec![
         ModeConfig::Preedit,
         ModeConfig::Surrounding,

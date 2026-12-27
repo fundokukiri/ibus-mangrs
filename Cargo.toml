@@ -1,6 +1,6 @@
 [package]
 name = "ibus-mangrs"
-version = "1.5.1"
+version = "1.5.2"
 edition = "2021"
 authors = ["fundoku"]
 description = "MăngRS - Vietnamese IBus engine built on bamboo-core (make by fundoku with agents coding)"
@@ -76,21 +76,21 @@ path = "tests_e2e/e2e_word_end.rs"
 # kept-composition guard now only covers the raw-revert shape) and accepts
 # f/j/w as onset consonants (the auto-restore refuses those words, which are
 # never Vietnamese syllables).
-bamboo-core = { path = "bamboo-core", version = "0.7.1" }
+bamboo-core = "0.7.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dbus = "0.9.12"
-dirs = "6"
+dirs = "7"
 libc = "0.2"
 # The prediction model is a read-only mmap: page-cached binary searches,
 # no RAM copy at startup (a pread fallback stays possible without this).
 memmap2 = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-signal-hook = "0.3"
-toml = "0.8"
+signal-hook = "0.4"
+toml = "1"
 # XTest injection: compiled unconditionally so it must build on Wayland-only
 # machines too; it is only selected where an X server answers.
-x11rb = { version = "0.13", features = ["xtest"] }
+x11rb = { version = "0.14", features = ["xtest"] }
 # Wayland injection: compiled unconditionally so it must build on X11-only
 # machines too; it is only selected where a compositor exposes the
 # virtual-keyboard global.
@@ -105,7 +105,7 @@ default = []
 gui = ["dep:gtk4", "dep:libadwaita"]
 
 [dependencies.gtk4]
-version = "0.9"
+version = "0.11"
 optional = true
 # v4_6: gdk Texture::from_bytes for the embedded logo on the About page.
 # v4_8: glib::Propagation for the modern hotkey-capture button.
@@ -113,10 +113,11 @@ optional = true
 features = ["v4_6", "v4_8", "v4_10"]
 
 [dependencies.libadwaita]
-version = "0.7"
+version = "0.9"
 optional = true
 # v1_5: NavigationSplitView + AdwDialog family for the GNOME Settings look.
-features = ["v1_5"]
+# gtk_v4_10: exposes the GTK 4.10 Accessible interface on Adw rows.
+features = ["v1_5", "gtk_v4_10"]
 
 [profile.release]
 lto = true
