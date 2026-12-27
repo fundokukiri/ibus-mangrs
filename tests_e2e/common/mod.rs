@@ -417,9 +417,12 @@ impl Sess {
                 .read4::<Variant<Box<dyn RefArg>>, u32, bool, u32>()
                 .ok()
                 .map(|(v, _cursor, visible, mode)| {
-                    // The attribute list rides inside the variant; its
-                    // presence in the Debug render is the underline.
-                    let underlined = format!("{v:?}").contains("IBusAttribute");
+                    // The attribute list rides inside the variant; an
+                    // underline attribute has kind 1 and value 1, while the
+                    // explicit no-underline attribute has value 0.
+                    let rendered = format!("{v:?}");
+                    let underlined =
+                        rendered.contains("IBusAttribute") && rendered.contains("1, 1,");
                     Sig::Preedit {
                         text: text_from_variant(&v).unwrap_or_default(),
                         visible,
