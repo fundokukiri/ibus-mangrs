@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+## [v1.5.2] - 28/12/2026
+
+Bản này thêm mở lại từ bằng trạng thái gốc, lựa chọn hiện gõ tắt và sửa nhiều lỗi
+Backspace, Flow, bảng mã cũ.
+
 ### Thêm
 
 - **Mở lại từ bằng trạng thái gốc:** thêm lựa chọn bật sẵn để Backspace mở lại từ vừa chốt theo trạng

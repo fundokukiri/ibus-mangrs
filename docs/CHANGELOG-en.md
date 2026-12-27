@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.5.2] - 28/12/2026
+
+This release adds saved-state reopening of words and shorthand display choices, and fixes many
+shorthand, Backspace, Flow, legacy charset and settings window issues.
+
 ### Added
 
 - **Reopen words from saved state:** new default-on option lets Backspace reopen a just-committed word
