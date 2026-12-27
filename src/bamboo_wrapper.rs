@@ -943,8 +943,9 @@ impl BambooWrapper {
                 mark_has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '(')
             }
             // The French-layout VNI preset marks on the AZERTY digit row
-            // characters it actually implements: huyền hỏi ngã nặng.
-            Method::VniFrench => matches!(c, '"' | '\'' | '(' | '-'),
+            // characters it actually implements: huyền hỏi ngã nặng. A mark
+            // with no vowel to land on is punctuation and ends the word.
+            Method::VniFrench => mark_has_vowel && matches!(c, '"' | '\'' | '(' | '-'),
             _ => false,
         };
         // The Microsoft layout types ư/ơ only through the bracket keys, so

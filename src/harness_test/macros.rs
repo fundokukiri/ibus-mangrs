@@ -183,6 +183,37 @@ fn viqr_dot_after_a_shorthand_expands_in_every_mode() {
     }
 }
 
+/// In VNI French a hyphen after a consonant-only shorthand is a word end,
+/// not a tone mark, so the shorthand expands in Preedit too.
+#[test]
+fn vni_french_hyphen_after_a_shorthand_expands_in_every_mode() {
+    for mode in MODES {
+        let mut app = new_app_method(
+            Method::VniFrench,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::UnikeyWalk,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::VniFrench),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::Preview,
+            ..Config::default()
+        });
+        for c in "vn-".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "Việt Nam-", "{mode:?}");
+    }
+}
+
 /// In Microsoft layout `!` types a letter, not a terminator, so a shorthand
 /// preview either reverts (Preview) or flushes (Instant) the same in Preedit
 /// as in the other modes.
