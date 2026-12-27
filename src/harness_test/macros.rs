@@ -46,6 +46,20 @@ fn a_shorthand_preview_is_taken_back_by_the_next_key() {
     }
 }
 
+/// Backspace takes the preview back to the shorter raw keys in every mode,
+/// including Flow, which waits for the key release before reverting.
+#[test]
+fn a_shorthand_preview_reverts_on_backspace_in_every_mode() {
+    for mode in MODES {
+        assert_eq!(screen(mode, "vn\u{8}"), "v", "{mode:?}");
+        assert_eq!(
+            screen_with(mode, MacroTimingConfig::Instant, "vn\u{8}"),
+            "v",
+            "{mode:?}"
+        );
+    }
+}
+
 /// Instant timing keeps the replacement when the next key arrives.
 #[test]
 fn instant_shorthand_keeps_the_replacement() {

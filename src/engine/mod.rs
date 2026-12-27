@@ -497,7 +497,7 @@ pub struct Engine {
     /// A shorthand revert waiting for the user's Backspace to go up: its
     /// deletes are injected Backspace presses, which the input stack drops
     /// while the same key is still held down.
-    deferred_macro_revert: Option<(Instant, MacroRevert)>,
+    pub(crate) deferred_macro_revert: Option<(Instant, MacroRevert)>,
     /// An inline Backspace rewrite (a mark coming back on a key-delete-only
     /// client such as Google Docs) held until the Backspace goes up, for the
     /// same reason: its deletes are injected presses.
