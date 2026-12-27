@@ -12,8 +12,11 @@ sections are never edited.
 
 ### Added
 
-- **Shorthand display:** add the Preview again on backspace option to reopen the preview when Backspace returns the word to the exact key.
-- **Shorthand timing:** choose Show and revert, Show and keep, or Wait for word end.
+- **Reopen words from saved state:** new default-on option lets Backspace reopen a just-committed word
+  from bamboo-core's saved state in every input method and display mode.
+- **Shorthand display:** add the Preview again on backspace option to reopen the preview when
+  Backspace returns the word to the exact key.
+- **Shorthand display:** choose Preview then revert, Show and keep, or Wait for word end.
 
 ### Changed
 

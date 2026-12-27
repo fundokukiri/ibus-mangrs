@@ -739,6 +739,55 @@ mod reopen_word_after_backspace {
         }
     }
 
+    /// The reopen switch defaults on and controls whether reopening uses
+    /// bamboo-core's last-committed transformations instead of the screen
+    /// re-encoder, for every method and display mode.
+    #[test]
+    fn reopen_switch_uses_the_stash_when_on_and_reencodes_when_off() {
+        let scene = |method: Method, mode: Mode, keys: &str, reopen: bool| {
+            let mut app = new_app_method(
+                method,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(method),
+                mode: mode.into(),
+                backspace_tone: BackspaceToneConfig::WholeChar,
+                backspace_tone_follow_style: true,
+                reopen_last_committed: reopen,
+                ..Config::default()
+            });
+            for c in keys.chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            app.screen()
+        };
+        assert!(Config::default().reopen_last_committed);
+        for mode in MODES {
+            for (method, keys, want_on, want_off) in [
+                (Method::MsLayout, "ti3ng8 \u{8}5", "tiềng", "tiếng5"),
+                (Method::VniFrench, "aé \u{8}\"", "à", "á\""),
+                (Method::Telex, "tieengs \u{8}s ", "tieengss ", "tieesngs "),
+            ] {
+                assert_eq!(
+                    scene(method, mode, keys, true),
+                    want_on,
+                    "on {method:?} {keys:?} in {mode:?}"
+                );
+                assert_eq!(
+                    scene(method, mode, keys, false),
+                    want_off,
+                    "off {method:?} {keys:?} in {mode:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn deleting_a_terminator_reopens_the_word_in_every_mode() {
         for mode in ALL_MODES {

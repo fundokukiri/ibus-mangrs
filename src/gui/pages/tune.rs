@@ -55,6 +55,7 @@ pub(crate) fn build(ui: &Rc<Ui>) -> adw::PreferencesPage {
         ))
         .build();
     compat.add(&ui.hide_underline);
+    compat.add(&ui.reopen_last_committed);
     compat.add(&ui.x11_delete);
     compat.add(&ui.preedit_xim);
     compat.add(&ui.keep_repeats_raw);

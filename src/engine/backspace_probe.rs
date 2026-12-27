@@ -418,15 +418,16 @@ fn target_tonefirst_backspace_drops_the_tone() {
 fn target_a_mark_key_edits_the_word_after_backspace() {
     // The whole point of keeping the word live: after the terminator erase the
     // mark key edits the word (`tùng` + `s` -> `túng`); after the second
-    // Backspace the shortened screen keeps composing (`tùn` + `s` -> `tún`).
-    // Gate off: `tùngs` / `tùns`.
+    // Backspace the reopened word keeps its original `tungf` keys, so the
+    // UnikeyWalk pop drops the tone and `s` retones it (`tung` + `s` ->
+    // `túng`).
     let (_, cfg) = tone(Mode::Flow, BackspaceToneConfig::WholeChar);
     let (screen, _) = screen_of(Mode::Flow, cfg, "tungf ~\u{8}~s");
     assert_eq!(screen, "túng");
 
     let (_, cfg) = tone(Mode::Flow, BackspaceToneConfig::UnikeyWalk);
     let (screen, _) = screen_of(Mode::Flow, cfg, "tungf ~\u{8}\u{8}~s");
-    assert_eq!(screen, "tún");
+    assert_eq!(screen, "túng");
 }
 
 #[test]

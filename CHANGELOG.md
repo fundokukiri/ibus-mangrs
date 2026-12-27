@@ -9,8 +9,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ### Thêm
 
-- **Hiện gõ tắt:** thêm lựa chọn Hiện lại sau xoá để bung lại bản xem trước khi Backspace đưa từ về đúng khoá.
-- **Mở gõ tắt:** chọn Hiện ngay, gõ tiếp trả lại; Hiện ngay, giữ nguyên; hoặc Đợi hết từ.
+- **Mở lại từ bằng trạng thái gốc:** thêm lựa chọn bật sẵn để Backspace mở lại từ vừa chốt theo trạng
+  thái bamboo-core đã lưu, ở mọi kiểu gõ và mọi chế độ hiển thị.
+- **Hiện gõ tắt:** thêm lựa chọn Hiện lại sau xoá để bung lại bản xem trước khi Backspace đưa từ về
+  đúng khoá.
+- **Hiện gõ tắt:** chọn Hiện tạm trả lại, Hiện luôn giữ hoặc Chờ hết từ.
 
 ### Thay đổi
 

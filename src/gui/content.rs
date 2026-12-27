@@ -1232,6 +1232,7 @@ pub(super) fn wire_switch_saves(ui: &Ui, save: Rc<dyn Fn()>) {
     on_change!(ui.keep_repeats_raw);
     on_change!(ui.flow_report_wait);
     on_change!(ui.forward_report_delete);
+    on_change!(ui.reopen_last_committed);
     {
         // Suggestions are useless without the model file, and the engine prefers
         // the copy in the user's config directory, so the switch offers to fetch

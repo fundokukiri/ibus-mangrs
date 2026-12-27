@@ -289,6 +289,11 @@ pub struct BambooWrapper {
     /// Whether a tone key typed last comes back before the delete model runs
     /// (`backspace_tone_follow_style` off). On by default: the model runs.
     take_tone_key_back: bool,
+    /// Raw user keys of the word bamboo-core stashed at a clean word end,
+    /// waiting for Backspace to reopen it from original transformations.
+    reopen_raw: Option<String>,
+    /// Experimental switch: expose the bamboo-core reopen stash at all.
+    reopen_committed: bool,
 }
 
 /// What one Backspace model decided, so the caller knows whose press it is.
@@ -311,8 +316,12 @@ fn has_bracket_key(keys: &str) -> bool {
 
 impl BambooWrapper {
     pub fn new(method: Method, config: Config) -> Self {
+        let mut engine = Engine::with_config(method.to_bamboo(), config);
+        // MăngRS never reads bamboo's retained full text; keeping it off
+        // lets the reopen stash survive word ends without growing history.
+        engine.set_full_text_tracking(false);
         Self {
-            engine: Engine::with_config(method.to_bamboo(), config),
+            engine,
             method,
             config,
             enabled: true,
@@ -346,6 +355,15 @@ impl BambooWrapper {
             pending_commit: None,
             backspace_tone: BackspaceToneConfig::ToneFirst,
             take_tone_key_back: false,
+            reopen_raw: None,
+            reopen_committed: false,
+        }
+    }
+
+    pub fn set_reopen_committed(&mut self, on: bool) {
+        self.reopen_committed = on;
+        if !on {
+            self.reopen_raw = None;
         }
     }
 
@@ -366,6 +384,8 @@ impl BambooWrapper {
         if method != self.method {
             self.method = method;
             self.engine = Engine::with_config(method.to_bamboo(), self.config);
+            self.engine.set_full_text_tracking(false);
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -388,6 +408,8 @@ impl BambooWrapper {
         if config != self.config {
             self.config = config;
             self.engine = Engine::with_config(self.method.to_bamboo(), config);
+            self.engine.set_full_text_tracking(false);
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -407,6 +429,7 @@ impl BambooWrapper {
     pub fn set_enabled(&mut self, enabled: bool) {
         if !enabled {
             self.engine.reset();
+            self.reopen_raw = None;
             self.raw.clear();
             self.last_output.clear();
             self.output_override = None;
@@ -440,6 +463,7 @@ impl BambooWrapper {
             return;
         }
         self.engine.reset();
+        self.reopen_raw = None;
         self.raw = raw.to_string();
         self.raw_superseded.clear();
         self.composing = !raw.is_empty();
@@ -479,6 +503,8 @@ impl BambooWrapper {
         let saved_repeat = self.repeat_watch.take();
         self.keep_repeats_raw = false;
         self.engine = Engine::with_config(self.method.to_bamboo(), self.config);
+        self.engine.set_full_text_tracking(false);
+        self.reopen_raw = None;
         self.raw.clear();
         self.raw_superseded.clear();
         self.tone_run = 0;
@@ -888,6 +914,7 @@ impl BambooWrapper {
         self.tone_run_start = 0;
         self.composing = false;
         self.engine.reset();
+        self.reopen_raw = None;
         self.last_output.clear();
         self.output_override = None;
         self.abbrev_fixed = false;
@@ -960,15 +987,39 @@ impl BambooWrapper {
             let valid = self.is_valid();
             let valid_prefix = self.is_valid_prefix();
             let restore = self.restore_raw();
+            let reopenable = self.reopen_committed
+                && !word.is_empty()
+                && self.output_override.is_none()
+                && !self.undo_in_word
+                && !self.literal_tail
+                && !self.undid_mark
+                && !self.abbrev_fixed
+                && !self.kept_composition
+                && !self.reverted_live
+                && !self.screen_raw
+                && !self.deferred_double
+                && !self.deferred_hold
+                && !self.deferred_hidden;
+            let raw_keys = std::mem::take(&mut self.raw);
+            if reopenable {
+                self.reopen_raw = Some(raw_keys.clone());
+                self.engine.commit();
+            } else if self.reopen_committed && word.is_empty() && self.output_override.is_none() {
+                // A literal terminator after a landed word keeps the stash
+                // and its keys so Backspace can still reopen the word.
+                self.engine.commit();
+            } else {
+                self.reopen_raw = None;
+                self.engine.reset();
+            }
             let keys = WordKeys {
-                raw: std::mem::take(&mut self.raw),
+                raw: raw_keys,
                 restore,
             };
             self.raw_superseded.clear();
             self.tone_run = 0;
             self.tone_run_start = 0;
             self.composing = false;
-            self.engine.reset();
             self.last_output.clear();
             self.output_override = None;
             self.abbrev_fixed = false;
@@ -995,6 +1046,7 @@ impl BambooWrapper {
         if !self.composing {
             self.raw.clear();
             self.raw_superseded.clear();
+            self.reopen_raw = None;
             // The restored-keys record describes one word too: left standing
             // after the word end it sent every Backspace into the restored
             // path with no keys to drop, which deleted nothing (Flow, `tues`
@@ -1863,6 +1915,7 @@ impl BambooWrapper {
     /// keys edit that word. Used by the surrounding-text repair path.
     pub fn rebuild(&mut self, text: &str) {
         self.engine.rebuild_from_text(text);
+        self.reopen_raw = None;
         self.last_output = self.engine.output_str().to_string();
         self.raw.clear();
         self.composing = true;
@@ -1921,6 +1974,7 @@ impl BambooWrapper {
         self.raw.clear();
         self.raw_superseded.clear();
         self.engine.reset();
+        self.reopen_raw = None;
         self.output_override = None;
         self.kept_composition = false;
         self.undo_in_word = false;
@@ -2017,8 +2071,46 @@ impl BambooWrapper {
         self.output() == screen && self.has_composition()
     }
 
+    /// Reopen the word bamboo-core stashed at a clean word end, rebuilt from
+    /// its original transformations instead of re-encoding the screen text.
+    /// Returns the reopened composition, or `None` when no fresh stash is
+    /// waiting (the caller falls back to re-tracking the screen).
+    pub fn reopen_last_committed(&mut self) -> Option<String> {
+        if !self.reopen_committed {
+            return None;
+        }
+        let raw = self.reopen_raw.take()?;
+        if !self.engine.reopen_last_committed() {
+            return None;
+        }
+        let output = self.engine.output_str().to_string();
+        self.raw = raw;
+        self.raw_superseded = vec![false; self.raw.chars().count()];
+        self.tone_run = 0;
+        self.tone_run_start = 0;
+        self.output_override = None;
+        self.undo_in_word = false;
+        self.undo_from_repeat = false;
+        self.literal_tail = false;
+        self.undid_mark = false;
+        self.abbrev_fixed = false;
+        self.kept_composition = false;
+        self.reverted_live = false;
+        self.screen_raw = false;
+        self.deferred_double = false;
+        self.deferred_hold = false;
+        self.deferred_hidden = false;
+        self.trail_live = false;
+        self.released = None;
+        self.pending_commit = None;
+        self.composing = true;
+        self.last_output = output.clone();
+        Some(output)
+    }
+
     pub fn reset(&mut self) {
         self.engine.reset();
+        self.reopen_raw = None;
         // Focus changes and config reloads go through here; a parked release
         // must not cross them (that is how it reached another application).
         self.released = None;

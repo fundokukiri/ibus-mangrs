@@ -66,6 +66,11 @@ pub struct Config {
     /// Backspaces; this routes the rewrite the way that lands there. It can
     /// make Forward feel like Flow, so it stays off by default.
     pub forward_report_delete: bool,
+    /// Reopening a landed word after Backspace uses bamboo-core's
+    /// last-committed transformations for every input method and display
+    /// mode, instead of re-encoding the displayed screen text. On by default.
+    /// Off: the screen re-encoder stays the only path.
+    pub reopen_last_committed: bool,
     /// A tone key repairs a word that is already committed.
     /// Put the caret inside or at the end of the word (an arrow key or a
     /// click) and type the tone key: `chao` + `f` gives `chào`, `chào` + `s`
@@ -1207,6 +1212,7 @@ impl Default for Config {
             flow_atomic_rewrite: true,
             flow_report_wait: false,
             forward_report_delete: false,
+            reopen_last_committed: true,
             retone_committed: RetoneMode::Off,
             suggest_words: false,
             suggest_language: SuggestLanguageConfig::Both,
@@ -2412,6 +2418,13 @@ children = ["preedit", "flow"]
         assert!(!Config::default().forward_report_delete);
         let c: Config = toml::from_str("forward_report_delete = true").unwrap();
         assert!(c.forward_report_delete);
+    }
+
+    #[test]
+    fn reopen_last_committed_defaults_on_and_round_trips() {
+        assert!(Config::default().reopen_last_committed);
+        let c: Config = toml::from_str("reopen_last_committed = false").unwrap();
+        assert!(!c.reopen_last_committed);
     }
 
     #[test]

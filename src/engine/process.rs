@@ -2369,7 +2369,7 @@ impl Engine {
             crate::bamboo_wrapper::decode(self.charset, &behind)
         };
         self.tail = behind;
-        if self.wrapper.retrack_from_screen(&screen) {
+        if self.reopen_screen(&screen) {
             self.region_plain = false;
             if self.landed_raw_screen {
                 self.wrapper.note_screen_raw();
@@ -2511,7 +2511,7 @@ impl Engine {
             } else {
                 crate::bamboo_wrapper::decode(self.charset, &behind)
             };
-            if bare_word && self.wrapper.retrack_from_screen(&screen) {
+            if bare_word && self.reopen_screen(&screen) {
                 self.region_plain = false;
                 if self.landed_raw_screen {
                     self.wrapper.note_screen_raw();
@@ -2848,7 +2848,7 @@ impl Engine {
                 .take()
                 .filter(|word| encode(self.charset, word) == target);
             if let Some(word) = stored {
-                matched = self.wrapper.retrack_from_screen(&word);
+                matched = self.reopen_screen(&word);
             } else {
                 let screen_target = target_unicode.as_deref().unwrap_or(&target);
                 matched = self.wrapper.retrack_from_screen(screen_target);

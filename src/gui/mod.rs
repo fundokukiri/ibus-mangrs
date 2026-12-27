@@ -618,6 +618,9 @@ struct Ui {
     /// Experimental "Forward xoá bằng lệnh": ForwardBackspace takes the
     /// protocol delete when the app reports our own word.
     forward_report_delete: adw::SwitchRow,
+    /// "Mở lại từ bằng trạng thái gốc": reopen a landed word from
+    /// bamboo-core's saved transformations for every method and mode.
+    reopen_last_committed: adw::SwitchRow,
     /// Experimental "Sửa dấu từ đã gõ": one combo row whose entries pair the
     /// fix with its scope, chosen together (see `engine::retone`).
     retone_choice: Combo,
@@ -1050,6 +1053,8 @@ impl Ui {
         self.flow_report_wait.set_active(config.flow_report_wait);
         self.forward_report_delete
             .set_active(config.forward_report_delete);
+        self.reopen_last_committed
+            .set_active(config.reopen_last_committed);
         let retone_choice = retone_choice_index(config.retone_committed);
         self.retone_choice.set_selected(retone_choice);
         self.retone_choice
@@ -1240,6 +1245,7 @@ impl Ui {
         config.keep_repeats_raw = self.keep_repeats_raw.is_active();
         config.flow_report_wait = self.flow_report_wait.is_active();
         config.forward_report_delete = self.forward_report_delete.is_active();
+        config.reopen_last_committed = self.reopen_last_committed.is_active();
         let mode = RETONE_CHOICE_VALUES
             [self.retone_choice.selected() as usize % RETONE_CHOICE_VALUES.len()];
         config.retone_committed = match mode {

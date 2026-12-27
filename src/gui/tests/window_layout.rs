@@ -35,6 +35,7 @@ pub(super) fn refresh_round_trips_every_widget() {
         flow_atomic_rewrite: false,
         flow_report_wait: true,
         forward_report_delete: true,
+        reopen_last_committed: true,
         retone_committed: RetoneMode::Mark,
         suggest_words: true,
         forward_repeat_delete: true,

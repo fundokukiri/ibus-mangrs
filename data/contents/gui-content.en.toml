@@ -297,6 +297,10 @@ subtitle = "Waits for deletes to land; off is old"
 title = "Forward deletes by protocol"
 subtitle = "Uses it when the app reports our word"
 
+[rows.reopen_last_committed]
+title = "Reopen words from saved state"
+subtitle = "Off re-derives keys as before"
+
 [rows.keep_repeats_raw]
 title = "Held keys repeat like a keyboard"
 subtitle = "hold o → oooo, not ô"
@@ -818,6 +822,7 @@ retone_committed = "Put the caret in or after a typed word, then press a tone ke
 keep_repeats_raw = "Holding a key repeats the letter as a plain keyboard does (hold o → oooo) instead of composing ô. For Flow. Off by default."
 flow_report_wait = "In Flow a rewrite waits until the app reports the deletes landed, or a short grace when the app reports nothing, so a word no longer comes out as chàao. Off sends the text at once as before. Off by default."
 forward_report_delete = "In Forward Backspace, when the app reports the word being typed, the delete uses the app's protocol delete instead of Backspace keys. It can fix a lost marked word in some web apps, but may make Forward feel like Flow and show a flicker. Off by default."
+reopen_last_committed = "When erasing a separator reopens the word just committed, the engine uses the state bamboo-core saved at commit instead of re-deriving keys from the displayed text. Works for every input method and display mode. Off re-derives keys as before. On by default."
 suggest_words = "Shows the word being typed with a suggestion strip beside the caret. Pick with the ` key, Alt+1 to Alt+5 or a click on a row. Off by default."
 suggest_learn = "Only the suggestions you pick are recorded, never the keys you type. A learned word ranks first only within its own language."
 preferred_backend = "Chooses the preferred way to inject keys. Leave it on Automatic so the engine follows the session. Change it only when testing another path."

@@ -241,6 +241,16 @@ pub(super) fn widgets() -> Rc<Ui> {
             "Ứng dụng báo đúng từ thì dùng lệnh xoá",
         ),
     );
+    let reopen_last_committed = switch_row(
+        &t(
+            "rows.reopen_last_committed.title",
+            "Mở lại từ bằng trạng thái gốc",
+        ),
+        &t(
+            "rows.reopen_last_committed.subtitle",
+            "Tắt là dò lại phím như cũ",
+        ),
+    );
     // One row, one choice: each entry pairs a fix mode with its scope, so the
     // row reads as one answer instead of two controls to combine. A combo row
     // like every other choice in the window, so the picked value sits where
@@ -685,6 +695,11 @@ pub(super) fn widgets() -> Rc<Ui> {
         "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
     );
     tip!(
+        reopen_last_committed,
+        "tips.reopen_last_committed",
+        "Khi xoá dấu ngăn cách để mở lại từ vừa chốt, bộ gõ dùng trạng thái bamboo-core đã lưu lúc chốt thay vì dò lại phím từ chữ hiển thị. Có tác dụng ở mọi kiểu gõ và mọi chế độ hiển thị. Tắt để dò lại phím như cũ. Mặc định bật."
+    );
+    tip!(
         retone_choice,
         "tips.retone_committed",
         "Đặt con trỏ vào cuối một từ đã gõ (bằng phím mũi tên hoặc bấm chuột) rồi gõ phím dấu để sửa dấu của từ đó: chao + f → chào, chào + s → cháo, gõ lại đúng phím dấu đó thì bỏ dấu và giữ chữ. Nút thứ hai chọn phạm vi: chỉ cuối từ (mặc định) hoặc cả khi con trỏ ở giữa từ. Cần ứng dụng gửi vùng chữ quanh con trỏ lên. Mặc định tắt."
@@ -752,6 +767,7 @@ pub(super) fn widgets() -> Rc<Ui> {
         keep_repeats_raw,
         flow_report_wait,
         forward_report_delete,
+        reopen_last_committed,
         retone_choice,
         suggest_words,
         suggest_words_switch,

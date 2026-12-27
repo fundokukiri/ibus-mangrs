@@ -172,13 +172,10 @@ fn per_key_commit_waits_past_its_own_injection() {
 #[test]
 fn flow_backspace_retrack_works_without_the_switch() {
     // Retrack is standard Flow code, not an experiment: `tungf` ␣ commits
-    // `tùng `; Backspace deletes the last screen character — the shortened
-    // screen is re-tracked when the pop search cannot (a tone outliving its
-    // key), and the next tone key keeps editing the word: `tùn` + `s` lands
-    // `tún ` at word end, not the literal `tùns`. No experimental switch
-    // involved (default config, gate closed). UnikeyWalk is the setting
-    // whose Backspace reaches that shortened screen: ToneFirst drops the
-    // tone first (`tùng` -> `tung`, pinned by the probe suite).
+    // `tùng `; Backspace deletes the last screen character and reopens the
+    // word from its original `tungf` keys. The next UnikeyWalk Backspace
+    // pops the tone key and the following `s` retones the word: `tung` + `s`
+    // lands `túng ` at word end, not the literal `tungs`.
     let mut e = engine(
         Mode::Flow,
         Config {
@@ -194,29 +191,29 @@ fn flow_backspace_retrack_works_without_the_switch() {
         vec![Action::CommitNow("tùng ".into())],
         "{actions:?}"
     );
-    // Backspace over the trailing space: the pop search has no raw keys
-    // (the word ended), the re-encoder rebuilds the composition.
+    // Backspace over the trailing space: the stash gives the composition
+    // and its original keys back.
     e.backspace();
     assert_eq!(e.tail, "tùng");
     assert!(
         e.wrapper.has_composition(),
         "the word must come back live after the Backspace"
     );
-    // Backspace over the `g`: the pop search matches now (unikey walk).
+    // Backspace over the `g`: the UnikeyWalk pop removes the raw tone key.
     e.backspace();
     assert_eq!(e.tail, "tùn");
     // The key is released before the next character arrives: injected
     // deletes sent while Backspace is down never reach the application.
     e.note_backspace_released();
-    // The tone key replaces the mark; the word end delivers `tún ` as
-    // screen math: the app holds `tùns`, so the rewrite erases the `ns`
-    // inline and the parked batch inserts `ún ` right after the `tù`.
+    // The tone key retones the word; the word end delivers `túng ` as
+    // screen math: the rewrite erases the shortened screen's tail and the
+    // parked batch inserts `úng ` after the `t`.
     let actions = type_str(&mut e, "s ");
     assert_eq!(actions, vec![Action::InjectBackspaces(2)], "{actions:?}");
     let actions = flush_per_key(&mut e);
     assert_eq!(
         actions,
-        vec![Action::CommitNow("ún ".into())],
+        vec![Action::CommitNow("úng ".into())],
         "{actions:?}"
     );
 }

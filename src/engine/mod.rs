@@ -470,6 +470,9 @@ pub struct Engine {
     /// `flow_atomic_rewrite`: Flow rewrites with the protocol
     /// delete in one dispatch (see `atomic_rewrite_to`).
     flow_atomic_rewrite: bool,
+    /// `reopen_last_committed`: reopen landed words from bamboo-core's
+    /// stashed transformations for every method and mode.
+    reopen_last_committed: bool,
     /// Experimental `flow_report_wait`: Flow waits for the client's report
     /// to confirm the injected deletes landed, with the echo grace as the
     /// fallback; off restores the immediate commit.
@@ -930,6 +933,7 @@ impl Engine {
             auto_restore: true,
             extended_onsets: ExtendedOnsetsConfig::Off,
             flow_atomic_rewrite: true,
+            reopen_last_committed: true,
             flow_report_wait: false,
             forward_report_delete: false,
             em_dash: false,
@@ -1136,6 +1140,9 @@ impl Engine {
         self.flow_atomic_rewrite = config.flow_atomic_rewrite;
         self.set_flow_report_wait(experimental && config.flow_report_wait);
         self.forward_report_delete = experimental && config.forward_report_delete;
+        self.reopen_last_committed = config.reopen_last_committed;
+        self.wrapper
+            .set_reopen_committed(self.reopen_last_committed);
         self.em_dash = config.em_dash;
         self.auto_capitalize = config.auto_capitalize;
         self.double_space_period = config.double_space_period;
@@ -2221,6 +2228,9 @@ impl Engine {
         self.flow_report_wait = gated("flow_report_wait", effective.flow_report_wait);
         self.forward_report_delete =
             gated("forward_report_delete", effective.forward_report_delete);
+        self.reopen_last_committed = effective.reopen_last_committed;
+        self.wrapper
+            .set_reopen_committed(self.reopen_last_committed);
         if !self.flow_report_wait {
             self.park_after_delete = None;
             self.park_applied = false;
@@ -2708,6 +2718,31 @@ impl Engine {
         }
     }
 
+    /// Reopen the last cleanly committed word from bamboo-core's own stash
+    /// when its composition still matches `screen`; a mismatch resets the
+    /// wrapper so the caller can fall back to re-tracking the screen.
+    fn reopen_from_stash(&mut self, screen: &str) -> bool {
+        match self.wrapper.reopen_last_committed() {
+            Some(shown) if shown == screen => true,
+            Some(_) => {
+                self.wrapper.reset();
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// Reopen a landed word by its displayed screen text. With the
+    /// experimental switch on, try bamboo-core's stashed original
+    /// transformations first; the screen re-encoder stays the fallback and
+    /// the only path when the switch is off.
+    fn reopen_screen(&mut self, screen: &str) -> bool {
+        if self.reopen_last_committed && self.reopen_from_stash(screen) {
+            return true;
+        }
+        self.wrapper.retrack_from_screen(screen)
+    }
+
     /// Bring a landed inline word back live from its screen text. Returns
     /// true when the screen retracked and the reopen state is armed for the
     /// next key; Flow and OFF own no reopen record here.
@@ -2721,7 +2756,7 @@ impl Engine {
             } else {
                 crate::bamboo_wrapper::decode(self.charset, word)
             };
-            if self.wrapper.retrack_from_screen(&screen) {
+            if self.reopen_screen(&screen) {
                 let raw = self.wrapper.raw().to_string();
                 self.wrapper.reset();
                 self.tail.clear();
@@ -2745,7 +2780,7 @@ impl Engine {
             return false;
         }
         if matches!(mode, Mode::Surrounding | Mode::ForwardBackspace) {
-            if self.wrapper.retrack_from_screen(word) {
+            if self.reopen_screen(word) {
                 // The screen holds the legacy encoding, not the Unicode word:
                 // the next edit deletes by it.
                 self.tail = encode(self.charset, word);

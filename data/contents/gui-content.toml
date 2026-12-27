@@ -299,6 +299,10 @@ subtitle = "Chờ báo cáo đã xoá; tắt là như cũ"
 title = "Forward xoá bằng lệnh"
 subtitle = "Ứng dụng báo đúng từ thì dùng lệnh xoá"
 
+[rows.reopen_last_committed]
+title = "Mở lại từ bằng trạng thái gốc"
+subtitle = "Tắt là dò lại phím như cũ"
+
 [rows.keep_repeats_raw]
 title = "Giữ phím lặp như bàn phím thường"
 subtitle = "giữ o → oooo, không ghép thành ô"
@@ -821,6 +825,7 @@ retone_committed = "Đặt con trỏ trong hoặc sau từ đã gõ rồi gõ ph
 keep_repeats_raw = "Giữ một phím cho nó tự lặp: chữ hiện nguyên bản như bàn phím thường (giữ o ra oooo) thay vì bị ghép thành ô. Dành cho Flow. Mặc định tắt."
 flow_report_wait = "Ở Flow, lần ghi lại chờ ứng dụng báo đã xoá xong, hoặc chờ thêm một nhịp nếu ứng dụng không báo, nên chữ không còn bị xoá nhầm thành chàao. Tắt để gửi chữ ngay như cũ. Mặc định tắt."
 forward_report_delete = "Ở Forward Backspace, khi ứng dụng báo đúng từ đang gõ, lần xoá dùng lệnh xoá của ứng dụng thay vì phím Backspace. Có thể chữa mất chữ có dấu trên một số ứng dụng web, nhưng dễ làm Forward giống Flow và thấy nhấp nháy. Mặc định tắt."
+reopen_last_committed = "Khi xoá dấu ngăn cách để mở lại từ vừa chốt, bộ gõ dùng trạng thái bamboo-core đã lưu lúc chốt thay vì dò lại phím từ chữ hiển thị. Có tác dụng ở mọi kiểu gõ và mọi chế độ hiển thị. Tắt để dò lại phím như cũ. Mặc định bật."
 suggest_words = "Hiện từ đang gõ cùng dải gợi ý ngay cạnh con trỏ. Chọn bằng phím `, Alt+1 đến Alt+5 hoặc bấm vào dòng gợi ý. Mặc định tắt."
 suggest_learn = "Chỉ ghi lại gợi ý đã chọn, không ghi phím gõ. Từ đã học chỉ được ưu tiên trong nhóm ngôn ngữ của từ đó."
 preferred_backend = "Chọn cách chèn phím được ưu tiên. Để ở Tự động để bộ gõ tự chọn theo phiên. Chỉ đổi khi cần kiểm tra đường gửi khác."
