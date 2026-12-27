@@ -8,7 +8,7 @@ Installation, troubleshooting and bug reports: [README-en.md](README-en.md). Ti�
 - [Typing](#typing): [display modes](#display-modes) · [input methods and
   charsets](#input-methods-and-charsets) · [typing options](#typing-options) · [backspace and tone
   removal](#backspace-and-tone-removal) · [fixing the mark of a typed
-  word](#fix-the-mark-of-a-typed-word-trial) · [marks per key in Flow](#per-key-marks-in-flow)
+  word](#fix-the-mark-of-a-typed-word) · [marks per key in Flow](#per-key-marks-in-flow)
 - [Customisation](#customisation): [macros](#macros) · [emoji](#emoji) · [app
   rules](#app-rules-per-app-display-mode) · [shortcuts](#shortcuts) · [panel menu and settings
   window](#panel-menu-and-settings-window)
@@ -59,12 +59,12 @@ count, so the whole word is rewritten with the right number of deletes.
 - Free tone marking (hoangf → hoàng): a mark placed on the "wrong" key still applies.
 - Restore non-Vietnamese words (invalid syllables return the keys as typed; a still-open syllable like đuo keeps composing).
 - Auto-restore of foreign words (windowf stays unchanged).
-- Keystrokes after URLs, email addresses and paths are kept raw (example.tieeng stays example.tieeng); only a real URL (https://…, www., word://) triggers this, including the query and fragment. Extra characters to keep on the _Experimental_ page.
+- Keystrokes after URLs, email addresses and paths are kept raw (example.tieeng stays example.tieeng); only a real URL (https://…, www., word://) triggers this, including the query and fragment.
 - w → ư, [ ] → ơ ư, -- → —, auto-capitalize after . ! ? and Enter, double space → period.
 
 ### Backspace and tone removal
 
-The _Delete tones with Backspace_ dropdown (_Tones & spelling_) decides how Backspace treats a tone-marked word. It is **one** row with five choices.
+The _Delete tones with Backspace_ dropdown (_Typing tuning_) decides how Backspace treats a tone-marked word. It is **one** row with five choices.
 
 | Choice | Behavior | Example |
 | --- | --- | --- |
@@ -77,16 +77,18 @@ The _Delete tones with Backspace_ dropdown (_Tones & spelling_) decides how Back
 In **Flow**, erasing into a finished word is a plain delete. **One Backspace deletes exactly one character**, nothing injected. Deleting the space after chào brings the word back unchanged, **tone
 included**, for further editing; the next Backspace drops the tone per the dropdown. Deleting a mistyped word before a finished one no longer deletes characters from the finished word (type chịu t, press Backspace twice, and chịu stays).
 
-### Fix the mark of a typed word (trial)
+- **Reopen words from saved state** (on by default, in the *Compatibility & display* group on the *Typing tuning* page): when erasing a separator reopens a just-committed word, the engine uses the state bamboo-core saved at commit instead of re-deriving keys from the displayed text. It works in every input method and display mode; turn it off to re-derive keys as before.
 
-Turn it on on the *Experimental* page. Put the caret inside or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark (chao + f gives chào). The caret must not stand at the word's start (`|chao`). One row, four choices: *Off*, *Word end* (default, the caret ends at the word's end), *Line end* (the caret walks to the end of the line), and *Keep position* (the caret stays where you typed inside the word). The rule is the typing rule itself: pressing the mark the word already has
+### Fix the mark of a typed word
+
+Choose it in the *Fix the mark of a typed word* row on the *Tones & spelling* page (off by default). Put the caret inside or right after a finished word, with an arrow key, a click, or **Backspace back to behind that word** (Xin chao các bạn nhé, Backspace to `Xin chao|`) then press a tone key: the whole word takes the mark (chao + f gives chào). The caret must not stand at the word's start (`|chao`). One row, four choices: *Off*, *Word end* (default, the caret ends at the word's end), *Line end* (the caret walks to the end of the line), and *Keep position* (the caret stays where you typed inside the word). The rule is the typing rule itself: pressing the mark the word already has
 **drops the mark and keeps the letter** (chào + f gives chaof), a different tone key changes the
 mark (chào + s gives cháo), and a mark comes off without a letter with the remove-mark key: z for Telex, 0 for VNI/VIQR (chào + z gives chao). Only the mark changes, never the letters, and only when the app sends the text around the caret.
 
 ### Per-key marks in Flow
 
 Always on (the switch is gone): ee shows ê the moment it lands instead of holding raw keys until the
-word ends; the pacing value is on the Tuning page (default 5 ms). A click or a focus change never
+word ends; the pacing value is on the Typing tuning page (default 5 ms). A click or a focus change never
 loses the half-typed word. The preedit commits what it shows, including a shorthand fix like ddc →
 đc.
 
@@ -95,11 +97,12 @@ loses the half-typed word. The preedit commits what it shows, including a shorth
 ### Macros
 
 - **Macros** (macros.toml): one key=expansion per line, with $TIME / $DATE expansion and smart
-  capitalization. A shorthand key that matches a real Vietnamese word only expands with _Shorthand is used before real words_ on the Experimental page.
+  capitalization. A shorthand key that matches a real Vietnamese word only expands with _Shorthand is used before real words_ on the _Shorthand & Suggestions_ page.
+- **Shorthand display**: choose how the replacement appears while typing: _Preview then revert_ (default, a following key takes it back), _Preview again on backspace_ (Backspace back to the exact key reopens it), _Show and keep_ (typing continues after it), or _Wait for word end_ (expands only at the word end).
 
 ### Emoji
 
-- Typing :name: rewrites to the emoji (enable on the _Emoji_ page, off by default): 1,940 built-in emoji searchable in Vietnamese and English; only the closing : decides, so words typed after :
+- Typing :name: rewrites to the emoji (enable on the _Emoji_ page, off by default): 1,860 built-in emoji searchable in Vietnamese and English; only the closing : decides, so words typed after :
   keep their tones.
 - The emoji picker opens at the caret from an assignable hotkey: recent picks first, type to search, digits pick, Enter sends the character into the text.
 - Your own table: name = "glyph" pairs in ~/.config/ibus-mangrs/emoji.toml.
@@ -135,7 +138,7 @@ Chrome and Firefox on GNOME Wayland reach IBus only as an unnamed relay: matchin
 Built-in hotkey slots (toggle Vietnamese, cycle display mode, app-rule picker, focused app's
 tuning window, emoji picker) are set on the _Shortcuts_ page; the per-app tuning slot ships
 unassigned. When the MăngRS Focus extension is missing or off, the two per-app shortcuts show a
-small caret notice naming its state instead of opening the menu. Beyond them, **13 functions** are assignable: input method switching, charset cycling,
+small caret notice naming its state instead of opening the menu. Beyond them, **18 functions** are assignable: input method switching, charset cycling,
 opening the settings window on a chosen page, and the text switches (--, double space,
 auto-capitalize, ...). Super+Space is GNOME's input-source switcher, not a MăngRS shortcut.
 
@@ -143,7 +146,7 @@ auto-capitalize, ...). Super+Space is GNOME's input-source switcher, not a Măng
 
 - **The panel menu is editable** (_Menu panel_ page): folders (one level), functions, the three
   radio groups (charset / method / display), separators, reordering, renaming and a reset to the default menu; the arrangement is saved in config.toml and reaches the panel within a second.
-- **The GTK4 + libadwaita settings window** (13 pages, Vietnamese or English; a row on _Other settings_ switches the language): every change applies within about a second without an IBus restart, and all settings back up into one JSON file.
+- **The GTK4 + libadwaita settings window** (12 pages, Vietnamese or English; a row on _Advanced settings_ switches the language): every change applies within about a second without an IBus restart, and all settings back up into one JSON file.
 
 ## Advanced
 

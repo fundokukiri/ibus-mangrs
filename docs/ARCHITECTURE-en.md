@@ -237,7 +237,7 @@ src/
 │   ├── mod.rs          window state, save funnel, combo index helpers
 │   ├── build.rs        window and page construction
 │   ├── content.rs      sidebar, page stack, search
-│   ├── pages/          the 13 sidebar pages (typing, tone, tune, macros, emoji, data,
+│   ├── pages/          the 12 sidebar pages (typing, tone, tune, macros, emoji,
 │   │                   rules, panel, hotkeys, experimental, other, debugging, about)
 │   ├── menu_editor.rs  panel popup designer
 │   ├── rules_editor.rs app-rule list editor
@@ -385,7 +385,7 @@ the next space.
 Flow's per-key display uses the same park. Each key's diff (injected deletes plus one parked commit
 per in-flight batch) is emitted flow_per_key_delay_ms (default 5) after the last key, so marks
 appear per keystroke instead of at word end. Backspace lands that batch first. The experimental
-atomic route (flow_atomic_rewrite, off by default) rewrites with one protocol delete plus one
+atomic route (flow_atomic_rewrite, on by default) rewrites with one protocol delete plus one
 commit in the same dispatch, so it must not share a frame with any commit of ours. A flushed batch
 and the delete reach a client on separate channels, the commit can lose that race, and the deletes
 are then counted from text nobody shows. flush_shares_frame blocks the atomic route for the key
@@ -425,9 +425,9 @@ modes, instead of making a period.
 
 ### Committed-word retone
 
-The experimental retone_committed feature is off by default. A tone key typed with the caret
-inside or right behind a word that is already committed repairs that word's mark instead of
-starting a new word. Every rule below protects text already on screen:
+The retone_committed feature (RetoneMode, off by default on the Tones & spelling page) repairs a
+committed word's mark instead of starting a new word when a tone key is typed with the caret
+inside or right behind it. Every rule below protects text already on screen:
 
 - The key goes to the application as plain text (Action::Forward plus a PendingRetone). The rewrite
   happens only when the report that follows the key holds that key as the character right before
@@ -576,7 +576,7 @@ These facts were verified on the wire. Do not re-derive them.
   Settings. Unknown toggle keys, radio groups, actions and entry keys are skipped. The toggle
   registry ibus_prop::QUICK_TOGGLES is the single source for toggle building and PropertyActivate
   handling; position and folder are irrelevant to click routing.
-- The editor lives collapsed on the Tuning tab. It refuses to remove the last top-level entry
+- The editor lives collapsed on the Panel menu page. It refuses to remove the last top-level entry
   because the popup must never end up empty, and it removes an emptied group or folder with its
   last child.
 - IBusProperty is a 12-field tuple: `('IBusProperty', a{sv} {}, key, type, label:v, icon:s,
@@ -594,17 +594,17 @@ ignored.
 Core keys cover enabled, method (telex, vni, viqr, microsoft, telex2, telexvni, telexvniviqr,
 vnifrench, telexw), mode (preedit, surrounding, flow, forwardbackspace, off), charset, tone style,
 free tone marking, auto-correction, extended finals, extended onsets, backspace behavior,
-abbreviations, URL bypass, extra URL characters, w to ư and bracket transforms, em dash,
-auto-capitalize, double space to period, macros, emoji, language, hotkeys, hidden underline,
+abbreviations, URL bypass, w to ư and bracket transforms, em dash, auto-capitalize, double space to
+period, macros, emoji, language, hotkeys, hidden underline, reopening words from saved state,
 per-app rules and per-app tuning.
 
-The text and macro keys are bypass_url, extra_url_chars with extra_url_chars_enabled, w2u, bracket,
-em_dash, auto_capitalize, auto_capitalize_after with auto_capitalize_after_enabled,
-double_space_period, macro_enabled, capitalize_macro, macro_in_off_mode, macro_expand_valid_words,
-time_format, date_format, language and emoji_enabled. bypass_url keeps raw typing inside a real URL
-(a :// scheme or www., through the sentence boundary) with no marks and no macros; prose punctuation
-never starts a bypass. time_format and date_format use chrono strftime syntax. language selects the
-settings window language; the engine ignores it.
+The text and macro keys are bypass_url, w2u, bracket, em_dash, auto_capitalize, double_space_period,
+macro_enabled, macro_timing, capitalize_macro, macro_in_off_mode, macro_expand_valid_words,
+time_format, date_format, language and emoji_enabled. macro_timing selects how a shorthand appears:
+preview (default), instant, word_end or preview_after_backspace. bypass_url keeps raw typing inside
+a real URL (a :// scheme or www., through the sentence boundary) with no marks and no macros; prose
+punctuation never starts a bypass. time_format and date_format use chrono strftime syntax. language
+selects the settings window language; the engine ignores it.
 
 The input-method family includes macro preferences and typography switches from the method table;
 the engine applies the selected method and charset through bamboo_wrapper, and commits only encoded
@@ -612,7 +612,7 @@ text.
 
 Hotkeys and menu keys are cycle_mode_hotkey, enabled_hotkey, app_rule_hotkey, emoji_hotkey,
 custom_hotkeys, quick_menu, menu_modes and menu. custom_hotkeys hold a key spec and an action from
-the fixed list of 13 functions plus the experimental switches that are on. quick_menu and
+the fixed list of 18 functions plus the experimental switches that are on. quick_menu and
 menu_modes are the defaults used when the popup has no children for those groups. menu is
 Option<Vec<MenuNode>>; the panel menu behavior is described under Property menu.
 
@@ -642,7 +642,8 @@ between the trial dot marker and the Backspaces behind it. forward_repeat_delete
 Backspace's repeats as the engine's own key event behind a compositor relay.
 
 The interface keys are dodge_inline_autocomplete with autocomplete_fix, nav_key_while_preedit,
-x11_delete_without_report, preedit_for_xim and show_toasts. dodge_inline_autocomplete is on by
+x11_delete_without_report, preedit_for_xim, reopen_last_committed, hide_underline,
+keep_repeats_raw and show_toasts. dodge_inline_autocomplete is on by
 default: keys go straight to the app while a browser's inline completion is visible, so a rewrite
 delete cannot land on it. autocomplete_fix selects the address-bar fix used while that switch is
 on. nav_key_while_preedit chooses forward, swallow or replay for the first navigation key while a
@@ -660,7 +661,7 @@ meaning of each log tier is in the Debug log section.
 
 ### Adaptive wait
 
-adaptive_wait_enabled (default true, its own row on the Tuning page) lets engine::adaptive::AdaptiveWait
+adaptive_wait_enabled (default true, its own row on the Typing tuning page) lets engine::adaptive::AdaptiveWait
 add up to 30 ms to the parked graces (echo_apply_grace_ms, key_delete_grace_ms and post_delay_ms)
 and up to 3 ms to backspace_interval_ms when an injected Backspace's echo comes back late. The
 rules are:
@@ -716,12 +717,14 @@ commit turns off at 0.
 
 ### Experimental gate
 
-experimental_features (default false) is the master gate for auto_capitalize_after,
-extra_url_chars, macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words,
-suggest_language, flow_atomic_rewrite, retone_committed and wholechar_restore. With
-the gate off the engine forces the shipped default; saved values stay in the file and reapply when
-the gate opens. flow_per_key_delay_ms and flow_backspace_restore_delay_ms sit outside the gate.
-nav_key_while_preedit graduated from the gate, so its saved value applies like every config value.
+experimental_features (default false) is the master gate for flow_report_wait,
+forward_report_delete and preferred_backend only. With the gate off the engine forces those three
+to their shipped defaults (both waits and report-delete off, backend auto); saved values stay in
+the file and reapply when the gate opens, and the GUI locks the three rows and shows the defaults.
+A per-app override applies even with the gate shut. The other former trial switches graduated and
+read their config values directly: flow_per_key_delay_ms, flow_backspace_restore_delay_ms,
+nav_key_while_preedit, macro_expand_valid_words, keep_repeats_raw, suggest_words, suggest_language,
+flow_atomic_rewrite, retone_committed and wholechar_restore.
 
 preferred_backend selects auto or a named injection backend. auto keeps the session matrix; a named
 backend leads the selection walk and the matrix falls back when it cannot build. The wholechar_restore
@@ -730,10 +733,22 @@ value deletes like wholechar, except one Backspace right after a key that took a
 first. The wrapper flags it in the same place the tone-only undo is detected, and the flag is one
 shot. The digit-mark and English-word rules described under bamboo-core apply here as well.
 
+### Reopening a landed word
+
+reopen_last_committed (default true, on the Typing tuning page) is global only and sits outside
+the experimental gate. At a clean word end the wrapper commits through bamboo-core and stores the
+raw user keys; it also turns bamboo-core's full-text tracking off because MăngRS never reads
+retained full text. reopen_screen tries Engine::reopen_from_stash (wrapper.reopen_last_committed)
+first, which rebuilds the composition from bamboo-core's saved transformations when the output
+still matches the screen, and falls back to retrack_from_screen otherwise. The stash is skipped
+when the word holds an output override, undo, literal tail, abbreviation fix, kept composition,
+reverted live state, screen raw state or deferred repeat state.
+
 ### Flow Backspace handling
 
-A Backspace on a committed word re-tracks the shortened screen (retrack_from_screen), so the next
-mark key keeps editing the word. A key that undid a mark (chào + f gives chaof) is handled by the
+A Backspace on a committed word first tries the saved last-committed state when reopen_last_committed
+is on (see above), then falls back to re-tracking the shortened screen (retrack_from_screen), so the
+next mark key keeps editing the word. A key that undid a mark (chào + f gives chaof) is handled by the
 wrapper with the user's Backspace setting exactly like the inline modes: ToneFirst, UnikeyWalk and
 WholeCharRestore pop the key and the mark returns; WholeChar deletes a visible character. The
 screen correction is deferred by flow_backspace_restore_delay_ms (default 1 ms; 0 means the first
@@ -758,9 +773,9 @@ too instead of erasing the whole encoded letter.
 
 Erasing into a finished word is a plain delete, one character per Backspace. When the tail is
 empty, a Backspace strips one terminator off the landed region without injected presses. When only
-a bare word remains behind the caret, it is re-tracked onto the screen (retrack_from_screen) and
-comes back for editing unchanged, tone included; erasing a terminator is a delete, not a tone
-edit. A failed rebuild resets the wrapper instead of letting it believe text the screen does not
+a bare word remains behind the caret, it is reopened from the saved state when reopen_last_committed
+is on or re-tracked onto the screen (retrack_from_screen) otherwise, and comes back for editing
+unchanged, tone included; erasing a terminator is a delete, not a tone edit. A failed rebuild resets the wrapper instead of letting it believe text the screen does not
 hold, and a region that composed a real word is never restored over, so deleting text never
 resurrects what came before it. Deletes stay inside the word; raw-forwarder spans for URL and emoji
 bypass are excluded. The tone edit fires only on the key that undid the mark: undo_in_word stays

@@ -7,7 +7,7 @@ Cài đặt, xử lý sự cố và gửi báo lỗi: [README.md](../README.md).
 
 - [Gõ](#gõ): [chế độ gõ](#các-chế-độ-gõ) · [kiểu gõ và bảng mã](#kiểu-gõ-và-bảng-mã) · [tuỳ chọn
   gõ](#tùy-chọn-gõ) · [Backspace và xoá dấu](#backspace-và-xoá-dấu) · [sửa dấu từ đã
-  gõ](#sửa-dấu-từ-đã-gõ-thử-nghiệm) · [chữ hiện từng phím](#chữ-hiện-từng-phím-ở-flow)
+  gõ](#sửa-dấu-từ-đã-gõ) · [chữ hiện từng phím](#chữ-hiện-từng-phím-ở-flow)
 - [Tuỳ biến](#tuỳ-biến): [gõ tắt và từ điển](#gõ-tắt-và-từ-điển) · [emoji](#emoji) · [luật theo
   app](#luật-theo-app) · [phím tắt](#phím-tắt) · [menu panel và cửa sổ cài
   đặt](#menu-trên-panel-và-cửa-sổ-cài-đặt)
@@ -56,13 +56,12 @@ X, Vietware Full, NFD. Chỉ văn bản gửi vào ứng dụng được mã ho�
 - Gõ dấu tự do (hoangf → hoàng): dấu vẫn đặt được dù gõ sai vị trí.
 - Khôi phục từ không phải tiếng Việt (âm tiết không hợp lệ quay về phím đã gõ, trừ từ còn mở như đuo).
 - Tự giữ nguyên từ tiếng nước ngoài (windowf giữ nguyên): từ điển cá nhân không bao giờ bị tự sửa.
-- Giữ nguyên phím gõ sau URL, email và đường dẫn (example.tieeng không thành example.tiêng); chỉ URL thật (https://…, www., word://) mới áp dụng, kể cả phần sau dấu ? và phần neo. Thêm ký tự
-  giữ nguyên riêng trong trang *Thử nghiệm*.
+- Giữ nguyên phím gõ sau URL, email và đường dẫn (example.tieeng không thành example.tiêng); chỉ URL thật (https://…, www., word://) mới áp dụng, kể cả phần sau dấu ? và phần neo.
 - w → ư, [ ] → ơ ư, -- → —, tự viết hoa sau . ! ? và Enter, hai dấu cách thành dấu chấm.
 
 ### Backspace và xoá dấu
 
-Dropdown *Xoá dấu bằng Backspace* (trang *Dấu & chính tả*) quyết định Backspace xử lý từ đang có dấu thế nào. Đây là **một** hàng với năm lựa chọn.
+Dropdown *Xoá dấu bằng Backspace* (trang *Tùy chỉnh gõ*) quyết định Backspace xử lý từ đang có dấu thế nào. Đây là **một** hàng với năm lựa chọn.
 
 | Lựa chọn | Hành vi | Ví dụ |
 | --- | --- | --- |
@@ -75,9 +74,11 @@ Dropdown *Xoá dấu bằng Backspace* (trang *Dấu & chính tả*) quyết đ�
 Ở **Flow**, xoá vào phần cuối của từ đã gõ xong chỉ là xoá thuần. **Một Backspace xoá đúng một ký tự**, không bơm phím nào. Xoá dấu cách sau chào thì chào quay lại nguyên trạng, **kể cả dấu**, để
 sửa tiếp; Backspace tiếp theo mới bỏ dấu theo dropdown. Xoá một từ gõ sai đứng trước không còn làm mất chữ của từ đã xong (gõ chịu t rồi nhấn Backspace hai lần vẫn giữ nguyên chịu).
 
-### Sửa dấu từ đã gõ (thử nghiệm)
+- **Mở lại từ bằng trạng thái gốc** (bật sẵn, hàng trong nhóm *Tương thích & hiển thị* ở trang *Tùy chỉnh gõ*): khi xoá dấu ngăn cách để mở lại từ vừa chốt, bộ gõ dùng trạng thái bamboo-core đã lưu lúc chốt thay vì dò lại phím từ chữ hiển thị. Có tác dụng ở mọi kiểu gõ và mọi chế độ hiển thị; tắt để dò lại phím như cũ.
 
-Bật ở trang *Thử nghiệm*. Đặt con trỏ trong hoặc ngay sau một từ đã gõ xong, bằng phím mũi tên, bấm
+### Sửa dấu từ đã gõ
+
+Chọn ở hàng *Sửa dấu từ đã gõ* trên trang *Dấu & chính tả* (mặc định *Tắt*). Đặt con trỏ trong hoặc ngay sau một từ đã gõ xong, bằng phím mũi tên, bấm
 chuột, hoặc **Backspace lùi qua các từ sau từ đó** (Xin chao các bạn nhé + Backspace về `Xin chao|`) rồi gõ phím dấu: cả từ được sửa dấu (chao + f → chào). Con trỏ không được đứng ở đầu từ (`|chao`). Một hàng, bốn lựa chọn: *Tắt*, *Về cuối từ* (mặc định, con trỏ tới cuối từ sau khi sửa), *Về cuối dòng* (con trỏ tới cuối dòng), và *Giữ vị trí* (con trỏ đứng yên nơi bạn vừa gõ trong từ). Luật giống hệt lúc đang gõ trong
 từ: gõ lại đúng dấu đang có thì **dấu bị bỏ và chữ vẫn được gõ** (chào + f → chaof), gõ dấu khác thì
 dấu đổi (chào + s → cháo); còn muốn gỡ dấu mà không thêm chữ thì dùng phím gỡ dấu: z với Telex, 0
@@ -93,11 +94,12 @@ Luôn bật (không còn công tắc): gõ ee thấy ngay ê thay vì đợi h�
 ### Gõ tắt và từ điển
 
 - **Gõ tắt** (macros.toml): mỗi dòng một khoá bằng cụm từ thay thế, hỗ trợ $TIME / $DATE và viết hoa thông minh.
-  Từ khoá trùng từ tiếng Việt thật chỉ mở rộng khi bật *Gõ tắt được ưu tiên hơn từ tiếng Việt* (trang *Thử nghiệm*).
+  Từ khoá trùng từ tiếng Việt thật chỉ mở rộng khi bật *Gõ tắt được ưu tiên hơn từ tiếng Việt* (trang *Gõ tắt & Gợi ý*).
+- **Hiện gõ tắt**: chọn cách cụm thay thế hiện khi gõ: *Hiện tạm trả lại* (mặc định, gõ tiếp trả lại phím thô), *Hiện lại sau xoá* (Backspace về đúng khoá thì hiện lại), *Hiện luôn giữ* (giữ cụm thay thế, gõ tiếp sau nó) hoặc *Chờ hết từ* (chỉ mở rộng khi hết từ).
 
 ### Emoji
 
-- Gõ :tên: ra emoji (bật trong trang *Emoji*, mặc định tắt): 1.940 emoji tìm được bằng cả tiếng Việt lẫn tiếng Anh; chỉ dấu : kết thúc mới quyết định, nên chữ gõ sau : không mất dấu.
+- Gõ :tên: ra emoji (bật trong trang *Emoji*, mặc định tắt): 1.860 emoji tìm được bằng cả tiếng Việt lẫn tiếng Anh; chỉ dấu : kết thúc mới quyết định, nên chữ gõ sau : không mất dấu.
 - Bảng chọn emoji ngay ở vị trí con trỏ bằng phím tắt: các lựa chọn gần đây đứng trước, gõ chữ để tìm, số để
   chọn, Enter đưa ký tự vào văn bản.
 - Bộ riêng của bạn dạng tên = "ký tự" trong ~/.config/ibus-mangrs/emoji.toml.
@@ -127,13 +129,13 @@ Chrome và Firefox trên GNOME Wayland chỉ hiện với IBus như một ứng 
 
 ### Phím tắt
 
-Các phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, mở tùy chỉnh riêng cho ứng dụng đang dùng, bảng emoji) đặt trên trang *Phím tắt*; phím mở tùy chỉnh riêng mặc định để trống. Khi extension MăngRS Focus chưa cài hoặc đang tắt, hai phím tắt theo ứng dụng hiện bảng nhỏ tại con trỏ nêu trạng thái extension thay vì mở bảng chọn. Ngoài ra **13 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
+Các phím tắt có sẵn (bật/tắt tiếng Việt, xoay vòng chế độ gõ, bảng chọn luật theo ứng dụng, mở tùy chỉnh riêng cho ứng dụng đang dùng, bảng emoji) đặt trên trang *Phím tắt*; phím mở tùy chỉnh riêng mặc định để trống. Khi extension MăngRS Focus chưa cài hoặc đang tắt, hai phím tắt theo ứng dụng hiện bảng nhỏ tại con trỏ nêu trạng thái extension thay vì mở bảng chọn. Ngoài ra **18 chức năng** gán được phím tắt: đổi kiểu gõ, xoay bảng mã, mở cửa sổ cài đặt ở trang cụ thể, và các mục chữ (--, hai dấu cách, tự viết hoa...). Super+Space là phím đổi nguồn nhập của GNOME, không phải phím tắt của MăngRS.
 
 ### Menu trên panel và cửa sổ cài đặt
 
 - **Menu trên panel sửa được** (trang *Menu panel*): thư mục (một cấp), chức năng, ba nhóm chọn
   (Bảng mã / Kiểu gõ / Chế độ gõ), dấu phân cách, sắp xếp, đổi tên, đặt lại về menu mặc định; cách sắp xếp lưu trong config.toml và tới panel trong khoảng một giây.
-- **Cửa sổ cài đặt GTK4 + libadwaita** (13 trang, tiếng Việt hoặc tiếng Anh; hàng ở _Cài đặt khác_ đổi ngôn ngữ): sửa gì cũng áp dụng sau khoảng 1 giây, không cần khởi động lại IBus, và toàn bộ thiết lập sao lưu ra một tệp JSON duy nhất.
+- **Cửa sổ cài đặt GTK4 + libadwaita** (12 trang, tiếng Việt hoặc tiếng Anh; hàng ở _Cài đặt nâng cao_ đổi ngôn ngữ): sửa gì cũng áp dụng sau khoảng 1 giây, không cần khởi động lại IBus, và toàn bộ thiết lập sao lưu ra một tệp JSON duy nhất.
 
 ## Nâng cao
 

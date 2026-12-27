@@ -55,21 +55,21 @@ thì tải về đọc trước.
 
 | Gói | Dùng cho |
 |---|---|
-| ibus-mangrs_1.3.8_amd64.deb | Ubuntu 24.04+, Debian 13+ |
-| ibus-mangrs_1.3.8.bookworm_amd64.deb | Debian 12 |
-| ibus-mangrs-1.3.8-1.x86_64.rpm | Fedora 41+ |
-| ibus-mangrs-v1.3.8-x86_64-linux.tar.gz | Distro khác, cài bằng scripts/install.sh |
+| ibus-mangrs_1.5.2_amd64.deb | Ubuntu 24.04+, Debian 13+ |
+| ibus-mangrs_1.5.2.bookworm_amd64.deb | Debian 12 |
+| ibus-mangrs-1.5.2-1.x86_64.rpm | Fedora 41+ |
+| ibus-mangrs-v1.5.2-x86_64-linux.tar.gz | Distro khác, cài bằng scripts/install.sh |
 
 Ubuntu / Debian:
 
 ```sh
-sudo apt install ./ibus-mangrs_1.3.8_amd64.deb
+sudo apt install ./ibus-mangrs_1.5.2_amd64.deb
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install ./ibus-mangrs-1.3.8-1.x86_64.rpm
+sudo dnf install ./ibus-mangrs-1.5.2-1.x86_64.rpm
 ```
 
 Sau đó:
@@ -80,7 +80,7 @@ ibus restart
 
 Gói khai báo phiên bản tối thiểu của glibc, GTK và libadwaita nên trên bản cũ hơn nó từ chối cài
 thay vì cài rồi không chạy. Gói đã làm sẵn việc đăng ký với IBus, icon, mục ứng dụng và quyền
-/dev/uinput. Gói **không** kèm model gợi ý từ (96 MB), xem [Sau khi cài](#sau-khi-cài).
+/dev/uinput. Gói **không** kèm model gợi ý từ (~100 MB), xem [Sau khi cài](#sau-khi-cài).
 
 ### Từ mã nguồn
 
@@ -177,7 +177,7 @@ Thêm PURGE_CONFIG=1 phía trước để xoá luôn ~/.config/ibus-mangrs.
 | Vừa cài hoặc nâng cấp mà vẫn như bản cũ | Bộ gõ đang chạy vẫn là bản cũ: ibus restart |
 | Không gõ được dấu trong vài ứng dụng (Sublime, app XWayland) | Thiếu quyền /dev/uinput; kiểm tra bằng getfacl -p /dev/uinput |
 | Đổi chế độ mà không có tác dụng | Ứng dụng đó có luật riêng ghi đè chế độ chung, xem [FEATURES-vi.md](docs/FEATURES-vi.md) |
-| Ứng dụng XIM (JetBrains) hoặc ứng dụng X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tinh chỉnh* |
+| Ứng dụng XIM (JetBrains) hoặc ứng dụng X11 khó tính | Thử hai công tắc *Tương thích X11/XIM* ở trang *Tùy chỉnh gõ* |
 
 ## Báo lỗi
 

@@ -235,7 +235,7 @@ src/
 │   ├── mod.rs          trạng thái cửa sổ, đường lưu chung, helper chỉ số combo
 │   ├── build.rs        dựng cửa sổ và các trang
 │   ├── content.rs      thanh bên, chồng trang, tìm kiếm
-│   ├── pages/          13 trang bên (typing, tone, tune, macros, emoji, data, rules, panel,
+│   ├── pages/          12 trang bên (typing, tone, tune, macros, emoji, rules, panel,
 │   │                   hotkeys, experimental, other, debugging, about)
 │   ├── menu_editor.rs  trình thiết kế menu panel
 │   ├── rules_editor.rs trình sửa danh sách luật theo app
@@ -380,7 +380,7 @@ lại echo di chuyển ma làm hoãn các commit sau tới khi có dấu cách t
 Hiển thị theo từng phím của Flow dùng cùng cách giữ lại. Phần chênh lệch của mỗi phím (lệnh xoá chèn
 cộng một commit giữ lại cho mỗi cụm đang bay) được phát flow_per_key_delay_ms (mặc định 5) sau
 phím cuối, nên dấu hiện theo từng phím thay vì đợi hết từ; Backspace chốt cụm đó trước. Đường gộp
-thí nghiệm (flow_atomic_rewrite, mặc định tắt) viết lại bằng một lệnh xoá giao thức cộng một commit
+thí nghiệm (flow_atomic_rewrite, mặc định bật) viết lại bằng một lệnh xoá giao thức cộng một commit
 trong cùng lần phát, nên nó không được chung khung với bất kỳ commit nào của bộ gõ. Một cụm đã chốt
 và lệnh xoá tới ứng dụng trên hai kênh riêng, commit có thể thua cuộc đua đó, và lệnh xoá bị đếm
 trên chữ không ai hiện. flush_shares_frame chặn đường gộp cho phím có khung sau một lần chốt theo
@@ -418,9 +418,9 @@ inline, không tạo dấu chấm.
 
 ### Sửa dấu của từ đã chốt
 
-Tính năng thí nghiệm retone_committed mặc định tắt. Một phím dấu gõ khi con trỏ ở trong hoặc ngay
-sau một từ đã chốt sẽ sửa dấu của từ đó thay vì bắt đầu từ mới. Mọi luật dưới đây để bảo vệ chữ đã
-có trên màn hình:
+Tính năng retone_committed (RetoneMode, mặc định tắt ở trang Dấu & chính tả) sửa dấu của từ đã
+chốt thay vì bắt đầu từ mới khi một phím dấu gõ lúc con trỏ ở trong hoặc ngay sau từ đó. Mọi luật
+dưới đây để bảo vệ chữ đã có trên màn hình:
 
 - Phím đi tới ứng dụng như chữ thường (Action::Forward kèm PendingRetone). Lệnh viết lại chỉ chạy
   khi báo cáo ngay sau phím có phím đó là ký tự ngay trước con trỏ; từ và số ký tự xoá được đọc từ
@@ -557,7 +557,7 @@ Những điều này đã được kiểm chứng trên đường truyền. Khô
   nhóm radios, action và khóa mục lạ bị bỏ qua. Sổ toggle ibus_prop::QUICK_TOGGLES là nguồn duy nhất
   cho việc dựng toggle và xử lý PropertyActivate; vị trí và thư mục không ảnh hưởng việc định tuyến
   cú nhấp.
-- Trình sửa nằm thu gọn ở trang Tinh chỉnh. Nó từ chối xóa mục trên cùng cuối cùng vì popup không
+- Trình sửa nằm thu gọn ở trang Menu IBus. Nó từ chối xóa mục trên cùng cuối cùng vì popup không
   bao giờ được rỗng, và xóa cả nhóm hay thư mục rỗng khi mục con cuối bị xóa.
 - IBusProperty là tuple 12 trường: `('IBusProperty', a{sv} {}, key, type, label:v, icon:s,
   tooltip:v, sensitive:b, visible:b, state:u, sub_props:v, symbol:v)`. Kiểu là NORMAL 0, TOGGLE 1,
@@ -573,13 +573,14 @@ Giá trị chế độ cũ và dạng công tắc cũ tự chuyển khi phân t�
 Các khóa lõi gồm enabled, method (telex, vni, viqr, microsoft, telex2, telexvni, telexvniviqr,
 vnifrench, telexw), mode (preedit, surrounding, flow, forwardbackspace, off), charset, kiểu đặt dấu,
 đặt dấu tự do, tự sửa lỗi, âm cuối mở rộng, âm đầu mở rộng, cách xử lý Backspace, chữ viết tắt, bỏ
-qua URL, ký tự URL thêm, biến đổi w thành ư và ngoặc, gạch ngang dài, tự viết hoa, hai dấu cách
-thành dấu chấm, macro, emoji, ngôn ngữ, phím tắt, ẩn gạch chân, luật theo app và tinh chỉnh theo app.
+qua URL, biến đổi w thành ư và ngoặc, gạch ngang dài, tự viết hoa, hai dấu cách thành dấu chấm,
+macro, emoji, ngôn ngữ, phím tắt, ẩn gạch chân, mở lại từ bằng trạng thái gốc, luật theo app và
+tinh chỉnh theo app.
 
-Nhóm khóa chữ và macro gồm bypass_url, extra_url_chars cùng extra_url_chars_enabled, w2u, bracket,
-em_dash, auto_capitalize, auto_capitalize_after cùng auto_capitalize_after_enabled,
-double_space_period, macro_enabled, capitalize_macro, macro_in_off_mode, macro_expand_valid_words,
-time_format, date_format, language và emoji_enabled. bypass_url giữ chữ thô trong một URL thật
+Nhóm khóa chữ và macro gồm bypass_url, w2u, bracket, em_dash, auto_capitalize, double_space_period,
+macro_enabled, macro_timing, capitalize_macro, macro_in_off_mode, macro_expand_valid_words,
+time_format, date_format, language và emoji_enabled. macro_timing chọn cách gõ tắt hiện ra: preview
+(mặc định), instant, word_end hoặc preview_after_backspace. bypass_url giữ chữ thô trong một URL thật
 (giao thức :// hoặc www., tới hết câu) không thêm dấu và không chạy macro; dấu câu văn xuôi không
 bao giờ bắt đầu vùng bỏ qua. time_format và date_format dùng cú pháp strftime của chrono. language
 chọn ngôn ngữ cửa sổ cài đặt; bộ gõ bỏ qua nó.
@@ -589,7 +590,7 @@ bảng mã đã chọn qua bamboo_wrapper, và chỉ chốt chữ đã mã hoá.
 
 Các khóa phím tắt và menu gồm cycle_mode_hotkey, enabled_hotkey, app_rule_hotkey, emoji_hotkey,
 custom_hotkeys, quick_menu, menu_modes và menu. custom_hotkeys giữ một tổ hợp phím và một action
-trong danh sách cố định 13 chức năng cộng các công tắc thí nghiệm đang bật. quick_menu và menu_modes
+trong danh sách cố định 18 chức năng cộng các công tắc thí nghiệm đang bật. quick_menu và menu_modes
 là mặc định dùng khi popup không có con cho các nhóm đó. menu là Option<Vec<MenuNode>>; hành vi menu
 panel được tả ở mục Menu panel.
 
@@ -617,7 +618,8 @@ cảnh quay lại sau FocusOut. marker_wait_ms là khoảng dừng giữa dấu 
 gõ sau relay của compositor.
 
 Các khóa giao diện gồm dodge_inline_autocomplete cùng autocomplete_fix, nav_key_while_preedit,
-x11_delete_without_report, preedit_for_xim và show_toasts. dodge_inline_autocomplete mặc định bật:
+x11_delete_without_report, preedit_for_xim, reopen_last_committed, hide_underline, keep_repeats_raw
+và show_toasts. dodge_inline_autocomplete mặc định bật:
 phím đi thẳng tới ứng dụng khi gợi ý inline của trình duyệt đang hiện, nên lệnh xoá viết lại không
 rơi lên nó. autocomplete_fix chọn cách sửa thanh địa chỉ dùng khi công tắc đó bật. nav_key_while_preedit
 chọn forward, swallow hoặc replay cho phím điều hướng đầu tiên khi commit preedit đang chờ trên ngữ
@@ -634,7 +636,7 @@ lỗi.
 
 ### Chờ thích ứng
 
-adaptive_wait_enabled (mặc định bật, có hàng riêng ở trang Tinh chỉnh) cho
+adaptive_wait_enabled (mặc định bật, có hàng riêng ở trang Tùy chỉnh gõ) cho
 engine::adaptive::AdaptiveWait cộng tối đa 30 ms vào các khoảng giữ (echo_apply_grace_ms,
 key_delete_grace_ms và post_delay_ms) và tối đa 3 ms vào backspace_interval_ms khi echo của một phím
 Backspace chèn về muộn. Các luật:
@@ -683,16 +685,17 @@ và mở hộp thoại đè lên. Khi không có app để đặt tên (không c
 --page=tune, vì cả bảng là trình sửa chung duy nhất.
 
 Hai thời gian chờ (echo_stale và idle_commit) và phần chờ thích ứng nằm ngoài cổng thí nghiệm:
-hàng của chúng ở trang Tinh chỉnh và bộ gõ đọc chúng như cài đặt thường; idle_commit tắt khi đặt 0.
+hàng của chúng ở trang Tùy chỉnh gõ và bộ gõ đọc chúng như cài đặt thường; idle_commit tắt khi đặt 0.
 
 ### Cổng thí nghiệm
 
-experimental_features (mặc định false) là cổng chung cho auto_capitalize_after, extra_url_chars,
-macro_expand_valid_words, preferred_backend, keep_repeats_raw, suggest_words, suggest_language,
-flow_atomic_rewrite, retone_committed và wholechar_restore. Khi cổng tắt, bộ gõ ép
-mặc định đã phát; giá trị đã lưu vẫn nằm trong tệp và áp lại khi cổng mở. flow_per_key_delay_ms và
-flow_backspace_restore_delay_ms nằm ngoài cổng. nav_key_while_preedit đã ra khỏi cổng, nên giá trị
-đã lưu áp dụng như mọi giá trị cấu hình.
+experimental_features (mặc định false) là cổng chung chỉ cho flow_report_wait,
+forward_report_delete và preferred_backend. Khi cổng tắt, bộ gõ ép ba mục đó về mặc định đã phát
+(hai lựa chọn chờ và lệnh xoá báo cáo tắt, backend auto); giá trị đã lưu vẫn nằm trong tệp và áp
+lại khi cổng mở, còn GUI khóa ba hàng và hiện mặc định. Ghi đè theo app vẫn áp dụng dù cổng tắt.
+Các công tắc thí nghiệm cũ đã ra khỏi cổng và đọc thẳng giá trị cấu hình: flow_per_key_delay_ms,
+flow_backspace_restore_delay_ms, nav_key_while_preedit, macro_expand_valid_words, keep_repeats_raw,
+suggest_words, suggest_language, flow_atomic_rewrite, retone_committed và wholechar_restore.
 
 preferred_backend chọn auto hoặc một backend chèn phím có tên. auto giữ ma trận theo phiên; backend
 có tên dẫn đầu lượt chọn và ma trận dự phòng khi nó không dựng được. Giá trị wholechar_restore xóa
@@ -701,9 +704,20 @@ như wholechar, trừ một lần Backspace ngay sau phím đã gỡ dấu (chà
 tác dấu đơn thuần, và cờ chỉ dùng một lần. Các luật dấu bằng số và từ tiếng Anh tả ở mục bamboo-core
 cũng áp dụng ở đây.
 
+### Mở lại từ đã chốt
+
+reopen_last_committed (mặc định bật, ở trang Tùy chỉnh gõ) chỉ là thiết lập toàn cục và nằm ngoài
+cổng thí nghiệm. Cuối từ sạch sẽ, wrapper chốt qua bamboo-core rồi giữ các phím gốc người dùng đã
+bấm; nó cũng tắt theo dõi toàn văn của bamboo-core vì MăngRS không bao giờ đọc toàn văn được giữ.
+reopen_screen thử Engine::reopen_from_stash (wrapper.reopen_last_committed) trước, dựng lại phần đang
+gõ từ biến đổi bamboo-core đã lưu khi đầu ra vẫn khớp màn hình, rồi mới rơi về retrack_from_screen.
+Kho tạm bị bỏ qua khi từ đang có ghi đè đầu ra, hoàn tác, đuôi chữ thường, sửa tắt, phần đang gõ
+được giữ, trạng thái trả lại trực tiếp, màn hình thô hay trạng thái lặp đang chờ.
+
 ### Xử lý Backspace của Flow
 
-Một lần Backspace trên từ đã chốt theo dõi lại màn hình đã ngắn đi (retrack_from_screen), nên phím
+Một lần Backspace trên từ đã chốt thử trạng thái đã chốt được lưu trước khi bật reopen_last_committed
+(xem trên), rồi mới rơi về theo dõi lại màn hình đã ngắn đi (retrack_from_screen), nên phím
 dấu sau vẫn sửa được từ. Một phím đã gỡ dấu (chào + f cho chaof) được wrapper xử lý theo cài đặt
 Backspace của người dùng giống hệt các chế độ inline: ToneFirst, UnikeyWalk và WholeCharRestore bật
 lại phím đó và dấu trở lại; WholeChar xóa một ký tự đang hiện. Lần sửa màn hình được hoãn theo
@@ -727,7 +741,8 @@ Backspace cũng lùi một phím thô thay vì xoá cả chữ mã hoá.
 
 Xoá vào một từ đã xong là xóa thường, mỗi Backspace một ký tự. Khi phần đuôi từ rỗng, một Backspace
 gỡ một dấu kết thúc khỏi vùng đã chốt mà không chèn phím. Khi chỉ còn một từ trần sau con trỏ, từ
-đó được theo dõi lại trên màn hình (retrack_from_screen) và trở lại để sửa nguyên vẹn, kể cả dấu;
+đó được mở lại từ trạng thái đã lưu khi bật reopen_last_committed, hoặc theo dõi lại trên màn hình
+(retrack_from_screen) nếu tắt, và trở lại để sửa nguyên vẹn, kể cả dấu;
 xóa dấu kết thúc là xóa chứ không phải sửa dấu. Dựng lại hỏng thì đặt lại wrapper thay vì để nó tin
 chữ màn hình không giữ, và một vùng đã ghép thành từ thật không bao giờ bị trả về đè lên, nên xóa
 chữ không làm sống lại chữ trước đó. Lệnh xoá nằm trong từ; các đoạn chuyển tiếp thô của bỏ qua URL
