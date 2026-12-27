@@ -37,6 +37,7 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 - **Backspace trên một ký tự ghép:** chữ như `ư` ở Telex W và bảng mã cũ được ghép lại kể cả khi bộ từ điển coi cụm gốc là từ tiếng Anh.
 - **Gỡ dấu trên chuỗi nhiều dấu:** Backspace chỉ gỡ dấu, không còn làm mất một chữ ở Gạch chân.
 - **Khôi phục phím sau khi gõ đúp dấu:** Flow trả lại phím dấu ở lần Backspace thứ hai thay vì xoá cả chữ.
+- **Viết hoa sau dấu câu khi gặp Tab:** bật tự viết hoa đầu câu thì chữ sau `!` và Tab được viết hoa ở Flow.
 
 ## [v1.5.1] - 24/12/2026
 

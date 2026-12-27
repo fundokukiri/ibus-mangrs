@@ -3312,7 +3312,13 @@ impl Engine {
                 actions.extend(finished);
             }
         }
+        let last = self.tail.chars().last();
         actions.extend(self.drop_pending_word(true));
+        if mode == Mode::Flow {
+            if let Some(c) = last {
+                self.note_char(c);
+            }
+        }
         actions
     }
 

@@ -73,6 +73,21 @@ mod auto_capitalize {
     }
 
     #[test]
+    fn tab_after_a_sentence_end_capitalizes_in_flow() {
+        for method in [Method::MsLayout, Method::Telex] {
+            for mode in MODES {
+                let mut app = app_method(method, mode, true);
+                for c in "a!\tj".chars() {
+                    app.key(script_key(c));
+                    after_key(&mut app, Pace::Slow, c);
+                }
+                app.settle();
+                assert_eq!(app.screen(), "a!\tJ", "{method:?} in {mode:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_sentence_end_still_starts_a_capitalized_word() {
         for mode in MODES {
             assert_eq!(
