@@ -127,7 +127,10 @@ impl Engine {
         let Some((shown, raw)) = self.inline_macro_preview.take() else {
             return Vec::new();
         };
-        if crate::bamboo_wrapper::is_word_terminator(c) || raw.is_empty() {
+        if (crate::bamboo_wrapper::is_word_terminator(c)
+            && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c))
+            || raw.is_empty()
+        {
             return Vec::new();
         }
         let mode = self.effective_mode();
@@ -184,7 +187,8 @@ impl Engine {
     fn flush_preedit_shorthand(&mut self, c: char) -> Vec<Action> {
         if !matches!(self.macro_timing, crate::config::MacroTimingConfig::Instant)
             || self.effective_mode() != Mode::Preedit
-            || crate::bamboo_wrapper::is_word_terminator(c)
+            || (crate::bamboo_wrapper::is_word_terminator(c)
+                && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c))
             || !self.wrapper.has_composition()
         {
             return Vec::new();

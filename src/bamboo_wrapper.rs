@@ -954,8 +954,7 @@ impl BambooWrapper {
         // Its digit row types ă/â/ê/ô/đ and the shifted row the capitals: those
         // keys reach bamboo-core inside a word instead of ending it, and the
         // word end gives the keys back when the word lands on one.
-        let ms_digit_key = self.method == Method::MsLayout
-            && matches!(c, '1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')');
+        let ms_digit_key = ms_letter_key(self.method, c);
         // Telex 2 is the same idea with only `[`/`]` (its `}` stays a brace).
         let telex2_bracket_key = self.method == Method::Telex2 && matches!(c, '[' | ']');
         if (is_word_terminator(c) || digit_key)
@@ -2470,6 +2469,13 @@ fn has_vietnamese_mark(text: &str) -> bool {
 
 fn is_tone_letter(method: Method, c: char) -> bool {
     c.is_ascii_alphabetic() && tone_keys(method).contains(&c.to_ascii_lowercase())
+}
+
+/// A digit-row key that types a letter in the Microsoft layout rather than
+/// ending the word (`!` is ă, not punctuation, in that method).
+pub(crate) fn ms_letter_key(method: Method, c: char) -> bool {
+    method == Method::MsLayout
+        && matches!(c, '1' | '2' | '3' | '4' | '0' | '!' | '@' | '#' | '$' | ')')
 }
 
 pub fn is_word_terminator(c: char) -> bool {

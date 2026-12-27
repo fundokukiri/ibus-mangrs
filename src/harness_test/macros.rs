@@ -183,6 +183,45 @@ fn viqr_dot_after_a_shorthand_expands_in_every_mode() {
     }
 }
 
+/// In Microsoft layout `!` types a letter, not a terminator, so a shorthand
+/// preview either reverts (Preview) or flushes (Instant) the same in Preedit
+/// as in the other modes.
+#[test]
+fn ms_layout_bang_after_a_shorthand_agrees_in_every_mode() {
+    for mode in MODES {
+        for (timing, want) in [
+            (MacroTimingConfig::Preview, "vn!"),
+            (MacroTimingConfig::Instant, "Việt NamĂ"),
+            (MacroTimingConfig::PreviewAfterBackspace, "vn!"),
+            (MacroTimingConfig::WordEnd, "vn!"),
+        ] {
+            let mut app = new_app_method(
+                Method::MsLayout,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeCharRestore,
+                false,
+            );
+            app.e
+                .macros
+                .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+            app.e.apply_config(&Config {
+                method: method_config(Method::MsLayout),
+                mode: mode.into(),
+                macro_enabled: true,
+                macro_timing: timing,
+                ..Config::default()
+            });
+            for c in "vn!".chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), want, "{timing:?} in {mode:?}");
+        }
+    }
+}
+
 /// Backspace back to the shorthand's raw keys stays raw in Preedit too,
 /// matching the inline modes (`vna` Backspace gives `vn`).
 #[test]
