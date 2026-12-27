@@ -183,6 +183,38 @@ fn viqr_dot_after_a_shorthand_expands_in_every_mode() {
     }
 }
 
+/// In VIQR a dot after a vowel is a tone mark, not a word end, so a
+/// shorthand preview is taken back and the raw word composes in every mode.
+#[test]
+fn viqr_dot_after_a_vowel_composes_instead_of_expanding() {
+    for mode in MODES {
+        let mut app = new_app_method(
+            Method::Viqr,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("ko".to_string(), "không".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Viqr),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::PreviewAfterBackspace,
+            macro_expand_valid_words: true,
+            ..Config::default()
+        });
+        for c in "ko.".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "kọ", "{mode:?}");
+    }
+}
+
 /// In VNI French a hyphen after a consonant-only shorthand is a word end,
 /// not a tone mark, so the shorthand expands in Preedit too.
 #[test]

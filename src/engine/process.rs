@@ -127,8 +127,14 @@ impl Engine {
         let Some((shown, raw)) = self.inline_macro_preview.take() else {
             return Vec::new();
         };
+        let mark_key = crate::bamboo_wrapper::method_mark_key(
+            self.wrapper.method(),
+            c,
+            raw.chars().any(crate::bamboo_wrapper::is_vowel_letter),
+        );
         if (crate::bamboo_wrapper::is_word_terminator(c)
-            && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c))
+            && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c)
+            && !mark_key)
             || raw.is_empty()
         {
             return Vec::new();
@@ -188,7 +194,15 @@ impl Engine {
         if !matches!(self.macro_timing, crate::config::MacroTimingConfig::Instant)
             || self.effective_mode() != Mode::Preedit
             || (crate::bamboo_wrapper::is_word_terminator(c)
-                && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c))
+                && !crate::bamboo_wrapper::ms_letter_key(self.wrapper.method(), c)
+                && !crate::bamboo_wrapper::method_mark_key(
+                    self.wrapper.method(),
+                    c,
+                    self.wrapper
+                        .raw()
+                        .chars()
+                        .any(crate::bamboo_wrapper::is_vowel_letter),
+                ))
             || !self.wrapper.has_composition()
         {
             return Vec::new();
