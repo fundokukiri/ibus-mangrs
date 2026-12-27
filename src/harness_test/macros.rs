@@ -152,6 +152,37 @@ fn the_backspace_preview_rewrite_has_one_delete() {
     }
 }
 
+/// In VIQR a dot after a shorthand's last consonant is a full stop, so the
+/// shorthand expands in Preedit as it does in the other modes.
+#[test]
+fn viqr_dot_after_a_shorthand_expands_in_every_mode() {
+    for mode in MODES {
+        let mut app = new_app_method(
+            Method::Viqr,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Viqr),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::Preview,
+            ..Config::default()
+        });
+        for c in "vn.".chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        assert_eq!(app.screen(), "Việt Nam.", "{mode:?}");
+    }
+}
+
 /// Backspace back to the shorthand's raw keys stays raw in Preedit too,
 /// matching the inline modes (`vna` Backspace gives `vn`).
 #[test]

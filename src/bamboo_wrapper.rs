@@ -928,13 +928,20 @@ impl BambooWrapper {
         // instead of ending the word (unikey convention). `0` is VIQR's
         // remove-tone key — the only digit the method uses as a mark, so it
         // is exempt from the digit terminator too.
+        // A VIQR mark only acts after a vowel: on `vn.` the dot is the
+        // sentence's full stop, not a nặng mark with no vowel to land on.
+        let mark_has_vowel = self.raw.chars().any(is_vowel_letter);
         let viqr_mark_key = match self.method {
             Method::Viqr => {
-                matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '(') || c == '0'
+                (mark_has_vowel
+                    && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '+' | '*' | '('))
+                    || c == '0'
             }
             // The combined preset drops `+` (literal there, probed) and marks
             // `.` (nặng) — which pure Telex keeps as a sentence separator.
-            Method::TelexVniViqr => matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '('),
+            Method::TelexVniViqr => {
+                mark_has_vowel && matches!(c, '\'' | '`' | '?' | '~' | '.' | '^' | '*' | '(')
+            }
             // The French-layout VNI preset marks on the AZERTY digit row
             // characters it actually implements: huyền hỏi ngã nặng.
             Method::VniFrench => matches!(c, '"' | '\'' | '(' | '-'),
