@@ -894,3 +894,39 @@ mod mark_key_repeated_apart_from_its_twin {
         }
     }
 }
+
+// retone line end space
+mod retone_line_end_space {
+    //! A retone that moves the caret to the line end must not let the word
+    //! end delete the space before the repaired word in Surrounding.
+
+    use super::*;
+    use crate::config::RetoneMode;
+
+    #[test]
+    fn the_space_before_a_retone_word_survives_its_word_end() {
+        for mode in MODES {
+            let mut app = new_app_method(
+                Method::Telex,
+                mode,
+                Client::Direct,
+                BackspaceToneConfig::WholeCharRestore,
+                true,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: mode.into(),
+                backspace_tone: BackspaceToneConfig::WholeCharRestore,
+                backspace_tone_follow_style: true,
+                retone_committed: RetoneMode::MarkLineEnd,
+                ..Config::default()
+            });
+            for c in "es <rf ".chars() {
+                app.key(script_key(c));
+                after_key(&mut app, Pace::Slow, c);
+            }
+            app.settle();
+            assert_eq!(app.screen(), "ẻ f ", "{mode:?}");
+        }
+    }
+}
