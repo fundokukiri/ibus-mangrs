@@ -229,7 +229,7 @@ src/
 │   ├── helpers.rs      helper dùng chung, kể cả phép thử chế độ xoá chuyển tiếp
 │   ├── digit_debug.rs, digit_probe2.rs, x_probe.rs,
 │   │   keys_workload_probe.rs, backspace_probe.rs
-│   │                   probe chỉ dùng trong test và bản phát lại tests_e2e/keys-test
+│   │                   probe chỉ dùng trong test và bản phát lại tests/keys-test
 │   └── tests/          unit test chia theo chủ đề
 ├── gui/                cửa sổ cài đặt GTK4 sau feature gui
 │   ├── mod.rs          trạng thái cửa sổ, đường lưu chung, helper chỉ số combo
@@ -273,10 +273,10 @@ src/
 
 Ba cây unit test dưới src/server/tests/, src/engine/tests/ và src/gui/tests/ chia test theo chủ đề;
 mod.rs giữ các import và danh sách module, support.rs giữ builder và helper dùng chung. Thư mục
-tests_e2e/ giữ các bộ kiểm thử đầu-cuối hộp đen chạy tệp thực thi release thật trên một phiên D-Bus
+tests/ giữ các bộ kiểm thử đầu-cuối hộp đen chạy tệp thực thi release thật trên một phiên D-Bus
 riêng: mỗi tệp e2e_*.rs là một target test khai báo trong Cargo.toml, common/ giữ khung chạy
-chung, và tests_e2e/e2e/run.sh chạy chúng. Một unit test (engine::keys_workload_probe) đọc tệp mẫu
-tests_e2e/keys-test; giữ tệp mẫu đó trong kho.
+chung, và tests/e2e/run.sh chạy chúng. Một unit test (engine::keys_workload_probe) đọc tệp mẫu
+tests/keys-test; giữ tệp mẫu đó trong kho.
 
 ## Nạp lại cấu hình và hợp đồng preedit
 
@@ -882,7 +882,7 @@ gõ mà không khớp shell.
 Các bộ unit test nằm ở src/engine/tests/, src/gui/tests/ và src/server/tests/, với các bảng golden
 trong src/golden.rs chạy qua bộ gõ thật vào một bộ đệm ứng dụng mô phỏng. src/harness_test.rs và
 src/harness_test/ giữ ứng dụng giả chỉ dùng trong test (bộ đệm, con trỏ, preedit) và các test hồi
-quy của nó. Các bộ tests_e2e/ mặc định bị bỏ qua và chạy tệp thực thi release trên một phiên D-Bus
+quy của nó. Các bộ tests/ mặc định bị bỏ qua và chạy tệp thực thi release trên một phiên D-Bus
 riêng với cấu hình tạm, không bao giờ dùng bus phiên của người dùng và không chạm gì ngoài thư mục
 tạm. scripts/gui-test.sh đưa các kịch bản GTK sang một màn hình broadway dùng xong bỏ; bộ test fail
 khi GTK không khởi chạy được và khi màn hình là màn hình nền thật, nên lần chạy xanh có nghĩa các
