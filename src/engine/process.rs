@@ -1875,7 +1875,22 @@ impl Engine {
     }
 
     /// Whether the screen report still holds `base` with no batch in flight.
+    /// A parked per-key commit has not landed on the screen yet, so a protocol
+    /// delete counted from its base would hit the character before it unless
+    /// the report already ends with that base.
     fn flow_restore_base_on_screen(&self, base: &str) -> bool {
+        if self.per_key_park.is_some() {
+            let seen = self.surrounding.as_ref().is_some_and(|(text, cursor)| {
+                let end = text
+                    .char_indices()
+                    .nth(*cursor as usize)
+                    .map_or(text.len(), |(byte, _)| byte);
+                text[..end].ends_with(base)
+            });
+            if !seen {
+                return false;
+            }
+        }
         self.pending_injected == 0
             && !self
                 .reported_base(base)

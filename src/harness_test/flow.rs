@@ -1037,6 +1037,54 @@ mod flow_backspace_after_punctuation {
     }
 }
 
+// flow tone backspace after space
+mod flow_tone_backspace_after_space {
+    //! A held Flow burst must keep the space before a tone strip on a word
+    //! after it, like the same keys with a main-loop pass between them.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::held_keys::*;
+    use super::*;
+
+    fn held_screen(tone: BackspaceToneConfig, script: &str) -> String {
+        let mut app = new_app_method(Method::Telex, Mode::Flow, Client::Direct, tone, false);
+        let mut held = Held::new();
+        for c in script.chars() {
+            if c == '|' {
+                pass(&mut app, &mut held);
+                continue;
+            }
+            press(&mut app, &mut held, script_key(c));
+            if c == ' ' {
+                pass(&mut app, &mut held);
+            }
+        }
+        for _ in 0..8 {
+            pass(&mut app, &mut held);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn tone_backspace_after_space_keeps_the_space_in_a_burst() {
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::UnikeyWalk,
+        ] {
+            for (script, spaced, want) in [
+                ("h as\u{8}", "h| |a|s|\u{8}", "h a"),
+                ("h as\u{8}nd", "h| |a|s|\u{8}|n|d", "h and"),
+                ("toi as\u{8}nd", "t|o|i| |a|s|\u{8}|n|d", "toi and"),
+                ("h as\u{8} ", "h| |a|s|\u{8}| ", "h a "),
+            ] {
+                assert_eq!(held_screen(tone, spaced), want, "{tone:?} {spaced:?}");
+                assert_eq!(held_screen(tone, script), want, "{tone:?} {script:?}");
+            }
+        }
+    }
+}
+
 // flow mixed digit restore
 mod flow_mixed_digit_restore {
     //! A mixed digit and letter burst restores the non-Vietnamese word at a
