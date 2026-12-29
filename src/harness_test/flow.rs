@@ -1085,6 +1085,54 @@ mod flow_tone_backspace_after_space {
     }
 }
 
+// flow reverted mark after prefix
+mod flow_reverted_mark_after_prefix {
+    //! A held Flow burst over a bracket-reverted mark must restore the mark
+    //! and keep the earlier punctuation and prefix, like a pass between keys.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::held_keys::*;
+    use super::*;
+
+    fn held_screen(script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex2,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        let mut held = Held::new();
+        for c in script.chars() {
+            if c == '|' {
+                pass(&mut app, &mut held);
+                continue;
+            }
+            press(&mut app, &mut held, script_key(c));
+            if c == ' ' {
+                pass(&mut app, &mut held);
+            }
+        }
+        for _ in 0..8 {
+            pass(&mut app, &mut held);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn reverted_bracket_mark_keeps_the_prefix_in_a_burst() {
+        for (script, spaced, want) in [
+            ("l.wsr]\u{8}", "l|.|w|s|r|]|\u{8}", "l.ử"),
+            ("l.wsr}\u{8}", "l|.|w|s|r|}|\u{8}", "l.ử"),
+            ("l.wsr]\u{8}\u{8}", "l|.|w|s|r|]|\u{8}|\u{8}", "l."),
+        ] {
+            assert_eq!(held_screen(spaced), want, "{spaced:?}");
+            assert_eq!(held_screen(script), want, "{script:?}");
+        }
+    }
+}
+
 // flow mixed digit restore
 mod flow_mixed_digit_restore {
     //! A mixed digit and letter burst restores the non-Vietnamese word at a

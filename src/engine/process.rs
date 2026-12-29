@@ -3825,8 +3825,13 @@ impl Engine {
         let composed = self.wrapper.output();
         let single_letter =
             composed.chars().count() == 1 && keys.chars().count() == 1 && composed != keys;
-        let screen_matches =
-            composed == self.prev_screen || encode(self.charset, &composed) == self.prev_screen;
+        // In a burst the previous screen still holds the prefix before the
+        // word; compare the word's own part of it, not the whole tail.
+        let prev_word = self
+            .prev_screen
+            .strip_prefix(prefix.as_str())
+            .unwrap_or(self.prev_screen.as_str());
+        let screen_matches = composed == prev_word || encode(self.charset, &composed) == prev_word;
         let recompose = (allow_recompose && screen_matches || allow_single && single_letter)
             && !composed.is_empty()
             && composed != keys;
@@ -3870,6 +3875,7 @@ impl Engine {
                     ),
                 full,
             ));
+            self.fix_from_tone_key = true;
             self.note_backspace_forwarded();
             actions.push(Action::Forward);
             return actions;
