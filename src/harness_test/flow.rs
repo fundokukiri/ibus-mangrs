@@ -1193,6 +1193,53 @@ mod flow_legacy_charset_burst {
     }
 }
 
+// flow tone model after prefix
+mod flow_tone_model_after_prefix {
+    //! A held Flow burst must keep the prefix before punctuation when a
+    //! Backspace strips the tone of the word after it.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::held_keys::*;
+    use super::*;
+
+    fn held_screen(tone: BackspaceToneConfig, script: &str) -> String {
+        let mut app = new_app_method(Method::Telex, Mode::Flow, Client::Direct, tone, false);
+        let mut held = Held::new();
+        for c in script.chars() {
+            if c == '|' {
+                pass(&mut app, &mut held);
+                continue;
+            }
+            press(&mut app, &mut held, script_key(c));
+            if c == ' ' {
+                pass(&mut app, &mut held);
+            }
+        }
+        for _ in 0..8 {
+            pass(&mut app, &mut held);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn tone_backspace_after_prefix_keeps_the_prefix_in_a_burst() {
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::UnikeyWalk,
+        ] {
+            for (script, spaced, want) in [
+                ("a'ys\u{8}", "a|'|y|s|\u{8}", "a'y"),
+                ("a'yr\u{8}", "a|'|y|r|\u{8}", "a'y"),
+                ("a'ys\u{8} ", "a|'|y|s|\u{8}| ", "a'y "),
+            ] {
+                assert_eq!(held_screen(tone, spaced), want, "{tone:?} {spaced:?}");
+                assert_eq!(held_screen(tone, script), want, "{tone:?} {script:?}");
+            }
+        }
+    }
+}
+
 // flow mixed digit restore
 mod flow_mixed_digit_restore {
     //! A mixed digit and letter burst restores the non-Vietnamese word at a

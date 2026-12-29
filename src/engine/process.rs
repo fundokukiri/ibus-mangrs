@@ -2672,17 +2672,22 @@ impl Engine {
             // A cancelled correction (a key arrived first) leaves the
             // composition ahead of the tail, and stacking another mode
             // rewrite on that would put text back the user is deleting — the
-            // plain path below handles that case.
-            let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
+            // plain path below handles that case. The composition may be only
+            // the word after punctuation, so compare against its suffix.
+            let old_encoded = encode(self.charset, &self.wrapper.output());
+            let prefix = self.tail.strip_suffix(&old_encoded).map(str::to_string);
+            let in_sync = prefix.is_some();
             if in_sync {
                 self.wrapper.set_backspace_tone(self.backspace_tone);
                 if self.wrapper.backspace().is_some() {
                     let want = encode(self.charset, &self.wrapper.output());
-                    let differs = want != target;
+                    let full_want = format!("{}{want}", prefix.as_deref().unwrap_or_default());
+                    let differs = full_want != target;
                     if differs {
                         let base = self.tail.clone();
                         let on_screen = self.flow_restore_base_on_screen(&base);
-                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false)
+                        if let Some(atomic) =
+                            self.atomic_rewrite_to(&base, &full_want, on_screen, false)
                         {
                             debug_log::log("del mode=per_key fix=tone_first atomic=1");
                             if !self.wrapper.has_composition() {
@@ -2704,7 +2709,7 @@ impl Engine {
                                         .flow_backspace_restore_delay_ms
                                         .unwrap_or(self.flow_backspace_restore_delay_ms),
                                 ),
-                            want,
+                            full_want,
                         ));
                         self.fix_from_tone_model = true;
                         debug_log::log("del mode=per_key fix=tone_first");
