@@ -991,6 +991,52 @@ mod flow_fast_tone_model_backspace {
     }
 }
 
+// flow backspace after punctuation
+mod flow_backspace_after_punctuation {
+    //! A single-letter word after punctuation must keep the text before the
+    //! punctuation when Backspace pops it under the step-back models.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::*;
+
+    fn screen(mode: Mode, tone: BackspaceToneConfig, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(Method::Telex, mode, Client::Direct, tone, false);
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn fast_flow_backspace_keeps_the_punctuation_prefix() {
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::UnikeyWalk,
+        ] {
+            for mode in MODES {
+                for (script, want) in [
+                    ("a;b\u{8}", "a;"),
+                    ("ab;c\u{8}", "ab;"),
+                    ("a;b\u{8} ", "a; "),
+                ] {
+                    assert_eq!(
+                        screen(mode, tone, Pace::Slow, script),
+                        want,
+                        "slow {tone:?} {mode:?} {script:?}"
+                    );
+                    assert_eq!(
+                        screen(mode, tone, Pace::Fast, script),
+                        want,
+                        "fast {tone:?} {mode:?} {script:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 // flow mixed digit restore
 mod flow_mixed_digit_restore {
     //! A mixed digit and letter burst restores the non-Vietnamese word at a

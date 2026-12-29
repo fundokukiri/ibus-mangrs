@@ -2821,7 +2821,16 @@ impl Engine {
         );
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
-        let screen_was_raw = self.wrapper.output() == original;
+        let old_output = self.wrapper.output();
+        let old_encoded = encode(self.charset, &old_output);
+        let screen_was_raw = old_output == original;
+        // The wrapper composes only the word after punctuation, while `tail`
+        // tracks that punctuation and the earlier text too. Measure the pop
+        // against the word's own span so emptying it keeps the prefix.
+        let (prefix, word_before) = match self.tail.strip_suffix(&old_encoded) {
+            Some(prefix) => (prefix.to_string(), old_encoded.as_str()),
+            None => (String::new(), self.tail.as_str()),
+        };
         let mut matched = false;
         if matches!(
             self.backspace_tone,
@@ -2834,17 +2843,17 @@ impl Engine {
             // `u+`. Measure the screen after the pop itself.
             if self.wrapper.backspace().is_some() {
                 let want = encode(self.charset, &self.wrapper.output());
-                let old_len = self.tail.chars().count();
+                let old_len = word_before.chars().count();
                 let want_len = want.chars().count();
-                if want_len < old_len && self.tail.starts_with(&want) {
-                    target = want;
+                if want_len < old_len && word_before.starts_with(&want) {
+                    target = format!("{prefix}{want}");
                     extra = (old_len - want_len).saturating_sub(1) as u32;
                     target_unicode = None;
                     matched = true;
                 } else if screen_was_raw
                     && want_len >= old_len
-                    && want != self.tail
-                    && !crate::bamboo_wrapper::same_base_letters(&self.tail, &want)
+                    && want != word_before
+                    && !crate::bamboo_wrapper::same_base_letters(word_before, &want)
                 {
                     // The pop rearranged the letter instead of only shortening
                     // the screen (`]d` loses `d` and leaves ư, VIQR `u+`):
@@ -2857,7 +2866,7 @@ impl Engine {
                                     .flow_backspace_restore_delay_ms
                                     .unwrap_or(self.flow_backspace_restore_delay_ms),
                             ),
-                        want,
+                        format!("{prefix}{want}"),
                     ));
                     self.note_backspace_forwarded();
                     self.finish_flow_backspace_forward(&mut actions, 0);
