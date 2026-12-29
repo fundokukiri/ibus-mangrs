@@ -990,3 +990,39 @@ mod flow_fast_tone_model_backspace {
         }
     }
 }
+
+// flow mixed digit restore
+mod flow_mixed_digit_restore {
+    //! A mixed digit and letter burst restores the non-Vietnamese word at a
+    //! fast Flow pace like every other mode and slow Flow.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::*;
+
+    #[test]
+    fn a_mixed_digit_and_letter_burst_agrees_in_every_mode() {
+        for mode in MODES {
+            for pace in [Pace::Slow, Pace::Fast] {
+                for (script, want) in [
+                    ("1ixo2pore ", "1ixo2pore "),
+                    ("2pore ", "2pore "),
+                    ("a2pore ", "a2pore "),
+                ] {
+                    let mut app = new_app_method(
+                        Method::Telex,
+                        mode,
+                        Client::Direct,
+                        BackspaceToneConfig::WholeCharRestore,
+                        false,
+                    );
+                    for c in script.chars() {
+                        app.key(script_key(c));
+                        after_key(&mut app, pace, c);
+                    }
+                    app.settle();
+                    assert_eq!(app.screen(), want, "{mode:?} {pace:?} {script:?}");
+                }
+            }
+        }
+    }
+}

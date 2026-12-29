@@ -1770,22 +1770,23 @@ impl Engine {
                 // composed shape is what the user sees: `lìe` for `life`. A
                 // shape that cannot become a Vietnamese word restores on the
                 // key that creates it, as the preedit does — the raw keys go
-                // through the same coalesce the word end rewrites with. A
-                // batch still spanning the previous word keeps its own word
-                // end decision (the tail is not the whole word here).
-                // Same restore as the inline modes, on the key that creates
-                // the shape: the coalesce rewrites the parked text. It can
-                // only speak for this word, so a tail holding punctuation or
-                // an earlier word keeps its word end decision (`"(chao) "`
-                // lost its text when this arm fired on it).
-                let same_shape = if self.charset == Charset::Unicode {
-                    self.wrapper.output() == want
+                // through the same coalesce the word end rewrites with.
+                // Split a committed prefix (an earlier word, punctuation) off
+                // the tail so the restore speaks only for this word; without
+                // the split a fast batch spanning a word boundary skipped the
+                // restore (`2pore` became `2pỏe`).
+                let word = self.wrapper.output();
+                let encoded_word = if self.charset == Charset::Unicode {
+                    word.clone()
                 } else {
-                    want == encode(self.charset, &self.wrapper.output())
+                    encode(self.charset, &word)
                 };
-                if !self.park_spans_word && same_shape {
+                if let Some(prefix) = want
+                    .strip_suffix(&encoded_word)
+                    .filter(|prefix| self.tail.starts_with(*prefix))
+                    .map(str::to_string)
+                {
                     // Same one decision as the inline modes and the preedit.
-                    let word = self.wrapper.output();
                     let restore = if self.should_auto_restore(
                         &word,
                         self.wrapper.raw(),
@@ -1798,15 +1799,16 @@ impl Engine {
                         self.restore_raw_word()
                     };
                     if let Some(raw) = restore {
-                        want = if self.charset == Charset::Unicode {
+                        let restored = if self.charset == Charset::Unicode {
                             raw
                         } else {
                             encode(self.charset, &raw)
                         };
+                        want = format!("{prefix}{restored}");
                         // The batch lands the raw keys: the next key's delta
                         // must count from them, not from the composed word
                         // this restore erases (`tiired` without a space).
-                        self.wrapper.resync_output_to(&want);
+                        self.wrapper.resync_output_to(&restored);
                     }
                 }
                 // A key only keeps the region "plain" while the composition
@@ -3165,12 +3167,16 @@ impl Engine {
         // composes to a `pết` bamboo accepts, and the word end kept `pết`).
         // The tracked text must be the keys themselves: a flag left by an
         // earlier word must not land a composed word as keys (`buxom`
-        // composed `buõm`, and the space kept it).
-        if self.wrapper.screen_holds_raw_keys() && !self.tail.is_empty() && self.tail == restore_raw
+        // composed `buõm`, and the space kept it). A batch spanning an
+        // earlier word keeps that prefix in `tail`, so match the current
+        // word's raw keys at its end.
+        if self.wrapper.screen_holds_raw_keys()
+            && !self.tail.is_empty()
+            && !restore_raw.is_empty()
+            && self.tail.ends_with(&restore_raw)
         {
-            let keys = self.tail.clone();
-            let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, c, n);
+            let n = restore_raw.chars().count();
+            return self.uinput_rewrite(&restore_raw, c, n);
         }
 
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
