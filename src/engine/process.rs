@@ -2796,15 +2796,20 @@ impl Engine {
             && !self.wrapper.undid_mark()
         {
             let raw_now = self.wrapper.raw().to_string();
+            let old_encoded = encode(self.charset, &self.wrapper.output());
+            let prefix = self.tail.strip_suffix(&old_encoded).map(str::to_string);
             if self.wrapper.backspace().is_some() {
                 let want = encode(self.charset, &self.wrapper.output());
-                if want == replace_tail(&self.tail, 1, "") {
+                let full_want = format!("{}{want}", prefix.as_deref().unwrap_or_default());
+                if full_want == replace_tail(&self.tail, 1, "") {
                     // An ordinary letter: the plain path below pops it again.
                     self.wrapper.replay_raw(&raw_now);
                 } else {
                     let base = self.tail.clone();
                     let on_screen = self.flow_restore_base_on_screen(&base);
-                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
+                    if let Some(atomic) =
+                        self.atomic_rewrite_to(&base, &full_want, on_screen, false)
+                    {
                         debug_log::log("del mode=per_key fix=mark atomic=1");
                         if !self.wrapper.has_composition() {
                             self.release_word_mode();
@@ -2821,7 +2826,7 @@ impl Engine {
                                     .flow_backspace_restore_delay_ms
                                     .unwrap_or(self.flow_backspace_restore_delay_ms),
                             ),
-                        want,
+                        full_want,
                     ));
                     self.fix_from_tone_key = true;
                     debug_log::log("del mode=per_key fix=mark");
