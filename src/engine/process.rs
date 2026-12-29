@@ -2403,7 +2403,7 @@ impl Engine {
         // correction: the screen still shows the pre-correction text, so the
         // correction is re-measured against it at the tick (`tiếng` + two
         // Backspaces gives `tiên`, `toàn` + two gives `toa`).
-        if let Some((_, pending)) = self.deferred_fix.take() {
+        if let Some((deadline, pending)) = self.deferred_fix.take() {
             if self.fix_from_tone_key && !pending.is_empty() {
                 self.deferred_fix = Some((
                     Instant::now()
@@ -2417,9 +2417,38 @@ impl Engine {
                 debug_log::log("del mode=per_key fix=fold");
                 return actions;
             }
+            // A ToneFirst or UnikeyWalk correction from a live word is still
+            // pending: this press steps back from the corrected word, not
+            // from the stale screen. The reopen path keeps its plain delete.
+            if self.fix_from_tone_model && !self.reopen_erasing && !self.tail.is_empty() {
+                if pending.is_empty() {
+                    self.deferred_fix = Some((deadline, pending));
+                    debug_log::log("del mode=per_key fix=fold");
+                    return actions;
+                }
+                self.wrapper.set_backspace_tone(self.backspace_tone);
+                if self.wrapper.has_composition() && self.wrapper.backspace().is_some() {
+                    let want = encode(self.charset, &self.wrapper.output());
+                    self.deferred_fix = Some((
+                        Instant::now()
+                            + Duration::from_millis(
+                                self.rule_tuning
+                                    .flow_backspace_restore_delay_ms
+                                    .unwrap_or(self.flow_backspace_restore_delay_ms),
+                            ),
+                        want,
+                    ));
+                    if !self.wrapper.has_composition() {
+                        self.release_word_mode();
+                    }
+                    debug_log::log("del mode=per_key fix=fold");
+                    return actions;
+                }
+            }
             // Any other correction is dropped: the user is deleting, and the
             // rewrite would put back the character this key removes.
             self.fix_from_tone_key = false;
+            self.fix_from_tone_model = false;
         }
         // The last key undid a mark, so bamboo shows the raw keys
         // again (`chào` + `f` gives `chaof`). The wrapper works out the target
@@ -2650,6 +2679,7 @@ impl Engine {
                                 ),
                             want,
                         ));
+                        self.fix_from_tone_model = true;
                         debug_log::log("del mode=per_key fix=tone_first");
                     }
                     if !self.wrapper.has_composition() {

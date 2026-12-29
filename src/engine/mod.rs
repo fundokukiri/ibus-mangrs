@@ -446,6 +446,10 @@ pub struct Engine {
     /// back, so a second press is one more character off that word (the
     /// undone-mark correction is not: there a repeat means deleting).
     fix_from_tone_key: bool,
+    /// The pending Flow correction came from the ToneFirst/UnikeyWalk branch
+    /// that only removed the tone while the user's Backspace shrank the
+    /// screen, so a second fast press steps back from the corrected word.
+    fix_from_tone_model: bool,
     /// The parked batch above carries a finished word, so the text parked
     /// next belongs to a later word (`chao,` then a space). A word end
     /// rewrites the whole parked region instead of only its own word.
@@ -986,6 +990,7 @@ impl Engine {
             park_grace_until: None,
             last_echo_at: None,
             fix_from_tone_key: false,
+            fix_from_tone_model: false,
             park_spans_word: false,
             in_flight_batch: None,
             in_flight_landed: String::new(),
@@ -1228,6 +1233,7 @@ impl Engine {
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
+        self.fix_from_tone_model = false;
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
         self.backspace_tone_follow_style = config.backspace_tone_follow_style;
@@ -3392,6 +3398,7 @@ impl Engine {
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
+        self.fix_from_tone_model = false;
         self.undo_key_at = None;
         self.repair_delete = None;
         self.release_word_mode();
@@ -4161,6 +4168,7 @@ impl Engine {
             if deadline <= Instant::now() && (!self.backspace_down || overdue) {
                 self.deferred_fix = None;
                 self.fix_from_tone_key = false;
+                self.fix_from_tone_model = false;
                 debug_log::log("del mode=backspace why=deferred_fix");
                 actions.extend(self.per_key_coalesce_after_backspace(want));
             }

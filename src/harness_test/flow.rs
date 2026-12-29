@@ -938,3 +938,55 @@ mod flow_backspace_after_an_undone_mark {
         }
     }
 }
+
+// flow fast tone model backspace
+mod flow_fast_tone_model_backspace {
+    //! Fast typing with the two step-back Backspace models must agree with slow
+    //! typing and the inline modes: `aos` Backspace Backspace space leaves `a `,
+    //! not ` `.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::*;
+
+    fn screen(mode: Mode, tone: BackspaceToneConfig, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(Method::Telex, mode, Client::Direct, tone, false);
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn fast_flow_backspace_matches_slow_for_tone_first_and_unikey_walk() {
+        for tone in [
+            BackspaceToneConfig::ToneFirst,
+            BackspaceToneConfig::UnikeyWalk,
+        ] {
+            for mode in MODES {
+                for (script, want) in [
+                    ("aos\u{8}\u{8} ", "a "),
+                    ("aos\u{8}\u{8}", "a"),
+                    ("air\u{8}\u{8} ", "a "),
+                    ("amr\u{8}\u{8} ", "a "),
+                    ("anj\u{8}\u{8} ", "a "),
+                    ("ats\u{8}\u{8} ", "a "),
+                    ("ayf\u{8}\u{8} ", "a "),
+                    ("bax\u{8}\u{8} ", "b "),
+                ] {
+                    assert_eq!(
+                        screen(mode, tone, Pace::Slow, script),
+                        want,
+                        "slow {tone:?} {mode:?} {script:?}"
+                    );
+                    assert_eq!(
+                        screen(mode, tone, Pace::Fast, script),
+                        want,
+                        "fast {tone:?} {mode:?} {script:?}"
+                    );
+                }
+            }
+        }
+    }
+}
