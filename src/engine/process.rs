@@ -1697,6 +1697,14 @@ impl Engine {
         // the erase to restore (`undo_in_word` itself stays set for the whole
         // word and made every later Backspace restore instead of deleting).
         let undo_before = self.wrapper.undo_in_word();
+        // The legacy branch re-encodes the whole tracked screen; the old
+        // composition is only the word after any prefix, so remember its
+        // encoded form to leave that prefix in place.
+        let old_encoded = if self.charset == Charset::Unicode {
+            String::new()
+        } else {
+            encode(self.charset, &self.wrapper.output())
+        };
         let outcome = self.wrapper.process_char(c);
         if !undo_before && self.wrapper.undo_in_word() {
             self.undo_key_at = Some(self.wrapper.raw().chars().count());
@@ -1763,8 +1771,10 @@ impl Engine {
                     }
                 } else {
                     // Legacy encodings change the character count: the
-                    // screen must hold the whole re-encoded tail.
-                    encode(self.charset, &self.wrapper.output())
+                    // screen must hold the whole re-encoded tail, keeping the
+                    // prefix before the word's old composition.
+                    let prefix = self.tail.strip_suffix(&old_encoded).unwrap_or_default();
+                    format!("{prefix}{}", encode(self.charset, &self.wrapper.output()))
                 };
                 // These modes stream every key to the application, so the
                 // composed shape is what the user sees: `lìe` for `life`. A
