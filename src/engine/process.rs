@@ -1647,6 +1647,7 @@ impl Engine {
         // left a word closed by Enter lowercase: Flow's rewrite is parked and
         // lands after the newline.
         if !self.wrapper.has_composition() {
+            self.tail_prefix = self.tail.clone();
             self.cap_word = self.auto_capitalize && self.capitalize_next && c.is_alphabetic();
             if self.cap_word {
                 c = c.to_uppercase().next().unwrap_or(c);
@@ -1772,8 +1773,15 @@ impl Engine {
                 } else {
                     // Legacy encodings change the character count: the
                     // screen must hold the whole re-encoded tail, keeping the
-                    // prefix before the word's old composition.
-                    let prefix = self.tail.strip_suffix(&old_encoded).unwrap_or_default();
+                    // prefix before the word's old composition. The old
+                    // composition may already be the raw keys on screen, so
+                    // prefer the prefix recorded when the word started.
+                    let prefix = self
+                        .tail
+                        .strip_prefix(self.tail_prefix.as_str())
+                        .map(|_| self.tail_prefix.as_str())
+                        .or_else(|| self.tail.strip_suffix(&old_encoded))
+                        .unwrap_or_default();
                     format!("{prefix}{}", encode(self.charset, &self.wrapper.output()))
                 };
                 // These modes stream every key to the application, so the

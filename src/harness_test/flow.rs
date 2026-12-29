@@ -1288,6 +1288,70 @@ mod flow_takeback_after_prefix {
     }
 }
 
+// flow non-unicode raw revert prefix
+mod flow_non_unicode_revert_prefix {
+    //! A held Flow burst on a non-Unicode charset must keep the prefix before
+    //! punctuation when a word reverts to its raw keys.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::held_keys::*;
+    use super::*;
+    use crate::config::{CharsetConfig, Config};
+
+    fn held_screen(method: Method, charset: CharsetConfig, script: &str) -> String {
+        let cfg = Config {
+            method: method_config(method),
+            mode: Mode::Flow.into(),
+            charset,
+            ..Config::default()
+        };
+        let mut app = new_app_method(
+            method,
+            Mode::Flow,
+            Client::Direct,
+            cfg.backspace_tone,
+            !cfg.backspace_tone_follow_style,
+        );
+        app.e.apply_config(&cfg);
+        let mut held = Held::new();
+        for c in script.chars() {
+            if c == '|' {
+                pass(&mut app, &mut held);
+                continue;
+            }
+            press(&mut app, &mut held, script_key(c));
+            if c == ' ' {
+                pass(&mut app, &mut held);
+            }
+        }
+        for _ in 0..8 {
+            pass(&mut app, &mut held);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn raw_revert_keeps_the_prefix_in_a_held_flow_burst() {
+        let charset = CharsetConfig::Tcvn3;
+        for (method, script, spaced, want) in [
+            (Method::MsLayout, "k?!tjc", "k|?|!|t|j|c", "k?!tjc"),
+            (Method::Telex, "a?irsrln", "a|?|i|r|s|r|l|n", "a?irln"),
+        ] {
+            assert_eq!(
+                held_screen(method, charset, spaced),
+                want,
+                "{method:?} {charset:?} {spaced:?}"
+            );
+            assert_eq!(
+                held_screen(method, charset, script),
+                want,
+                "{method:?} {charset:?} {script:?}"
+            );
+        }
+    }
+}
+
 // flow mixed digit restore
 mod flow_mixed_digit_restore {
     //! A mixed digit and letter burst restores the non-Vietnamese word at a
