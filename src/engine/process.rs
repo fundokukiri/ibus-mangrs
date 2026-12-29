@@ -1837,7 +1837,17 @@ impl Engine {
                 } else {
                     word.clone()
                 };
-                let old_word_chars = encode(self.charset, &old_word).chars().count();
+                // The screen usually ends on the composed word or on the raw
+                // keys it restored; a forwarded Backspace can leave a shorter
+                // text there that the wrapper recomposed from (`huong` against
+                // `hưở`). Counting the composition then erased three characters
+                // of five and left the word's head behind.
+                let encoded_old = encode(self.charset, &old_word);
+                let old_word_chars = if self.tail.is_empty() || self.tail.ends_with(&encoded_old) {
+                    encoded_old.chars().count()
+                } else {
+                    self.tail.chars().count()
+                };
                 let word = match &folded_fix {
                     Some((_, fix)) => fix.clone(),
                     None => word,

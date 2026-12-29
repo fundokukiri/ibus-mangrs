@@ -896,3 +896,45 @@ mod keep_repeats_flow {
         assert_eq!(app.screen(), "ê");
     }
 }
+
+// flow backspace after an undone mark
+mod flow_backspace_after_an_undone_mark {
+    //! A Backspace that drops a pending tone correction must leave the
+    //! word-end rewrite counting the characters the screen really holds.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app(
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn fast_backspaces_after_an_undone_mark_agree_with_slow() {
+        // `huongwrw` ends on an undone horn, so each Backspace owns a tone
+        // correction. At a fast pace the next Backspace drops that correction
+        // and the screen keeps the raw keys, which are longer than the word
+        // the wrapper recomposed: the word end must measure the screen, not
+        // the composition, or it deletes three characters of five and leaves
+        // `hu` in front of the word.
+        for (script, want) in [
+            ("huongwrw\u{8}\u{8}\u{8} ", "hưở "),
+            ("huongwrw\u{8}\u{8} ", "hưởn "),
+            ("huongwrw\u{8} ", "hưởng "),
+            ("nuowcsw\u{8} ", "nước "),
+        ] {
+            assert_eq!(screen(Pace::Slow, script), want, "slow {script:?}");
+            assert_eq!(screen(Pace::Fast, script), want, "fast {script:?}");
+        }
+    }
+}
