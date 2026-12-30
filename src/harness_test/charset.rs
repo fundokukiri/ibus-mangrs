@@ -481,3 +481,49 @@ mod legacy_backspace_keeps_composed_letter {
         }
     }
 }
+
+// charset flow repeated w
+mod charset_flow_repeated_w {
+    //! Flow on a legacy charset must not duplicate a repeated w key after
+    //! punctuation.
+    // SPDX-License-Identifier: GPL-3.0-or-later
+    // Copyright (C) 2026 Fundoku
+    use super::*;
+    use crate::config::*;
+
+    #[test]
+    fn a_flow_legacy_word_after_punctuation_keeps_both_w_keys() {
+        for method in [Method::TelexW, Method::Telex2] {
+            for (script, want) in [("a:wwp", "a:wwp"), ("y:wwpx", "y:wwpx")] {
+                for mode in MODES {
+                    for pace in [Pace::Slow, Pace::Fast] {
+                        let cfg = Config {
+                            method: method_config(method),
+                            mode: mode.into(),
+                            charset: CharsetConfig::Tcvn3,
+                            ..Config::default()
+                        };
+                        let mut app = new_app_method(
+                            method,
+                            mode,
+                            Client::Direct,
+                            cfg.backspace_tone,
+                            !cfg.backspace_tone_follow_style,
+                        );
+                        app.e.apply_config(&cfg);
+                        for ch in script.chars() {
+                            app.key(script_key(ch));
+                            after_key(&mut app, pace, ch);
+                        }
+                        app.settle();
+                        assert_eq!(
+                            app.screen(),
+                            want,
+                            "{method:?} {mode:?} {pace:?} {script:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

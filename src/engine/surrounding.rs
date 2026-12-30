@@ -50,12 +50,16 @@ impl Engine {
             let start = caret.min(anchored);
             let end = caret.max(anchored);
             let line_end = text.chars().take_while(|c| *c != '\n').count();
+            // Our own word may follow text already on the line, so the
+            // selection starts at the end of the tail, not at offset zero.
+            let tail_before_start = start
+                .checked_sub(tail_len)
+                .is_some_and(|from| text.chars().skip(from).take(tail_len).eq(self.tail.chars()));
             if self.dodge_inline_autocomplete
                 && !self.tail.is_empty()
-                && start == tail_len
+                && tail_before_start
                 && end == line_end
                 && end > start
-                && text.starts_with(self.tail.as_str())
             {
                 self.suggestions = true;
                 // This report *is* the proof that a delete reaches our own

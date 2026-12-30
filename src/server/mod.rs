@@ -1950,7 +1950,7 @@ fn emit_with(
                 // (permissions lost mid-session), fall back to the protocol
                 // delete rather than dropping the deletion and leaving a
                 // commit deferred forever.
-                let n = if engine.marker_delete() {
+                let n = if engine.take_marker_delete() {
                     send_marker(t, engine.marker_wait_ms());
                     *n + 1
                 } else {
@@ -2144,7 +2144,7 @@ fn emit_with(
             // it as well: one channel means no forwarded pair the client may
             // drop, and nothing left to wait for.
             Action::ForwardBackspaces(n) if inject && engine.transport_types_text() => {
-                let n = if engine.marker_delete() {
+                let n = if engine.take_marker_delete() {
                     send_marker(t, engine.marker_wait_ms());
                     *n + 1
                 } else {
@@ -2177,7 +2177,7 @@ fn emit_with(
                 }
             }
             Action::ForwardBackspaces(n) => {
-                let extra = if engine.marker_delete() {
+                let extra = if engine.take_marker_delete() {
                     send_marker(t, engine.marker_wait_ms());
                     1
                 } else {

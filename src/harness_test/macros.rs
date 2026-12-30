@@ -46,6 +46,40 @@ fn a_shorthand_preview_is_taken_back_by_the_next_key() {
     }
 }
 
+/// An invalid time format in the config must not panic the engine when a
+/// macro expands; the shipped default is used instead.
+#[test]
+fn invalid_time_format_in_a_macro_does_not_crash_the_engine() {
+    let mut app = new_app_method(
+        Method::Telex,
+        Mode::Preedit,
+        Client::Direct,
+        BackspaceToneConfig::WholeCharRestore,
+        false,
+    );
+    app.e
+        .macros
+        .set_entries([("vn".to_string(), "t=$TIME".to_string())].into_iter());
+    app.e.apply_config(&Config {
+        method: method_config(Method::Telex),
+        mode: Mode::Preedit.into(),
+        macro_enabled: true,
+        time_format: "%Q".into(),
+        ..Config::default()
+    });
+    for c in "vn ".chars() {
+        app.key(script_key(c));
+        after_key(&mut app, Pace::Slow, c);
+    }
+    app.settle();
+    let screen = app.screen();
+    assert_eq!(screen.len(), "t=00:00 ".len(), "{screen:?}");
+    assert!(
+        screen.starts_with("t=") && screen.ends_with(' '),
+        "{screen:?}"
+    );
+}
+
 /// A Backspace inside a shorthand word blocks the word-end expansion of
 /// the raw keys left behind (`vna` Backspace + Space stays `vn `), except
 /// under PreviewAfterBackspace which previews the expansion again.
@@ -373,6 +407,173 @@ fn word_end_shorthand_waits_for_the_terminator() {
                 want,
                 "{keys:?} in {mode:?}"
             );
+        }
+    }
+}
+
+/// A word-end macro expansion in Flow while a browser completion selection
+/// stands pays one extra Backspace for that selection, in both autocomplete
+/// styles, like every other Flow rewrite.
+#[test]
+fn a_word_end_macro_in_flow_pays_for_the_completion_selection() {
+    use crate::config::AutocompleteFix;
+    for fix in [AutocompleteFix::Raw, AutocompleteFix::Marker] {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Relay,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: Mode::Flow.into(),
+            macro_enabled: true,
+            macro_timing: MacroTimingConfig::WordEnd,
+            dodge_inline_autocomplete: true,
+            autocomplete_fix: fix,
+            ..Config::default()
+        });
+        app.e.set_app_name(Some("wayland:google-chrome".into()));
+        for ch in "vn".chars() {
+            app.key(script_key(ch));
+            after_key(&mut app, Pace::Slow, ch);
+        }
+        app.settle();
+        let shown = app.screen();
+        let start = shown.chars().count() as u32;
+        let text = format!("{shown}done");
+        let end = text.chars().count() as u32;
+        app.e.set_surrounding_with_anchor(text, end, start);
+        assert!(
+            app.e.completion_selection_stands(),
+            "{fix:?}: the completion selection is armed"
+        );
+        let actions = app.e.process_char(' ');
+        match fix {
+            AutocompleteFix::Raw => assert!(
+                actions
+                    .iter()
+                    .any(|a| matches!(a, Action::InjectBackspaces(n) if *n == 3)),
+                "{fix:?}: one delete for the selection and two for the shorthand: {actions:?}"
+            ),
+            AutocompleteFix::Marker => assert!(
+                actions
+                    .iter()
+                    .any(|a| matches!(a, Action::InjectMarkerBackspaces(n) if *n == 3)),
+                "{fix:?}: the marker style pays for both with the dot: {actions:?}"
+            ),
+        }
+    }
+}
+
+// macro prefix fast
+mod macro_prefix_fast {
+    //! A fast Flow burst that expands a macro after punctuation must keep
+    //! the punctuation before the expansion.
+    use super::*;
+
+    fn screen(mode: Mode, timing: MacroTimingConfig, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            macro_enabled: true,
+            macro_timing: timing,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn macro_with_prefix_agrees_fast_and_slow() {
+        for timing in [
+            MacroTimingConfig::Preview,
+            MacroTimingConfig::WordEnd,
+            MacroTimingConfig::PreviewAfterBackspace,
+        ] {
+            for script in ["l.vn ", "l.vn\u{8}", "l.vn\u{8} ", "a.l.vn ", "l.vnX"] {
+                for mode in MODES {
+                    assert_eq!(
+                        screen(mode, timing, Pace::Fast, script),
+                        screen(mode, timing, Pace::Slow, script),
+                        "{timing:?} {mode:?} {script:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+// macro after literal bracket
+mod macro_after_literal_bracket {
+    //! A literal bracket kept before a shorthand stays on screen when the
+    //! shorthand expands in every mode and timing.
+    use super::*;
+    use crate::config::BracketConfig;
+
+    fn screen_bracket(mode: Mode, timing: MacroTimingConfig, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: mode.into(),
+            bracket: BracketConfig::NonStart,
+            macro_enabled: true,
+            macro_timing: timing,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, Pace::Slow, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_macro_after_a_literal_bracket_keeps_the_bracket() {
+        for timing in [
+            MacroTimingConfig::Preview,
+            MacroTimingConfig::WordEnd,
+            MacroTimingConfig::Instant,
+            MacroTimingConfig::PreviewAfterBackspace,
+        ] {
+            for script in ["[vn ", "{vn ", "[vnX ", "[vn\u{8}", "[vn\t"] {
+                let want = screen_bracket(Mode::Preedit, timing, script);
+                for mode in MODES {
+                    assert_eq!(
+                        screen_bracket(mode, timing, script),
+                        want,
+                        "{timing:?} {mode:?} {script:?}"
+                    );
+                }
+            }
         }
     }
 }

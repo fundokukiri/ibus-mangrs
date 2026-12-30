@@ -1387,3 +1387,446 @@ mod flow_mixed_digit_restore {
         }
     }
 }
+
+// flow undone mark after prefix burst
+mod flow_undone_mark_after_prefix_burst {
+    //! Fast Flow Backspace after an undone mark following punctuation keeps
+    //! the prefix, like the same keys at a slow pace.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn undone_mark_backspace_keeps_the_prefix_at_fast_pace() {
+        for script in [
+            "l.huww\u{8}",
+            "l.huww\u{8} ",
+            "l.huongwrw\u{8}\u{8}\u{8} ",
+            "l.chaofe\u{8}",
+        ] {
+            assert_eq!(
+                screen(Pace::Fast, script),
+                screen(Pace::Slow, script),
+                "{script:?}"
+            );
+        }
+    }
+}
+
+// flow edit after backspace
+mod flow_edit_after_backspace {
+    //! An editing key arriving after a Flow Backspace left a landed prefix
+    //! and a parked word must not commit that word a second time.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn an_editing_key_after_backspace_keeps_the_flow_word_once() {
+        for (script, want) in [
+            ("ab\u{8}c<", "ac"),
+            ("ab\u{8}c\t", "ac\t"),
+            ("ab\u{8}c\n", "ac\n"),
+        ] {
+            assert_eq!(screen(Pace::Fast, script), want, "{script:?}");
+            assert_eq!(screen(Pace::Slow, script), want, "{script:?}");
+        }
+    }
+}
+
+// flow folded restore
+mod flow_folded_restore {
+    //! A Flow Backspace restore that is still waiting when the next key
+    //! arrives must not lose the tone when another Backspace follows fast.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_quick_next_key_after_backspace_keeps_the_restored_tone() {
+        for script in ["axd\u{8}d\u{8}", "axd\u{8}d\u{8} "] {
+            assert_eq!(
+                screen(Pace::Fast, script),
+                screen(Pace::Slow, script),
+                "{script:?}"
+            );
+        }
+        assert_eq!(screen(Pace::Fast, "axd\u{8}d\u{8}"), "ã");
+    }
+
+    #[test]
+    fn a_quick_restore_after_a_prefix_keeps_the_prefix() {
+        assert_eq!(screen(Pace::Fast, "n:axd\u{8}d\u{8}"), "n:ã");
+        assert_eq!(
+            screen(Pace::Fast, "n:axd\u{8}d\u{8}"),
+            screen(Pace::Slow, "n:axd\u{8}d\u{8}")
+        );
+    }
+}
+
+// flow deferred fix prefix
+mod flow_deferred_fix_prefix {
+    //! A ToneFirst Flow Backspace correction that waits for the key release
+    //! must keep text that sits before the current word.
+    use super::*;
+    use crate::config::BackspaceToneConfig;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::ToneFirst,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_deferred_tone_fix_keeps_the_prefix() {
+        assert_eq!(screen(Pace::Fast, "t7mefg\u{8}"), "t7mè");
+        assert_eq!(
+            screen(Pace::Fast, "t7mefg\u{8}"),
+            screen(Pace::Slow, "t7mefg\u{8}")
+        );
+    }
+}
+
+// flow reopen after digit
+mod flow_reopen_after_digit {
+    //! Erasing a word and the space before it must bring back the token
+    //! directly before that space, not an earlier word remembered in Flow.
+    use super::*;
+    use crate::config::BackspaceToneConfig;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeChar,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_space_after_reopening_a_digit_word_keeps_the_digit_word() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            assert_eq!(screen(pace, "a 9 f\u{8}\u{8} "), "a 9 ", "{pace:?}");
+            assert_eq!(screen(pace, "a 9 f\u{8}\u{8}!b"), "a 9!b", "{pace:?}");
+        }
+    }
+}
+
+// flow double space after erase
+mod flow_double_space_after_erase {
+    //! Erasing a letter back to a trailing space must leave the space as the
+    //! last character, so the next space still triggers the double-space rule.
+    use super::*;
+    use crate::config::Config;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: Mode::Flow.into(),
+            double_space_period: true,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_space_after_erasing_a_letter_still_makes_the_period() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            assert_eq!(screen(pace, "a  x\u{8} "), "a.. ", "{pace:?}");
+        }
+    }
+}
+
+// flow macro revert double backspace
+mod flow_macro_revert_double_backspace {
+    //! Two quick Backspaces after a Flow macro preview revert the expansion
+    //! and then erase the remaining raw key, even while the revert waited for
+    //! the first key's release.
+    use super::*;
+    use crate::config::{Config, MacroTimingConfig};
+
+    fn screen(pace: Pace, timing: MacroTimingConfig, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e
+            .macros
+            .set_entries([("vn".to_string(), "Việt Nam".to_string())].into_iter());
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: Mode::Flow.into(),
+            macro_enabled: true,
+            macro_timing: timing,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_second_quick_backspace_erases_the_reverted_key() {
+        for timing in [
+            MacroTimingConfig::Preview,
+            MacroTimingConfig::Instant,
+            MacroTimingConfig::PreviewAfterBackspace,
+        ] {
+            assert_eq!(screen(Pace::Fast, timing, "vn\u{8}\u{8}"), "", "{timing:?}");
+            assert_eq!(
+                screen(Pace::Fast, timing, "vn\u{8}\u{8} "),
+                screen(Pace::Slow, timing, "vn\u{8}\u{8} "),
+                "{timing:?}"
+            );
+        }
+    }
+}
+
+// flow erase after manual period
+mod flow_erase_after_manual_period {
+    //! A typed period plus space is not the double-space rewrite: erasing
+    //! the following word and pressing space must not add another period or
+    //! capitalize the next letter.
+    use super::*;
+    use crate::config::Config;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        app.e.apply_config(&Config {
+            method: method_config(Method::Telex),
+            mode: Mode::Flow.into(),
+            auto_capitalize: true,
+            double_space_period: true,
+            ..Config::default()
+        });
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_space_after_erasing_after_typed_period_stays_plain() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            assert_eq!(screen(pace, "a. x\u{8} y"), "a.  y", "{pace:?}");
+        }
+    }
+}
+
+// flow backspace prefix retrack
+mod flow_backspace_prefix_retrack {
+    //! Backspace after a digit literal must keep the composition of the
+    //! word after a prefix that is still part of Flow's tracked tail.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_digit_backspace_keeps_the_word_after_a_prefix() {
+        let script = "t7ra\u{8}e1\u{8}r";
+        assert_eq!(screen(Pace::Fast, script), "t7rẻ");
+        assert_eq!(screen(Pace::Fast, script), screen(Pace::Slow, script));
+    }
+}
+
+// flow reset pending caret
+mod flow_reset_pending_caret {
+    //! A caret key ending a Flow word while a Backspace correction waits
+    //! must rewrite the whole screen word, not keep its first letter and
+    //! duplicate it.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_caret_key_after_a_deferred_fix_rewrites_the_word_once() {
+        for (script, want) in [
+            ("niso\u{8}^5", "5ní"),
+            ("niso\u{8}^a", "aní"),
+            ("niso\u{8}^5Aiw9", "5Aiw9ní"),
+        ] {
+            for pace in [Pace::Slow, Pace::Fast] {
+                assert_eq!(screen(pace, script), want, "{pace:?} {script:?}");
+            }
+        }
+    }
+}
+
+// flow pass through folded fix
+mod flow_pass_through_folded_fix {
+    //! A key that passes through the wrapper while a Flow Backspace
+    //! correction is waiting must append to the corrected text, not to the
+    //! stale pre-correction screen.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_pass_through_key_uses_the_pending_correction() {
+        for (script, want) in [("uorw\u{8}r", "uorr"), ("thuorw\u{8}r", "thuorr")] {
+            assert_eq!(screen(Pace::Fast, script), want, "{script:?}");
+            assert_eq!(
+                screen(Pace::Fast, script),
+                screen(Pace::Slow, script),
+                "{script:?}"
+            );
+        }
+    }
+}
+
+// flow reopen after digit prefix
+mod flow_reopen_after_digit_prefix {
+    //! Deleting punctuation after a word that follows a digit terminator
+    //! must reopen the word alone, not the digit prefix glued to it.
+    use super::*;
+
+    fn screen(pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            Mode::Flow,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_digit_before_the_word_does_not_break_reopening_after_punctuation() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            assert_eq!(screen(pace, "9A,6\u{8}\u{8}j"), "9Ạ", "{pace:?}");
+        }
+    }
+}

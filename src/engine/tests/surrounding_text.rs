@@ -411,6 +411,58 @@ fn a_selection_that_puts_the_caret_in_the_cursor_still_arms_the_fix() {
     }
 }
 
+/// Chrome shows an inline completion after a word already on the line
+/// (`deepseek ` before the current word): the selection starts at the end of
+/// our word, not at offset zero of the reported line. Comparing the offset
+/// with the tail's length missed it and left the injected delete to eat the
+/// completion instead of our letter (`harness` -> `haarness`).
+#[test]
+fn a_completion_after_existing_text_still_arms_the_fix() {
+    for mode in [Mode::Flow, Mode::ForwardBackspace] {
+        let mut e = engine(
+            mode,
+            Config {
+                experimental_features: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: crate::config::AutocompleteFix::Raw,
+                ..Config::default()
+            },
+        );
+        e.set_capabilities(CAP_PREEDIT_TEXT | CAP_SURROUNDING_TEXT);
+        e.set_client(Some("gnome-shell".into()));
+        e.set_app_name(Some("wayland:google-chrome".into()));
+        e.set_uinput_available(true);
+        e.set_surrounding("deepseek ".into(), 9);
+        e.process_char('h');
+        flush_per_key(&mut e);
+        e.set_surrounding("deepseek h".into(), 10);
+        e.process_char('a');
+        flush_per_key(&mut e);
+        e.set_surrounding("deepseek ha".into(), 11);
+        e.set_surrounding_with_anchor("deepseek harness".into(), 16, 11);
+        assert!(
+            e.completion_selection_stands(),
+            "{mode:?}: the selection starts at the end of our word after a prefix"
+        );
+        let actions = e.process_char('r');
+        assert!(
+            actions.iter().any(|a| matches!(
+                a,
+                Action::ForwardBackspaces(2) | Action::InjectBackspaces(2)
+            )),
+            "{mode:?}: one delete takes the completion selection, one our letter: {actions:?}"
+        );
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::DeleteBefore(_))),
+            "{mode:?}: no protocol delete while the completion stands: {actions:?}"
+        );
+        assert_eq!(
+            e.tail, "hả",
+            "{mode:?}: the mark lands on the existing a: {actions:?}"
+        );
+    }
+}
+
 #[test]
 fn a_report_that_lost_the_head_of_the_word_is_adopted() {
     // Chrome's omnibox drops its inline completion together with the

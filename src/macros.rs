@@ -7,7 +7,15 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use chrono::format::strftime::StrftimeItems;
+use chrono::format::Item;
 use chrono::Local;
+
+/// A strftime pattern chrono cannot render returns `fmt::Error`, and
+/// `to_string` panics on that; a config typo must not crash the key path.
+fn valid_format(pattern: &str) -> bool {
+    !StrftimeItems::new(pattern).any(|item| matches!(item, Item::Error))
+}
 
 pub struct Macros {
     map: BTreeMap<String, String>,
@@ -92,6 +100,16 @@ impl Macros {
             return None;
         };
 
+        let time_format = if valid_format(time_format) {
+            time_format
+        } else {
+            "%H:%M"
+        };
+        let date_format = if valid_format(date_format) {
+            date_format
+        } else {
+            "%d/%m/%Y"
+        };
         let now = Local::now();
         let exp = exp
             .replace("$TIME", &now.format(time_format).to_string())
