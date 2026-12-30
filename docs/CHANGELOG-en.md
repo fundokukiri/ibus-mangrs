@@ -10,6 +10,11 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.5.3] - 30/12/2026
+
+This release fixes Flow, Backspace, suggestion and shorthand bugs during fast typing,
+after punctuation, with directly typed Vietnamese and with browser inline completion.
+
 ### Fixed
 
 - **Shorthand with an invalid time or date format:** the engine no longer crashes when expanding

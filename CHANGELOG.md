@@ -7,6 +7,11 @@ Mỗi bản một mục, phân loại **Thêm**, **Thay đổi**, **Sửa lỗi*
 
 ## [Unreleased]
 
+## [v1.5.3] - 30/12/2026
+
+Bản này sửa nhiều lỗi Flow, Backspace, gợi ý và gõ tắt ở nhịp gõ nhanh, sau dấu câu, với
+chữ Việt dựng sẵn và khi trình duyệt hiện gợi ý nội dòng.
+
 ### Sửa lỗi
 
 - **Gõ tắt với định dạng giờ hoặc ngày sai:** bộ gõ không còn sập khi mở rộng từ gõ tắt;
