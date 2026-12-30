@@ -231,7 +231,7 @@ src/
 │   ├── helpers.rs      shared helpers, including the forwarded-delete mode test
 │   ├── digit_debug.rs, digit_probe2.rs, x_probe.rs,
 │   │   keys_workload_probe.rs, backspace_probe.rs
-│   │                   test-only probes and the tests_e2e/keys-test replay
+│   │                   test-only probes and the tests/keys-test replay
 │   └── tests/          unit tests grouped by topic
 ├── gui/                GTK4 settings window behind the gui feature
 │   ├── mod.rs          window state, save funnel, combo index helpers
@@ -275,10 +275,10 @@ src/
 
 The three unit-test trees under src/server/tests/, src/engine/tests/ and src/gui/tests/ group tests
 by topic; mod.rs holds imports and the module list, support.rs holds shared builders and helpers.
-The tests_e2e/ directory holds the black-box integration suites that drive the real release binary
+The tests/ directory holds the black-box integration suites that drive the real release binary
 over a private D-Bus session: e2e_*.rs files are separate test targets declared in Cargo.toml,
-common/ holds their harness, and tests_e2e/e2e/run.sh runs them. One unit test
-(engine::keys_workload_probe) reads the tests_e2e/keys-test fixture; keep that fixture in the repo.
+common/ holds their harness, and tests/e2e/run.sh runs them. One unit test
+(engine::keys_workload_probe) reads the tests/keys-test fixture; keep that fixture in the repo.
 
 ## Configuration reload and the preedit contract
 
@@ -920,7 +920,7 @@ ibus-engine-man matches the engine without matching the shell.
 The unit suites live in src/engine/tests/, src/gui/tests/ and src/server/tests/, with the golden
 tables in src/golden.rs running through the real engine into a simulated application buffer.
 src/harness_test.rs and src/harness_test/ hold the test-only stand-in application (buffer, caret,
-preedit) and its regression tests. The tests_e2e/ suites are ignored by default and drive the
+preedit) and its regression tests. The tests/ suites are ignored by default and drive the
 release binary over a private D-Bus session with a temporary config, never the user's session bus
 and never anything outside temporary directories. scripts/gui-test.sh sends GTK scenarios to a
 throwaway broadway display; the suite fails when GTK cannot start and when the display is a real

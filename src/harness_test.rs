@@ -1840,9 +1840,11 @@ fn a_vowel_after_a_kept_word_lands_as_typed() {
 
 mod backspace;
 mod charset;
+mod completion;
 mod flow;
 mod integration;
 mod layouts;
 mod macros;
 mod orthography;
 mod retone;
+mod suggestion_pick;

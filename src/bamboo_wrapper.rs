@@ -996,7 +996,6 @@ impl BambooWrapper {
                 && !self.abbrev_fixed
                 && !self.kept_composition
                 && !self.reverted_live
-                && !self.screen_raw
                 && !self.deferred_double
                 && !self.deferred_hold
                 && !self.deferred_hidden;
@@ -2064,6 +2063,9 @@ impl BambooWrapper {
     /// (MsLayout, VniFrench) and any screen it cannot reproduce — the
     /// caller keeps the word as plain text.
     pub fn retrack_from_screen(&mut self, screen: &str) -> bool {
+        if screen.is_empty() {
+            return false;
+        }
         let Some(keys) = self.encode_raw_keys(screen) else {
             return false;
         };

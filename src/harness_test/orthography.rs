@@ -98,6 +98,22 @@ mod auto_capitalize {
         }
     }
 
+    /// Deleting a space after a sentence end leaves the punctuation before
+    /// the caret: the next word still starts a sentence and takes the capital.
+    /// `chao.  ` Backspace `tieengs ` must be `chao. Tiếng `, and the single
+    /// space case `chao. ` Backspace `tieengs ` must be `chao.Tiếng `.
+    #[test]
+    fn deleting_the_space_after_a_sentence_end_keeps_the_capital() {
+        for mode in MODES {
+            for (script, want) in [
+                ("chao.  \u{8}tieengs ", "chao. Tiếng "),
+                ("chao. \u{8}tieengs ", "chao.Tiếng "),
+            ] {
+                assert_eq!(typed(mode, true, script), want, "{script:?} in {mode:?}");
+            }
+        }
+    }
+
     /// A word closed by Enter is capitalized too: the capital is in the
     /// composition from the first letter, so Flow's parked rewrite does not have
     /// to land after the newline (`tieengs` Enter gave `tiếng` there before).
@@ -1930,6 +1946,112 @@ mod pair_rewrite_after_caret_key {
                 (" \u{7f} ", ". "),
             ] {
                 assert_eq!(typed(mode, script), want, "{script:?} in {mode:?}");
+            }
+        }
+    }
+}
+
+// restored word then composed punctuation reopen
+mod restored_word_then_composed {
+    //! A word auto-restored mid-word and then composed by a later key must
+    //! leave the composed word as its quit/reopen record, not the stale raw
+    //! keys, so punctuation Backspace and a tone key still edit the word.
+    use super::*;
+
+    fn screen(mode: Mode, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn punctuation_backspace_after_a_restored_then_composed_word_reopens_it() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            for mode in MODES {
+                assert_eq!(screen(mode, pace, "uosw,\u{8}r"), "ưở", "{pace:?} {mode:?}");
+            }
+        }
+    }
+}
+
+// direct unicode reopen
+mod direct_unicode_reopen {
+    //! Reopening a directly typed precomposed Vietnamese word in Flow must
+    //! not turn its raw keys into Telex digraphs on the next auto-restore.
+    use super::*;
+
+    fn screen(mode: Mode, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn reopening_direct_unicode_keeps_its_precomposed_letters() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            for mode in MODES {
+                assert_eq!(
+                    screen(mode, pace, "gả!:\u{8}\u{8}ợ"),
+                    "gảợ",
+                    "{pace:?} {mode:?}"
+                );
+            }
+        }
+    }
+}
+
+// preedit direct unicode reopen
+mod preedit_direct_unicode_reopen {
+    //! Reopening a directly typed precomposed Vietnamese word in Preedit
+    //! and then typing a terminator must keep the screen word, not replace
+    //! it with synthesized Telex raw keys.
+    use super::*;
+
+    fn screen(mode: Mode, pace: Pace, script: &str) -> String {
+        let mut app = new_app_method(
+            Method::Telex,
+            mode,
+            Client::Direct,
+            BackspaceToneConfig::WholeCharRestore,
+            false,
+        );
+        for c in script.chars() {
+            app.key(script_key(c));
+            after_key(&mut app, pace, c);
+        }
+        app.settle();
+        app.screen()
+    }
+
+    #[test]
+    fn a_terminator_after_reopening_direct_unicode_keeps_it_precomposed() {
+        for pace in [Pace::Slow, Pace::Fast] {
+            for mode in MODES {
+                assert_eq!(
+                    screen(mode, pace, "ẻĐ\u{8}8\u{8}'"),
+                    "ẻ'",
+                    "{pace:?} {mode:?}"
+                );
             }
         }
     }

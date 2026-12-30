@@ -296,6 +296,61 @@ mod emoji_close_inline {
         }
     }
 
+    /// Closing a shortcode in Flow while a browser completion selection
+    /// stands pays one extra Backspace for that selection, in both
+    /// autocomplete styles, as every other Flow rewrite does.
+    #[test]
+    fn a_shortcode_close_in_flow_pays_for_the_completion_selection() {
+        use crate::config::AutocompleteFix;
+        for fix in [AutocompleteFix::Raw, AutocompleteFix::Marker] {
+            let mut app = new_app_method(
+                Method::Telex,
+                Mode::Flow,
+                Client::Relay,
+                BackspaceToneConfig::WholeChar,
+                false,
+            );
+            app.e.apply_config(&Config {
+                method: method_config(Method::Telex),
+                mode: Mode::Flow.into(),
+                emoji_enabled: true,
+                dodge_inline_autocomplete: true,
+                autocomplete_fix: fix,
+                ..Config::default()
+            });
+            app.e.set_app_name(Some("wayland:google-chrome".into()));
+            for ch in ":ghost".chars() {
+                app.key(script_key(ch));
+                after_key(&mut app, Pace::Slow, ch);
+            }
+            app.settle();
+            let shown = app.screen();
+            let start = shown.chars().count() as u32;
+            let text = format!("{shown}done");
+            let end = text.chars().count() as u32;
+            app.e.set_surrounding_with_anchor(text, end, start);
+            assert!(
+                app.e.completion_selection_stands(),
+                "{fix:?}: the completion selection is armed"
+            );
+            let actions = app.e.process_char(':');
+            match fix {
+                AutocompleteFix::Raw => assert!(
+                    actions
+                        .iter()
+                        .any(|a| matches!(a, Action::InjectBackspaces(n) if *n == 7)),
+                    "{fix:?}: one delete for the selection and six for the shortcode: {actions:?}"
+                ),
+                AutocompleteFix::Marker => assert!(
+                    actions
+                        .iter()
+                        .any(|a| matches!(a, Action::InjectMarkerBackspaces(n) if *n == 7)),
+                    "{fix:?}: the marker style pays for both with the dot: {actions:?}"
+                ),
+            }
+        }
+    }
+
     /// An unmatched shortcode with a legacy charset stays the raw keys:
     /// Telex + VNI charset with Emoji on, `:aa:` is `:aa:` in every mode, not
     /// `:aaa:` in the committing modes.

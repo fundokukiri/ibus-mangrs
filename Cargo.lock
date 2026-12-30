@@ -536,7 +536,7 @@ dependencies = [
 
 [[package]]
 name = "ibus-mangrs"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "bamboo-core",
  "chrono",

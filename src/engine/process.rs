@@ -104,6 +104,12 @@ impl Engine {
                     word
                 }
             }
+        } else if let Some((_, fix)) = &self.deferred_fix {
+            // The pending Flow Backspace correction is the word the slow
+            // path would already show before this key; folding the key into
+            // it must keep that screen for the next Backspace's restore
+            // decision.
+            fix.clone()
         } else {
             self.tail.clone()
         };
@@ -112,7 +118,13 @@ impl Engine {
         let mut actions = std::mem::take(&mut preset);
         actions.extend(self.take_deferred_inline_backspace_actions());
         actions.extend(self.take_deferred_macro_revert_actions());
+        let terminator_ends_suggestions = self.suggestions
+            && self.dodge_inline_autocomplete
+            && crate::bamboo_wrapper::is_word_terminator(c);
         actions.extend(self.process_char_inner(c));
+        if terminator_ends_suggestions {
+            self.suggestions = false;
+        }
         fold_repair_overlapped_delete(&mut actions);
         merge_adjacent_actions(&mut actions);
         self.last_was_key = true;
@@ -322,15 +334,21 @@ impl Engine {
         }
 
         // The completion evidence is per word: a terminator ends it, so the
-        // next word picks its delete transport again.
-        if self.suggestions
+        // next word picks its delete transport again. The terminator key can
+        // still rewrite this word (a macro at the word end, an emoji
+        // shortcode's closing ':'); clear it for mode resolution, then keep
+        // it for that rewrite and drop it once the key is done.
+        let terminator_ends_suggestions = self.suggestions
             && self.dodge_inline_autocomplete
-            && crate::bamboo_wrapper::is_word_terminator(c)
-        {
+            && crate::bamboo_wrapper::is_word_terminator(c);
+        if terminator_ends_suggestions {
             self.suggestions = false;
         }
 
         let mode = self.key_mode();
+        if terminator_ends_suggestions {
+            self.suggestions = true;
+        }
         // Flow only: a same-letter press after a release waits for key-up
         // before composing, so a hold is not cut by an injected delete.
         self.wrapper.set_defer_doubles(
@@ -689,9 +707,21 @@ impl Engine {
             if let Some((_, text)) = self.per_key_park.take() {
                 actions.push(Action::CommitNow(text));
             }
-            let n = (1 + self.tail.chars().count()) as u32;
+            // A standing browser completion selection takes one of the
+            // Backspaces; the marker style pays for it like every other Flow
+            // rewrite.
+            let mut n = (1 + self.tail.chars().count()) as u32;
+            let marker = self.completion_selection_stands() && self.marker_delete();
+            if self.completion_selection_stands() {
+                n += 1;
+                self.completion_selection = false;
+            }
             if n > 1 {
-                actions.push(Action::InjectBackspaces(n));
+                actions.push(if marker {
+                    Action::InjectMarkerBackspaces(n)
+                } else {
+                    Action::InjectBackspaces(n)
+                });
             }
             // The replacement lands through the charset encoder like every
             // word end; the tail mirrors the screen it just created.
@@ -1149,7 +1179,7 @@ impl Engine {
                 } else {
                     self.word_mode = Some(mode);
                 }
-                self.tail = out;
+                self.tail = replace_tail(&self.tail, shown, &out);
             }
         }
         if let Some(c) = self.tail.chars().last() {
@@ -1176,11 +1206,17 @@ impl Engine {
         let exp = self.instant_macro(&raw, &word, valid)?;
         let (word, _keys, _valid, _prefix) = self.wrapper.finish_word();
         let encoded = encode(self.charset, &exp);
+        // A literal bracket kept before the word lives in `tail` as its
+        // prefix: only the word after that prefix is the macro's to erase.
+        let (prefix, old_word) = match self.tail.strip_prefix(self.tail_prefix.as_str()) {
+            Some(rest) => (self.tail_prefix.clone(), rest.to_string()),
+            None => (String::new(), self.tail.clone()),
+        };
         let mut actions = self.hide_if_visible();
-        if !self.tail.is_empty() {
+        if !old_word.is_empty() {
             actions.push(self.delete_action(
                 mode,
-                self.tail.chars().count() as u32,
+                old_word.chars().count() as u32,
                 encoded.chars().count(),
             ));
         }
@@ -1192,7 +1228,7 @@ impl Engine {
         if let Some(c) = encoded.chars().last() {
             self.note_char(c);
         }
-        self.tail.clear();
+        self.tail = format!("{prefix}{encoded}");
         self.release_word_mode();
         self.strip_landing = false;
         self.arm_macro_revert(&encoded, &raw, mode);
@@ -1220,7 +1256,14 @@ impl Engine {
         let word = self.wrapper.output();
         let valid = self.wrapper.is_valid();
         let exp = self.instant_macro(&raw, &word, valid)?;
-        let old_word_chars = encode(self.charset, &word).chars().count();
+        // The screen base holds only the keys already landed for this word;
+        // the triggering key has not been emitted yet. Count the word's
+        // characters against the tracked tail (prefix excluded) or the kept
+        // prefix loses its punctuation in a fast burst.
+        let old_word_chars = self
+            .tail
+            .strip_prefix(self.tail_prefix.as_str())
+            .map_or_else(|| self.tail.chars().count(), |rest| rest.chars().count());
         let (word, _keys, _valid, _prefix) = self.wrapper.finish_word();
         if !word.is_empty() {
             self.prev_committed_word = self.last_committed_word.take();
@@ -1647,6 +1690,7 @@ impl Engine {
         // left a word closed by Enter lowercase: Flow's rewrite is parked and
         // lands after the newline.
         if !self.wrapper.has_composition() {
+            self.tail_prefix = self.tail.clone();
             self.cap_word = self.auto_capitalize && self.capitalize_next && c.is_alphabetic();
             if self.cap_word {
                 c = c.to_uppercase().next().unwrap_or(c);
@@ -1666,6 +1710,7 @@ impl Engine {
                 self.tail.clear();
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
+                self.landed_double_space = false;
                 self.region_plain = true;
             } else if self.per_key_park.is_none() {
                 // Remember the region that just landed: erasing a stray key
@@ -1676,6 +1721,8 @@ impl Engine {
                 if !self.tail.is_empty() {
                     self.landed_region = std::mem::take(&mut self.tail);
                     self.landed_region_ends_word = tail_ended_word;
+                    self.landed_double_space =
+                        self.landed_double_space && self.landed_region.ends_with(". ");
                 }
                 self.region_plain = true;
                 self.undo_key_at = None;
@@ -1697,6 +1744,14 @@ impl Engine {
         // the erase to restore (`undo_in_word` itself stays set for the whole
         // word and made every later Backspace restore instead of deleting).
         let undo_before = self.wrapper.undo_in_word();
+        // The legacy branch re-encodes the whole tracked screen; the old
+        // composition is only the word after any prefix, so remember its
+        // encoded form to leave that prefix in place.
+        let old_encoded = if self.charset == Charset::Unicode {
+            String::new()
+        } else {
+            encode(self.charset, &self.wrapper.output())
+        };
         let outcome = self.wrapper.process_char(c);
         if !undo_before && self.wrapper.undo_in_word() {
             self.undo_key_at = Some(self.wrapper.raw().chars().count());
@@ -1714,8 +1769,12 @@ impl Engine {
                 // its own delta tracking to the raw keys on this path.
                 // `want` is built from the pre-key tail — coalescing with
                 // the tail already grown would look like "no change" and
-                // cancel the pending insert.
-                let want = format!("{}{}", self.tail, c);
+                // cancel the pending insert. A pending Backspace correction
+                // is the text this literal lands on, not the stale tail.
+                let want = match &folded_fix {
+                    Some((_, fix)) => format!("{fix}{c}"),
+                    None => format!("{}{}", self.tail, c),
+                };
                 actions.extend(self.per_key_coalesce(want));
                 actions
             }
@@ -1745,6 +1804,7 @@ impl Engine {
                     }
                     self.landed_region = word;
                     self.landed_region_ends_word = false;
+                    self.landed_double_space = false;
                     self.region_plain = true;
                     self.tail.clear();
                     self.undo_key_at = None;
@@ -1763,29 +1823,42 @@ impl Engine {
                     }
                 } else {
                     // Legacy encodings change the character count: the
-                    // screen must hold the whole re-encoded tail.
-                    encode(self.charset, &self.wrapper.output())
+                    // screen must hold the whole re-encoded tail, keeping the
+                    // prefix before the word's old composition. The old
+                    // composition may already be the raw keys on screen, so
+                    // prefer the prefix recorded when the word started; a
+                    // prefix already landed outside the tail is not part of
+                    // it and must not be guessed from a word suffix.
+                    let prefix = if self.tail_prefix.is_empty() {
+                        self.tail.strip_suffix(&old_encoded).unwrap_or_default()
+                    } else if self.tail.starts_with(self.tail_prefix.as_str()) {
+                        self.tail_prefix.as_str()
+                    } else {
+                        ""
+                    };
+                    format!("{prefix}{}", encode(self.charset, &self.wrapper.output()))
                 };
                 // These modes stream every key to the application, so the
                 // composed shape is what the user sees: `lìe` for `life`. A
                 // shape that cannot become a Vietnamese word restores on the
                 // key that creates it, as the preedit does — the raw keys go
-                // through the same coalesce the word end rewrites with. A
-                // batch still spanning the previous word keeps its own word
-                // end decision (the tail is not the whole word here).
-                // Same restore as the inline modes, on the key that creates
-                // the shape: the coalesce rewrites the parked text. It can
-                // only speak for this word, so a tail holding punctuation or
-                // an earlier word keeps its word end decision (`"(chao) "`
-                // lost its text when this arm fired on it).
-                let same_shape = if self.charset == Charset::Unicode {
-                    self.wrapper.output() == want
+                // through the same coalesce the word end rewrites with.
+                // Split a committed prefix (an earlier word, punctuation) off
+                // the tail so the restore speaks only for this word; without
+                // the split a fast batch spanning a word boundary skipped the
+                // restore (`2pore` became `2pỏe`).
+                let word = self.wrapper.output();
+                let encoded_word = if self.charset == Charset::Unicode {
+                    word.clone()
                 } else {
-                    want == encode(self.charset, &self.wrapper.output())
+                    encode(self.charset, &word)
                 };
-                if !self.park_spans_word && same_shape {
+                if let Some(prefix) = want
+                    .strip_suffix(&encoded_word)
+                    .filter(|prefix| self.tail.starts_with(*prefix))
+                    .map(str::to_string)
+                {
                     // Same one decision as the inline modes and the preedit.
-                    let word = self.wrapper.output();
                     let restore = if self.should_auto_restore(
                         &word,
                         self.wrapper.raw(),
@@ -1798,15 +1871,16 @@ impl Engine {
                         self.restore_raw_word()
                     };
                     if let Some(raw) = restore {
-                        want = if self.charset == Charset::Unicode {
+                        let restored = if self.charset == Charset::Unicode {
                             raw
                         } else {
                             encode(self.charset, &raw)
                         };
+                        want = format!("{prefix}{restored}");
                         // The batch lands the raw keys: the next key's delta
                         // must count from them, not from the composed word
                         // this restore erases (`tiired` without a space).
-                        self.wrapper.resync_output_to(&want);
+                        self.wrapper.resync_output_to(&restored);
                     }
                 }
                 // A key only keeps the region "plain" while the composition
@@ -1837,9 +1911,30 @@ impl Engine {
                 } else {
                     word.clone()
                 };
-                let old_word_chars = encode(self.charset, &old_word).chars().count();
+                // The screen usually ends on the composed word or on the raw
+                // keys it restored; a forwarded Backspace can leave a shorter
+                // text there that the wrapper recomposed from (`huong` against
+                // `hưở`). Counting the composition then erased three characters
+                // of five and left the word's head behind.
+                let encoded_old = encode(self.charset, &old_word);
+                let tail_ends_old = !self.tail.is_empty() && self.tail.ends_with(&encoded_old);
+                let old_word_chars = if self.tail.is_empty() || tail_ends_old {
+                    encoded_old.chars().count()
+                } else {
+                    self.tail.chars().count()
+                };
                 let word = match &folded_fix {
-                    Some((_, fix)) => fix.clone(),
+                    Some((_, fix)) => {
+                        // The deferred correction carries the whole screen
+                        // (prefix included); when the base already keeps that
+                        // prefix, passing it again as the word duplicates it.
+                        if tail_ends_old {
+                            let prefix = self.tail.strip_suffix(&encoded_old).unwrap_or_default();
+                            fix.strip_prefix(prefix).unwrap_or(fix).to_string()
+                        } else {
+                            fix.clone()
+                        }
+                    }
                     None => word,
                 };
                 // The per-key path lands its word here, not through
@@ -1863,7 +1958,22 @@ impl Engine {
     }
 
     /// Whether the screen report still holds `base` with no batch in flight.
+    /// A parked per-key commit has not landed on the screen yet, so a protocol
+    /// delete counted from its base would hit the character before it unless
+    /// the report already ends with that base.
     fn flow_restore_base_on_screen(&self, base: &str) -> bool {
+        if self.per_key_park.is_some() {
+            let seen = self.surrounding.as_ref().is_some_and(|(text, cursor)| {
+                let end = text
+                    .char_indices()
+                    .nth(*cursor as usize)
+                    .map_or(text.len(), |(byte, _)| byte);
+                text[..end].ends_with(base)
+            });
+            if !seen {
+                return false;
+            }
+        }
         self.pending_injected == 0
             && !self
                 .reported_base(base)
@@ -2096,8 +2206,10 @@ impl Engine {
                 // one-shot one: the first Backspace takes it, the rest remove
                 // our own characters. Flow used to skip this branch entirely and
                 // kept Chrome's suggestion, so `đóc` came out `dđóc` in both
-                // styles (owner, 09/12 10:5x).
-                if self.marker_delete() {
+                // styles (owner, 09/12 10:5x). The selection is spent here.
+                let marker = self.marker_delete();
+                self.completion_selection = false;
+                if marker {
                     Action::InjectMarkerBackspaces(d as u32 + 1)
                 } else {
                     Action::InjectBackspaces(d as u32 + 1)
@@ -2327,22 +2439,17 @@ impl Engine {
         }
     }
 
-    /// Flow: deleting a terminator after a reopened word was fully erased
-    /// brings the word before it back live from the client report, the same
-    /// way the inline modes use `reopen_inline_before_terminator`.
-    fn flow_reopen_before_terminator(&mut self) -> bool {
-        let Some((text, cursor)) = self.surrounding.clone() else {
-            return false;
-        };
-        let prefix: String = text.chars().take(cursor as usize).collect();
+    /// The trailing word in the client report just before the terminator at
+    /// the caret, if the report ends with one.
+    fn reported_word_before_terminator(&self) -> Option<String> {
+        let (text, cursor) = self.surrounding.as_ref()?;
+        let prefix: String = text.chars().take(*cursor as usize).collect();
         let mut chars = prefix.chars();
-        let Some(last) = chars.next_back() else {
-            return false;
-        };
+        let last = chars.next_back()?;
         // An editing key (Enter, Tab) closes the word; erasing its newline
         // must not bring the word back live.
         if !crate::bamboo_wrapper::is_word_terminator(last) || matches!(last, '\n' | '\r' | '\t') {
-            return false;
+            return None;
         }
         let before: String = chars.collect();
         // The report holds the whole screen before the caret: only the
@@ -2355,11 +2462,29 @@ impl Engine {
             .into_iter()
             .rev()
             .collect();
-        if behind.is_empty() {
+        // A digit or symbol before the word (`9A`) is a literal prefix, not
+        // part of the word to reopen; a token that is all digits stays whole
+        // (a number word like `9`).
+        let behind = match behind.char_indices().find(|(_, c)| c.is_alphabetic()) {
+            Some((at, _)) if at > 0 => behind[at..].to_string(),
+            _ => behind,
+        };
+        (!behind.is_empty()).then_some(behind)
+    }
+
+    /// Flow: deleting a terminator after a reopened word was fully erased
+    /// brings the word before it back live from the client report, the same
+    /// way the inline modes use `reopen_inline_before_terminator`.
+    fn flow_reopen_before_terminator(&mut self) -> bool {
+        let Some(behind) = self.reported_word_before_terminator() else {
             return false;
-        }
+        };
         let stored = self.flow_unicode_word.take().filter(|word| {
-            self.charset == Charset::Unicode || encode(self.charset, word) == behind
+            if self.charset == Charset::Unicode {
+                word == &behind
+            } else {
+                encode(self.charset, word) == behind
+            }
         });
         let screen = if let Some(word) = stored {
             word
@@ -2393,7 +2518,7 @@ impl Engine {
         // correction: the screen still shows the pre-correction text, so the
         // correction is re-measured against it at the tick (`tiếng` + two
         // Backspaces gives `tiên`, `toàn` + two gives `toa`).
-        if let Some((_, pending)) = self.deferred_fix.take() {
+        if let Some((deadline, pending)) = self.deferred_fix.take() {
             if self.fix_from_tone_key && !pending.is_empty() {
                 self.deferred_fix = Some((
                     Instant::now()
@@ -2407,9 +2532,38 @@ impl Engine {
                 debug_log::log("del mode=per_key fix=fold");
                 return actions;
             }
+            // A ToneFirst or UnikeyWalk correction from a live word is still
+            // pending: this press steps back from the corrected word, not
+            // from the stale screen. The reopen path keeps its plain delete.
+            if self.fix_from_tone_model && !self.reopen_erasing && !self.tail.is_empty() {
+                if pending.is_empty() {
+                    self.deferred_fix = Some((deadline, pending));
+                    debug_log::log("del mode=per_key fix=fold");
+                    return actions;
+                }
+                self.wrapper.set_backspace_tone(self.backspace_tone);
+                if self.wrapper.has_composition() && self.wrapper.backspace().is_some() {
+                    let want = encode(self.charset, &self.wrapper.output());
+                    self.deferred_fix = Some((
+                        Instant::now()
+                            + Duration::from_millis(
+                                self.rule_tuning
+                                    .flow_backspace_restore_delay_ms
+                                    .unwrap_or(self.flow_backspace_restore_delay_ms),
+                            ),
+                        want,
+                    ));
+                    if !self.wrapper.has_composition() {
+                        self.release_word_mode();
+                    }
+                    debug_log::log("del mode=per_key fix=fold");
+                    return actions;
+                }
+            }
             // Any other correction is dropped: the user is deleting, and the
             // rewrite would put back the character this key removes.
             self.fix_from_tone_key = false;
+            self.fix_from_tone_model = false;
         }
         // The last key undid a mark, so bamboo shows the raw keys
         // again (`chào` + `f` gives `chaof`). The wrapper works out the target
@@ -2434,6 +2588,7 @@ impl Engine {
             && self.undo_key_at == Some(self.wrapper.raw().chars().count()))
             || restore_by_flag
         {
+            let old_encoded = encode(self.charset, &self.wrapper.output());
             self.wrapper.set_backspace_tone(self.backspace_tone);
             if self.wrapper.backspace().is_some() {
                 if restore_by_flag
@@ -2442,10 +2597,12 @@ impl Engine {
                     // Only the restore model consumes the flag itself.
                     self.wrapper.take_undid_mark();
                 }
+                let prefix = self.tail.strip_suffix(&old_encoded).map(str::to_string);
+                let word_want = encode(self.charset, &self.wrapper.output());
+                let want = format!("{}{}", prefix.as_deref().unwrap_or_default(), word_want);
                 // Experimental: the key belongs to the engine, so the word is
                 // rewritten in one dispatch and never shows the half-deleted
                 // form (see `atomic_rewrite_to`).
-                let want = encode(self.charset, &self.wrapper.output());
                 let base = self.tail.clone();
                 let on_screen = self.flow_restore_base_on_screen(&base);
                 if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
@@ -2464,7 +2621,6 @@ impl Engine {
                 }
                 // What the application will hold once it applies this key.
                 self.tail = replace_tail(&self.tail, 1, "");
-                let want = encode(self.charset, &self.wrapper.output());
                 self.deferred_fix = Some((
                     Instant::now()
                         + Duration::from_millis(
@@ -2491,18 +2647,29 @@ impl Engine {
             && !self.landed_region.is_empty()
             && !(self.url_word || self.emoji_word)
         {
-            let mut behind: Vec<char> = self.landed_region.chars().collect();
-            behind.pop();
-            let behind: String = behind.into_iter().collect();
+            // The report holds the token actually typed before the erased
+            // terminator; `landed_region` can lag behind when that token did
+            // not compose (a digit), and reopening it would bring an older
+            // word back.
+            let behind: String = self.reported_word_before_terminator().unwrap_or_else(|| {
+                let mut behind: Vec<char> = self.landed_region.chars().collect();
+                behind.pop();
+                behind.into_iter().collect()
+            });
             self.landed_region.clear();
             self.landed_region_ends_word = false;
+            self.landed_double_space = false;
             self.tail = behind.clone();
             let bare_word = !behind
                 .chars()
                 .last()
                 .is_some_and(crate::bamboo_wrapper::is_word_terminator);
             let stored = self.flow_unicode_word.take().filter(|word| {
-                self.charset == Charset::Unicode || encode(self.charset, word) == behind
+                if self.charset == Charset::Unicode {
+                    word == &behind
+                } else {
+                    encode(self.charset, word) == behind
+                }
             });
             let screen = if let Some(word) = stored {
                 word
@@ -2606,17 +2773,22 @@ impl Engine {
             // A cancelled correction (a key arrived first) leaves the
             // composition ahead of the tail, and stacking another mode
             // rewrite on that would put text back the user is deleting — the
-            // plain path below handles that case.
-            let in_sync = encode(self.charset, &self.wrapper.output()) == self.tail;
+            // plain path below handles that case. The composition may be only
+            // the word after punctuation, so compare against its suffix.
+            let old_encoded = encode(self.charset, &self.wrapper.output());
+            let prefix = self.tail.strip_suffix(&old_encoded).map(str::to_string);
+            let in_sync = prefix.is_some();
             if in_sync {
                 self.wrapper.set_backspace_tone(self.backspace_tone);
                 if self.wrapper.backspace().is_some() {
                     let want = encode(self.charset, &self.wrapper.output());
-                    let differs = want != target;
+                    let full_want = format!("{}{want}", prefix.as_deref().unwrap_or_default());
+                    let differs = full_want != target;
                     if differs {
                         let base = self.tail.clone();
                         let on_screen = self.flow_restore_base_on_screen(&base);
-                        if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false)
+                        if let Some(atomic) =
+                            self.atomic_rewrite_to(&base, &full_want, on_screen, false)
                         {
                             debug_log::log("del mode=per_key fix=tone_first atomic=1");
                             if !self.wrapper.has_composition() {
@@ -2638,8 +2810,9 @@ impl Engine {
                                         .flow_backspace_restore_delay_ms
                                         .unwrap_or(self.flow_backspace_restore_delay_ms),
                                 ),
-                            want,
+                            full_want,
                         ));
+                        self.fix_from_tone_model = true;
                         debug_log::log("del mode=per_key fix=tone_first");
                     }
                     if !self.wrapper.has_composition() {
@@ -2724,15 +2897,20 @@ impl Engine {
             && !self.wrapper.undid_mark()
         {
             let raw_now = self.wrapper.raw().to_string();
+            let old_encoded = encode(self.charset, &self.wrapper.output());
+            let prefix = self.tail.strip_suffix(&old_encoded).map(str::to_string);
             if self.wrapper.backspace().is_some() {
                 let want = encode(self.charset, &self.wrapper.output());
-                if want == replace_tail(&self.tail, 1, "") {
+                let full_want = format!("{}{want}", prefix.as_deref().unwrap_or_default());
+                if full_want == replace_tail(&self.tail, 1, "") {
                     // An ordinary letter: the plain path below pops it again.
                     self.wrapper.replay_raw(&raw_now);
                 } else {
                     let base = self.tail.clone();
                     let on_screen = self.flow_restore_base_on_screen(&base);
-                    if let Some(atomic) = self.atomic_rewrite_to(&base, &want, on_screen, false) {
+                    if let Some(atomic) =
+                        self.atomic_rewrite_to(&base, &full_want, on_screen, false)
+                    {
                         debug_log::log("del mode=per_key fix=mark atomic=1");
                         if !self.wrapper.has_composition() {
                             self.release_word_mode();
@@ -2749,7 +2927,7 @@ impl Engine {
                                     .flow_backspace_restore_delay_ms
                                     .unwrap_or(self.flow_backspace_restore_delay_ms),
                             ),
-                        want,
+                        full_want,
                     ));
                     self.fix_from_tone_key = true;
                     debug_log::log("del mode=per_key fix=mark");
@@ -2779,7 +2957,30 @@ impl Engine {
         );
         let original = self.wrapper.raw().to_string();
         let raw_len = self.wrapper.raw().chars().count();
-        let screen_was_raw = self.wrapper.output() == original;
+        let old_output = self.wrapper.output();
+        let old_encoded = encode(self.charset, &old_output);
+        let screen_was_raw = old_output == original;
+        // The wrapper composes only the word after punctuation, while `tail`
+        // tracks that punctuation and the earlier text too. Measure the pop
+        // against the word's own span so emptying it keeps the prefix.
+        let (prefix, word_before) = if !self.tail_prefix.is_empty() {
+            match self.tail.strip_prefix(self.tail_prefix.as_str()) {
+                Some(rest) => (self.tail_prefix.clone(), rest.to_string()),
+                None => match self.tail.strip_suffix(&old_encoded) {
+                    Some(prefix) => (prefix.to_string(), old_encoded.clone()),
+                    None => (String::new(), self.tail.clone()),
+                },
+            }
+        } else {
+            match self.tail.strip_suffix(&old_encoded) {
+                Some(prefix) => (prefix.to_string(), old_encoded.clone()),
+                None => (String::new(), self.tail.clone()),
+            }
+        };
+        let mut word_target = target
+            .strip_prefix(prefix.as_str())
+            .unwrap_or(target.as_str())
+            .to_string();
         let mut matched = false;
         if matches!(
             self.backspace_tone,
@@ -2792,17 +2993,18 @@ impl Engine {
             // `u+`. Measure the screen after the pop itself.
             if self.wrapper.backspace().is_some() {
                 let want = encode(self.charset, &self.wrapper.output());
-                let old_len = self.tail.chars().count();
+                let old_len = word_before.chars().count();
                 let want_len = want.chars().count();
-                if want_len < old_len && self.tail.starts_with(&want) {
-                    target = want;
+                if want_len < old_len && word_before.starts_with(&want) {
+                    target = format!("{prefix}{want}");
+                    word_target = want;
                     extra = (old_len - want_len).saturating_sub(1) as u32;
                     target_unicode = None;
                     matched = true;
                 } else if screen_was_raw
                     && want_len >= old_len
-                    && want != self.tail
-                    && !crate::bamboo_wrapper::same_base_letters(&self.tail, &want)
+                    && want != word_before
+                    && !crate::bamboo_wrapper::same_base_letters(&word_before, &want)
                 {
                     // The pop rearranged the letter instead of only shortening
                     // the screen (`]d` loses `d` and leaves ư, VIQR `u+`):
@@ -2815,7 +3017,7 @@ impl Engine {
                                     .flow_backspace_restore_delay_ms
                                     .unwrap_or(self.flow_backspace_restore_delay_ms),
                             ),
-                        want,
+                        format!("{prefix}{want}"),
                     ));
                     self.note_backspace_forwarded();
                     self.finish_flow_backspace_forward(&mut actions, 0);
@@ -2830,7 +3032,7 @@ impl Engine {
                 if self.wrapper.backspace().is_none() {
                     break;
                 }
-                if encode(self.charset, &self.wrapper.output()) == target {
+                if encode(self.charset, &self.wrapper.output()) == word_target {
                     matched = true;
                     break;
                 }
@@ -2846,12 +3048,12 @@ impl Engine {
             let stored = self
                 .flow_unicode_word
                 .take()
-                .filter(|word| encode(self.charset, word) == target);
+                .filter(|word| encode(self.charset, word) == word_target);
             if let Some(word) = stored {
                 matched = self.reopen_screen(&word);
             } else {
-                let screen_target = target_unicode.as_deref().unwrap_or(&target);
-                matched = self.wrapper.retrack_from_screen(screen_target);
+                let screen_target = target_unicode.as_deref().unwrap_or(&word_target);
+                matched = self.reopen_screen(screen_target);
             }
         }
         if matched {
@@ -2875,9 +3077,17 @@ impl Engine {
             // `ýe`). "Xóa từng ký tự" wants the character deleted there; the
             // other models keep the correction.
             if screen_model {
-                let screen_target = target_unicode.as_deref().unwrap_or(&target);
-                if !self.wrapper.retrack_from_screen(screen_target) {
-                    self.wrapper.reset();
+                let screen_target = target_unicode.as_deref().unwrap_or(&word_target);
+                if !self.reopen_screen(screen_target) {
+                    // A clean wrapper has no composition to clear; resetting
+                    // would drop the reopen stash the next Backspace needs
+                    // for a directly typed Unicode word.
+                    if self.wrapper.has_composition()
+                        || !self.wrapper.raw().is_empty()
+                        || !self.wrapper.output().is_empty()
+                    {
+                        self.wrapper.reset();
+                    }
                     self.release_word_mode();
                 }
                 self.tail = target.clone();
@@ -2892,7 +3102,7 @@ impl Engine {
             let old_len = self.tail.chars().count();
             let want = match self.wrapper.backspace() {
                 Some(_) if !self.wrapper.output().is_empty() => {
-                    let want = encode(self.charset, &self.wrapper.output());
+                    let want = format!("{prefix}{}", encode(self.charset, &self.wrapper.output()));
                     // Same rule as the wrapper's own undo: a correction may
                     // move a mark and keep the letters (`viẹt` -> `viet`), but
                     // one that keeps the length AND changes the letters deletes
@@ -3078,6 +3288,9 @@ impl Engine {
                     if c == ' ' {
                         self.note_char('.');
                         self.note_char(' ');
+                        self.landed_double_space = true;
+                    } else {
+                        self.landed_double_space = false;
                     }
                     self.tail = base;
                     debug_log::log(&format!("key rewrite={why}"));
@@ -3125,12 +3338,16 @@ impl Engine {
         // composes to a `pết` bamboo accepts, and the word end kept `pết`).
         // The tracked text must be the keys themselves: a flag left by an
         // earlier word must not land a composed word as keys (`buxom`
-        // composed `buõm`, and the space kept it).
-        if self.wrapper.screen_holds_raw_keys() && !self.tail.is_empty() && self.tail == restore_raw
+        // composed `buõm`, and the space kept it). A batch spanning an
+        // earlier word keeps that prefix in `tail`, so match the current
+        // word's raw keys at its end.
+        if self.wrapper.screen_holds_raw_keys()
+            && !self.tail.is_empty()
+            && !restore_raw.is_empty()
+            && self.tail.ends_with(&restore_raw)
         {
-            let keys = self.tail.clone();
-            let n = keys.chars().count();
-            return self.uinput_rewrite(&keys, c, n);
+            let n = restore_raw.chars().count();
+            return self.uinput_rewrite(&restore_raw, c, n);
         }
 
         // Auto Non-VN restore: bamboo "corrected" a word that is not a
@@ -3290,7 +3507,11 @@ impl Engine {
     ) -> Vec<Action> {
         let restore_raw = keys.restore;
         let raw = keys.raw;
-        self.landed_raw_screen = self.wrapper.screen_holds_raw_keys() || self.word_keys_on_screen;
+        let raw_restore = encode(self.charset, &restore_raw);
+        self.landed_raw_screen = self.word_keys_on_screen
+            || (self.wrapper.screen_holds_raw_keys()
+                && !restore_raw.is_empty()
+                && (self.tail.is_empty() || self.tail.ends_with(&raw_restore)));
         // Same shape as the preedit: the composition collapsed to the keys
         // themselves, and the replaced tone keys must not reach the screen.
         let word = if word == raw && restore_raw != raw {
@@ -3326,11 +3547,17 @@ impl Engine {
                 // screen it creates.
                 let encoded = encode(self.charset, &exp);
                 if inline && !self.tail.is_empty() {
-                    actions.push(self.delete_action(
-                        mode,
-                        self.tail.chars().count() as u32,
-                        encoded.chars().count(),
-                    ));
+                    let erase = self
+                        .tail
+                        .strip_prefix(self.tail_prefix.as_str())
+                        .map_or_else(|| self.tail.chars().count(), |rest| rest.chars().count());
+                    if erase > 0 {
+                        actions.push(self.delete_action(
+                            mode,
+                            erase as u32,
+                            encoded.chars().count(),
+                        ));
+                    }
                 }
                 actions.push(Action::Commit(encoded.clone()));
                 // The word ended and its terminator is forwarded next, so
@@ -3436,9 +3663,7 @@ impl Engine {
             actions.push(Action::Commit(committed.clone()));
             self.landed_plain = lossy;
             self.landed_after_finish = Some(if lossy { text.to_string() } else { committed });
-        } else if (self.word_keys_on_screen || self.wrapper.screen_holds_raw_keys())
-            && !restore_raw.is_empty()
-        {
+        } else if self.landed_raw_screen && !restore_raw.is_empty() {
             // The screen holds the keys a Backspace restored, not the
             // composition the terminator reads: reopening must remember the
             // raw text or the next key deletes against the composed length
@@ -3755,8 +3980,13 @@ impl Engine {
         let composed = self.wrapper.output();
         let single_letter =
             composed.chars().count() == 1 && keys.chars().count() == 1 && composed != keys;
-        let screen_matches =
-            composed == self.prev_screen || encode(self.charset, &composed) == self.prev_screen;
+        // In a burst the previous screen still holds the prefix before the
+        // word; compare the word's own part of it, not the whole tail.
+        let prev_word = self
+            .prev_screen
+            .strip_prefix(prefix.as_str())
+            .unwrap_or(self.prev_screen.as_str());
+        let screen_matches = composed == prev_word || encode(self.charset, &composed) == prev_word;
         let recompose = (allow_recompose && screen_matches || allow_single && single_letter)
             && !composed.is_empty()
             && composed != keys;
@@ -3788,7 +4018,8 @@ impl Engine {
                 }
                 debug_log::log("del mode=per_key fix=restored atomic=1");
                 self.note_backspace_forwarded();
-                return atomic;
+                actions.extend(atomic);
+                return actions;
             }
             self.tail = replace_tail(&self.tail, 1, "");
             self.deferred_fix = Some((
@@ -3800,6 +4031,7 @@ impl Engine {
                     ),
                 full,
             ));
+            self.fix_from_tone_key = true;
             self.note_backspace_forwarded();
             actions.push(Action::Forward);
             return actions;
@@ -3822,7 +4054,8 @@ impl Engine {
                 if let Some(atomic) = self.atomic_rewrite_to(&base, &full, on_screen, false) {
                     debug_log::log("del mode=per_key fix=restored atomic=1");
                     self.note_backspace_forwarded();
-                    return atomic;
+                    actions.extend(atomic);
+                    return actions;
                 }
                 self.tail = replace_tail(&self.tail, 1, "");
                 self.deferred_fix = Some((

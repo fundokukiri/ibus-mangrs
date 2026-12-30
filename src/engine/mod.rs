@@ -446,6 +446,10 @@ pub struct Engine {
     /// back, so a second press is one more character off that word (the
     /// undone-mark correction is not: there a repeat means deleting).
     fix_from_tone_key: bool,
+    /// The pending Flow correction came from the ToneFirst/UnikeyWalk branch
+    /// that only removed the tone while the user's Backspace shrank the
+    /// screen, so a second fast press steps back from the corrected word.
+    fix_from_tone_model: bool,
     /// The parked batch above carries a finished word, so the text parked
     /// next belongs to a later word (`chao,` then a space). A word end
     /// rewrites the whole parked region instead of only its own word.
@@ -579,6 +583,10 @@ pub struct Engine {
     /// `ma1`): digits end the word without being terminator characters, so
     /// the Backspace that erases one has to know from this flag.
     landed_region_ends_word: bool,
+    /// The `. ` in `landed_region` came from the Flow double-space rewrite,
+    /// not from a typed period and space: erasing the word after it returns
+    /// the caret to that space so another space triggers the same rule.
+    landed_double_space: bool,
     /// Whether the current per-key region has produced no composition change
     /// yet — a lone key over a finished word (`f`) is litter, not a word, so
     /// erasing it may restore the region behind it. A real word clears this
@@ -986,6 +994,7 @@ impl Engine {
             park_grace_until: None,
             last_echo_at: None,
             fix_from_tone_key: false,
+            fix_from_tone_model: false,
             park_spans_word: false,
             in_flight_batch: None,
             in_flight_landed: String::new(),
@@ -1032,6 +1041,7 @@ impl Engine {
                 .flow_backspace_restore_delay_ms,
             landed_region: String::new(),
             landed_region_ends_word: false,
+            landed_double_space: false,
             region_plain: false,
             deferred_fix: None,
             backspace_down: false,
@@ -1225,9 +1235,11 @@ impl Engine {
         // land mid-word, so it starts clean.
         self.landed_region.clear();
         self.landed_region_ends_word = false;
+        self.landed_double_space = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
+        self.fix_from_tone_model = false;
         self.undo_key_at = None;
         self.backspace_tone = config.backspace_tone;
         self.backspace_tone_follow_style = config.backspace_tone_follow_style;
@@ -1671,6 +1683,10 @@ impl Engine {
                 self.park_applied = false;
                 self.park_grace_until = None;
                 self.last_echo_at = None;
+                // The forced flush just handed this batch to the application:
+                // a reset right after it must not count the still-stale
+                // report as the screen and re-send the same word.
+                self.in_flight_batch = Some((Instant::now(), text.clone()));
                 debug_log::log(&format!(
                     "buf commit=defer len={} how=per_key forced=1",
                     text.chars().count()
@@ -2344,6 +2360,17 @@ impl Engine {
             && self.completion_selection_stands()
     }
 
+    /// Marker style rewrite: report whether the marker must be typed and
+    /// spend the completion-selection evidence with it, so a later rewrite
+    /// in the same word cannot pay for the selection again.
+    pub fn take_marker_delete(&mut self) -> bool {
+        let marker = self.marker_delete();
+        if marker {
+            self.completion_selection = false;
+        }
+        marker
+    }
+
     fn autocomplete_selection(&self) -> bool {
         self.dodge_inline_autocomplete && self.suggestions && self.protocol_delete_ok()
     }
@@ -2695,14 +2722,29 @@ impl Engine {
     /// screen for the raw forwarders, so its last char is the new context;
     /// when it holds nothing of ours the context is unknown and stays empty.
     fn note_backspace_forwarded(&mut self) {
-        self.last_char = self.tail.chars().last();
+        // A space or tab carries the sentence state of the character before
+        // it; deleting it leaves that character before the caret, so the next
+        // word still starts a sentence (`chao.  ` Backspace `tieengs`).
+        let erased_spacing = matches!(self.last_char, Some(' ' | '\t'));
+        // A double-space period is part of the landed region (`. `): erasing
+        // the word after it returns the caret to that space, so the next
+        // space still sees it. A plain earlier word/separator keeps the old
+        // None behavior that leaves two spaces alone.
+        let after_double_space = self.landed_double_space && self.landed_region.ends_with(". ");
+        self.last_char = self.tail.chars().last().or_else(|| {
+            after_double_space
+                .then(|| self.landed_region.chars().last())
+                .flatten()
+        });
         self.tail_ends_word = false;
-        self.capitalize_next = false;
+        if !erased_spacing {
+            self.capitalize_next = false;
+            self.sentence_end = false;
+        }
         // A Backspace ends the word whose first key asked for the capital; a
         // restored earlier word must not inherit that decision (`a.b` two
         // Backspaces then a key gave `A ` in Flow against `a ` elsewhere).
         self.cap_word = false;
-        self.sentence_end = false;
         // The deleted character invalidates pending URL evidence too.
         self.scheme_pending = false;
         self.www_pending = false;
@@ -2737,6 +2779,9 @@ impl Engine {
     /// transformations first; the screen re-encoder stays the fallback and
     /// the only path when the switch is off.
     fn reopen_screen(&mut self, screen: &str) -> bool {
+        if screen.is_empty() {
+            return false;
+        }
         if self.reopen_last_committed && self.reopen_from_stash(screen) {
             return true;
         }
@@ -2762,6 +2807,7 @@ impl Engine {
                 self.tail.clear();
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
+                self.landed_double_space = false;
                 self.region_plain = false;
                 self.idle_committed = Some((raw, word.to_string(), true));
                 self.reopen_word = None;
@@ -2793,6 +2839,7 @@ impl Engine {
                 }
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
+                self.landed_double_space = false;
                 self.region_plain = false;
                 // Remember the screen word while it is still live: a
                 // Backspace that cannot compose the shortened screen releases
@@ -2847,6 +2894,17 @@ impl Engine {
         self.reopen_inline_word(mode, &word)
     }
 
+    /// A Backspace that reopened the word before its terminator: keep the
+    /// application's own delete and refresh the strip for the live word.
+    fn backspace_reopened_word_actions(&mut self, mode: Mode) -> Option<Vec<Action>> {
+        if mode == Mode::Preedit {
+            return None;
+        }
+        let mut actions = vec![Action::Forward];
+        actions.extend(self.suggest_step_after_erase());
+        Some(actions)
+    }
+
     /// Backspace over the composition. Returns `None` when there is nothing
     /// composed, so the application handles the key itself.
     pub fn backspace(&mut self) -> Option<Vec<Action>> {
@@ -2891,6 +2949,25 @@ impl Engine {
                 return Some(Vec::new());
             }
             return Some(self.revert_macro(revert));
+        }
+        // A fresh press while the previous macro revert waited for its key
+        // release applies the revert and still owns this delete; swallowing
+        // it left the reverted last key behind (`vn` + two quick Backspaces).
+        if !repeating {
+            if let Some((_, revert)) = self.deferred_macro_revert.take() {
+                let mut actions = self.revert_macro(revert);
+                self.backspace_down = false;
+                match self.backspace() {
+                    Some(mut rest) => {
+                        actions.append(&mut rest);
+                        return Some(actions);
+                    }
+                    None => {
+                        actions.push(Action::Forward);
+                        return Some(actions);
+                    }
+                }
+            }
         }
         // A held Backspace's repeats wait too: the revert lands on release.
         if self.deferred_macro_revert.is_some() || self.deferred_inline_backspace.is_some() {
@@ -2984,6 +3061,7 @@ impl Engine {
                 self.tail.clear();
                 self.landed_region.clear();
                 self.landed_region_ends_word = false;
+                self.landed_double_space = false;
                 self.region_plain = false;
                 // The released text sits between the old terminator and the
                 // caret now: the word before that terminator can no longer
@@ -3063,7 +3141,7 @@ impl Engine {
                 if self.reopen_restored {
                     let remaining = replace_tail(&word, 1, "");
                     if !remaining.is_empty() && self.reopen_inline_word(mode, &remaining) {
-                        return None;
+                        return self.backspace_reopened_word_actions(mode);
                     }
                     if remaining.is_empty() {
                         self.reopen_restored = false;
@@ -3072,7 +3150,7 @@ impl Engine {
                         self.release_word_mode();
                     }
                 } else if self.reopen_inline_word(mode, &word) {
-                    return None;
+                    return self.backspace_reopened_word_actions(mode);
                 } else {
                     // The landed word is raw-restored screen text
                     // (`uwuw`): keep it and shorten it one character per
@@ -3125,7 +3203,7 @@ impl Engine {
                 repeating && self.forward_repeat_delete && self.injection_forbidden();
             if !forward_repeat && self.reopen_erasing && self.reopen_inline_before_terminator(mode)
             {
-                return None;
+                return self.backspace_reopened_word_actions(mode);
             }
             if forward_repeat {
                 debug_log::log(&format!("del mode=forward why=repeat mode={mode:?}"));
@@ -3332,7 +3410,19 @@ impl Engine {
                     // pending correction or auto-restore rewrites the screen
                     // instead of appending the word a second time.
                     let old_word_chars = if pending_fix {
-                        pending.chars().count()
+                        // Replace the word currently on screen: the pending
+                        // correction is the new text, not the old word's
+                        // length. Keep a tracked prefix only when the
+                        // correction is word-local (`chaoff` + Enter).
+                        let keep_prefix = !self.tail_prefix.is_empty()
+                            && self.tail.starts_with(self.tail_prefix.as_str())
+                            && !pending.starts_with(self.tail_prefix.as_str());
+                        let prefix_len = if keep_prefix {
+                            self.tail_prefix.chars().count()
+                        } else {
+                            0
+                        };
+                        self.tail.chars().count().saturating_sub(prefix_len)
                     } else {
                         encode(self.charset, &pending).chars().count()
                     };
@@ -3389,9 +3479,11 @@ impl Engine {
         self.landed_after_finish = None;
         self.landed_region.clear();
         self.landed_region_ends_word = false;
+        self.landed_double_space = false;
         self.region_plain = false;
         self.deferred_fix = None;
         self.fix_from_tone_key = false;
+        self.fix_from_tone_model = false;
         self.undo_key_at = None;
         self.repair_delete = None;
         self.release_word_mode();
@@ -3996,8 +4088,14 @@ impl Engine {
         // The erase length comes off the tail (the screen the transports
         // model) — `drop_pending_word` clears it, so read it first. Flow's
         // last batch may still be parked: land it before the erase so the
-        // Backspaces count against the screen they model.
-        let held = self.tail.chars().count();
+        // Backspaces count against the screen they model. The tracked tail
+        // may carry the literal prefix before the word (`[` from bracket,
+        // `". "` from double space, or a fast Flow batch's punctuation);
+        // only the word after that prefix is the pick's to erase.
+        let held = self
+            .tail
+            .strip_prefix(self.tail_prefix.as_str())
+            .map_or_else(|| self.tail.chars().count(), |rest| rest.chars().count());
         // The width comes off the tail, which mirrors the screen: it has to
         // be exactly the word being replaced. A stale tail (a focus switch,
         // an application that edited its own text) would otherwise erase
@@ -4017,8 +4115,21 @@ impl Engine {
         if inline && held > 0 {
             if mode == Mode::Flow {
                 // Flow's transport is the injected Backspaces (see the
-                // per-key coalesce), paced like every Flow rewrite.
-                actions.push(Action::InjectBackspaces(held as u32));
+                // per-key coalesce), paced like every Flow rewrite. A standing
+                // browser completion selection takes one of them, and the
+                // marker style pays for it the same way every other rewrite
+                // does.
+                let mut n = held as u32;
+                let marker = self.completion_selection_stands() && self.marker_delete();
+                if self.completion_selection_stands() {
+                    n += 1;
+                    self.completion_selection = false;
+                }
+                actions.push(if marker {
+                    Action::InjectMarkerBackspaces(n)
+                } else {
+                    Action::InjectBackspaces(n)
+                });
                 let post = self.post_delay_ms();
                 if post > 0 {
                     actions.push(Action::PostDelay(post));
@@ -4161,6 +4272,7 @@ impl Engine {
             if deadline <= Instant::now() && (!self.backspace_down || overdue) {
                 self.deferred_fix = None;
                 self.fix_from_tone_key = false;
+                self.fix_from_tone_model = false;
                 debug_log::log("del mode=backspace why=deferred_fix");
                 actions.extend(self.per_key_coalesce_after_backspace(want));
             }

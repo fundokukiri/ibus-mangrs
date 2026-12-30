@@ -10,6 +10,42 @@ sections are never edited.
 
 ## [Unreleased]
 
+## [v1.5.3] - 30/12/2026
+
+This release fixes Flow, Backspace, suggestion and shorthand bugs during fast typing,
+after punctuation, with directly typed Vietnamese and with browser inline completion.
+
+### Fixed
+
+- **Shorthand with an invalid time or date format:** the engine no longer crashes when expanding
+  a shorthand; the default format is used instead.
+- **Chrome inline completion:** a completion after text already on the line is recognised; picking
+  a suggestion, shorthand or emoji shortcode no longer eats or duplicates a character.
+- **Marker delete style with inline completion:** the completion is paid for once per word, so a
+  later rewrite does not delete another character.
+- **Picking a suggestion after punctuation or a bracket:** the word is replaced correctly and the
+  punctuation or bracket before it is kept, even at fast typing in Flow.
+- **Shorthand after punctuation or a bracket:** expands in all four modes, at every typing pace
+  and display choice, keeps the earlier text, and undoing it keeps that text too.
+- **Flow at fast typing:** Backspace, mark restore, suggestion picks, shorthands, Enter, Tab, arrow
+  keys and the next key no longer lose, repeat or join text before the word.
+- **Flow after a digit:** Backspace on punctuation reopens the word after the digit without
+  bringing back an older word or gluing the digit to the word.
+- **Flow and Telex W, Telex 2 in legacy charsets:** two w keys after punctuation no longer become
+  three w characters.
+- **Reopening a directly typed word with precomposed Vietnamese:** the word keeps its precomposed
+  letters after a word-end key or mark restore instead of turning into keys in Preedit and Flow.
+- **Double space becomes a period:** erasing the word after the double-space period and typing a
+  space still makes a period; a typed period and space is no longer treated as the rule.
+- **Auto-capitalize:** deleting the space right after sentence punctuation still capitalizes the
+  next word.
+- **Suggestions after deleting the final space:** the strip reopens for the restored word in
+  Surrounding, Flow and ForwardBackspace.
+- **Backspace on a restored word composed further:** deleting punctuation reopens the word and the
+  next mark key still composes it in all four modes.
+- **Fast shorthand undo:** two quick Backspaces after a shorthand preview erase both the
+  expansion and the key returned in its place.
+
 ## [v1.5.2] - 28/12/2026
 
 This release adds saved-state reopening of words and shorthand display choices, and fixes many
